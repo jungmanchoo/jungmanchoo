@@ -1,0 +1,437 @@
+"use client";
+import { ArrowUp, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAddToCart } from "@/api/queries";
+import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
+import { findProduct } from "@/features/catalog/products";
+import { salePrice, won } from "@/features/catalog/sample-products";
+import { fitLabel, bestFit } from "@/features/fit/fit-rules";
+import { useWork } from "@/features/seller/work-store";
+import { slotOf, useShop } from "@/features/shell/shop-store";
+import type { ClerkOffer, PageView, PointTarget } from "./agent-contract";
+import { ClerkBody, paint } from "./clerk-body";
+import { ClerkMotion } from "./clerk-motion";
+import { type Line, useClerk } from "./clerk-store";
+import { askAgent, conversationId } from "./agent-client";
+import { betweenSizes, firstWords, starters } from "./practice-agent";
+
+/** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
+const deskSize = { wide: 360, tall: 300 };
+/** 결제와 가입처럼 손님이 집중해야 하는 화면에서는 나오지 않는다. */
+const quietPlaces = ["/checkout", "/join", "/login", "/screens"];
+
+const targetSelector = (target: PointTarget) =>
+  target.kind === "product" ? `[data-clerk="product:${target.productId}"]` : target.kind === "size" ? `[data-clerk="size:${target.size}"]` : "#sizes";
+const isOnScreen = (rect: DOMRect) => rect.width > 0 && rect.top < innerHeight - 80 && rect.bottom > 80 && rect.left >= 0 && rect.right <= innerWidth + 2;
+/** 같은 상품이 여러 번 나오면 지금 화면에 보이는 것을 고른다. */
+function findTarget(target: PointTarget): HTMLElement | undefined {
+  const all = [...document.querySelectorAll<HTMLElement>(targetSelector(target))].filter((item) => item.getBoundingClientRect().width > 0);
+  return all.find((item) => isOnScreen(item.getBoundingClientRect())) ?? all[0];
+}
+function readPage(path: string): PageView {
+  const visible = [...document.querySelectorAll<HTMLElement>('[data-clerk^="product:"]')].filter((item) => isOnScreen(item.getBoundingClientRect()));
+  const productId = path.match(/^\/products\/(.+)/)?.[1];
+  const size = document.querySelector<HTMLElement>('[data-clerk^="size:"][aria-pressed="true"]')?.dataset.clerk?.slice(5) as PageView["size"];
+  return { path, productId, size, visibleProductIds: [...new Set(visible.map((item) => item.dataset.clerk!.slice(8)))] };
+}
+
+/** 바닥에서 설 자리를 고른다. 단추와 글 칸은 피하고, 피할 곳이 없으면 링크 위에 선다. 비용이 같으면 원하던 자리에 가까운 곳 */
+function freeSpot(wanted: number, y: number, width: number, height: number) {
+  const costAt = (x: number) => {
+    let cost = 0;
+    for (const dx of [0.1, 0.5, 0.9]) for (const dy of [0.15, 0.55, 0.95]) {
+      const under = document.elementsFromPoint(x + width * dx, y + height * dy).find((item) => !item.closest('aside[aria-label="점원 껄룩이"]'));
+      if (under?.closest("button, input, select, textarea, label")) cost += 10;
+      else if (under?.closest("a")) cost += under.closest("article") ? 1 : 6;
+    }
+    return cost;
+  };
+  const last = innerWidth - width * 1.14; // 꼬리가 잘리지 않을 만큼 남긴다.
+  let best = { x: wanted, cost: Infinity };
+  for (let x = last; x >= 8; x -= 24) {
+    const cost = costAt(x) + Math.abs(x - wanted) / 2000;
+    if (cost < best.cost) best = { x, cost };
+  }
+  return best.x;
+}
+
+type Side = "left" | "right";
+/** 업무 모드의 말풍선과 껄룩이가 그 구석에서 가리는 단추와 글 칸의 수 */
+function hiddenButtons(side: Side, top: number) {
+  const wide = deskSize.wide + 16;
+  return [...document.querySelectorAll("main button, main input, main select")].filter((item) => {
+    const rect = item.getBoundingClientRect();
+    return rect.width > 0 && rect.bottom > top && rect.top < innerHeight && (side === "right" ? rect.right > innerWidth - wide : rect.left < wide);
+  }).length;
+}
+
+/** 움직임 계산(ClerkMotion)을 화면에 잇는다. spot은 껄룩이가 가려는 자리로, 말풍선이 이 자리를 보고 놓인다. */
+function useWalker(isWide: boolean, canWander: boolean) {
+  const width = isWide ? 136 : 108;
+  const button = useRef<HTMLButtonElement>(null);
+  const picture = useRef<SVGSVGElement>(null);
+  const [motion] = useState(() => new ClerkMotion());
+  const [spot, setSpot] = useState({ x: -200, y: 0, ms: 0 });
+  const [held, setHeld] = useState(false);
+  const goal = useRef({ x: 0, y: 0 });
+  motion.width = width;
+  const height = motion.height;
+
+  const floor = useCallback(() => innerHeight - height - (isWide ? 2 : 68), [height, isWide]);
+  const place = useCallback((x: number, y: number, ms: number) => { goal.current = { x, y }; setSpot({ x, y, ms }); }, []);
+  const move = useCallback((x: number, y: number, hurry = false) => {
+    if (motion.mode === "held" || motion.mode === "fall") return;
+    const safeX = Math.max(4, Math.min(x, innerWidth - width - 4));
+    place(safeX, y, motion.go(safeX, y, hurry));
+  }, [motion, place, width]);
+
+  // 처음에는 오른쪽 아래에서 걸어 나온다. 창 크기가 바뀌면 바닥에 다시 선다.
+  const isOut = useRef(false);
+  useEffect(() => {
+    const measure = () => { motion.floor = floor(); motion.bounds = innerWidth; };
+    measure();
+    if (!isOut.current) motion.put(innerWidth, floor());
+    const start = setTimeout(() => { isOut.current = true; move(freeSpot(innerWidth - width - 10, floor(), width, height), floor()); }, 60);
+    const settle = () => { measure(); const x = Math.min(motion.x, innerWidth - width - 10); motion.put(x, floor()); place(x, floor(), 0); };
+    motion.onLand = () => { setHeld(false); if (!motion.isMoving || Math.abs(motion.y - floor()) < 2) place(motion.x, motion.y, 0); };
+    window.addEventListener("resize", settle);
+    return () => { clearTimeout(start); window.removeEventListener("resize", settle); };
+  }, [motion, floor, move, place, width, height]);
+
+  useEffect(() => {
+    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    let before = performance.now();
+    const loop = (time: number) => {
+      frame = requestAnimationFrame(loop);
+      // 움직임을 줄이도록 설정한 손님에게는 자세만 가끔 바꿔 보여 준다.
+      if (isStill) { if (time - before < 400) return; motion.attentive = true; motion.arrive(); for (let count = 0; count < 12; count++) motion.tick(0.1); }
+      else motion.tick((time - before) / 1000);
+      before = time;
+      if (!button.current || !picture.current) return;
+      button.current.style.transform = `translate(${motion.x.toFixed(1)}px, ${(motion.y + height - button.current.offsetHeight).toFixed(1)}px)`;
+      paint(picture.current, motion.frame());
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [motion, height]);
+
+  // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다.
+  useEffect(() => {
+    if (!canWander) return;
+    let touched = 0;
+    let stopped = 0;
+    // 화면을 넘긴 뒤에 단추를 가리고 있으면 옆으로 비켜선다.
+    const touch = () => {
+      touched = Date.now();
+      clearTimeout(stopped);
+      stopped = window.setTimeout(() => { const x = freeSpot(goal.current.x, floor(), width, height); if (Math.abs(x - goal.current.x) > 30) move(x, floor()); }, 500);
+    };
+    const names = ["scroll", "pointerdown", "keydown"] as const;
+    names.forEach((name) => window.addEventListener(name, touch, { passive: true }));
+    motion.wander = () => {
+      if (Date.now() - touched < 3000 || document.activeElement?.matches("input, textarea, select")) return;
+      const step = (120 + Math.random() * 420) * (Math.random() < 0.5 ? -1 : 1);
+      const next = goal.current.x + step;
+      move(freeSpot(next < 8 || next > innerWidth - width - 8 ? goal.current.x - step : next, floor(), width, height), floor());
+    };
+    return () => { motion.wander = null; clearTimeout(stopped); names.forEach((name) => window.removeEventListener(name, touch)); };
+  }, [canWander, motion, floor, move, width, height]);
+
+  return { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height };
+}
+
+export function ClerkCompanion() {
+  const path = usePathname();
+  const router = useRouter();
+  const addToCart = useAddToCart();
+  const clerk = useClerk();
+  const { lines, open, resting, working, target, request, sizes, shooed, add, set } = clerk;
+  const isQuiet = quietPlaces.includes(path);
+  const [isWide, setIsWide] = useState(true);
+  const [nudge, setNudge] = useState<{ text: string; offers: ClerkOffer[] } | null>(null);
+  /** 업무 모드. 손님이 물어보면 화면 구석으로 가서 일하고, 말풍선을 닫으면 끝난다. */
+  const [desk, setDesk] = useState(false);
+  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !nudge && !target);
+  const pathNow = useRef(path);
+  pathNow.current = path;
+
+  useEffect(() => {
+    const wide = matchMedia("(min-width: 1024px)");
+    const update = () => setIsWide(wide.matches);
+    update();
+    wide.addEventListener("change", update);
+    return () => wide.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const follow = (event: PointerEvent) => { if (event.pointerType === "mouse") motion.notice(event.clientX, event.clientY); };
+    window.addEventListener("pointermove", follow, { passive: true });
+    return () => window.removeEventListener("pointermove", follow);
+  }, [motion]);
+  useEffect(() => { motion.attentive = open || !!nudge; }, [motion, open, nudge]);
+  useEffect(() => { if (!open) setDesk(false); }, [open]);
+  // 보통은 오른쪽 구석. 왼쪽이 단추를 뚜렷이 덜 가리면 왼쪽으로 간다.
+  const goToCorner = useCallback((only?: Side) => {
+    const top = floor() - deskSize.tall;
+    const side = only ?? (isWide && hiddenButtons("left", top) + 1 < hiddenButtons("right", top) ? "left" : "right");
+    motion.aim = side === "right" ? 1 : -1;
+    move(side === "right" ? innerWidth - width * 1.14 : width * 0.16, floor(), true);
+  }, [motion, move, floor, width, isWide]);
+  useEffect(() => { motion.desk = desk; if (desk) goToCorner(); }, [motion, desk, goToCorner]);
+  // 쉬러 갈 때는 오른쪽 구석으로 걸어가 웅크린다.
+  useEffect(() => { if (resting) move(freeSpot(innerWidth - width - 8, floor(), width, height), floor()); }, [resting, move, floor, width, height]);
+  useEffect(() => motion.keep(resting ? "sleep" : target ? "point" : working ? "work" : null), [motion, resting, target, working]);
+
+  /** 지금 듣고 있는 답. 손님이 새로 말하면 멈춘다. */
+  const listening = useRef<AbortController | null>(null);
+  const ask = useCallback(async (text: string) => {
+    if (!text.trim()) return;
+    listening.current?.abort();
+    const mine = new AbortController();
+    listening.current = mine;
+    setNudge(null);
+    setDesk(true);
+    set({ open: true, target: null, working: "듣고 있어요" });
+    add({ from: "guest", text: text.trim() });
+    let said = null as Omit<Line, "id"> | null;
+    try {
+      for await (const event of askAgent({ conversationId: conversationId(), text: text.trim(), imageUrls: [], page: readPage(pathNow.current) }, mine.signal)) {
+        if (mine.signal.aborted) return;
+        if (event.type === "working") set({ working: event.text });
+        else if (event.type === "go") router.push(event.path);
+        else if (event.type === "point") set({ target: event.target });
+        else if (event.type === "say") { if (said) add(said); said = { from: "clerk", text: event.text, basis: event.basis }; }
+        else if (event.type === "products") said = { from: "clerk", text: "", ...said, productIds: event.productIds };
+        else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
+      }
+      if (mine.signal.aborted) return;
+      if (said) add(said);
+    } catch (error) {
+      if (mine.signal.aborted) return;
+      console.warn(error);
+      if (said) add(said);
+      add({ from: "clerk", text: said ? "죄송해요, 답하다가 끊겼어요. 다시 말씀해 주시겠어요?" : "죄송해요, 잠깐 못 들었어요. 다시 말씀해 주시겠어요?" });
+    } finally {
+      if (listening.current === mine) { listening.current = null; set({ working: "" }); }
+    }
+  }, [add, router, set]);
+
+  // 다른 화면의 단추가 부탁한 말
+  useEffect(() => { if (request) { set({ request: "" }); void ask(request); } }, [request, ask, set]);
+  // 다른 화면으로 가면 가리키던 것을 거둔다.
+  useEffect(() => {
+    setNudge(null);
+    set({ target: null });
+    // 새 화면이 그려진 뒤에 단추를 가리지 않는 자리로 옮긴다.
+    const settle = setTimeout(() => { if (useClerk.getState().target) return; if (motion.desk) goToCorner(); else move(freeSpot(goal.current.x, floor(), width, height), floor()); }, 900);
+    return () => clearTimeout(settle);
+  }, [path, set, motion, move, goToCorner, floor, goal, width, height]);
+
+  // 가리킬 것이 정해지면 구석에 선 채로 그쪽을 가리키고, 껄룩이나 말풍선에 가려지는 것은 보이는 곳으로 옮긴다.
+  useEffect(() => {
+    if (!target) return;
+    let element: HTMLElement | undefined;
+    let settled = 0;
+    let goalTop: number | null = null;
+    const goBack = () => { if (goalTop !== null && Math.abs(scrollY - goalTop) > 120) set({ target: null }); };
+    const timer = window.setTimeout(() => {
+      element = findTarget(target);
+      if (!element) return set({ target: null });
+      const top = 84;
+      const wide = isWide ? deskSize.wide + 24 : innerWidth;
+      const clear = floor() - deskSize.tall - 20;
+      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > innerWidth - wide : rect.left < wide);
+      const before = element.getBoundingClientRect();
+      const isSeen = before.top >= top && before.bottom <= innerHeight - 8 && (!isHidden(before, "right") || !isHidden(before, "left"));
+      // 다 들어갈 자리가 없으면 윗부분부터 보여 준다.
+      if (!isSeen) window.scrollBy({ top: Math.min(before.top - top, before.bottom - clear), behavior: "smooth" });
+      settled = window.setTimeout(() => {
+        if (!element) return;
+        goalTop = scrollY;
+        element.classList.add("clerk-aim");
+        const rect = element.getBoundingClientRect();
+        goToCorner(isHidden(rect, "right") === isHidden(rect, "left") ? undefined : isHidden(rect, "right") ? "left" : "right");
+        motion.aim = rect.left + rect.width / 2 < goal.current.x + width / 2 ? 1 : -1;
+      }, isSeen ? 0 : 650);
+    }, 60);
+    window.addEventListener("scroll", goBack, { passive: true });
+    return () => { clearTimeout(timer); clearTimeout(settled); window.removeEventListener("scroll", goBack); element?.classList.remove("clerk-aim"); };
+  }, [target, goToCorner, floor, set, goal, width, isWide, motion]);
+
+  // 먼저 말 걸기: 상품을 6초 넘게 보고 있거나 두 사이즈를 번갈아 눌러 볼 때. 손님이 두 번 닫으면 그만한다.
+  const spoken = useRef(new Set<string>());
+  const productId = path.match(/^\/products\/(.+)/)?.[1];
+  const canSpeak = !resting && !isQuiet && shooed < 2;
+  useEffect(() => {
+    if (!canSpeak || !productId || open || spoken.current.has(productId)) return;
+    const timer = setTimeout(() => {
+      const words = firstWords(findProduct(productId));
+      spoken.current.add(productId);
+      if (words) setNudge(words);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [canSpeak, productId, open]);
+  useEffect(() => {
+    if (!canSpeak || !sizes || sizes.productId !== productId || open) return;
+    const [a, b, c] = sizes.picked.slice(-3);
+    if (!c || a !== c || a === b || spoken.current.has(`sizes:${productId}`)) return;
+    spoken.current.add(`sizes:${productId}`);
+    spoken.current.add(productId);
+    const product = findProduct(productId);
+    const words = product && betweenSizes(product, b, c);
+    if (words) setNudge(words);
+  }, [sizes, canSpeak, productId, open]);
+
+  const take = (offer: ClerkOffer) => {
+    setNudge(null);
+    if (offer.kind === "say") return void ask(offer.label);
+    if (offer.kind === "open") { if (offer.path === "/join") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
+    if (offer.kind === "askSeller") { useWork.getState().askSeller(offer.productId, offer.topic, offer.title, offer.question); return add({ from: "clerk", text: "판매자님께 여쭤봤어요. 답이 오면 마이페이지의 내 질문에 넣어 둘게요." }); }
+    if (offer.kind === "wear") {
+      const product = findProduct(offer.item.productId);
+      if (product) useShop.getState().wear(slotOf(product.sizes[0].kind), offer.item);
+      set({ open: false, target: null });
+      return router.push("/closet");
+    }
+    setDesk(true);
+    set({ open: true });
+    addToCart.mutate(offer.item, {
+      onSuccess: () => { motion.soon("cheer"); add({ from: "clerk", text: `${offer.item.size} 사이즈를 장바구니에 담았어요.${offer.item.hemCutCm ? ` 밑단은 ${offer.item.hemCutCm}cm 줄이는 걸로 넣었어요.` : ""}`, offers: [{ kind: "open", label: "장바구니 보기", path: "/cart" }] }); },
+      onError: (error) => add({ from: "clerk", text: `담지 못했어요. ${error.message}` }),
+    });
+  };
+
+  // 끌어서 옮기기. 거의 움직이지 않았으면 누른 것으로 본다.
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const grab = (event: ReactPointerEvent) => { drag.current = { x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); };
+  const pull = (event: ReactPointerEvent) => {
+    const start = drag.current;
+    if (!start) return motion.pet(Math.hypot(event.movementX, event.movementY));
+    if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
+    if (!start.moved) { start.moved = true; setHeld(true); set({ target: null }); motion.grab(event.clientX, event.clientY); }
+    motion.pull(event.clientX, event.clientY);
+  };
+  const drop = () => { if (drag.current?.moved) motion.release(); };
+  const press = () => {
+    const moved = drag.current?.moved;
+    drag.current = null;
+    if (moved) return;
+    setNudge(null);
+    set(resting ? { resting: false, open: true } : { open: !open, target: null });
+  };
+
+  if (isQuiet) return null;
+
+  return (
+    <aside aria-label="점원 껄룩이">
+      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onClick={press}
+        className={`fixed left-0 top-0 touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
+        style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
+        <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
+      </button>
+      {(open || nudge) && !resting && !held && (
+        <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk}>
+          {open
+            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })} />
+            : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
+        </Bubble>
+      )}
+    </aside>
+  );
+}
+
+const CloseButton = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" aria-label={label} onClick={onClick} className="absolute right-1 top-1 grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button>;
+
+/** 껄룩이 곁에 뜨는 말풍선. 업무 모드에서는 구석에 작게 붙는다. */
+function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: number; y: number; ms: number }; width: number; height: number; isWide: boolean; desk: boolean; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(0);
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    const watcher = new ResizeObserver(([entry]) => setTall(entry.target.getBoundingClientRect().height));
+    watcher.observe(box.current);
+    return () => watcher.disconnect();
+  }, []);
+  // 껄룩이가 움직일 때만 따라 움직이고, 글이 늘어날 때는 바로 자리를 잡는다.
+  const placed = useRef(spot);
+  const isMoving = placed.current !== spot;
+  useEffect(() => { if (tall) placed.current = spot; }, [spot, tall]);
+  const wide = Math.min(desk && isWide ? deskSize.wide : isWide ? 380 : 420, innerWidth - 16);
+  const x = Math.max(8, Math.min(spot.x + width / 2 - wide * 0.7, innerWidth - wide - 8));
+  const y = Math.max(8, spot.y - tall - 10);
+  const room = spot.y - 20;
+  return (
+    <div className="fixed left-0 top-0 z-40" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
+      <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > innerWidth / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
+    </div>
+  );
+}
+
+const Offers = ({ offers, onTake }: { offers: ClerkOffer[]; onTake: (offer: ClerkOffer) => void }) => (
+  <div className="mt-3 flex flex-wrap gap-2">{offers.map((offer) => <button key={offer.label} type="button" onClick={() => onTake(offer)} className={`min-h-11 rounded-full border-2 border-ink px-4 font-bold ${offer.kind === "say" ? "bg-white hover:bg-stone-100" : "bg-sun hover:bg-[#ffcb2e]"}`}>{offer.label}</button>)}</div>
+);
+
+function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onClose: () => void; onRest: () => void }) {
+  const [text, setText] = useState("");
+  const end = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // 휴대폰에서는 자판이 바로 올라오지 않게 넓은 화면에서만 글 칸에 커서를 둔다.
+  useEffect(() => { if (matchMedia("(min-width: 1024px)").matches) field.current?.focus({ preventScroll: true }); }, []);
+  // 업무 모드에서는 답의 첫 줄부터 읽게 둔다.
+  useEffect(() => { if (end.current && !desk) end.current.scrollTop = end.current.scrollHeight; }, [lines.length, working, desk]);
+  return (
+    <>
+      {desk ? <CloseButton label="말풍선 닫기" onClick={onClose} /> : <div className="flex shrink-0 items-center justify-between pl-4 pr-1 pt-1"><b>껄룩이</b><span className="flex items-center"><button type="button" onClick={onRest} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">쉬게 하기</button><button type="button" aria-label="말풍선 닫기" onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button></span></div>}
+      <div ref={end} aria-live="polite" className={`grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-1 ${desk ? "pr-12 pt-3" : ""}`}>
+        {lines.length === 0 && !working && <div><p className="text-[17px]">어서 오세요! 어떤 옷 찾으세요?</p><Offers offers={starters(path)} onTake={onTake} /></div>}
+        {lines.map((line, index) => line.from === "guest"
+          ? <p key={line.id} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2 text-white">{line.text}</p>
+          : <div key={line.id}>
+              <p className="text-[17px]">{line.text}</p>
+              {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
+              {line.productIds && <Found ids={line.productIds} isSmall={desk} />}
+              {line.offers && index === lines.length - 1 && !working && <Offers offers={line.offers} onTake={onTake} />}
+            </div>)}
+        {working && <p className="text-[17px] text-stone-600">{working}<span aria-hidden className="clerk-dots" /></p>}
+      </div>
+      <form className="flex shrink-0 gap-2 p-3" onSubmit={(event) => { event.preventDefault(); onAsk(text); setText(""); }}>
+        <input ref={field} id="clerk-say" aria-label="껄룩이에게 할 말" maxLength={100} autoComplete="off" placeholder={path.startsWith("/products/") ? "이 옷이 궁금하세요?" : "소개팅 때 입을 바지, 5만 원 안쪽"} value={text} onChange={(event) => setText(event.target.value)} className="field !h-12 min-w-0 flex-1 !rounded-full !text-base" />
+        <button type="submit" aria-label="말하기" disabled={!text.trim()} className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white disabled:bg-stone-300"><ArrowUp size={22} /></button>
+      </form>
+    </>
+  );
+}
+
+function Found({ ids, isSmall }: { ids: string[]; isSmall: boolean }) {
+  const member = useShop((state) => state.member);
+  if (isSmall) return (
+    <ul className="-mr-8 mt-2 grid grid-cols-3 gap-2">
+      {ids.map((id) => {
+        const product = findProduct(id);
+        return product && (
+          <li key={id} className="min-w-0"><Link href={`/products/${id}`} aria-label={product.name} className="press-card block rounded-xl border-2 border-stone-200 p-1.5 leading-snug hover:border-ink">
+            <span className="block h-16 rounded-lg bg-[#f1efec] p-1"><ProductPicture product={product} className="size-full" /></span>
+            <b className="mt-1 block truncate text-[15px]">{product.name}</b>
+            <span className="block truncate text-[15px]">{won(salePrice(product))}</span>
+          </Link></li>
+        );
+      })}
+    </ul>
+  );
+  return (
+    <ul className="mt-2 grid gap-2">
+      {ids.map((id) => {
+        const product = findProduct(id);
+        return product && (
+          <li key={id}><Link href={`/products/${id}`} className="press-card flex items-center gap-3 rounded-2xl border-2 border-stone-200 p-2 hover:border-ink">
+            <span className="h-20 w-16 shrink-0 rounded-xl bg-[#f1efec] p-1.5"><ProductPicture product={product} className="size-full" /></span>
+            <span className="min-w-0 leading-snug"><span className="block text-[15px] text-stone-600">{product.brand}</span><b className="block truncate">{product.name}</b><PriceLine product={product} />{member && <span className="block text-[15px] font-bold">{fitLabel(bestFit(member.body, product, member.preference))}</span>}</span>
+          </Link></li>
+        );
+      })}
+    </ul>
+  );
+}
