@@ -3,9 +3,9 @@
 떼껄룩은 여러 브랜드가 들어와 옷을 파는 패션 플랫폼이고, 3D로 옷이 몸에 맞는지 확인하는 기능이 있습니다. 협업 규칙은 `CONTRIBUTING.md`에 있습니다.
 
 ## 폴더
-- `web/`: 화면 (Next.js, TypeScript, Tailwind, shadcn/ui)
+- `web/`: 화면 (Next.js, TypeScript, Tailwind. shadcn/ui는 아직 설치하지 않음)
 - `api/`: 쇼핑몰 서버 (NestJS, TypeScript, PostgreSQL)
-- `body-3d/`: 체형 분석과 3D 변환 (Python, FastAPI)
+- `body-3d/`: 체형 분석과 3D 변환 (Python, FastAPI). 아직 없음
 - 실행과 테스트 명령은 각 폴더의 README에 적습니다.
 
 ## 지킬 것

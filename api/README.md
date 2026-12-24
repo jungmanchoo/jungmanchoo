@@ -3,7 +3,7 @@
 떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 상태 확인 주소와 공통 오류 모양만 있고, DB에는 아직 연결하지 않습니다.
 
 ## 실행
-Node.js 22 이상과 pnpm이 필요합니다. 아래 명령은 `api/` 폴더에서 실행합니다.
+Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm이 필요합니다. 아래 명령은 `api/` 폴더에서 실행합니다.
 
 ```bash
 pnpm install
@@ -29,7 +29,7 @@ pnpm build
 ```
 
 ## 오류를 답하는 방법
-모든 오류는 `src/error.filter.ts`가 `{ code, message, details }`로 바꿉니다. 화면이 구분해야 하는 오류는 `code`를 직접 정합니다.
+모든 오류는 `src/error.filter.ts`가 `{ code, message, details }`로 바꿉니다. 화면이 구분해야 하는 오류는 `code`와 `message`를 함께 정합니다. 하나라도 빠지면 정한 `code`가 쓰이지 않습니다.
 
 ```ts
 throw new HttpException({ code: "ORDER_NOT_FOUND", message: "없는 주문이에요." }, 404);
