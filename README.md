@@ -6,11 +6,11 @@
 | 폴더 | 내용 | 기술 | 상태 |
 |---|---|---|---|
 | [`web/`](web/README.md) | 화면 | Next.js, TypeScript, Tailwind | 만드는 중 |
-| `api/` | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | 아직 없음 |
+| [`api/`](api/README.md) | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | 뼈대만 있음 |
 | `body-3d/` | 체형 분석과 3D 변환 | Python, FastAPI | 아직 없음 |
 
 ## 실행
-Node.js 22 이상과 pnpm이 필요합니다.
+Node.js 22 이상과 pnpm이 필요합니다. 화면은 아래처럼 켜고, 서버는 [`api/README.md`](api/README.md)를 봅니다.
 
 ```bash
 cd web
@@ -18,7 +18,7 @@ pnpm install
 pnpm dev
 ```
 
-브라우저에서 http://localhost:3000 을 엽니다. 확인 명령은 [`web/README.md`](web/README.md)에 있습니다.
+브라우저에서 http://localhost:3000 을 엽니다. 확인 명령은 각 폴더의 README에 있습니다.
 
 ## 협업
-브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다.
+브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다. PR을 올리면 GitHub Actions가 `web/`과 `api/`의 typecheck, test, build를 확인합니다.
