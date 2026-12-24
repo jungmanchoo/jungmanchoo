@@ -1,0 +1,176 @@
+"use client";
+import { X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ProductPicture } from "@/features/catalog/product-card";
+import type { Size } from "@/features/catalog/catalog-types";
+import { findProduct } from "@/features/catalog/products";
+import { salePrice, won } from "@/features/catalog/sample-products";
+import { bestFit, MAX_HEM_CUT_CM, measureFit } from "@/features/fit/fit-rules";
+import { subject } from "@/features/fit/fit-words";
+import { Magnifier } from "@/features/fit/magnifier";
+import { Mannequin } from "@/features/fit/mannequin";
+import { alertNames } from "@/features/shell/wish-alert";
+import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
+import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
+import { useLife, useMark } from "@/features/shell/life-store";
+import { NeedsBody, refit, Worn } from "@/features/shell/parts";
+import { FriendPicker } from "./friend-picker";
+import { ReturnBox } from "./return-box";
+
+const poses = { stand: "서기", walk: "걷기", sit: "앉기" };
+const lists = { wishes: "찜한 옷", owned: "가진 옷", recent: "최근 본 옷" };
+type ListName = keyof typeof lists;
+const backdrops = {
+  studio: { label: "스튜디오", background: "linear-gradient(#f4f2ef 0 82%, #e2ded8 82%)" },
+  street: { label: "낮 거리", background: "linear-gradient(#bfe0f2 0 58%, #e9e4d8 58% 82%, #c9c5bd 82%)" },
+  evening: { label: "저녁 불빛", background: "radial-gradient(circle at 70% 18%, #ffd9a0 0, #d58f6b 34%, #6d4c63 82%)" },
+};
+const slotNames: Record<Slot, string> = { top: "상의", bottom: "하의", outer: "겉옷" };
+
+export function ClosetPage() {
+  const router = useRouter();
+  const { alerts, stopAlert } = useShop();
+  const { member, wishes, owned, recent, wearing, wear, addToCart, photoAsked, set } = useShop();
+  const [list, setList] = useState<ListName>("owned");
+  const [backdrop, setBackdrop] = useState<keyof typeof backdrops>("studio");
+  const { looks, photoClothes, friends, togetherId, put } = useLife();
+  const [light, setLight] = useMark("closetLight");
+  const [pose, setPose] = useState<keyof typeof poses>("stand");
+  const name = useMyName();
+  const [savedCount, setSavedCount] = useState(0);
+  const friend = friends.find(({ id, shares }) => id === togetherId && shares);
+  const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
+  const wornCount = Object.values(wearing).filter(Boolean).length;
+  useEffect(() => { if (wishes.length > 0) setList("wishes"); }, []); // 찜한 옷이 있으면 처음에 그 목록을 연다.
+
+  if (!member && name) return <NeedsBody path="/closet" />;
+  if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><ButtonLink href="/join" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink></Empty></div>;
+
+  const suggest = (productId: string): Choice => {
+    const product = findProduct(productId)!;
+    return { productId, size: bestFit(member.body, product, member.preference).garment.size, colorName: product.colors[0].name, hemCutCm: 0 };
+  };
+  const choices: Record<ListName, Choice[]> = { wishes: wishes.map(suggest), owned, recent: recent.map(suggest) };
+  const slots = (["outer", "top", "bottom"] as Slot[]).filter((slot) => wearing[slot]);
+  const current: Slot | undefined = wearing[selected] ? selected : slots[0];
+  const items = slots.map((slot) => {
+    const choice = wearing[slot]!;
+    const product = findProduct(choice.productId)!;
+    return {
+      garment: product.sizes.find((garment) => garment.size === choice.size)!,
+      colorHex: product.colors.find((color) => color.name === choice.colorName)!.hex, detail: product.detail, hemCutCm: choice.hemCutCm,
+    };
+  });
+  const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
+  const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice));
+
+  const choice = current && wearing[current]!;
+  const product = choice && findProduct(choice.productId)!;
+  const garment = product && product.sizes.find((item) => item.size === choice.size)!;
+  const fit = garment && measureFit(member.body, garment, member.preference);
+  const change = (next: Partial<Choice>) => current && choice && wear(current, { ...choice, ...next });
+  const hemNeeded = fit?.hemCutCm ?? 0;
+
+  return (
+    <div className="wrap pt-8">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href="/mirror" className="!min-h-11">거울로 보기</ButtonLink></div></div>
+      {!photoAsked && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sunlight px-5 py-4">
+          <p className="max-w-2xl"><b>적어 주신 키와 몸무게로 만든 마네킹이에요.</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> 더 정확하게 맞춰 드려요.</p>
+          <Button tone="line" onClick={() => set({ photoAsked: true })}>이대로 입어 보기</Button>
+        </div>
+      )}
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[250px_minmax(0,1fr)_330px]">
+        <section aria-label="옷 고르기" className="order-2 min-w-0 lg:order-1">
+          <div role="tablist" aria-label="옷 목록" className="flex border-b border-stone-300">
+            {(Object.keys(lists) as ListName[]).map((name) => (
+              <button key={name} type="button" role="tab" aria-selected={list === name} onClick={() => setList(name)}
+                className="-mb-px min-h-11 flex-1 whitespace-nowrap border-b-4 border-transparent text-[15px] font-bold text-stone-500 aria-selected:border-ink aria-selected:text-ink">{lists[name]}</button>
+            ))}
+          </div>
+          <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:max-h-[620px] lg:grid-cols-1 lg:overflow-y-auto">
+            {choices[list].map((item) => {
+              const row = findProduct(item.productId)!;
+              const slot = slotOf(row.sizes[0].kind);
+              const worn = wearing[slot];
+              const on = !!worn && (list === "owned" ? sameChoice(worn, item) : worn.productId === item.productId);
+              return (
+                <li key={`${item.productId}${item.size}${item.colorName}${item.hemCutCm}`}>
+                  <button type="button" aria-pressed={on} onClick={() => { wear(slot, on ? null : item); if (!on) setSelected(slot); }}
+                    className="flex w-full items-center gap-3 rounded-xl border-2 border-stone-200 p-2 text-left hover:border-ink aria-pressed:border-ink aria-pressed:bg-sunlight">
+                    <span className="h-18 w-15 shrink-0 rounded-lg bg-[#f1efec] p-1"><ProductPicture product={row} color={row.colors.find((color) => color.name === item.colorName)} className="size-full" /></span>
+                    <span className="min-w-0"><b className="block leading-snug">{row.name}</b><span className="text-[15px] text-stone-600">{item.colorName}, {item.size}{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {choices[list].length === 0 && <p className="py-8 text-center text-stone-600">{list === "wishes" ? "하트를 누른 옷이 여기에 모여요." : "아직 본 옷이 없어요."}<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
+          {list === "owned" && photoClothes.length > 0 && <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">{photoClothes.map((cloth) => <li key={cloth.id} className="text-center text-sm"><ProductPicture product={findProduct(cloth.productId)!} className="h-20 w-full rounded-lg bg-[#e5dccb] p-1" />{cloth.name}</li>)}</ul>}
+          <div className="mt-5 border-t border-stone-300 pt-3">
+            <h2 className="font-bold">룩북</h2>
+            <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink"><Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />{look.name}</button></li>)}</ul>
+          </div>
+          {alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
+        </section>
+
+        <section aria-label="입은 모습" className="order-1 min-w-0 lg:order-2">
+          <Magnifier>
+          <div className="relative" style={{ background: backdrops[backdrop].background }}>
+            <span aria-hidden className="pointer-events-none absolute inset-0 z-1 bg-[#3b2a55]" style={{ opacity: (100 - Number(light || 100)) / 160 }} />
+            <div className={friend ? "grid grid-cols-2 pt-14" : ""}>
+            <Mannequin body={member.body} items={items} showHemLine={hemNeeded !== choice?.hemCutCm} label="고른 옷을 입은 모습" className="h-[clamp(420px,64vh,680px)] w-full py-3" />
+            {friend && <Worn body={friend.member.body} outfit={refit(friend.member, wearing)} label={`${subject(friend.member.name)} 같은 옷을 입은 모습`} className="h-[clamp(420px,64vh,680px)] w-full py-3" />}
+            </div>
+            {pose !== "stand" && <p className="absolute inset-x-6 bottom-6 z-2 rounded-xl bg-ink/85 px-4 py-3 text-center font-bold text-white">{poses[pose]} 모습은 준비 중이에요</p>}
+          </div>
+          </Magnifier>
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+            <Choices hideLegend legend="배경" value={backdrop} onChange={setBackdrop} options={(Object.keys(backdrops) as (keyof typeof backdrops)[]).map((value) => ({ value, label: backdrops[value].label }))} />
+            <Choices hideLegend legend="자세" value={pose} onChange={setPose} options={(Object.keys(poses) as (keyof typeof poses)[]).map((value) => ({ value, label: poses[value] }))} />
+            <label className="flex w-full items-center gap-3 font-medium">조명<input type="range" aria-label="조명" min={20} max={100} value={Number(light || 100)} onChange={(event) => setLight(event.target.value)} className="h-11 flex-1 accent-ink" /></label>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.length}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
+            <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>
+            <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
+          </div>
+        </section>
+
+        <section aria-label="입은 옷" className="order-3 min-w-0">
+          {!choice || !product || !fit || !current ? <p className="rounded-xl bg-stone-100 px-5 py-10 text-center text-lg">옷을 누르면 마네킹이 입어요.</p> : <>
+            {slots.length > 1 && <Choices hideLegend legend="살펴볼 옷" value={current} onChange={setSelected} options={slots.map((slot) => ({ value: slot, label: slotNames[slot] }))} />}
+            <div className="mt-4 flex items-start justify-between gap-2">
+              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(salePrice(product))}</p></div>
+              <button type="button" aria-label={`${product.name} 벗기`} onClick={() => wear(current, null)} className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-ink"><X size={20} /></button>
+            </div>
+            <div className="mt-4"><Choices legend="사이즈" value={choice.size} onChange={(size: Size) => change({ size, hemCutCm: 0 })} options={product.sizes.map(({ size }) => ({ value: size, label: size }))} /></div>
+            <dl className="mt-5 border-b border-stone-200">
+              {fit.lines.map((line) => {
+                const cutDone = line.label === "길이" && choice.hemCutCm > 0;
+                const left = fit.tooLongCm - choice.hemCutCm;
+                const text = !cutDone ? line.text : left > 1 ? `아직 ${left}cm 김` : left < -1 ? `${-left}cm 짧음` : "딱 맞음";
+                return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}</dd></div>;
+              })}
+            </dl>
+            {garment.kind === "pants" && (
+              <div className="mt-5">
+                <label htmlFor="hem-cut" className="flex items-baseline justify-between font-bold">밑단 줄이기 <output className="text-2xl font-black">{choice.hemCutCm}cm</output></label>
+                <input id="hem-cut" type="range" min={0} max={MAX_HEM_CUT_CM} step={1} value={choice.hemCutCm} onChange={(event) => change({ hemCutCm: Number(event.target.value) })} className="mt-1 h-11 w-full accent-ink" />
+                {hemNeeded > 0 && choice.hemCutCm !== hemNeeded && <Button tone="yellow" className="w-full" onClick={() => change({ hemCutCm: hemNeeded })}>추천대로 {hemNeeded}cm 줄이기</Button>}
+                {choice.hemCutCm > 0 && <p className="mt-3 rounded-lg border-2 border-stone-300 px-4 py-3"><b>수선한 옷은 교환과 반품이 안 돼요.</b></p>}
+              </div>
+            )}
+            {isOwned(choice) && <ReturnBox key={`${choice.productId}${choice.size}${choice.colorName}`} choice={choice} fit={fit} />}
+          </>}
+          <Button className="mt-6 w-full" disabled={buyable.length === 0} onClick={() => { buyable.forEach(addToCart); router.push("/cart"); }}>
+            {buyable.length > 0 ? "입은 옷 장바구니에 담기" : wornCount > 0 ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
+          </Button>
+        </section>
+      </div>
+    </div>
+  );
+}
