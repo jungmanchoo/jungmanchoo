@@ -1,0 +1,84 @@
+"use client";
+import type { ColorFamily } from "@/api/contract";
+import { Heart } from "lucide-react";
+import Link from "next/link";
+import { estimateBody } from "@/features/fit/body";
+import { bestFit, fitLabel } from "@/features/fit/fit-rules";
+import { Mannequin } from "@/features/fit/mannequin";
+import { useShop } from "@/features/shell/shop-store";
+import { familyOf } from "./color-family";
+import type { Product, ProductColor } from "./catalog-types";
+import { salePrice, won } from "./sample-products";
+
+const displayBody = estimateBody({ sex: "male", heightCm: 174, weightKg: 66, age: 27 });
+
+export function ProductPicture({ product, color = product.colors[0], className = "" }: { product: Product; color?: ProductColor; className?: string }) {
+  const garment = product.sizes.find((item) => item.size === "M") ?? product.sizes[0];
+  const isTop = garment.kind === "top" || garment.kind === "outer";
+  return (
+    <Mannequin ghost body={displayBody} view={isTop ? "upper" : "lower"} label={`${product.name} ${color.name}`} className={className}
+      items={[{ garment, colorHex: color.hex, detail: product.detail, hemCutCm: garment.kind === "pants" ? 5 : 0 }]} />
+  );
+}
+
+export function WishButton({ product, className = "" }: { product: Product; className?: string }) {
+  const wished = useShop((state) => state.wishes.includes(product.id));
+  const toggleWish = useShop((state) => state.toggleWish);
+  return (
+    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={() => { toggleWish(product.id); if (!wished) navigator.vibrate?.(10); }}
+      className={`grid size-11 place-items-center rounded-full bg-white/90 hover:bg-white ${className}`}>
+      <Heart key={String(wished)} size={23} strokeWidth={2.2} className={wished ? "pop fill-[#ff8fab] text-ink" : "text-ink"} />
+    </button>
+  );
+}
+
+export function PriceLine({ product, big }: { product: Product; big?: boolean }) {
+  return (
+    <p className={`flex flex-wrap items-baseline gap-x-2 font-black ${big ? "text-3xl" : "text-xl"}`}>
+      {product.salePercent > 0 && <span className="text-alert">{product.salePercent}%</span>}
+      {won(salePrice(product))}
+      {product.salePercent > 0 && <del className="text-[0.7em] font-normal text-stone-500">{won(product.price)}</del>}
+    </p>
+  );
+}
+
+export function ProductCard({ product, rank, worn, families = [] }: { product: Product; rank?: number; worn?: boolean; families?: ColorFamily[] }) {
+  // 색으로 찾았으면 그 색으로 보여 준다.
+  const color = product.colors.find(({ hex }) => families.includes(familyOf(hex))) ?? product.colors[0];
+  const member = useShop((state) => state.member);
+  const fit = member && bestFit(member.body, product, member.preference);
+  return (
+    <article data-clerk={`product:${product.id}`} className="group relative min-w-0">
+      {/* 찜 단추는 사진 오른쪽 아래에 놓되, 링크 안에 단추가 들어가지 않게 사진과 같은 비율의 층을 따로 겹친다. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-1 flex aspect-[4/5] items-end justify-end p-2"><WishButton product={product} className="pointer-events-auto" /></div>
+      <Link href={`/products/${product.id}`} className="press-card block rounded-xl">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5">
+          {worn && fit
+            ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: fit.hemCutCm }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
+            : <ProductPicture product={product} color={color} className="size-full transition-transform duration-300 group-hover:scale-[1.04]" />}
+          {rank && <span className="absolute left-2.5 top-2.5 grid size-11 place-items-center rounded-full border-2 border-ink bg-white text-lg font-black tabular-nums">{rank}</span>}
+          {!rank && product.daysAgo === 0 && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}
+        </div>
+        <p className="mt-3 text-[15px] text-stone-600">{product.brand}</p>
+        <h3 className="text-[17px] font-medium">{product.name}</h3>
+        <PriceLine product={product} />
+        {fit && (
+          <span className={`mt-2 inline-block rounded-md px-2.5 py-0.5 text-[15px] font-bold ${fit.wearable ? "bg-ink text-white" : "border border-stone-400 text-stone-600"}`}>{fitLabel(fit)}</span>
+        )}
+      </Link>
+    </article>
+  );
+}
+
+export const ProductGrid = ({ products, ranked, worn, families }: { products: Product[]; ranked?: boolean; worn?: boolean; families?: ColorFamily[] }) => (
+  <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-5">
+    {products.map((product, index) => <ProductCard key={product.id} product={product} worn={worn} families={families} rank={ranked ? index + 1 : undefined} />)}
+  </div>
+);
+
+/** 옆으로 밀어 보는 상품 줄 */
+export const ProductRow = ({ products }: { products: Product[] }) => (
+  <ul className="no-bar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:scroll-px-0 lg:gap-5 lg:px-0">
+    {products.map((product) => <li key={product.id} className="w-[42%] shrink-0 snap-start sm:w-[29%] lg:w-[calc((100%-60px)/4)]"><ProductCard product={product} /></li>)}
+  </ul>
+);
