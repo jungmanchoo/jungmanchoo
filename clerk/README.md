@@ -1,0 +1,80 @@
+# 껄룩이 서버 (clerk)
+
+손님의 말을 알아듣고 옷을 찾아 주는 AI 점원의 서버입니다. NestJS, TypeScript를 씁니다. 옷을 찾고, 손님 몸에 맞는 사이즈를 재고, 상품 정보를 읽어 답합니다. 가입, 장바구니, 주문은 쇼핑몰 서버(`api/`)의 일입니다.
+
+## 실행
+Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm, Docker가 필요합니다. 아래 명령은 `clerk/` 폴더에서 실행합니다.
+
+```bash
+pnpm install
+cp .env.example .env      # LLM_API_KEY를 적습니다
+docker compose up -d      # PostgreSQL(pgvector), 5433번 포트
+pnpm load sample          # 화면의 예시 옷 72벌을 넣습니다
+pnpm dev
+```
+
+다른 터미널에서 말을 걸어 봅니다.
+
+```bash
+curl -N localhost:4100/clerk/messages -H 'content-type: application/json' \
+  -d '{"conversationId":"11111111-try","text":"이거 저한테 맞아요?","page":{"path":"/products/slacks","productId":"slacks","visibleProductIds":[]}}'
+```
+
+### 진짜 옷 넣기
+크롤링한 옷은 `crawl.db`를 받아 넣습니다. 다른 회사의 상품 정보이므로 레포에 올리지 않습니다. 넣을 때마다 표를 새로 만들어 앞의 옷은 지워집니다. 말이 안 되는 값(허리 390cm, 가격 0원)이 있는 옷은 까닭을 알리고 뺍니다.
+
+```bash
+pnpm load ~/Downloads/crawl.db ~/Downloads/"사진 보고 채운 값.json"
+```
+
+두 번째 파일은 사진을 보고 채운 색과 느낌이며, 없어도 됩니다.
+
+### AI 바꾸기
+`.env`의 `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` 세 줄만 바꿉니다. OpenAI 방식(Chat Completions)과 도구 부르기를 지원하면 됩니다. 주소는 [`.env.example`](.env.example)에 있습니다. Claude도 이 방식으로 부를 수 있지만, Anthropic은 시험용이라고 안내합니다. 실제 서비스에서 Claude를 쓰려면 `src/llm.ts`를 Claude의 API로 바꾸는 것이 좋습니다.
+
+## 확인
+PR을 올리기 전에 세 명령이 오류 없이 끝나는지 봅니다. AI 키, Docker, 크롤링한 옷 없이도 돌아갑니다.
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+모델이나 `src/agent.ts`의 지시문을 바꿨으면 답의 품질도 잽니다. `.env`의 AI를 실제로 부르므로 요금이 들고, DB에 든 옷으로 채점합니다.
+
+```bash
+pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁니다
+```
+
+끝낼 때 0은 모두 통과, 1은 기준 미달, 2는 재지 못한 것이 있다는 뜻입니다.
+
+## 화면과 주고받는 값
+모양은 [`src/contract.ts`](src/contract.ts)에 있습니다. `POST /clerk/messages`로 말을 받고 SSE로 답합니다.
+
+- 답은 반드시 `{"type":"done"}`이나 `{"type":"error","code","message"}` 하나로 끝납니다. 둘 다 없이 끊기면 연결이 끊긴 것입니다.
+- 오래 걸리면 10초마다 `working`을 보냅니다. 화면은 마지막 이벤트를 받은 때부터 20초를 셉니다.
+- 같은 대화에서 새로 말하면 앞의 답은 `REPLACED` 오류로 끝납니다.
+- `conversationId`는 화면이 `crypto.randomUUID()`로 만듭니다. 영문, 숫자, `-`, `_`로 8~64자여야 합니다.
+- 로그인 쿠키가 필요하므로 화면은 `credentials: "include"`로 부릅니다. 배포할 때 두 서버를 같은 도메인 아래 둡니다.
+
+| 오류 | 언제 |
+|---|---|
+| `BAD_REQUEST` (400) | 보낸 값이 약속과 다름. `details`에 틀린 칸이 있음 |
+| `UNSUPPORTED_MEDIA_TYPE` (415) | JSON이 아님 |
+| `REPLACED` | 같은 대화에 새 말이 옴 |
+| `PHOTO_REFUSED` | 사진을 받을 수 없음(허락하지 않은 주소, 5MB 초과, 사진이 아님) |
+| `TOO_SLOW` | 60초 안에 답하지 못함 |
+| `CLERK_FAILED` | AI나 DB가 답하지 않음. 까닭은 로그에 남음 |
+
+## 지키는 것
+- 사이즈와 "적혀 있지 않아요"는 AI가 아니라 코드가 문장까지 만듭니다. AI의 말에 확인하지 않은 치수, 가격, 세탁이나 배송 이야기가 있으면 그 문장을 뺍니다(`src/guard.ts`).
+- 맞는 사이즈의 규칙은 화면의 `web/src/features/fit/fit-rules.ts`와 같습니다. 한쪽을 고치면 테스트가 실패하니 함께 고칩니다.
+- 손님의 몸 치수, 이름, 쿠키는 AI에게 보내지 않습니다. 다만 "허리가 1cm 남아요" 같은 사이즈 답은 이어지는 대화를 알아듣도록 대화 기록으로 보냅니다. 쿠키는 쇼핑몰 서버의 `GET /me`에만 넘깁니다.
+- 맞춤 추천을 끈 손님(`personalized: false`)에게는 추천할 때 치수, 성별, 취향을 쓰지 않습니다. 손님이 "저한테 맞아요?"라고 직접 물으면 재 줍니다.
+- 담기와 판매자에게 묻기는 단추만 보여 줍니다. 결제는 하지 않습니다.
+
+## 아직 안 된 것
+- `GET /me`가 생기기 전까지 모든 손님을 `EXAMPLE_SHOPPER`의 예시 손님으로 봅니다. 생기면 `SHOP_API_URL`을 적고 `EXAMPLE_SHOPPER`를 비웁니다.
+- 대화는 서버 메모리에만 있어, 서버를 껐다 켜면 잊습니다.
+- 크롤링한 옷에는 장바구니에 담을 색 이름과 세탁, 후기가 없습니다. 색 이름이 없는 옷은 담기 단추 대신 상품 화면을 열어 줍니다.
