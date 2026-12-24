@@ -1,0 +1,187 @@
+import type { ClerkEvent, ClerkOffer, PageView } from "./contract.js";
+import type { Conversation } from "./conversations.js";
+import { bestOf, fitSizes } from "./fit/room.js";
+import { sizeAnswer } from "./fit/words.js";
+import { type FactField, factNames, type Garment, type Kind, sizeParts } from "./garment.js";
+import type { GarmentStore } from "./garments/store.js";
+import type { Tool } from "./llm.js";
+import { colors, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
+import type { Shopper } from "./shopper.js";
+
+/*
+ * AI가 부를 수 있는 도구. 도구는 화면에 이벤트를 보낼 뿐 장바구니나 주문을 바꾸지 않는다.
+ * 틀리면 안 되는 말(사이즈, "적혀 있지 않아요")은 AI에게 맡기지 않고 여기서 문장까지 만든 뒤 답을 끝낸다.
+ */
+
+export type Turn = {
+  store: Pick<GarmentStore, "find" | "byIds">;
+  shopper: Shopper;
+  page: PageView;
+  conversation: Conversation;
+  /** 손님이 이번에 한 말 */
+  text: string;
+  signal: AbortSignal;
+  send: (event: ClerkEvent) => void;
+  /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
+  basis?: { label: string; value: string };
+};
+/** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. */
+type Result = { content: unknown; ends?: true };
+
+const SHOWN = 6;
+const COLOR_BUTTONS = 3;
+/** 이 옷에 받쳐 입는 옷의 종류 */
+const partners: Record<Kind, Kind[]> = { pants: ["top", "outer"], skirt: ["top", "outer"], top: ["pants", "skirt", "outer"], outer: ["top", "pants", "skirt", "dress"], dress: ["outer"] };
+const readable = [...(Object.keys(factNames) as FactField[]), "sizeChart"] as const;
+const partNames = { waistFlatCm: "허리 단면", hipFlatCm: "엉덩이 단면", hemFlatCm: "밑단 단면", inseamCm: "다리 안쪽 길이", shoulderCm: "어깨", chestFlatCm: "가슴 단면", lengthCm: "총장", sleeveCm: "소매" };
+
+const list = (values: readonly string[], description: string) => ({ type: "array", items: { type: "string", enum: values }, description });
+const define = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): Tool =>
+  ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
+const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품" };
+
+export const tools: Tool[] = [
+  define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 옷을 찾거나 추천해 달라는 말, 이어서 좁혀 달라는 말에 쓴다.", {
+    kinds: list(kinds, "바지처럼 넓은 말일 때"),
+    types: list(types, "슬랙스처럼 옷 종류가 분명할 때. kinds 대신 쓴다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
+    colors: list(colors, "손님이 원한 색"),
+    notColors: list(colors, "손님이 싫다고 한 색"),
+    minPrice: { type: "integer", description: "원" },
+    maxPrice: { type: "integer", description: "원" },
+    target: { type: "string", enum: targets },
+    season: { type: "string", enum: seasons, description: "손님이 계절을 말했을 때" },
+    rest: { type: "string", description: "조건으로 나타낼 수 없는 느낌과 상황을 상품 설명에 나올 말로 푼 것. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'" },
+    among: { type: "string", enum: ["all", "previous", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
+    goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다" },
+    cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
+    fitsMe: { type: "boolean", description: "손님이 자기 몸에 맞는 것만 보여 달라고 할 때" },
+  }),
+  define("measure_size", "손님 몸에 맞는 사이즈를 재서 손님에게 바로 답한다. 맞는지, 어떤 사이즈를 살지 묻거나 담아 달라고 할 때 쓴다. 사이즈는 이 도구로만 말한다.", {
+    productId,
+    size: { type: "string", description: "손님이 콕 집어 물은 사이즈. 예: M" },
+  }),
+  define("read_product", "상품 정보에 적힌 것을 읽는다. 상품에 대한 질문에는 짐작하지 말고 꼭 쓴다. 적혀 있지 않으면 판매자에게 묻는 단추를 보여 주고 끝낸다.", {
+    productId,
+    field: { type: "string", enum: readable, description: "material 소재, thickness 두께, stretch 신축성, lining 안감, waistBanding 허리 밴딩, washing 세탁, reviews 후기, note 상품 설명, sizeChart 사이즈표 치수, other 나머지 모두(배송, 재고, 원산지 등)" },
+    about: { type: "string", description: "무엇을 묻는지 낱말 하나. 예: 원산지" },
+  }, ["field", "about"]),
+];
+
+export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요" };
+
+export async function runTool(name: string, raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+  if (name === "find_clothes") return findClothes(raw, turn);
+  if (name === "measure_size") return measureSize(raw, turn);
+  if (name === "read_product") return readProduct(raw, turn);
+  return { content: `${name}이라는 도구는 없음` };
+}
+
+/** AI에게 알려 주는 옷의 모양. 여기 적힌 값은 AI가 말해도 된다. */
+export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: families, material, description, sizes }: Garment) =>
+  ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: `${price.toLocaleString("ko-KR")}원`, colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
+
+/** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
+async function chosen(raw: unknown, { page, conversation, store }: Turn): Promise<Garment | null> {
+  const id = typeof raw === "string" && raw !== "" ? raw : page.productId;
+  if (!id || ![page.productId, ...page.visibleProductIds, ...conversation.shownIds].includes(id)) return null;
+  return (await store.byIds([id]))[0] ?? null;
+}
+const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것" };
+
+function learn({ conversation }: Turn, fact: unknown) {
+  conversation.known.push(typeof fact === "string" ? fact : JSON.stringify(fact));
+}
+
+async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+  const { store, shopper, page, conversation, signal, send } = turn;
+  const query = readConditions(raw);
+  const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
+  if (raw.goesWith && !base) return unclear;
+  if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = partners[base.kind];
+
+  // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
+  const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
+  const found = await store.find(query, {
+    count: SHOWN,
+    among: raw.among === "previous" ? conversation.shownIds : raw.among === "visible" ? page.visibleProductIds : undefined,
+    except: base ? [base.id] : undefined,
+    keep: profile ? (garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
+    cheapestFirst: raw.cheapestFirst === true,
+    signal,
+  });
+  const note = raw.fitsMe === true && !profile ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {};
+  if (found.length === 0) return { content: { found: [], ...note } };
+  conversation.shownIds = found.map(({ id }) => id);
+  send({ type: "products", productIds: conversation.shownIds });
+  const content = { found: found.map(brief), ...note };
+  learn(turn, content);
+  return { content };
+}
+
+async function measureSize(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+  const { shopper, page, send } = turn;
+  const garment = await chosen(raw.productId, turn);
+  if (!garment) return unclear;
+  const stop = (text: string, offers: ClerkOffer[] = []): Result => {
+    send({ type: "say", text });
+    if (offers.length > 0) send({ type: "offer", offers });
+    return { content: text, ends: true };
+  };
+  if (shopper.kind === "unknown") return stop("지금은 손님 치수를 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.");
+  if (shopper.kind === "guest") return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 로그인해 주시면 바로 재 드릴게요.", [{ kind: "open", label: "로그인", path: "/login" }]);
+  if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
+
+  const { text, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, typeof raw.size === "string" ? raw.size : undefined);
+  if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
+  send({ type: "say", text, ...(basis ? { basis } : {}) });
+  learn(turn, text);
+  if (size) send({ type: "offer", offers: cartOffers(garment, size, hemCutCm, page) });
+  return { content: text, ends: true };
+}
+
+function cartOffers(garment: Garment, size: string, hemCutCm: number, page: PageView): ClerkOffer[] {
+  const path = `/products/${encodeURIComponent(garment.id)}`;
+  // 색 이름을 모르면 장바구니에 담을 수 없어서, 손님이 상품 화면에서 직접 고르게 한다.
+  if (garment.colorNames.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
+  const item = (colorName: string) => ({ productId: garment.id, size, colorName, hemCutCm });
+  const cut = hemCutCm > 0 ? ` (밑단 ${hemCutCm}cm 줄여서)` : "";
+  return [
+    ...garment.colorNames.slice(0, COLOR_BUTTONS).map((color): ClerkOffer => ({ kind: "addToCart", label: `${color} ${size} 담기${cut}`, item: item(color) })),
+    { kind: "wear", label: "입어 보기", item: item(garment.colorNames[0]) },
+  ];
+}
+
+async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+  const garment = await chosen(raw.productId, turn);
+  if (!garment) return unclear;
+  const field = readable.find((one) => one === raw.field) ?? "other";
+  const about = typeof raw.about === "string" && raw.about.trim() ? raw.about.trim().slice(0, 20) : factNames.other;
+  const value = field === "sizeChart" ? sizeChart(garment) : garment.facts[field];
+  if (!value) return notStated(garment, field, about, turn);
+
+  if (field === "sizeChart" && turn.page.productId === garment.id) turn.send({ type: "point", target: { kind: "sizeTable" } });
+  const label = field === "sizeChart" ? "사이즈표" : factNames[field];
+  turn.basis = { label, value: value.length > 120 ? `${value.slice(0, 120)}…` : value };
+  learn(turn, value);
+  return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" } };
+}
+
+/** 없는 정보는 AI가 짐작해서 답하지 않도록 여기서 답을 끝낸다. */
+export function notStated(garment: Garment, field: (typeof readable)[number], about: string, turn: Turn): Result {
+  const name = field === "sizeChart" ? "사이즈표" : field === "other" ? about : factNames[field];
+  const text = `${name}${hasFinal(name) ? "은" : "는"} 상품 정보에 적혀 있지 않아요. 판매자에게 물어볼까요?`;
+  turn.send({ type: "say", text });
+  // 화면은 topic이 같은 질문을 한 묶음으로 센다. 세탁은 화면이 이미 쓰는 이름에 맞춘다.
+  const topic = field === "washing" ? "wash" : field === "other" ? `other:${about}` : field;
+  turn.send({ type: "offer", offers: [{ kind: "askSeller", label: "판매자에게 묻기", productId: garment.id, topic, title: `${name} 문의`, question: turn.text.slice(0, 200) }] });
+  return { content: text, ends: true };
+}
+
+function sizeChart({ sizes }: Garment): string {
+  return sizes.map((row) => {
+    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${part === "inseamCm" && row.inseamIsEstimate ? "약 " : ""}${row[part]}cm`);
+    return stated.length > 0 ? `${row.size}: ${stated.join(", ")}` : "";
+  }).filter(Boolean).join(" / ");
+}
+
+const hasFinal = (word: string) => { const at = word.charCodeAt(word.length - 1) - 0xac00; return at >= 0 && at < 11_172 && at % 28 > 0; };

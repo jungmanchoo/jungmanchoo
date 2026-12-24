@@ -1,0 +1,31 @@
+import type { Color, Conditions, Kind, ReadQuery, Target } from "../garment.js";
+import { colorWords, targetWords, typeRules } from "./words.js";
+
+export const kinds: Kind[] = ["pants", "skirt", "top", "outer", "dress"];
+/**
+ * 옷에 실제로 붙는 종류만 고르게 한다. 손님 말의 표(typeWords)에는 플리츠스커트나 블레이저처럼 옷에는 붙지 않는 종류가 있어서,
+ * 그걸로 거르면 있는 옷도 없다고 답한다. "바지"는 자세한 종류를 모르는 바지에만 붙으므로 빼고 kinds로 찾게 한다.
+ */
+export const types = [...new Set(typeRules.map(([, type]) => type))].filter((type) => type !== "바지");
+export const colors = Object.keys(colorWords) as Color[];
+export const targets = Object.keys(targetWords) as Target[];
+export const seasons: NonNullable<Conditions["season"]>[] = ["summer", "winter"];
+
+const listOf = <T extends string>(value: unknown, allowed: readonly T[]): T[] | undefined => {
+  const kept = Array.isArray(value) ? allowed.filter((one) => value.includes(one)) : [];
+  return kept.length > 0 ? kept : undefined;
+};
+const priceOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined);
+
+/** 모델이 준 값은 믿지 않고, 정해 둔 값만 골라 받는다. */
+export function readConditions(raw: Record<string, unknown>): ReadQuery {
+  let minPrice = priceOf(raw.minPrice);
+  let maxPrice = priceOf(raw.maxPrice);
+  // 앞뒤가 바뀐 가격은 어느 쪽이 맞는지 알 수 없다.
+  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) minPrice = maxPrice = undefined;
+  const found = {
+    kinds: listOf(raw.kinds, kinds), types: listOf(raw.types, types), colors: listOf(raw.colors, colors), notColors: listOf(raw.notColors, colors),
+    minPrice, maxPrice, target: targets.find((one) => one === raw.target), season: seasons.find((one) => one === raw.season),
+  };
+  return { conditions: Object.fromEntries(Object.entries(found).filter(([, value]) => value !== undefined)), rest: typeof raw.rest === "string" ? raw.rest.slice(0, 200) : "" };
+}

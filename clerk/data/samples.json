@@ -1,0 +1,6246 @@
+[
+ {
+  "id": "slacks",
+  "name": "일자 슬랙스",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 39000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "gray",
+   "black",
+   "beige"
+  ],
+  "colorNames": [
+   "차콜",
+   "블랙",
+   "베이지"
+  ],
+  "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+  "description": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+   "note": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+   "reviews": "M, 175cm: 허리는 딱 맞는데 길어서 4cm 줄였어요. 줄이니까 발목에 딱 떨어져요.\nM, 176cm: 앉았다 일어나도 앞주름이 그대로예요. 밑단은 4cm 줄였어요.\nS, 166cm: 천이 얇지 않아서 겨울에도 괜찮아요. 기장은 꼭 확인하세요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34,
+    "hipFlatCm": 46.5,
+    "hemFlatCm": 18.4,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37,
+    "hipFlatCm": 49,
+    "hemFlatCm": 19.2,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 20,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43,
+    "hipFlatCm": 54,
+    "hemFlatCm": 20.8,
+    "inseamCm": 83.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 21.6,
+    "inseamCm": 84,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "knit",
+  "name": "라운드 니트",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 39900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "white",
+   "khaki",
+   "navy"
+  ],
+  "colorNames": [
+   "크림",
+   "올리브",
+   "네이비"
+  ],
+  "material": "울 30%, 아크릴 70%",
+  "description": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 30%, 아크릴 70%",
+   "note": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+   "reviews": "S, 163cm: 까끌거리지 않고 따뜻해요.\nL, 178cm: 넉넉하게 입으려고 한 사이즈 크게 샀어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 48,
+    "lengthCm": 63,
+    "sleeveCm": 58
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 50.5,
+    "lengthCm": 64.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 53,
+    "lengthCm": 66,
+    "sleeveCm": 60
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 67.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49,
+    "chestFlatCm": 58,
+    "lengthCm": 69,
+    "sleeveCm": 62
+   }
+  ]
+ },
+ {
+  "id": "shirt-jacket",
+  "name": "셔츠 재킷",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 53100,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "brown",
+   "navy"
+  ],
+  "colorNames": [
+   "카멜",
+   "네이비"
+  ],
+  "material": "면 100%",
+  "description": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+   "reviews": "S, 168cm: 니트 위에 입어도 끼지 않아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 52,
+    "lengthCm": 67,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 68.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 57,
+    "lengthCm": 70,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49.5,
+    "chestFlatCm": 59.5,
+    "lengthCm": 71.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 51,
+    "chestFlatCm": 62,
+    "lengthCm": 73,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-slacks",
+  "name": "와이드 슬랙스",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 42000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "beige",
+   "black"
+  ],
+  "colorNames": [
+   "베이지",
+   "블랙"
+  ],
+  "material": "폴리에스터 95%, 스판 5%",
+  "description": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 95%, 스판 5%",
+   "note": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+   "reviews": "S, 164cm: 구두를 신으면 길이가 딱이에요. 운동화면 줄이세요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 26.4,
+    "inseamCm": 79,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 27.2,
+    "inseamCm": 79.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 28,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 28.8,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 59,
+    "hemFlatCm": 29.6,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "tapered",
+  "name": "테이퍼드 슬랙스",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 36000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "navy",
+   "black"
+  ],
+  "colorNames": [
+   "네이비",
+   "블랙"
+  ],
+  "material": "폴리에스터 70%, 레이온 30%",
+  "description": "아래로 갈수록 좁아지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 70%, 레이온 30%",
+   "note": "아래로 갈수록 좁아지는 바지예요.",
+   "reviews": "M, 174cm: 따로 안 줄여도 맞았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 45.5,
+    "hemFlatCm": 14.9,
+    "inseamCm": 76,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 15.7,
+    "inseamCm": 76.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 16.5,
+    "inseamCm": 77,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 17.3,
+    "inseamCm": 77.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 18.1,
+    "inseamCm": 78,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "pleats-skirt",
+  "name": "플리츠 스커트",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 36000,
+  "kind": "skirt",
+  "type": "스커트",
+  "colors": [
+   "pink",
+   "gray"
+  ],
+  "colorNames": [
+   "장미",
+   "차콜"
+  ],
+  "material": "폴리에스터 100%",
+  "description": "주름이 풀리지 않는 가벼운 치마예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 100%",
+   "note": "주름이 풀리지 않는 가벼운 치마예요.",
+   "reviews": "S, 161cm: 걸을 때 찰랑거려요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 30.5,
+    "hipFlatCm": 45,
+    "hemFlatCm": 66,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 72,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33,
+    "hipFlatCm": 47.5,
+    "hemFlatCm": 69,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 73,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35.5,
+    "hipFlatCm": 50,
+    "hemFlatCm": 72,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 74,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 52.5,
+    "hemFlatCm": 75,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 75,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 55,
+    "hemFlatCm": 78,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 76,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "crop-jacket",
+  "name": "크롭 재킷",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 44200,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "red",
+   "black"
+  ],
+  "colorNames": [
+   "체리",
+   "블랙"
+  ],
+  "material": "울 50%, 폴리에스터 50%",
+  "description": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 50%, 폴리에스터 50%",
+   "note": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+   "reviews": "S, 159cm: 안에 얇은 옷을 입으면 딱 맞아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 39,
+    "chestFlatCm": 45,
+    "lengthCm": 51,
+    "sleeveCm": 56
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40.5,
+    "chestFlatCm": 47.5,
+    "lengthCm": 52.5,
+    "sleeveCm": 57
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 50,
+    "lengthCm": 54,
+    "sleeveCm": 58
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 52.5,
+    "lengthCm": 55.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 55,
+    "lengthCm": 57,
+    "sleeveCm": 60
+   }
+  ]
+ },
+ {
+  "id": "oxford",
+  "name": "옥스퍼드 셔츠",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 34000,
+  "kind": "top",
+  "type": "셔츠",
+  "colors": [
+   "blue",
+   "white"
+  ],
+  "colorNames": [
+   "하늘",
+   "화이트"
+  ],
+  "material": "면 100%",
+  "description": "도톰해서 한 장만 입어도 비치지 않아요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "도톰해서 한 장만 입어도 비치지 않아요.",
+   "reviews": "L, 180cm: 빨아도 줄지 않았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 47,
+    "lengthCm": 69,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 49.5,
+    "lengthCm": 70.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 52,
+    "lengthCm": 72,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 73.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 57,
+    "lengthCm": 75,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-denim",
+  "name": "와이드 데님",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 44000,
+  "kind": "pants",
+  "type": "청바지",
+  "colors": [
+   "blue",
+   "navy"
+  ],
+  "colorNames": [
+   "인디고",
+   "진청"
+  ],
+  "material": "면 100%",
+  "description": "빳빳한 청이라 모양이 오래 살아 있어요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "빳빳한 청이라 모양이 오래 살아 있어요.",
+   "reviews": "S, 167cm: 처음엔 뻣뻣한데 입을수록 편해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 32,
+    "hipFlatCm": 48,
+    "hemFlatCm": 23.4,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 24.2,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 53,
+    "hemFlatCm": 25,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 41,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 25.8,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 44,
+    "hipFlatCm": 58,
+    "hemFlatCm": 26.6,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "long-coat",
+  "name": "싱글 롱 코트",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 96750,
+  "kind": "outer",
+  "type": "코트",
+  "colors": [
+   "beige",
+   "gray"
+  ],
+  "colorNames": [
+   "베이지",
+   "차콜"
+  ],
+  "material": "울 70%, 나일론 30%",
+  "description": "무릎까지 덮는 겨울 코트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 70%, 나일론 30%",
+   "note": "무릎까지 덮는 겨울 코트예요.",
+   "reviews": "M, 177cm: 무겁지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44,
+    "chestFlatCm": 53,
+    "lengthCm": 105,
+    "sleeveCm": 60
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 106.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47,
+    "chestFlatCm": 58,
+    "lengthCm": 108,
+    "sleeveCm": 62
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48.5,
+    "chestFlatCm": 60.5,
+    "lengthCm": 109.5,
+    "sleeveCm": 63
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 50,
+    "chestFlatCm": 63,
+    "lengthCm": 111,
+    "sleeveCm": 64
+   }
+  ]
+ },
+ {
+  "id": "vneck",
+  "name": "브이넥 니트",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 34900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "gray",
+   "red"
+  ],
+  "colorNames": [
+   "연회색",
+   "와인"
+  ],
+  "material": "면 60%, 아크릴 40%",
+  "description": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 60%, 아크릴 40%",
+   "note": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+   "reviews": "M, 165cm: 얇아서 여러 겹 입기 좋아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40,
+    "chestFlatCm": 44,
+    "lengthCm": 57,
+    "sleeveCm": 55
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 41.5,
+    "chestFlatCm": 46.5,
+    "lengthCm": 58.5,
+    "sleeveCm": 56
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 49,
+    "lengthCm": 60,
+    "sleeveCm": 57
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 51.5,
+    "lengthCm": 61.5,
+    "sleeveCm": 58
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 54,
+    "lengthCm": 63,
+    "sleeveCm": 59
+   }
+  ]
+ },
+ {
+  "id": "corduroy",
+  "name": "코듀로이 팬츠",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 36900,
+  "kind": "pants",
+  "type": "바지",
+  "colors": [
+   "brown",
+   "white"
+  ],
+  "colorNames": [
+   "브라운",
+   "크림"
+  ],
+  "material": "면 98%, 스판 2%",
+  "description": "골이 굵은 천이라 겨울에 어울려요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 98%, 스판 2%",
+   "note": "골이 굵은 천이라 겨울에 어울려요.",
+   "reviews": "M, 173cm: 기장이 길어서 3cm 줄였어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 19.4,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 20.2,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 21,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 21.8,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46.5,
+    "hipFlatCm": 58,
+    "hemFlatCm": 22.6,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "slacks-2",
+  "name": "데일리 일자 슬랙스",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 29700,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+  "description": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+   "note": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+   "reviews": "M, 175cm: 허리는 딱 맞는데 길어서 4cm 줄였어요. 줄이니까 발목에 딱 떨어져요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34,
+    "hipFlatCm": 45.5,
+    "hemFlatCm": 18.4,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37,
+    "hipFlatCm": 48,
+    "hemFlatCm": 19.2,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 20,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43,
+    "hipFlatCm": 53,
+    "hemFlatCm": 20.8,
+    "inseamCm": 83.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 21.6,
+    "inseamCm": 84,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "knit-2",
+  "name": "데일리 라운드 니트",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 33900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "울 30%, 아크릴 70%",
+  "description": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 30%, 아크릴 70%",
+   "note": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+   "reviews": "S, 163cm: 까끌거리지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 47,
+    "lengthCm": 63,
+    "sleeveCm": 58
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 49.5,
+    "lengthCm": 64.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 52,
+    "lengthCm": 66,
+    "sleeveCm": 60
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 67.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49,
+    "chestFlatCm": 57,
+    "lengthCm": 69,
+    "sleeveCm": 62
+   }
+  ]
+ },
+ {
+  "id": "shirt-jacket-2",
+  "name": "데일리 셔츠 재킷",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 53000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "면 100%",
+  "description": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+   "reviews": "S, 168cm: 니트 위에 입어도 끼지 않아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 51,
+    "lengthCm": 67,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 53.5,
+    "lengthCm": 68.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 56,
+    "lengthCm": 70,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49.5,
+    "chestFlatCm": 58.5,
+    "lengthCm": 71.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 51,
+    "chestFlatCm": 61,
+    "lengthCm": 73,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-slacks-2",
+  "name": "데일리 와이드 슬랙스",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 36000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "폴리에스터 95%, 스판 5%",
+  "description": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 95%, 스판 5%",
+   "note": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+   "reviews": "S, 164cm: 구두를 신으면 길이가 딱이에요. 운동화면 줄이세요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 26.4,
+    "inseamCm": 79,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 27.2,
+    "inseamCm": 79.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 28,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 28.8,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 58,
+    "hemFlatCm": 29.6,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "tapered-2",
+  "name": "데일리 테이퍼드 슬랙스",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 39000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "폴리에스터 70%, 레이온 30%",
+  "description": "아래로 갈수록 좁아지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 70%, 레이온 30%",
+   "note": "아래로 갈수록 좁아지는 바지예요.",
+   "reviews": "M, 174cm: 따로 안 줄여도 맞았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 44.5,
+    "hemFlatCm": 14.9,
+    "inseamCm": 76,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 47,
+    "hemFlatCm": 15.7,
+    "inseamCm": 76.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 49.5,
+    "hemFlatCm": 16.5,
+    "inseamCm": 77,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 52,
+    "hemFlatCm": 17.3,
+    "inseamCm": 77.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 54.5,
+    "hemFlatCm": 18.1,
+    "inseamCm": 78,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "pleats-skirt-2",
+  "name": "데일리 플리츠 스커트",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 30000,
+  "kind": "skirt",
+  "type": "스커트",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "폴리에스터 100%",
+  "description": "주름이 풀리지 않는 가벼운 치마예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 100%",
+   "note": "주름이 풀리지 않는 가벼운 치마예요.",
+   "reviews": "S, 161cm: 걸을 때 찰랑거려요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 30.5,
+    "hipFlatCm": 44,
+    "hemFlatCm": 66,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 72,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33,
+    "hipFlatCm": 46.5,
+    "hemFlatCm": 69,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 73,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 72,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 74,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 75,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 75,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 78,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 76,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "crop-jacket-2",
+  "name": "데일리 크롭 재킷",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 41400,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "울 50%, 폴리에스터 50%",
+  "description": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 50%, 폴리에스터 50%",
+   "note": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+   "reviews": "S, 159cm: 안에 얇은 옷을 입으면 딱 맞아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 39,
+    "chestFlatCm": 44,
+    "lengthCm": 51,
+    "sleeveCm": 56
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40.5,
+    "chestFlatCm": 46.5,
+    "lengthCm": 52.5,
+    "sleeveCm": 57
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 49,
+    "lengthCm": 54,
+    "sleeveCm": 58
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 51.5,
+    "lengthCm": 55.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 54,
+    "lengthCm": 57,
+    "sleeveCm": 60
+   }
+  ]
+ },
+ {
+  "id": "oxford-2",
+  "name": "데일리 옥스퍼드 셔츠",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 28000,
+  "kind": "top",
+  "type": "셔츠",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "면 100%",
+  "description": "도톰해서 한 장만 입어도 비치지 않아요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "도톰해서 한 장만 입어도 비치지 않아요.",
+   "reviews": "L, 180cm: 빨아도 줄지 않았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 46,
+    "lengthCm": 69,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 48.5,
+    "lengthCm": 70.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 51,
+    "lengthCm": 72,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 53.5,
+    "lengthCm": 73.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 56,
+    "lengthCm": 75,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-denim-2",
+  "name": "데일리 와이드 데님",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 38000,
+  "kind": "pants",
+  "type": "청바지",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "면 100%",
+  "description": "빳빳한 청이라 모양이 오래 살아 있어요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "빳빳한 청이라 모양이 오래 살아 있어요.",
+   "reviews": "S, 167cm: 처음엔 뻣뻣한데 입을수록 편해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 32,
+    "hipFlatCm": 47,
+    "hemFlatCm": 23.4,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35,
+    "hipFlatCm": 49.5,
+    "hemFlatCm": 24.2,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 52,
+    "hemFlatCm": 25,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 41,
+    "hipFlatCm": 54.5,
+    "hemFlatCm": 25.8,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 44,
+    "hipFlatCm": 57,
+    "hemFlatCm": 26.6,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "long-coat-2",
+  "name": "데일리 싱글 롱 코트",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 123000,
+  "kind": "outer",
+  "type": "코트",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "울 70%, 나일론 30%",
+  "description": "무릎까지 덮는 겨울 코트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 70%, 나일론 30%",
+   "note": "무릎까지 덮는 겨울 코트예요.",
+   "reviews": "M, 177cm: 무겁지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44,
+    "chestFlatCm": 52,
+    "lengthCm": 105,
+    "sleeveCm": 60
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 106.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47,
+    "chestFlatCm": 57,
+    "lengthCm": 108,
+    "sleeveCm": 62
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48.5,
+    "chestFlatCm": 59.5,
+    "lengthCm": 109.5,
+    "sleeveCm": 63
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 50,
+    "chestFlatCm": 62,
+    "lengthCm": 111,
+    "sleeveCm": 64
+   }
+  ]
+ },
+ {
+  "id": "vneck-2",
+  "name": "데일리 브이넥 니트",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 28900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "면 60%, 아크릴 40%",
+  "description": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 60%, 아크릴 40%",
+   "note": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+   "reviews": "M, 165cm: 얇아서 여러 겹 입기 좋아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40,
+    "chestFlatCm": 43,
+    "lengthCm": 57,
+    "sleeveCm": 55
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 41.5,
+    "chestFlatCm": 45.5,
+    "lengthCm": 58.5,
+    "sleeveCm": 56
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 48,
+    "lengthCm": 60,
+    "sleeveCm": 57
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 50.5,
+    "lengthCm": 61.5,
+    "sleeveCm": 58
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 53,
+    "lengthCm": 63,
+    "sleeveCm": 59
+   }
+  ]
+ },
+ {
+  "id": "corduroy-2",
+  "name": "데일리 코듀로이 팬츠",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 35000,
+  "kind": "pants",
+  "type": "바지",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "면 98%, 스판 2%",
+  "description": "골이 굵은 천이라 겨울에 어울려요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 98%, 스판 2%",
+   "note": "골이 굵은 천이라 겨울에 어울려요.",
+   "reviews": "M, 173cm: 기장이 길어서 3cm 줄였어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34.5,
+    "hipFlatCm": 47,
+    "hemFlatCm": 19.4,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37.5,
+    "hipFlatCm": 49.5,
+    "hemFlatCm": 20.2,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 52,
+    "hemFlatCm": 21,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43.5,
+    "hipFlatCm": 54.5,
+    "hemFlatCm": 21.8,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46.5,
+    "hipFlatCm": 57,
+    "hemFlatCm": 22.6,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "slacks-3",
+  "name": "소프트 일자 슬랙스",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 36000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+  "description": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+   "note": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+   "reviews": "M, 175cm: 허리는 딱 맞는데 길어서 4cm 줄였어요. 줄이니까 발목에 딱 떨어져요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34,
+    "hipFlatCm": 46.5,
+    "hemFlatCm": 18.4,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37,
+    "hipFlatCm": 49,
+    "hemFlatCm": 19.2,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 20,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43,
+    "hipFlatCm": 54,
+    "hemFlatCm": 20.8,
+    "inseamCm": 83.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 21.6,
+    "inseamCm": 84,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "knit-3",
+  "name": "소프트 라운드 니트",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 36900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "울 30%, 아크릴 70%",
+  "description": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 30%, 아크릴 70%",
+   "note": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+   "reviews": "S, 163cm: 까끌거리지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 48,
+    "lengthCm": 63,
+    "sleeveCm": 58
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 50.5,
+    "lengthCm": 64.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 53,
+    "lengthCm": 66,
+    "sleeveCm": 60
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 67.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49,
+    "chestFlatCm": 58,
+    "lengthCm": 69,
+    "sleeveCm": 62
+   }
+  ]
+ },
+ {
+  "id": "shirt-jacket-3",
+  "name": "소프트 셔츠 재킷",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 56000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "면 100%",
+  "description": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+   "reviews": "S, 168cm: 니트 위에 입어도 끼지 않아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 52,
+    "lengthCm": 67,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 68.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 57,
+    "lengthCm": 70,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49.5,
+    "chestFlatCm": 59.5,
+    "lengthCm": 71.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 51,
+    "chestFlatCm": 62,
+    "lengthCm": 73,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-slacks-3",
+  "name": "소프트 와이드 슬랙스",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 39000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "폴리에스터 95%, 스판 5%",
+  "description": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 95%, 스판 5%",
+   "note": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+   "reviews": "S, 164cm: 구두를 신으면 길이가 딱이에요. 운동화면 줄이세요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 26.4,
+    "inseamCm": 79,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 27.2,
+    "inseamCm": 79.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 28,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 28.8,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 59,
+    "hemFlatCm": 29.6,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "tapered-3",
+  "name": "소프트 테이퍼드 슬랙스",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 42000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "폴리에스터 70%, 레이온 30%",
+  "description": "아래로 갈수록 좁아지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 70%, 레이온 30%",
+   "note": "아래로 갈수록 좁아지는 바지예요.",
+   "reviews": "M, 174cm: 따로 안 줄여도 맞았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 45.5,
+    "hemFlatCm": 14.9,
+    "inseamCm": 76,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 15.7,
+    "inseamCm": 76.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 16.5,
+    "inseamCm": 77,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 17.3,
+    "inseamCm": 77.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 18.1,
+    "inseamCm": 78,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "pleats-skirt-3",
+  "name": "소프트 플리츠 스커트",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 29700,
+  "kind": "skirt",
+  "type": "스커트",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "폴리에스터 100%",
+  "description": "주름이 풀리지 않는 가벼운 치마예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 100%",
+   "note": "주름이 풀리지 않는 가벼운 치마예요.",
+   "reviews": "S, 161cm: 걸을 때 찰랑거려요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 30.5,
+    "hipFlatCm": 45,
+    "hemFlatCm": 66,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 72,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33,
+    "hipFlatCm": 47.5,
+    "hemFlatCm": 69,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 73,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35.5,
+    "hipFlatCm": 50,
+    "hemFlatCm": 72,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 74,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 52.5,
+    "hemFlatCm": 75,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 75,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 55,
+    "hemFlatCm": 78,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 76,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "crop-jacket-3",
+  "name": "소프트 크롭 재킷",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 49000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "울 50%, 폴리에스터 50%",
+  "description": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 50%, 폴리에스터 50%",
+   "note": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+   "reviews": "S, 159cm: 안에 얇은 옷을 입으면 딱 맞아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 39,
+    "chestFlatCm": 45,
+    "lengthCm": 51,
+    "sleeveCm": 56
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40.5,
+    "chestFlatCm": 47.5,
+    "lengthCm": 52.5,
+    "sleeveCm": 57
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 50,
+    "lengthCm": 54,
+    "sleeveCm": 58
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 52.5,
+    "lengthCm": 55.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 55,
+    "lengthCm": 57,
+    "sleeveCm": 60
+   }
+  ]
+ },
+ {
+  "id": "oxford-3",
+  "name": "소프트 옥스퍼드 셔츠",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 31000,
+  "kind": "top",
+  "type": "셔츠",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "면 100%",
+  "description": "도톰해서 한 장만 입어도 비치지 않아요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "도톰해서 한 장만 입어도 비치지 않아요.",
+   "reviews": "L, 180cm: 빨아도 줄지 않았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 47,
+    "lengthCm": 69,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 49.5,
+    "lengthCm": 70.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 52,
+    "lengthCm": 72,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 73.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 57,
+    "lengthCm": 75,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-denim-3",
+  "name": "소프트 와이드 데님",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 41000,
+  "kind": "pants",
+  "type": "청바지",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "면 100%",
+  "description": "빳빳한 청이라 모양이 오래 살아 있어요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "빳빳한 청이라 모양이 오래 살아 있어요.",
+   "reviews": "S, 167cm: 처음엔 뻣뻣한데 입을수록 편해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 32,
+    "hipFlatCm": 48,
+    "hemFlatCm": 23.4,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 24.2,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 53,
+    "hemFlatCm": 25,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 41,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 25.8,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 44,
+    "hipFlatCm": 58,
+    "hemFlatCm": 26.6,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "long-coat-3",
+  "name": "소프트 싱글 롱 코트",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 126000,
+  "kind": "outer",
+  "type": "코트",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "울 70%, 나일론 30%",
+  "description": "무릎까지 덮는 겨울 코트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 70%, 나일론 30%",
+   "note": "무릎까지 덮는 겨울 코트예요.",
+   "reviews": "M, 177cm: 무겁지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44,
+    "chestFlatCm": 53,
+    "lengthCm": 105,
+    "sleeveCm": 60
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 106.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47,
+    "chestFlatCm": 58,
+    "lengthCm": 108,
+    "sleeveCm": 62
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48.5,
+    "chestFlatCm": 60.5,
+    "lengthCm": 109.5,
+    "sleeveCm": 63
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 50,
+    "chestFlatCm": 63,
+    "lengthCm": 111,
+    "sleeveCm": 64
+   }
+  ]
+ },
+ {
+  "id": "vneck-3",
+  "name": "소프트 브이넥 니트",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 31900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "면 60%, 아크릴 40%",
+  "description": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 60%, 아크릴 40%",
+   "note": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+   "reviews": "M, 165cm: 얇아서 여러 겹 입기 좋아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40,
+    "chestFlatCm": 44,
+    "lengthCm": 57,
+    "sleeveCm": 55
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 41.5,
+    "chestFlatCm": 46.5,
+    "lengthCm": 58.5,
+    "sleeveCm": 56
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 49,
+    "lengthCm": 60,
+    "sleeveCm": 57
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 51.5,
+    "lengthCm": 61.5,
+    "sleeveCm": 58
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 54,
+    "lengthCm": 63,
+    "sleeveCm": 59
+   }
+  ]
+ },
+ {
+  "id": "corduroy-3",
+  "name": "소프트 코듀로이 팬츠",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 34200,
+  "kind": "pants",
+  "type": "바지",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "면 98%, 스판 2%",
+  "description": "골이 굵은 천이라 겨울에 어울려요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 98%, 스판 2%",
+   "note": "골이 굵은 천이라 겨울에 어울려요.",
+   "reviews": "M, 173cm: 기장이 길어서 3cm 줄였어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 19.4,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 20.2,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 21,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 21.8,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46.5,
+    "hipFlatCm": 58,
+    "hemFlatCm": 22.6,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "slacks-4",
+  "name": "클래식 일자 슬랙스",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 39000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+  "description": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+   "note": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+   "reviews": "M, 175cm: 허리는 딱 맞는데 길어서 4cm 줄였어요. 줄이니까 발목에 딱 떨어져요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34,
+    "hipFlatCm": 47.5,
+    "hemFlatCm": 18.4,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37,
+    "hipFlatCm": 50,
+    "hemFlatCm": 19.2,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40,
+    "hipFlatCm": 52.5,
+    "hemFlatCm": 20,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43,
+    "hipFlatCm": 55,
+    "hemFlatCm": 20.8,
+    "inseamCm": 83.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46,
+    "hipFlatCm": 57.5,
+    "hemFlatCm": 21.6,
+    "inseamCm": 84,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "knit-4",
+  "name": "클래식 라운드 니트",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 39900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "울 30%, 아크릴 70%",
+  "description": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 30%, 아크릴 70%",
+   "note": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+   "reviews": "S, 163cm: 까끌거리지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 49,
+    "lengthCm": 63,
+    "sleeveCm": 58
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 51.5,
+    "lengthCm": 64.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 54,
+    "lengthCm": 66,
+    "sleeveCm": 60
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47.5,
+    "chestFlatCm": 56.5,
+    "lengthCm": 67.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49,
+    "chestFlatCm": 59,
+    "lengthCm": 69,
+    "sleeveCm": 62
+   }
+  ]
+ },
+ {
+  "id": "shirt-jacket-4",
+  "name": "클래식 셔츠 재킷",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 59000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "면 100%",
+  "description": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+   "reviews": "S, 168cm: 니트 위에 입어도 끼지 않아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 53,
+    "lengthCm": 67,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 68.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 58,
+    "lengthCm": 70,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49.5,
+    "chestFlatCm": 60.5,
+    "lengthCm": 71.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 51,
+    "chestFlatCm": 63,
+    "lengthCm": 73,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-slacks-4",
+  "name": "클래식 와이드 슬랙스",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 42000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "폴리에스터 95%, 스판 5%",
+  "description": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 95%, 스판 5%",
+   "note": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+   "reviews": "S, 164cm: 구두를 신으면 길이가 딱이에요. 운동화면 줄이세요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 50,
+    "hemFlatCm": 26.4,
+    "inseamCm": 79,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 52.5,
+    "hemFlatCm": 27.2,
+    "inseamCm": 79.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 55,
+    "hemFlatCm": 28,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 57.5,
+    "hemFlatCm": 28.8,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 60,
+    "hemFlatCm": 29.6,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "tapered-4",
+  "name": "클래식 테이퍼드 슬랙스",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 40500,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "폴리에스터 70%, 레이온 30%",
+  "description": "아래로 갈수록 좁아지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 70%, 레이온 30%",
+   "note": "아래로 갈수록 좁아지는 바지예요.",
+   "reviews": "M, 174cm: 따로 안 줄여도 맞았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 46.5,
+    "hemFlatCm": 14.9,
+    "inseamCm": 76,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 15.7,
+    "inseamCm": 76.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 16.5,
+    "inseamCm": 77,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 17.3,
+    "inseamCm": 77.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 18.1,
+    "inseamCm": 78,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "pleats-skirt-4",
+  "name": "클래식 플리츠 스커트",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 36000,
+  "kind": "skirt",
+  "type": "스커트",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "폴리에스터 100%",
+  "description": "주름이 풀리지 않는 가벼운 치마예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 100%",
+   "note": "주름이 풀리지 않는 가벼운 치마예요.",
+   "reviews": "S, 161cm: 걸을 때 찰랑거려요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 30.5,
+    "hipFlatCm": 46,
+    "hemFlatCm": 66,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 72,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33,
+    "hipFlatCm": 48.5,
+    "hemFlatCm": 69,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 73,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35.5,
+    "hipFlatCm": 51,
+    "hemFlatCm": 72,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 74,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 53.5,
+    "hemFlatCm": 75,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 75,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 56,
+    "hemFlatCm": 78,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 76,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "crop-jacket-4",
+  "name": "클래식 크롭 재킷",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 52000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "울 50%, 폴리에스터 50%",
+  "description": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 50%, 폴리에스터 50%",
+   "note": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+   "reviews": "S, 159cm: 안에 얇은 옷을 입으면 딱 맞아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 39,
+    "chestFlatCm": 46,
+    "lengthCm": 51,
+    "sleeveCm": 56
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40.5,
+    "chestFlatCm": 48.5,
+    "lengthCm": 52.5,
+    "sleeveCm": 57
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 51,
+    "lengthCm": 54,
+    "sleeveCm": 58
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 53.5,
+    "lengthCm": 55.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 56,
+    "lengthCm": 57,
+    "sleeveCm": 60
+   }
+  ]
+ },
+ {
+  "id": "oxford-4",
+  "name": "클래식 옥스퍼드 셔츠",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 34000,
+  "kind": "top",
+  "type": "셔츠",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "면 100%",
+  "description": "도톰해서 한 장만 입어도 비치지 않아요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "도톰해서 한 장만 입어도 비치지 않아요.",
+   "reviews": "L, 180cm: 빨아도 줄지 않았어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 48,
+    "lengthCm": 69,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 50.5,
+    "lengthCm": 70.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 53,
+    "lengthCm": 72,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 73.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 58,
+    "lengthCm": 75,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-denim-4",
+  "name": "클래식 와이드 데님",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 44000,
+  "kind": "pants",
+  "type": "청바지",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "면 100%",
+  "description": "빳빳한 청이라 모양이 오래 살아 있어요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "빳빳한 청이라 모양이 오래 살아 있어요.",
+   "reviews": "S, 167cm: 처음엔 뻣뻣한데 입을수록 편해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 32,
+    "hipFlatCm": 49,
+    "hemFlatCm": 23.4,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 24.2,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 54,
+    "hemFlatCm": 25,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 41,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 25.8,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 44,
+    "hipFlatCm": 59,
+    "hemFlatCm": 26.6,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "long-coat-4",
+  "name": "클래식 싱글 롱 코트",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 129000,
+  "kind": "outer",
+  "type": "코트",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "울 70%, 나일론 30%",
+  "description": "무릎까지 덮는 겨울 코트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 70%, 나일론 30%",
+   "note": "무릎까지 덮는 겨울 코트예요.",
+   "reviews": "M, 177cm: 무겁지 않고 따뜻해요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44,
+    "chestFlatCm": 54,
+    "lengthCm": 105,
+    "sleeveCm": 60
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45.5,
+    "chestFlatCm": 56.5,
+    "lengthCm": 106.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47,
+    "chestFlatCm": 59,
+    "lengthCm": 108,
+    "sleeveCm": 62
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48.5,
+    "chestFlatCm": 61.5,
+    "lengthCm": 109.5,
+    "sleeveCm": 63
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 50,
+    "chestFlatCm": 64,
+    "lengthCm": 111,
+    "sleeveCm": 64
+   }
+  ]
+ },
+ {
+  "id": "vneck-4",
+  "name": "클래식 브이넥 니트",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 31410,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "면 60%, 아크릴 40%",
+  "description": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 60%, 아크릴 40%",
+   "note": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+   "reviews": "M, 165cm: 얇아서 여러 겹 입기 좋아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40,
+    "chestFlatCm": 45,
+    "lengthCm": 57,
+    "sleeveCm": 55
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 41.5,
+    "chestFlatCm": 47.5,
+    "lengthCm": 58.5,
+    "sleeveCm": 56
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 50,
+    "lengthCm": 60,
+    "sleeveCm": 57
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 52.5,
+    "lengthCm": 61.5,
+    "sleeveCm": 58
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 55,
+    "lengthCm": 63,
+    "sleeveCm": 59
+   }
+  ]
+ },
+ {
+  "id": "corduroy-4",
+  "name": "클래식 코듀로이 팬츠",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 41000,
+  "kind": "pants",
+  "type": "바지",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "면 98%, 스판 2%",
+  "description": "골이 굵은 천이라 겨울에 어울려요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 98%, 스판 2%",
+   "note": "골이 굵은 천이라 겨울에 어울려요.",
+   "reviews": "M, 173cm: 기장이 길어서 3cm 줄였어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 19.4,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37.5,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 20.2,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 21,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43.5,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 21.8,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46.5,
+    "hipFlatCm": 59,
+    "hemFlatCm": 22.6,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "slacks-5",
+  "name": "미니멀 일자 슬랙스",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 42000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+  "description": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+   "note": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34,
+    "hipFlatCm": 45.5,
+    "hemFlatCm": 18.4,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37,
+    "hipFlatCm": 48,
+    "hemFlatCm": 19.2,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 20,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43,
+    "hipFlatCm": 53,
+    "hemFlatCm": 20.8,
+    "inseamCm": 83.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 21.6,
+    "inseamCm": 84,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "knit-5",
+  "name": "미니멀 라운드 니트",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 42900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "울 30%, 아크릴 70%",
+  "description": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 30%, 아크릴 70%",
+   "note": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 47,
+    "lengthCm": 63,
+    "sleeveCm": 58
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 49.5,
+    "lengthCm": 64.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 52,
+    "lengthCm": 66,
+    "sleeveCm": 60
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 67.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49,
+    "chestFlatCm": 57,
+    "lengthCm": 69,
+    "sleeveCm": 62
+   }
+  ]
+ },
+ {
+  "id": "shirt-jacket-5",
+  "name": "미니멀 셔츠 재킷",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 62000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "면 100%",
+  "description": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "셔츠처럼 가볍게 걸치는 겉옷이에요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 51,
+    "lengthCm": 67,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 53.5,
+    "lengthCm": 68.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 56,
+    "lengthCm": 70,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49.5,
+    "chestFlatCm": 58.5,
+    "lengthCm": 71.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 51,
+    "chestFlatCm": 61,
+    "lengthCm": 73,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-slacks-5",
+  "name": "미니멀 와이드 슬랙스",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 40500,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "폴리에스터 95%, 스판 5%",
+  "description": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 95%, 스판 5%",
+   "note": "허벅지부터 밑단까지 넓게 떨어지는 바지예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 26.4,
+    "inseamCm": 79,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 27.2,
+    "inseamCm": 79.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 28,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 28.8,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 58,
+    "hemFlatCm": 29.6,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "tapered-5",
+  "name": "미니멀 테이퍼드 슬랙스",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 48000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "폴리에스터 70%, 레이온 30%",
+  "description": "아래로 갈수록 좁아지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 70%, 레이온 30%",
+   "note": "아래로 갈수록 좁아지는 바지예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 44.5,
+    "hemFlatCm": 14.9,
+    "inseamCm": 76,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 47,
+    "hemFlatCm": 15.7,
+    "inseamCm": 76.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 49.5,
+    "hemFlatCm": 16.5,
+    "inseamCm": 77,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 52,
+    "hemFlatCm": 17.3,
+    "inseamCm": 77.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 54.5,
+    "hemFlatCm": 18.1,
+    "inseamCm": 78,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "pleats-skirt-5",
+  "name": "미니멀 플리츠 스커트",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 39000,
+  "kind": "skirt",
+  "type": "스커트",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "폴리에스터 100%",
+  "description": "주름이 풀리지 않는 가벼운 치마예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 100%",
+   "note": "주름이 풀리지 않는 가벼운 치마예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 30.5,
+    "hipFlatCm": 44,
+    "hemFlatCm": 66,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 72,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33,
+    "hipFlatCm": 46.5,
+    "hemFlatCm": 69,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 73,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 72,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 74,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 75,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 75,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 78,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 76,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "crop-jacket-5",
+  "name": "미니멀 크롭 재킷",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 55000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "울 50%, 폴리에스터 50%",
+  "description": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 50%, 폴리에스터 50%",
+   "note": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 39,
+    "chestFlatCm": 44,
+    "lengthCm": 51,
+    "sleeveCm": 56
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40.5,
+    "chestFlatCm": 46.5,
+    "lengthCm": 52.5,
+    "sleeveCm": 57
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 49,
+    "lengthCm": 54,
+    "sleeveCm": 58
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 51.5,
+    "lengthCm": 55.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 54,
+    "lengthCm": 57,
+    "sleeveCm": 60
+   }
+  ]
+ },
+ {
+  "id": "oxford-5",
+  "name": "미니멀 옥스퍼드 셔츠",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 37000,
+  "kind": "top",
+  "type": "셔츠",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "면 100%",
+  "description": "도톰해서 한 장만 입어도 비치지 않아요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "도톰해서 한 장만 입어도 비치지 않아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 46,
+    "lengthCm": 69,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 48.5,
+    "lengthCm": 70.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 51,
+    "lengthCm": 72,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 53.5,
+    "lengthCm": 73.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 56,
+    "lengthCm": 75,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-denim-5",
+  "name": "미니멀 와이드 데님",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 47000,
+  "kind": "pants",
+  "type": "청바지",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "면 100%",
+  "description": "빳빳한 청이라 모양이 오래 살아 있어요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "빳빳한 청이라 모양이 오래 살아 있어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 32,
+    "hipFlatCm": 47,
+    "hemFlatCm": 23.4,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35,
+    "hipFlatCm": 49.5,
+    "hemFlatCm": 24.2,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 52,
+    "hemFlatCm": 25,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 41,
+    "hipFlatCm": 54.5,
+    "hemFlatCm": 25.8,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 44,
+    "hipFlatCm": 57,
+    "hemFlatCm": 26.6,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "long-coat-5",
+  "name": "미니멀 싱글 롱 코트",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 118800,
+  "kind": "outer",
+  "type": "코트",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "울 70%, 나일론 30%",
+  "description": "무릎까지 덮는 겨울 코트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 70%, 나일론 30%",
+   "note": "무릎까지 덮는 겨울 코트예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44,
+    "chestFlatCm": 52,
+    "lengthCm": 105,
+    "sleeveCm": 60
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 106.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47,
+    "chestFlatCm": 57,
+    "lengthCm": 108,
+    "sleeveCm": 62
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48.5,
+    "chestFlatCm": 59.5,
+    "lengthCm": 109.5,
+    "sleeveCm": 63
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 50,
+    "chestFlatCm": 62,
+    "lengthCm": 111,
+    "sleeveCm": 64
+   }
+  ]
+ },
+ {
+  "id": "vneck-5",
+  "name": "미니멀 브이넥 니트",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 37900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "면 60%, 아크릴 40%",
+  "description": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 60%, 아크릴 40%",
+   "note": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40,
+    "chestFlatCm": 43,
+    "lengthCm": 57,
+    "sleeveCm": 55
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 41.5,
+    "chestFlatCm": 45.5,
+    "lengthCm": 58.5,
+    "sleeveCm": 56
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 48,
+    "lengthCm": 60,
+    "sleeveCm": 57
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 50.5,
+    "lengthCm": 61.5,
+    "sleeveCm": 58
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 53,
+    "lengthCm": 63,
+    "sleeveCm": 59
+   }
+  ]
+ },
+ {
+  "id": "corduroy-5",
+  "name": "미니멀 코듀로이 팬츠",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 44000,
+  "kind": "pants",
+  "type": "바지",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "면 98%, 스판 2%",
+  "description": "골이 굵은 천이라 겨울에 어울려요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 98%, 스판 2%",
+   "note": "골이 굵은 천이라 겨울에 어울려요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34.5,
+    "hipFlatCm": 47,
+    "hemFlatCm": 19.4,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37.5,
+    "hipFlatCm": 49.5,
+    "hemFlatCm": 20.2,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 52,
+    "hemFlatCm": 21,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43.5,
+    "hipFlatCm": 54.5,
+    "hemFlatCm": 21.8,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46.5,
+    "hipFlatCm": 57,
+    "hemFlatCm": 22.6,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "slacks-6",
+  "name": "빈티지 일자 슬랙스",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 45000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+  "description": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 68%, 레이온 28%, 스판 4%",
+   "note": "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34,
+    "hipFlatCm": 46.5,
+    "hemFlatCm": 18.4,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37,
+    "hipFlatCm": 49,
+    "hemFlatCm": 19.2,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 20,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43,
+    "hipFlatCm": 54,
+    "hemFlatCm": 20.8,
+    "inseamCm": 83.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 21.6,
+    "inseamCm": 84,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "knit-6",
+  "name": "빈티지 라운드 니트",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 45900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "울 30%, 아크릴 70%",
+  "description": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 30%, 아크릴 70%",
+   "note": "목이 편하고 어깨선이 자연스럽게 떨어지는 기본 니트예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 48,
+    "lengthCm": 63,
+    "sleeveCm": 58
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 50.5,
+    "lengthCm": 64.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 53,
+    "lengthCm": 66,
+    "sleeveCm": 60
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 67.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49,
+    "chestFlatCm": 58,
+    "lengthCm": 69,
+    "sleeveCm": 62
+   }
+  ]
+ },
+ {
+  "id": "shirt-jacket-6",
+  "name": "빈티지 셔츠 재킷",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 58500,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "면 100%",
+  "description": "셔츠처럼 가볍게 걸치는 겉옷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "셔츠처럼 가볍게 걸치는 겉옷이에요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 52,
+    "lengthCm": 67,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 68.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 57,
+    "lengthCm": 70,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 49.5,
+    "chestFlatCm": 59.5,
+    "lengthCm": 71.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 51,
+    "chestFlatCm": 62,
+    "lengthCm": 73,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-slacks-6",
+  "name": "빈티지 와이드 슬랙스",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 48000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "폴리에스터 95%, 스판 5%",
+  "description": "허벅지부터 밑단까지 넓게 떨어지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 95%, 스판 5%",
+   "note": "허벅지부터 밑단까지 넓게 떨어지는 바지예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 49,
+    "hemFlatCm": 26.4,
+    "inseamCm": 79,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 51.5,
+    "hemFlatCm": 27.2,
+    "inseamCm": 79.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 54,
+    "hemFlatCm": 28,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 56.5,
+    "hemFlatCm": 28.8,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 59,
+    "hemFlatCm": 29.6,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "tapered-6",
+  "name": "빈티지 테이퍼드 슬랙스",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 51000,
+  "kind": "pants",
+  "type": "슬랙스",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "폴리에스터 70%, 레이온 30%",
+  "description": "아래로 갈수록 좁아지는 바지예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 70%, 레이온 30%",
+   "note": "아래로 갈수록 좁아지는 바지예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33.5,
+    "hipFlatCm": 45.5,
+    "hemFlatCm": 14.9,
+    "inseamCm": 76,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 36.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 15.7,
+    "inseamCm": 76.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 39.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 16.5,
+    "inseamCm": 77,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 42.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 17.3,
+    "inseamCm": 77.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 45.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 18.1,
+    "inseamCm": 78,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "pleats-skirt-6",
+  "name": "빈티지 플리츠 스커트",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 42000,
+  "kind": "skirt",
+  "type": "스커트",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "폴리에스터 100%",
+  "description": "주름이 풀리지 않는 가벼운 치마예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "폴리에스터 100%",
+   "note": "주름이 풀리지 않는 가벼운 치마예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 30.5,
+    "hipFlatCm": 45,
+    "hemFlatCm": 66,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 72,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 33,
+    "hipFlatCm": 47.5,
+    "hemFlatCm": 69,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 73,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35.5,
+    "hipFlatCm": 50,
+    "hemFlatCm": 72,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 74,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 52.5,
+    "hemFlatCm": 75,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 75,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 55,
+    "hemFlatCm": 78,
+    "inseamCm": null,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": 76,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "crop-jacket-6",
+  "name": "빈티지 크롭 재킷",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 58000,
+  "kind": "outer",
+  "type": "재킷",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "울 50%, 폴리에스터 50%",
+  "description": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 50%, 폴리에스터 50%",
+   "note": "허리 위에서 끝나 다리가 길어 보이는 재킷이에요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 39,
+    "chestFlatCm": 45,
+    "lengthCm": 51,
+    "sleeveCm": 56
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40.5,
+    "chestFlatCm": 47.5,
+    "lengthCm": 52.5,
+    "sleeveCm": 57
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 50,
+    "lengthCm": 54,
+    "sleeveCm": 58
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 52.5,
+    "lengthCm": 55.5,
+    "sleeveCm": 59
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 55,
+    "lengthCm": 57,
+    "sleeveCm": 60
+   }
+  ]
+ },
+ {
+  "id": "oxford-6",
+  "name": "빈티지 옥스퍼드 셔츠",
+  "brand": "모퉁이집",
+  "target": "유니섹스",
+  "price": 40000,
+  "kind": "top",
+  "type": "셔츠",
+  "colors": [
+   "khaki",
+   "gray"
+  ],
+  "colorNames": [
+   "올리브",
+   "차콜"
+  ],
+  "material": "면 100%",
+  "description": "도톰해서 한 장만 입어도 비치지 않아요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "도톰해서 한 장만 입어도 비치지 않아요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 42,
+    "chestFlatCm": 47,
+    "lengthCm": 69,
+    "sleeveCm": 59
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43.5,
+    "chestFlatCm": 49.5,
+    "lengthCm": 70.5,
+    "sleeveCm": 60
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45,
+    "chestFlatCm": 52,
+    "lengthCm": 72,
+    "sleeveCm": 61
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46.5,
+    "chestFlatCm": 54.5,
+    "lengthCm": 73.5,
+    "sleeveCm": 62
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48,
+    "chestFlatCm": 57,
+    "lengthCm": 75,
+    "sleeveCm": 63
+   }
+  ]
+ },
+ {
+  "id": "wide-denim-6",
+  "name": "빈티지 와이드 데님",
+  "brand": "달밤옷방",
+  "target": "유니섹스",
+  "price": 45000,
+  "kind": "pants",
+  "type": "청바지",
+  "colors": [
+   "navy",
+   "beige"
+  ],
+  "colorNames": [
+   "네이비",
+   "베이지"
+  ],
+  "material": "면 100%",
+  "description": "빳빳한 청이라 모양이 오래 살아 있어요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 100%",
+   "note": "빳빳한 청이라 모양이 오래 살아 있어요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 32,
+    "hipFlatCm": 48,
+    "hemFlatCm": 23.4,
+    "inseamCm": 80,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 35,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 24.2,
+    "inseamCm": 80.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 38,
+    "hipFlatCm": 53,
+    "hemFlatCm": 25,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 41,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 25.8,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 44,
+    "hipFlatCm": 58,
+    "hemFlatCm": 26.6,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ },
+ {
+  "id": "long-coat-6",
+  "name": "빈티지 싱글 롱 코트",
+  "brand": "두번째서랍",
+  "target": "유니섹스",
+  "price": 135000,
+  "kind": "outer",
+  "type": "코트",
+  "colors": [
+   "brown",
+   "gray"
+  ],
+  "colorNames": [
+   "브라운",
+   "연회색"
+  ],
+  "material": "울 70%, 나일론 30%",
+  "description": "무릎까지 덮는 겨울 코트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "울 70%, 나일론 30%",
+   "note": "무릎까지 덮는 겨울 코트예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44,
+    "chestFlatCm": 53,
+    "lengthCm": 105,
+    "sleeveCm": 60
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 45.5,
+    "chestFlatCm": 55.5,
+    "lengthCm": 106.5,
+    "sleeveCm": 61
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 47,
+    "chestFlatCm": 58,
+    "lengthCm": 108,
+    "sleeveCm": 62
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 48.5,
+    "chestFlatCm": 60.5,
+    "lengthCm": 109.5,
+    "sleeveCm": 63
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 50,
+    "chestFlatCm": 63,
+    "lengthCm": 111,
+    "sleeveCm": 64
+   }
+  ]
+ },
+ {
+  "id": "vneck-6",
+  "name": "빈티지 브이넥 니트",
+  "brand": "파랑새상회",
+  "target": "유니섹스",
+  "price": 40900,
+  "kind": "top",
+  "type": "니트",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "colorNames": [
+   "와인",
+   "하늘"
+  ],
+  "material": "면 60%, 아크릴 40%",
+  "description": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 60%, 아크릴 40%",
+   "note": "셔츠 위에 겹쳐 입기 좋은 얇은 니트예요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 40,
+    "chestFlatCm": 44,
+    "lengthCm": 57,
+    "sleeveCm": 55
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 41.5,
+    "chestFlatCm": 46.5,
+    "lengthCm": 58.5,
+    "sleeveCm": 56
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 43,
+    "chestFlatCm": 49,
+    "lengthCm": 60,
+    "sleeveCm": 57
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 44.5,
+    "chestFlatCm": 51.5,
+    "lengthCm": 61.5,
+    "sleeveCm": 58
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": null,
+    "hipFlatCm": null,
+    "hemFlatCm": null,
+    "inseamCm": null,
+    "shoulderCm": 46,
+    "chestFlatCm": 54,
+    "lengthCm": 63,
+    "sleeveCm": 59
+   }
+  ]
+ },
+ {
+  "id": "corduroy-6",
+  "name": "빈티지 코듀로이 팬츠",
+  "brand": "느린오후",
+  "target": "유니섹스",
+  "price": 47000,
+  "kind": "pants",
+  "type": "바지",
+  "colors": [
+   "black",
+   "white"
+  ],
+  "colorNames": [
+   "블랙",
+   "크림"
+  ],
+  "material": "면 98%, 스판 2%",
+  "description": "골이 굵은 천이라 겨울에 어울려요.",
+  "soldOut": false,
+  "facts": {
+   "material": "면 98%, 스판 2%",
+   "note": "골이 굵은 천이라 겨울에 어울려요."
+  },
+  "sizes": [
+   {
+    "size": "XS",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 34.5,
+    "hipFlatCm": 48,
+    "hemFlatCm": 19.4,
+    "inseamCm": 81,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "S",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 37.5,
+    "hipFlatCm": 50.5,
+    "hemFlatCm": 20.2,
+    "inseamCm": 81.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "M",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 40.5,
+    "hipFlatCm": 53,
+    "hemFlatCm": 21,
+    "inseamCm": 82,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "L",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 43.5,
+    "hipFlatCm": 55.5,
+    "hemFlatCm": 21.8,
+    "inseamCm": 82.5,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   },
+   {
+    "size": "XL",
+    "inseamIsEstimate": false,
+    "waistFlatCm": 46.5,
+    "hipFlatCm": 58,
+    "hemFlatCm": 22.6,
+    "inseamCm": 83,
+    "shoulderCm": null,
+    "chestFlatCm": null,
+    "lengthCm": null,
+    "sleeveCm": null
+   }
+  ]
+ }
+]
