@@ -1,0 +1,17 @@
+# 비밀 값
+.env*
+!.env.example
+
+# Node.js
+node_modules/
+dist/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# 개인 도구
+.omc/
+.claude/settings.local.json
+.DS_Store
