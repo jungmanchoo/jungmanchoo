@@ -44,7 +44,7 @@ function List({ name, q }: { name: string; q: string }) {
   const newShop = useNewShop();
   const [filterOpen, setFilterOpen] = useState(false);
   const list = lists[name] ?? lists.all;
-  const hasKindPath = !!list.kind || list === lists.all;
+  const hasKindPath = !!list.kind || name === "all";
 
   const kind = list.kind ?? pick<GarmentKind>(params.get("kind"), kindNames) ?? null;
   const sort = pick<Sort>(params.get("sort"), sorts) ?? list.sort;

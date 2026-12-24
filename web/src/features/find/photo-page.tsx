@@ -23,7 +23,7 @@ export function PhotoPage() {
       <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div>
           <label className="press flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-400 text-lg font-bold hover:border-ink focus-within:border-ink"><Camera size={34} />사진 넣기
-            <input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) setPhoto({ url: URL.createObjectURL(file), index: 3 }); }} />
+            <input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setPhoto({ url: URL.createObjectURL(file), index: 3 }); setSlot("bottom"); } event.target.value = ""; }} />
           </label>
           <h2 className="mt-5 font-bold">룩로그에서 고르기</h2>
           <ul aria-label="룩로그 사진" className="mt-2 grid grid-cols-4 gap-2 lg:grid-cols-3">
