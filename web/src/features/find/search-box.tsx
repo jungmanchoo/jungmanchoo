@@ -59,7 +59,8 @@ export function SearchBox() {
         <button type="submit" aria-label="검색" className="grid size-10 place-items-center rounded-full hover:bg-stone-100"><Search size={21} strokeWidth={2.4} /></button>
       </div>
       {isOpen && (!typed || brands.length + names.length > 0) && (
-        <div className="no-bar absolute inset-x-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-stone-300 bg-white shadow-xl">
+        // Safari는 단추를 눌러도 포커스를 주지 않아서, 상자가 포커스를 받아야 고르기 전에 닫히지 않는다.
+        <div tabIndex={-1} className="no-bar absolute inset-x-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-stone-300 bg-white shadow-xl">
           {typed ? <ul className="p-2">
             {brands.map((brand) => <li key={brand}><Link href={`/brand/${brand}`} onClick={() => setIsOpen(false)} className={row}><Store size={18} className="shrink-0 text-stone-500" /><span className="flex-1"><Matched text={brand} word={typed} /></span><span className="flex items-center text-sm text-stone-600">브랜드관<ChevronRight size={16} /></span></Link></li>)}
             {names.map((name) => <li key={name}><button type="button" onClick={() => go(name)} className={row}><Search size={18} className="shrink-0 text-stone-500" /><span className="flex-1"><Matched text={name} word={typed} /></span></button></li>)}

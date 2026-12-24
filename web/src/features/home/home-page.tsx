@@ -81,9 +81,11 @@ function BrandRow({ brand }: { brand: string }) {
   return <Loaded query={useProductList({ brand: [brand], limit: 8 })}>{(products) => <ProductRow products={products} />}</Loaded>;
 }
 function Brands() {
-  const names = useBrands().data ?? [];
+  const query = useBrands();
+  const names = query.data ?? [];
   const [picked, setPicked] = useState("");
   const brand = picked || names[0];
+  if (query.isError && !query.data) return <LoadFailed what="브랜드를" error={query.error} onRetry={() => void query.refetch()} />;
   if (!brand) return <BoxLoading />;
   return (
     <>
@@ -107,7 +109,10 @@ export function HomePage() {
   const posts = useLife((state) => state.posts);
   const taste = useLife((state) => state.taste);
   const { member, personalized, set } = useShop();
-  const isPersonal = !!member && personalized;
+  const wantsFit = !!member && personalized;
+  // 몸에 맞는 옷이 한 벌도 없으면 빈칸 대신 인기 상품을 보여 준다.
+  const fitting = useProductList({ sort: "popular", fit: wantsFit ? "only" : undefined, limit: 6 });
+  const isPersonal = wantsFit && fitting.data?.items.length !== 0;
   const newest = useProductList({ sort: "new", limit: 24 });
   const chosen = useProductList({ sort: "popular", fit: isPersonal ? "only" : undefined, limit: 6 });
   const { seen, alike } = useRecentProducts().data ?? { seen: [], alike: [] };

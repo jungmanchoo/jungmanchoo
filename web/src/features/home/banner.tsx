@@ -51,6 +51,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const name = useMyName();
   const wearer = member ?? exampleGuest;
   const { pick, items } = wornOutfit(products, wearer, !!member && personalized);
+  const pickFit = bestFit(wearer.body, pick, wearer.preference);
   const coat = sampleProducts.find((product) => product.id === "long-coat")!;
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
   const count = showsNewShop ? 4 : 3;
@@ -59,8 +60,8 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   return (
     <section aria-label="추천 소식" className="relative min-w-0 flex-1">
       <ul ref={track} onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))} className="no-bar flex h-full snap-x snap-mandatory overflow-x-auto">
-        <Slide color="bg-sun" title={member ? <>{personalized ? `${member.name} 님께 맞는` : "새로 나온"}<br />{pick.name}</> : <>사기 전에<br />내 몸에 입혀 보세요</>}
-          note={member ? `${pick.brand}, ${fitLabel(bestFit(wearer.body, pick, wearer.preference))}` : name ? "키와 몸무게만 적으면 내 마네킹이 생겨요." : "회원가입 전에도 마네킹에 입혀 볼 수 있어요."}
+        <Slide color="bg-sun" title={member ? <>{personalized && pickFit.wearable ? `${member.name} 님께 맞는` : "새로 나온"}<br />{pick.name}</> : <>사기 전에<br />내 몸에 입혀 보세요</>}
+          note={member ? `${pick.brand}, ${fitLabel(pickFit)}` : name ? "키와 몸무게만 적으면 내 마네킹이 생겨요." : "회원가입 전에도 마네킹에 입혀 볼 수 있어요."}
           action={name && !member ? <ButtonLink href="/join" className="px-7">체형 입력</ButtonLink> : <ButtonLink href={`/products/${pick.id}`} className="px-7">{member ? "입어 보기" : "먼저 입혀 보기"}</ButtonLink>}>
           <Mannequin body={wearer.body} items={items} label={`${pick.name}을 입은 마네킹`} className="h-[97%] w-full" />
         </Slide>

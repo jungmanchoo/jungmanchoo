@@ -1,18 +1,24 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /* 상품을 보고 뒤로 왔을 때 보던 자리로 돌려놓는다. 방문 기록 한 칸마다 이름표를 붙이고 그 칸의 값을 기억한다. */
 type Place = Record<string, unknown>;
-const places = new Map<string, Place>();
+const places = new Map<string, { path: string; place: Place }>();
 
 export function usePlace(): Place {
-  const [place] = useState(() => {
-    const old = window.history.state?.place as string | undefined;
-    const id = old ?? crypto.randomUUID();
-    if (!old) window.history.replaceState({ ...window.history.state, place: id }, "");
-    if (!places.has(id)) places.set(id, {});
-    return places.get(id)!;
+  const path = usePathname();
+  // 링크로 들어오면 처음 그릴 때는 방문 기록이 아직 앞 화면의 칸이다. 그래서 이 화면의 이름표가 있을 때만 이어 쓴다.
+  const [{ id, place }] = useState(() => {
+    const id = window.history.state?.place as string | undefined;
+    const kept = id ? places.get(id) : undefined;
+    return id && kept?.path === path ? { id, place: kept.place } : { id: crypto.randomUUID(), place: {} as Place };
   });
+  useLayoutEffect(() => {
+    // 이때는 방문 기록이 이 화면의 칸으로 바뀌어 있다.
+    places.set(id, { path, place });
+    if (window.history.state?.place !== id) window.history.replaceState({ ...window.history.state, place: id }, "");
+  }, [id, path, place]);
   useLayoutEffect(() => {
     const top = Number(place.scroll ?? 0);
     if (top > 0) { window.scrollTo(0, top); requestAnimationFrame(() => window.scrollTo(0, top)); }
