@@ -1,1 +1,24 @@
-# jungmanchoo
+# 떼껄룩 (Take a Look)
+
+사기 전에 내 몸에 입혀 볼 수 있는 패션 플랫폼입니다. 여러 브랜드가 들어와 옷을 팔고, 손님은 3D로 옷이 몸에 맞는지 확인합니다.
+
+## 폴더
+| 폴더 | 내용 | 기술 | 상태 |
+|---|---|---|---|
+| [`web/`](web/README.md) | 화면 | Next.js, TypeScript, Tailwind | 만드는 중 |
+| `api/` | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | 아직 없음 |
+| `body-3d/` | 체형 분석과 3D 변환 | Python, FastAPI | 아직 없음 |
+
+## 실행
+Node.js 22 이상과 pnpm이 필요합니다.
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+브라우저에서 http://localhost:3000 을 엽니다. 확인 명령은 [`web/README.md`](web/README.md)에 있습니다.
+
+## 협업
+브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다.
