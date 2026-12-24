@@ -10,7 +10,7 @@
 | `body-3d/` | 체형 분석과 3D 변환 | Python, FastAPI | 아직 없음 |
 
 ## 실행
-Node.js 22, 24, 26 중 하나의 최신 버전과 pnpm이 필요합니다. 화면은 아래처럼 켜고, 서버는 [`api/README.md`](api/README.md)를 봅니다.
+화면은 Node.js 22 이상과 pnpm이 필요하고, 아래처럼 켭니다. 서버에 필요한 버전과 실행 방법은 [`api/README.md`](api/README.md)에 있습니다.
 
 ```bash
 cd web
