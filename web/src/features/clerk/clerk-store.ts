@@ -1,0 +1,36 @@
+"use client";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { Size } from "@/features/catalog/catalog-types";
+import type { ClerkOffer, PointTarget } from "./agent-contract";
+
+export type Line = { id: number; from: "guest" | "clerk"; text: string; basis?: { label: string; value: string }; productIds?: string[]; offers?: ClerkOffer[] };
+
+type ClerkState = {
+  lines: Line[];
+  open: boolean;
+  /** 쉬는 중이면 바닥에 웅크리고 자고, 돌아다니거나 먼저 말하지 않는다. */
+  resting: boolean;
+  working: string;
+  target: PointTarget | null;
+  /** 다른 화면이 껄룩이에게 부탁한 말. 껄룩이가 읽고 비운다. */
+  request: string;
+  /** 상품 화면에서 손님이 보고 있는 사이즈 */
+  sizes: { productId: string; picked: Size[] } | null;
+  /** 껄룩이가 먼저 한 말을 손님이 닫은 횟수. 두 번이면 더는 먼저 말하지 않는다. */
+  shooed: number;
+  add: (line: Omit<Line, "id">) => void;
+  pickSize: (productId: string, size: Size) => void;
+  set: (change: Partial<Pick<ClerkState, "open" | "resting" | "working" | "target" | "request" | "shooed">>) => void;
+};
+
+let lineId = 0;
+export const useClerk = create<ClerkState>()(persist((set) => ({
+  lines: [], open: false, resting: false, working: "", target: null, request: "", sizes: null, shooed: 0,
+  add: (line) => set((state) => ({ lines: [...state.lines, { ...line, id: ++lineId }].slice(-30) })),
+  pickSize: (productId, size) => set(({ sizes }) => ({ sizes: { productId, picked: [...(sizes?.productId === productId ? sizes.picked : []), size].slice(-4) } })),
+  set: (change) => set(change),
+}), { name: "takealook-clerk", storage: createJSONStorage(() => sessionStorage), partialize: ({ resting, shooed }) => ({ resting, shooed }) }));
+
+/** 어느 화면에서든 껄룩이를 부른다. 말을 넘기면 바로 답한다. */
+export const callClerk = (request = "") => useClerk.getState().set({ open: true, resting: false, request });
