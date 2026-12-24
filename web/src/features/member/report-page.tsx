@@ -1,7 +1,8 @@
 "use client";
 import { Camera, Check } from "lucide-react";
 import { useState } from "react";
-import type { Body, FitPreference } from "@/features/fit/body";
+import type { BodyPart } from "@/api/contract";
+import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
@@ -13,7 +14,7 @@ import { type Member, useShop } from "@/features/shell/shop-store";
 import { useMark } from "@/features/shell/life-store";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 
-const parts: { key: keyof Body; label: string }[] = [{ key: "shoulderCm", label: "어깨너비" }, { key: "chestGirthCm", label: "가슴둘레" }, { key: "waistGirthCm", label: "허리둘레" }, { key: "hipGirthCm", label: "엉덩이둘레" }, { key: "inseamCm", label: "다리 안쪽 길이" }];
+const parts: { key: BodyPart; label: string }[] = [{ key: "shoulderCm", label: "어깨너비" }, { key: "chestGirthCm", label: "가슴둘레" }, { key: "waistGirthCm", label: "허리둘레" }, { key: "hipGirthCm", label: "엉덩이둘레" }, { key: "inseamCm", label: "다리 안쪽 길이" }];
 
 /** 몸의 비율로 잘 어울리는 점만 말한다. 부족하다는 말은 하지 않는다. */
 const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }: Body) => [
@@ -27,10 +28,11 @@ function Report({ member: saved }: { member: Member }) {
   const products = useProducts();
   const [photos, setPhotos] = useMark("bodyPhotos");
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
-  const [draft, setDraft] = useState<Body | null>(null);
+  const [draft, setDraft] = useState<Pick<Member, "body" | "measuredParts"> | null>(null);
   const editing = draft !== null;
-  const member = draft ? { ...saved, body: draft } : saved;
-  const { body, preference, info } = member;
+  const member = { ...saved, ...draft };
+  const { body, preference, info, measuredParts = [] } = member;
+  const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])] });
   const sizeOf = (kind: GarmentKind) => {
     const sizes = sampleProducts.filter((product) => product.sizes[0].kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
     return sizes.sort((a, b) => sizes.filter((size) => size === b).length - sizes.filter((size) => size === a).length)[0] ?? "없음";
@@ -49,10 +51,10 @@ function Report({ member: saved }: { member: Member }) {
           <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={setPreference} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} /></div>
           <div className="mt-6 flex items-center justify-between"><h2 className="text-xl font-black">내 치수</h2>{editing
             ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" onClick={() => setDraft(null)}>취소</Button><Button className="!min-h-11" onClick={() => { join(member); setDraft(null); }}>저장</Button></div>
-            : <button type="button" onClick={() => setDraft(body)} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
+            : <button type="button" onClick={() => setDraft({ body, measuredParts })} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
           <dl className="divide-y divide-stone-200 border-y border-stone-200">
             <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>
-            {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => setDraft({ ...body, [key]: Math.max(20, body[key] - 1) })}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => setDraft({ ...body, [key]: Math.min(170, body[key] + 1) })}>+</button>}</dd></div>)}
+            {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
           </dl>
         </div>
       </div>

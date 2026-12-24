@@ -8,10 +8,11 @@ import type { Size } from "@/features/catalog/catalog-types";
 import { findProduct } from "@/features/catalog/products";
 import { salePrice, won } from "@/features/catalog/sample-products";
 import { bestFit, MAX_HEM_CUT_CM, measureFit } from "@/features/fit/fit-rules";
+import { subject } from "@/features/fit/fit-words";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { alertNames } from "@/features/shell/wish-alert";
-import { type Choice, type Slot, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
+import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
@@ -62,7 +63,7 @@ export function ClosetPage() {
       colorHex: product.colors.find((color) => color.name === choice.colorName)!.hex, detail: product.detail, hemCutCm: choice.hemCutCm,
     };
   });
-  const isOwned = (choice: Choice) => owned.some((item) => item.productId === choice.productId && item.size === choice.size && item.colorName === choice.colorName && item.hemCutCm === choice.hemCutCm);
+  const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
   const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice));
 
   const choice = current && wearing[current]!;
@@ -94,7 +95,8 @@ export function ClosetPage() {
             {choices[list].map((item) => {
               const row = findProduct(item.productId)!;
               const slot = slotOf(row.sizes[0].kind);
-              const on = wearing[slot]?.productId === item.productId;
+              const worn = wearing[slot];
+              const on = !!worn && (list === "owned" ? sameChoice(worn, item) : worn.productId === item.productId);
               return (
                 <li key={`${item.productId}${item.size}${item.colorName}${item.hemCutCm}`}>
                   <button type="button" aria-pressed={on} onClick={() => { wear(slot, on ? null : item); if (!on) setSelected(slot); }}
@@ -121,7 +123,7 @@ export function ClosetPage() {
             <span aria-hidden className="pointer-events-none absolute inset-0 z-1 bg-[#3b2a55]" style={{ opacity: (100 - Number(light || 100)) / 160 }} />
             <div className={friend ? "grid grid-cols-2 pt-14" : ""}>
             <Mannequin body={member.body} items={items} showHemLine={hemNeeded !== choice?.hemCutCm} label="고른 옷을 입은 모습" className="h-[clamp(420px,64vh,680px)] w-full py-3" />
-            {friend && <Worn body={friend.member.body} outfit={refit(friend.member, wearing)} label={`${friend.member.name}이 같은 옷을 입은 모습`} className="h-[clamp(420px,64vh,680px)] w-full py-3" />}
+            {friend && <Worn body={friend.member.body} outfit={refit(friend.member, wearing)} label={`${subject(friend.member.name)} 같은 옷을 입은 모습`} className="h-[clamp(420px,64vh,680px)] w-full py-3" />}
             </div>
             {pose !== "stand" && <p className="absolute inset-x-6 bottom-6 z-2 rounded-xl bg-ink/85 px-4 py-3 text-center font-bold text-white">{poses[pose]} 모습은 준비 중이에요</p>}
           </div>

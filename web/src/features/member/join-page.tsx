@@ -2,8 +2,9 @@
 import { ShoppingBag, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { BodyPart } from "@/api/contract";
 import { findProduct } from "@/features/catalog/products";
-import { type Body, type FitPreference, type Sex, estimateBody } from "@/features/fit/body";
+import { type Body, type FitPreference, type Sex, estimateBody, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
 import { useLife } from "@/features/shell/life-store";
@@ -44,6 +45,7 @@ export function JoinPage() {
   const [sex, setSex] = useState<Sex | null>(null);
   const [numbers, setNumbers] = useState({ heightCm: "", weightKg: "", age: "" });
   const [body, setBody] = useState<Body | null>(null);
+  const [measuredParts, setMeasuredParts] = useState<BodyPart[]>([]);
   const [preference, setPreference] = useState<FitPreference>("snug");
   const [tried, setTried] = useState(false);
 
@@ -53,6 +55,12 @@ export function JoinPage() {
   };
   const info = { sex: sex ?? "female", heightCm: Number(numbers.heightCm), weightKg: Number(numbers.weightKg), age: Number(numbers.age) };
   const complete = sex !== null && fields.every(({ key }) => isValid(key));
+
+  const adjust = (part: BodyPart, by: 1 | -1) => {
+    if (!body) return;
+    setBody({ ...body, [part]: stepCm(body[part], by) });
+    setMeasuredParts([...new Set([...measuredParts, part])]);
+  };
 
   /** 체형을 건너뛰면 이름만으로 가입한다. */
   const enter = (member: Member | null) => {
@@ -114,7 +122,8 @@ export function JoinPage() {
           event.preventDefault();
           setTried(true);
           if (!complete) return;
-          setBody(estimateBody(info));
+          // 앞 단계로 돌아왔다가 다시 와도 직접 고친 치수는 그대로 둔다.
+          setBody({ ...estimateBody(info), ...(body && Object.fromEntries(measuredParts.map((part) => [part, body[part]]))) });
           setStep(3);
           window.scrollTo(0, 0);
         }}>
@@ -163,9 +172,9 @@ export function JoinPage() {
                 <div key={key} className="flex items-center justify-between py-2.5">
                   <dt className="font-medium">{label}</dt>
                   <dd className="flex items-center gap-1">
-                    <button type="button" aria-label={`${label} 1cm 줄이기`} className="stepper" onClick={() => setBody({ ...body, [key]: Math.max(50, body[key] - 1) })}>−</button>
+                    <button type="button" aria-label={`${label} 1cm 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>
                     <b className="w-20 text-center text-xl tabular-nums">{body[key]}cm</b>
-                    <button type="button" aria-label={`${label} 1cm 늘리기`} className="stepper" onClick={() => setBody({ ...body, [key]: Math.min(170, body[key] + 1) })}>+</button>
+                    <button type="button" aria-label={`${label} 1cm 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>
                   </dd>
                 </div>
               ))}
@@ -176,7 +185,7 @@ export function JoinPage() {
             </div>
             <div className="mt-9 flex gap-3">
               <Button tone="line" onClick={() => setStep(2)}>이전</Button>
-              <Button className="flex-1" onClick={() => enter({ name: name.trim(), info, body, preference })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
+              <Button className="flex-1" onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
             </div>
           </div>
         </section>

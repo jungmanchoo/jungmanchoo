@@ -1,13 +1,17 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { PayWay, Receiver } from "@/api/contract";
+import type { BodyPart, PayWay, Receiver } from "@/api/contract";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { estimateBody, type BasicInfo, type Body, type FitPreference } from "@/features/fit/body";
 
 /* 서버가 생기기 전까지 이 브라우저에만 저장하는 가짜 저장소. API가 생기면 서버 값은 TanStack Query로 옮긴다. */
 
-export type Member = { name: string; info: BasicInfo; body: Body; preference: FitPreference };
+export type Member = {
+  name: string; info: BasicInfo; body: Body; preference: FitPreference;
+  /** 손님이 직접 고친 치수. 여기 없는 치수는 키와 몸무게로 짐작한 값이다. */
+  measuredParts?: BodyPart[];
+};
 export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
 export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay };
