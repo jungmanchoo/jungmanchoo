@@ -19,16 +19,19 @@ case "$1 ${2:-}" in
   "image inspect") s=$(service_of "${*: -1}"); echo "other.example/x-$s@sha256:zzz"; echo "test/app-$s@sha256:$(cat "$FAKE/latest-$s")" ;;
   "image ls") cat "$FAKE/images" 2>/dev/null ;;
   "image rm") echo "$3" >> "$FAKE/removed" ;;
-  "inspect -f") cat "$FAKE/running-$(service_of "$4")" 2>/dev/null ;;
+  "inspect -f")
+    s=$(service_of "$4")
+    if [[ $3 == *Health* ]]; then [[ ! -e $FAKE/running-$s ]] || cat "$FAKE/health-$s" 2>/dev/null || echo healthy; else cat "$FAKE/running-$s" 2>/dev/null; fi ;;
   "compose config") [[ ! -e $FAKE/bad-config ]] ;;
   "compose up")
     s=${*: -1}
     if [[ $s == web ]]; then image=$WEB_IMAGE; else image=$API_IMAGE; fi
     echo "$image" >> "$FAKE/started-$s"
-    rm -f "$FAKE/running-$s"
+    rm -f "$FAKE/running-$s" "$FAKE/health-$s"
     if grep -qxF "$image" "$FAKE/kill" 2>/dev/null; then kill -9 "$PPID"; exit 1; fi
-    ! grep -qxF "$image" "$FAKE/broken" 2>/dev/null || exit 1
-    echo "$image" > "$FAKE/running-$s" ;;
+    # 진짜 Docker처럼, 정상이 되지 못한 컨테이너도 켜진 채로 둔다.
+    echo "$image" > "$FAKE/running-$s"
+    if grep -qxF "$image" "$FAKE/broken" 2>/dev/null; then echo unhealthy > "$FAKE/health-$s"; exit 1; fi ;;
   "compose stop") rm -f "$FAKE/running-$3" ;;
   *) echo "fake docker: $*" >&2; exit 99 ;;
 esac
@@ -77,7 +80,7 @@ begin "되돌리기도 실패하면 알리고 다음에 다시 시도함"
 run; echo 2 > "$FAKE/latest-web"; { image web 1; image web 2; } > "$FAKE/broken"
 run; expect code "$code" 1; expect message "$(says '되돌리기도 실패')" 1
 run; expect still-failing "$code" 1
-rm "$FAKE/broken"; run; expect recovered "$(running web)" "$(image web 1)"; expect code-after "$code" 0
+rm "$FAKE/broken"; echo 3 > "$FAKE/latest-web"; run; expect next-version "$(running web)" "$(image web 3)"; expect code-after "$code" 0
 
 begin "켜는 도중 죽으면 다음 실행이 되돌림"
 run; echo 2 > "$FAKE/latest-web"; image web 2 > "$FAKE/kill"

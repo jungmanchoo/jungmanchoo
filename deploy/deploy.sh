@@ -21,6 +21,12 @@ mark_failed() { printf '%s\n' "$2" >> "$STATE_DIR/$1.failed"; }
 compose() { WEB_IMAGE=$(value web.current) API_IMAGE=$(value api.current) docker compose "$@"; }
 running() { docker inspect -f '{{if .State.Running}}{{.Config.Image}}{{end}}' "$COMPOSE_PROJECT_NAME-$1-1" 2>/dev/null || true; }
 
+# 바꿀 것이 없을 때도, 켜져 있기만 하고 정상이 아니면 실패로 끝내 로그에 남긴다.
+still_healthy() {
+  [[ $(docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{end}}' "$COMPOSE_PROJECT_NAME-$1-1" 2>/dev/null) != unhealthy ]] ||
+    { echo "$1: 켜져 있지만 정상이 아닙니다. 로그를 확인하세요."; return 1; }
+}
+
 # 이미지 탓이 아닌 문제를 먼저 거른다. 오류 내용에 비밀번호가 섞일 수 있어 그대로 보여 주지 않는다.
 ready() {
   save "$1.check" ok || { echo "$1: $STATE_DIR 에 쓸 수 없습니다."; return 1; }
@@ -40,9 +46,9 @@ restore() {
     return 1
   fi
   if switch_to "$1" "$healthy"; then
-    echo "$1: 이전 버전으로 되돌렸습니다: $healthy"
+    echo "$1: 정상 버전을 켰습니다: $healthy"
   else
-    echo "$1: 되돌리기도 실패했습니다. 다음 확인 때 다시 시도합니다: $healthy"
+    echo "$1: 되돌리기도 실패했습니다. 로그를 확인하세요: $healthy"
     return 1
   fi
 }
@@ -74,8 +80,10 @@ deploy() {
   docker pull -q "$tag" >/dev/null || { echo "$s: 이미지를 받지 못했습니다. 지금 버전을 그대로 둡니다."; return 1; }
   new=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | awk -v p="$IMAGE_PREFIX-$s@" 'index($0, p) == 1 && !n++')
   [[ -n $new ]] || { echo "$s: 받은 이미지의 번호를 알 수 없습니다: $tag"; return 1; }
-  [[ $new != "$healthy" ]] || return 0
-  if grep -qxF -- "$new" "$STATE_DIR/$s.failed" 2>/dev/null; then return 0; fi
+  if [[ $new == "$healthy" ]] || grep -qxF -- "$new" "$STATE_DIR/$s.failed" 2>/dev/null; then
+    still_healthy "$s"
+    return
+  fi
 
   # 태그가 다음 버전으로 옮겨 가도 이 이미지가 남도록 번호로 한 번 더 받는다.
   docker pull -q "$new" >/dev/null || { echo "$s: 이미지를 받지 못했습니다. 지금 버전을 그대로 둡니다."; return 1; }

@@ -22,7 +22,8 @@ exec 9> "$BACKUP_DIR/.lock"
 flock -n 9 || { echo "다른 백업이 끝나지 않았습니다." >&2; exit 1; }
 trap 'rm -f "$file.tmp"' EXIT
 # large object는 백업 계정이 읽을 수 없어서, 하나만 있어도 전체가 실패한다. 쓰지 않기로 하고 뺀다.
-postgres pg_dump -Fc --no-large-objects --lock-wait-timeout=10min > "$file.tmp"
+# vector는 관리자만 설치할 수 있어서, 팀 계정으로 복원할 수 있게 뺀다.
+postgres pg_dump -Fc --no-large-objects --exclude-extension=vector --lock-wait-timeout=10min > "$file.tmp"
 # 목록만 읽으면 뒤가 잘린 파일도 통과하므로 끝까지 읽어 본다.
 postgres pg_restore -f /dev/null < "$file.tmp"
 mv "$file.tmp" "$file"

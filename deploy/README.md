@@ -43,14 +43,16 @@ sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 
 `/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다.
 
-DB 서버에서는 `db/run.sh`로 PostgreSQL을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
+DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
 ### 백업 되돌리기
 백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
 
 ```bash
 sudo docker exec jungmanchoo-db createdb -U postgres -O team restore_test
-sudo docker exec -i jungmanchoo-db pg_restore -U api -d restore_test --no-owner --exit-on-error < db-날짜.dump
+sudo docker exec jungmanchoo-db psql -U postgres -d restore_test -c 'CREATE EXTENSION vector'
+sudo docker exec -i jungmanchoo-db pg_restore -U api -d restore_test --no-owner --no-acl --exit-on-error < db-날짜.dump
+sudo docker exec jungmanchoo-db dropdb -U postgres restore_test  # 확인이 끝나면 지웁니다
 ```
 
 복원할 때 `-U postgres`를 쓰지 않습니다. 백업에는 팀원이 만든 함수도 들어 있어서, 관리자로 복원하면 그 함수가 관리자 권한으로 실행됩니다.

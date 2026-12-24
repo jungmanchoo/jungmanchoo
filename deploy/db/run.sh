@@ -15,6 +15,7 @@ else
   if [[ ! -e $DB_ENV ]]; then
     printf 'POSTGRES_PASSWORD=%s\nPOSTGRES_INITDB_ARGS=--auth-host=scram-sha-256\n' "$(openssl rand -hex 24)" > "$DB_ENV"
   fi
+  # clerk도 함께 쓰도록 pgvector가 든 이미지를 쓴다. 이미지의 바탕이 바뀌면 정렬 순서가 달라질 수 있으니, 바꿀 때는 백업해서 옮긴다.
   # 서버 안에서만 접속되게 연다. network_mode를 host로 바꾸면 비밀번호 없이 열릴 수 있다.
   docker run -d --name "$DB_NAME" --restart unless-stopped \
     --memory 2g --shm-size 256m \
@@ -23,7 +24,7 @@ else
     --env-file "$DB_ENV" \
     --health-cmd 'pg_isready -h 127.0.0.1 -U postgres' --health-interval 30s --health-start-period 60s --health-start-interval 2s \
     --log-opt max-size=10m --log-opt max-file=3 \
-    postgres:18 \
+    pgvector/pgvector:0.8.6-pg18 \
     -c log_statement=ddl -c log_connections=on -c "log_line_prefix=%m [%p] %u@%d " >/dev/null
 fi
 

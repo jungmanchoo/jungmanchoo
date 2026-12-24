@@ -52,7 +52,10 @@ case $command in
     pkill -KILL -u "$uid" || true
     for _ in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null || break; sleep 1; done
     userdel "$1"
-    echo "지웠습니다: $1. 파일은 /home/$1 에 남아 있고, 관리자만 볼 수 있습니다."
+    # 같은 이름을 다시 만들 때 새 홈 폴더가 생기도록 옮겨 둔다.
+    kept=/home/.removed-$1-$uid
+    [[ ! -d /home/$1 ]] || mv "/home/$1" "$kept"
+    echo "지웠습니다: $1. 파일은 $kept 에 남아 있고, 관리자만 볼 수 있습니다."
     ;;
   *) echo "사용법: $0 add 이름... | $0 remove 이름" >&2; exit 2 ;;
 esac

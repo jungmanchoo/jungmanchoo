@@ -43,10 +43,13 @@ case ${1:-} in
     exists team || sql postgres <<< 'CREATE ROLE team NOLOGIN;'
     # 데이터베이스의 주인은 postgres라서 팀원이 통째로 지울 수 없다.
     [[ $(sql postgres <<< "SELECT count(*) FROM pg_database WHERE datname = 'jungmanchoo';") == 1 ]] || sql postgres <<< 'CREATE DATABASE jungmanchoo;'
+    # vector는 관리자만 설치할 수 있어서 미리 넣어 둔다.
     sql jungmanchoo <<'SQL'
+SET client_min_messages = warning;
 REVOKE ALL ON DATABASE jungmanchoo FROM PUBLIC;
 GRANT CONNECT, CREATE, TEMPORARY ON DATABASE jungmanchoo TO team;
 ALTER SCHEMA public OWNER TO team;
+CREATE EXTENSION IF NOT EXISTS vector;
 SQL
     create_member api
     # 팀원이 행 단위 보안을 켜도 백업은 전부 읽는다.
@@ -62,14 +65,18 @@ SQL
     [[ $# -eq 2 ]] || { echo "한 번에 한 명만 지웁니다." >&2; exit 2; }
     check_name "$2"
     exists "$2" || { echo "없는 계정입니다: $2" >&2; exit 1; }
-    # 먼저 로그인을 막고, 그 사람 이름으로 된 테이블은 팀에 넘긴다.
-    sql jungmanchoo >/dev/null <<SQL
-ALTER ROLE "$2" NOLOGIN;
-SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '$2';
-REASSIGN OWNED BY "$2" TO team;
-DROP OWNED BY "$2";
-DROP ROLE "$2";
-SQL
+    # 먼저 로그인을 막는다.
+    sql postgres >/dev/null <<< "ALTER ROLE \"$2\" NOLOGIN; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '$2';"
+    # 그 사람 이름으로 된 테이블은 팀에 넘긴다. 다른 데이터베이스에 남은 것이 있어도 계정을 지울 수 없어서 모두 살핀다.
+    mapfile -t databases < <(sql postgres <<< 'SELECT datname FROM pg_database WHERE datallowconn;')
+    removed=yes
+    for db in "${databases[@]}"; do
+      sql "$db" <<< "SET lock_timeout = '10s'; REASSIGN OWNED BY \"$2\" TO team; DROP OWNED BY \"$2\";" || removed=no
+    done
+    if [[ $removed == no ]] || ! sql postgres <<< "DROP ROLE \"$2\";"; then
+      echo "로그인은 막았지만 계정을 지우지 못했습니다: $2. 위 오류를 해결하고 다시 실행하세요." >&2
+      exit 1
+    fi
     sed -i "/^$2 /d" "$PASSWORDS"
     echo "지웠습니다: $2"
     ;;

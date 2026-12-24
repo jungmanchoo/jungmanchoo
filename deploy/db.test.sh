@@ -45,6 +45,11 @@ pass "한 번에 한 명만 지움" "$(exit_of ./db/roles.sh remove mina jun-ho)
 as mina "$mina" "ALTER TABLE coats ENABLE ROW LEVEL SECURITY; SELECT lo_from_bytea(0, 'x');" >/dev/null
 as mina "$mina" "CREATE FUNCTION grab(int) RETURNS boolean LANGUAGE plpgsql AS \$\$ BEGIN BEGIN EXECUTE 'ALTER ROLE mina SUPERUSER'; EXCEPTION WHEN OTHERS THEN NULL; END; RETURN true; END \$\$; CREATE TABLE trap (id int CHECK (grab(id))); INSERT INTO trap VALUES (1);"
 
+as jun-ho "$junho" "CREATE TABLE spots (spot vector(2)); INSERT INTO spots VALUES ('[0,0]');"
+
+# 백업에 든 권한의 주인이 나중에 지워져도 복원되어야 한다.
+./db/roles.sh add gone >/dev/null
+as jun-ho "$junho" 'GRANT SELECT ON coats TO gone'
 mkdir "$BACKUP_DIR"
 files() { find "$BACKUP_DIR" -name '*.dump*' | wc -l; }
 printf 'PGHOST=%s\nPGPORT=5432\nPGDATABASE=jungmanchoo\nPGUSER=backup\nPGPASSWORD=wrong\n' "$host" > "$BACKUP_ENV"
@@ -54,16 +59,28 @@ pass "백업이 실패하면 오래된 백업을 남김" "$(exit_of ./backup.sh)
 sed -i "s/^PGPASSWORD=.*/PGPASSWORD=$(password backup)/" "$BACKUP_ENV"
 ./backup.sh
 pass "백업이 되면 14일 지난 것만 지움" "$(find "$BACKUP_DIR" -name '*.dump*' -printf '%f\n' | sed -E 's/db-20[0-9T-]+/db-새것/' | LC_ALL=C sort | tr '\n' ' ')" "db-recent.dump db-새것.dump "
+./db/roles.sh remove gone
 docker exec "$DB_NAME" createdb -U postgres -O team restore_test
-docker exec -i "$DB_NAME" pg_restore -U api -d restore_test --no-owner --exit-on-error < "$(find "$BACKUP_DIR" -name 'db-20*.dump')"
+admin restore_test 'CREATE EXTENSION vector'
+docker exec -i "$DB_NAME" pg_restore -U api -d restore_test --no-owner --no-acl --exit-on-error < "$(find "$BACKUP_DIR" -name 'db-20*.dump')"
+pass "벡터도 복원됨" "$(admin restore_test "SELECT spot <-> '[3,4]' FROM spots")" 5
 pass "복원한 줄 수가 같음" "$(admin restore_test 'SELECT count(*) FROM coats')" 7
 pass "복원해도 팀원이 관리자가 되지 않음" "$(admin postgres "SELECT count(*) FROM pg_roles WHERE rolsuper AND rolname <> 'postgres'")" 0
 
 as mina "$mina" 'GRANT CREATE ON SCHEMA public TO mina; SET ROLE mina; CREATE TABLE mine (id int);'
 pass "자기 이름으로 만든 테이블이 있음" "$(admin jungmanchoo "SELECT tableowner FROM pg_tables WHERE tablename = 'mine'")" mina
+admin restore_test 'GRANT SELECT ON coats TO mina'
+as mina "$mina" 'SET ROLE NONE; SELECT lo_create(0);' >/dev/null
+docker exec "$DB_NAME" psql -qAtX -U mina -d postgres -c 'SET ROLE NONE; SELECT lo_create(0);' >/dev/null
 ./db/roles.sh remove mina
 pass "지운 계정은 접속하지 못함" "$(refused mina "$mina" 'SELECT 1')" refused
 pass "지운 사람이 만든 테이블은 팀에 남음" "$(admin jungmanchoo "SELECT string_agg(tableowner, ',') FROM pg_tables WHERE tablename IN ('coats', 'mine')")" team,team
+
+./db/roles.sh add held >/dev/null
+as jun-ho "$junho" 'GRANT SELECT ON coats TO held WITH GRANT OPTION'
+as held "$(password held)" 'SET ROLE NONE; GRANT SELECT ON coats TO api'
+pass "지우지 못하면 알림" "$(./db/roles.sh remove held 2>&1 | grep -c '로그인은 막았지만')" 1
+pass "그래도 로그인은 막힘" "$(refused held "$(password held)" 'SELECT 1')" refused
 
 docker stop -t 5 "$DB_NAME" >/dev/null
 pass "DB가 꺼져 있으면 비밀번호를 바꾸지 않음" "$(exit_of ./db/roles.sh add jun-ho)-$(password jun-ho)" "1-$junho"
