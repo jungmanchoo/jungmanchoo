@@ -81,6 +81,14 @@ describe("sizeAnswer", () => {
   it("허리가 작아 맞는 사이즈가 없다", () => {
     expect(sizeAnswer(shopper({ waistGirthCm: 95 }), slacks())).toEqual({ text: "맞는 사이즈가 없어요. 가장 가까운 XL도 허리가 3cm 작아요.", basis: { label: "허리 여유", value: "XL -3cm" }, size: null, hemCutCm: 0 });
   });
+  it("고무줄 허리는 늘어날 수 있다고 함께 말한다", () => {
+    const banded = (waistBanding: string) => ({ ...slacks(), facts: { waistBanding } });
+    const NOTE = "허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요.";
+    expect(sizeAnswer(shopper({ waistGirthCm: 95 }), banded("전체")).text).toBe(`맞는 사이즈가 없어요. 가장 가까운 XL도 허리가 3cm 작아요. ${NOTE}`);
+    expect(sizeAnswer(measured(), banded("일부 (사진을 보고 짐작함)"), "S").text).toBe(`S는 허리가 6cm 작아요. 손님에게는 M이 맞아요. ${NOTE} ${HEM}`);
+    expect(sizeAnswer(shopper({ waistGirthCm: 95 }), banded("없음")).text).not.toContain("고무줄");
+    expect(sizeAnswer(measured(), banded("전체")).text).not.toContain("고무줄");
+  });
   // 허리 55, 엉덩이 85: XS 여유 13(점수 76)
   it("허리가 커서 맞는 사이즈가 없다", () => {
     expect(sizeAnswer(shopper({ waistGirthCm: 55, hipGirthCm: 85 }), slacks()).text).toBe("맞는 사이즈가 없어요. 가장 가까운 XS도 허리가 13cm 남아요.");

@@ -57,10 +57,17 @@ test("이어지는 말: 그중에 더 싼 것은 앞에서 보여 준 옷에서�
   const conversationId = crypto.randomUUID();
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("바지를 골라 봤어요.")];
   const first = shownIn(await clerk.talk("바지 보여 줘", { conversationId }));
-  clerk.state.script = [calling(["find_clothes", { among: "previous", cheapestFirst: true }]), saying("싼 것부터 보여 드려요.")];
+  // 모델이 "그중에"를 놓치고 전체에서 찾으려 해도 앞에서 보여 준 옷에서만 고른다.
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], cheapestFirst: true }]), saying("싼 것부터 보여 드려요.")];
   const second = shownIn(await clerk.talk("그중에 더 싼 거 있어?", { conversationId }));
   expect(second).toEqual([...first].sort((a, b) => garment(a).price - garment(b).price || second.indexOf(a) - second.indexOf(b)));
   expect(JSON.stringify(clerk.state.heard.at(-1))).toContain("바지 보여 줘");
+
+  // 보고 있지 않은 옷이면 어떤 옷인지 밝힌다.
+  clerk.state.script = [calling(["measure_size", { productId: second[0] }]), calling(["read_product", { productId: second[0], field: "washing", about: "세탁" }])];
+  const { name } = garment(second[0]);
+  expect(saidIn(await clerk.talk("첫 번째 거 맞아요?", { conversationId }))[0]).toMatch(new RegExp(`^${name} 치수로 재 봤어요\\. `));
+  expect(saidIn(await clerk.talk("그거 세탁은요?", { conversationId }))).toEqual([`${name}의 세탁 방법은 상품 정보에 적혀 있지 않아요. 판매자에게 물어볼까요?`]);
 
   for (const who of ["other", "guest", "down"]) {
     clerk.state.script = [saying("어떤 옷을 찾으세요?")];
@@ -139,12 +146,14 @@ test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async 
   expect(saidIn(await clerk.talk("바지"))).toEqual(["말씀하신 것에 가까운 옷으로 골라 봤어요. 마음에 드는 옷이 있나요?"]);
 });
 
-test("AI가 빈 답을 하거나 도구만 계속 불러도 말없이 끝내지 않는다", async () => {
-  clerk.state.script = [saying("")];
+test("AI가 빈 답을 하면 한 번 더 묻고, 그래도 비거나 도구만 계속 불러도 말없이 끝내지 않는다", async () => {
+  clerk.state.script = [saying(""), saying("안녕하세요.")];
+  expect(saidIn(await clerk.talk("음"))).toEqual(["안녕하세요."]);
+  clerk.state.script = [saying(""), saying(" ")];
   expect(await clerk.talk("음")).toEqual([{ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." }, { type: "done" }]);
   clerk.state.script = Array.from({ length: 9 }, () => calling(["measure_size", "{oops"], ["fly", {}]));
   const events = await clerk.talk("음");
-  expect(clerk.state.heard).toHaveLength(1 + 5);
+  expect(clerk.state.heard).toHaveLength(2 + 2 + 5);
   expect(typesOf(events).slice(-2)).toEqual(["say", "done"]);
 });
 

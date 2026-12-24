@@ -6,7 +6,7 @@ import { typeRules } from "../search/words.js";
 
 /* 크롤링 결과(crawl.db)를 옷의 모양으로 바꾼다. 색과 자세한 종류는 칸이 없어서 상품명과 상품 번호에서 읽는다. */
 
-type Row = { mall: string; id: string; name: string; price: number; sale_price: number | null; tab: string | null; material: string | null; thickness: string | null; stretch: string | null; lining: string | null };
+type Row = { mall: string; id: string; name: string; price: number; sale_price: number | null; tab: string | null; material: string | null; thickness: string | null; stretch: string | null; lining: string | null; status?: string | null; waist_banding?: string | null; /** 쇼핑몰에 없어서 사람이나 AI가 짐작해 채운 칸의 이름 */ estimated?: string | null };
 type SizeSource = { mall?: string; product_id: string | number; size: string | number; part: string; cm: unknown; measure?: string | null };
 
 const colorRules: [RegExp, Color][] = [
@@ -113,10 +113,13 @@ function toGarment(row: Row, sizeRows: SizeSource[], seen: SeenInPhoto | undefin
   for (const color of seen?.colors ?? []) if (!colors.includes(color)) colors.push(color);
   if (colors.length === 0 && code) colors.push(code);
   const description = [seen && `${seen.mood} 느낌, ${seen.fit} 옷, ${seen.detail}. ${seen.when.join(", ")}에 어울림`, row.thickness && `두께 ${row.thickness}`, row.stretch && `신축성 ${row.stretch}`, row.lining && `안감 ${row.lining}`].filter(Boolean).join(", ");
-  const facts = Object.fromEntries((["material", "thickness", "stretch", "lining"] as const).flatMap((field) => (row[field] ? [[field, String(row[field])]] : [])));
+  const facts: Garment["facts"] = Object.fromEntries((["material", "thickness", "stretch", "lining"] as const).flatMap((field) => (row[field] ? [[field, String(row[field])]] : [])));
+  if (row.waist_banding) facts.waistBanding = row.waist_banding + (row.estimated?.includes("waist_banding") ? " (사진을 보고 짐작함)" : "");
   const kind = rule?.[2] ?? ("" as Kind);
   return {
     id: `${row.mall}:${row.id}`, name, brand: row.mall, target: targets[row.tab ?? ""] ?? "유니섹스", price: row.sale_price ?? row.price, material: row.material ?? "",
-    kind, type: rule?.[1] ?? "", colors, colorNames: [], description, soldOut: false, facts, sizes: sizesOf(sizeRows, kind),
+    kind, type: rule?.[1] ?? "", colors, colorNames: [], description,
+    // "목록 밖", "페이지 없음", "확인 필요"는 지금 파는 옷인지 알 수 없어서 보여 주지 않는다.
+    soldOut: Boolean(row.status) && row.status !== "페이지 있음", facts, sizes: sizesOf(sizeRows, kind),
   };
 }

@@ -92,8 +92,17 @@ function learn({ conversation }: Turn, fact: unknown) {
   conversation.known.push(typeof fact === "string" ? fact : JSON.stringify(fact));
 }
 
+/* "그중에"와 "여기 있는 거"를 모델이 놓치면 보여 준 적 없는 옷이 섞인다. 뜻이 분명한 말이라 손님의 말에서도 직접 찾는다. */
+const saysPrevious = /그\s?중|이\s?중에/;
+const saysVisible = /여기\s?(있는|보이는)|이 화면/;
+function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
+  const isPrevious = raw === "previous" || saysPrevious.test(text);
+  if (isPrevious && conversation.shownIds.length > 0) return conversation.shownIds;
+  return (isPrevious || raw === "visible" || saysVisible.test(text)) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
+}
+
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
-  const { store, shopper, page, conversation, signal, send } = turn;
+  const { store, shopper, conversation, signal, send } = turn;
   const query = readConditions(raw);
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
@@ -103,7 +112,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
   const found = await store.find(query, {
     count: SHOWN,
-    among: raw.among === "previous" ? conversation.shownIds : raw.among === "visible" ? page.visibleProductIds : undefined,
+    among: amongOf(raw.among, turn),
     except: base ? [base.id] : undefined,
     keep: profile ? (garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
     cheapestFirst: raw.cheapestFirst === true,
@@ -131,7 +140,8 @@ async function measureSize(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (shopper.kind === "guest") return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 로그인해 주시면 바로 재 드릴게요.", [{ kind: "open", label: "로그인", path: "/login" }]);
   if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
 
-  const { text, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, typeof raw.size === "string" ? raw.size : undefined);
+  const { text: measured, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, typeof raw.size === "string" ? raw.size : undefined);
+  const text = page.productId === garment.id ? measured : `${garment.name} 치수로 재 봤어요. ${measured}`;
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
@@ -169,7 +179,7 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
 /** 없는 정보는 AI가 짐작해서 답하지 않도록 여기서 답을 끝낸다. */
 export function notStated(garment: Garment, field: (typeof readable)[number], about: string, turn: Turn): Result {
   const name = field === "sizeChart" ? "사이즈표" : field === "other" ? about : factNames[field];
-  const text = `${name}${hasFinal(name) ? "은" : "는"} 상품 정보에 적혀 있지 않아요. 판매자에게 물어볼까요?`;
+  const text = `${turn.page.productId === garment.id ? "" : `${garment.name}의 `}${name}${hasFinal(name) ? "은" : "는"} 상품 정보에 적혀 있지 않아요. 판매자에게 물어볼까요?`;
   turn.send({ type: "say", text });
   // 화면은 topic이 같은 질문을 한 묶음으로 센다. 세탁은 화면이 이미 쓰는 이름에 맞춘다.
   const topic = field === "washing" ? "wash" : field === "other" ? `other:${about}` : field;

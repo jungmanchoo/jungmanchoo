@@ -9,13 +9,13 @@ import { problemOf } from "./load.js";
 const folder = mkdtempSync(join(tmpdir(), "crawl-"));
 const file = join(folder, "crawl.db");
 const otherFile = join(folder, "no-sizes.db");
-const products = "create table products (mall text, id text, name text, price integer, sale_price integer, tab text, category text, material text, thickness text, stretch text, lining text)";
+const products = "create table products (mall text, id text, name text, price integer, sale_price integer, tab text, category text, material text, thickness text, stretch text, lining text, status text, waist_banding text, estimated text)";
 
 beforeAll(() => {
   const db = new DatabaseSync(file);
   db.exec(`${products};
-    insert into products values ('몰', '1', '[아무개착용] 와이드 슬랙스 블랙', 50000, 39000, '남성', null, '면 100%', null, '있음', null);
-    insert into products values ('몰', '2KHX', '알 수 없는 물건', 10000, null, null, null, null, null, null, null);
+    insert into products values ('몰', '1', '[아무개착용] 와이드 슬랙스 블랙', 50000, 39000, '남성', null, '면 100%', null, '있음', null, '페이지 있음', '전체', 'stretch_level,waist_banding');
+    insert into products values ('몰', '2KHX', '알 수 없는 물건', 10000, null, null, null, null, null, null, null, '목록 밖', '없음', null);
     create table size_table (mall text, product_id text, size text, part text, cm real, measure text);
     insert into size_table values
       ('몰','1','L','허리',42,'단면'), ('몰','1','S','허리 둘레',76,null), ('몰','1','S','힙둘레',101,'둘레'), ('몰','1','S','밑단',20,null),
@@ -35,13 +35,13 @@ describe("readCrawl", () => {
     const [pants, unknown] = readCrawl(file, readPhotos({ "몰:1": { colors: ["gray"], mood: "단정한", fit: "넉넉한", when: ["출근", "면접"], detail: "주름" } }));
     expect(pants).toEqual({
       id: "몰:1", name: "와이드 슬랙스 블랙", brand: "몰", target: "남성", price: 39000, kind: "pants", type: "슬랙스", colors: ["black", "gray"], colorNames: [],
-      material: "면 100%", description: "단정한 느낌, 넉넉한 옷, 주름. 출근, 면접에 어울림, 신축성 있음", soldOut: false, facts: { material: "면 100%", stretch: "있음" },
+      material: "면 100%", description: "단정한 느낌, 넉넉한 옷, 주름. 출근, 면접에 어울림, 신축성 있음", soldOut: false, facts: { material: "면 100%", stretch: "있음", waistBanding: "전체 (사진을 보고 짐작함)" },
       sizes: [
         { ...empty, size: "S", inseamIsEstimate: true, waistFlatCm: 38, hipFlatCm: 50.5, lengthCm: 100.5, inseamCm: 72.3, shoulderCm: 45 },
         { ...empty, size: "L", inseamIsEstimate: false, waistFlatCm: 42, lengthCm: 102 },
       ],
     });
-    expect(unknown).toMatchObject({ id: "몰:2KHX", kind: "", type: "", colors: ["khaki"], target: "유니섹스", price: 10000, facts: {}, sizes: [] });
+    expect(unknown).toMatchObject({ id: "몰:2KHX", kind: "", type: "", colors: ["khaki"], target: "유니섹스", price: 10000, facts: { waistBanding: "없음" }, sizes: [], soldOut: true });
     expect(problemOf(unknown!)).toBe("종류를 알 수 없음");
   });
 

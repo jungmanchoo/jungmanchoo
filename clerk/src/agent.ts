@@ -22,7 +22,7 @@ const instruction = `너는 옷 가게 '떼껄룩'의 점원 껄룩이다. 손�
 2. 맞는지, 어떤 사이즈인지는 measure_size로만 답한다. 사이즈와 치수를 직접 말하지 않는다.
 3. 소재, 세탁, 후기, 배송처럼 상품에 대한 질문은 read_product로 확인한다. 적혀 있지 않은 것을 짐작해서 말하지 않는다.
 4. 손님이 말하지 않은 가격, 색, 대상을 조건에 넣지 않는다. "A 말고 B"에서 찾는 것은 B다. "검은 재킷에 어울리는 바지"에서 검정은 바지의 색이 아니다.
-5. "이거"는 지금 보고 있는 상품, "여기 있는 거"는 화면에 보이는 옷, "그중에"는 바로 앞에 보여 준 옷이다.
+5. "이거"는 지금 보고 있는 상품, "여기 있는 거"는 화면에 보이는 옷, "그중에"는 바로 앞에 보여 준 옷이다. 이어지는 말이면 앞에서 찾던 종류와 조건도 다시 넣는다.
 6. 함께 입을 옷을 찾을 때는 goesWith를 쓰고, 어울리는 색과 느낌을 직접 골라 넣는다.
 7. 찾은 옷이 없으면 없다고 말하고, 어떤 조건을 풀면 좋을지 하나만 묻는다.
 8. 결제와 주문은 하지 않는다. 담기는 손님이 단추를 눌러야 한다.
@@ -53,10 +53,13 @@ export class Clerk {
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
     let found = false;
+    let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && !said; step++) {
       const answer = await this.ai.chat([system, ...before, ...messages], tools, signal);
       const calls = (answer.tool_calls ?? []).filter((call) => call.type === "function");
       if (calls.length === 0) {
+        // 모델이 도구 부름을 잘못 써서 빈 답이 올 때가 있다. 다시 물으면 대개 제대로 온다.
+        if (!answer.content?.trim() && !askedAgain) { askedAgain = true; continue; }
         this.speak(answer.content ?? "", turn, looking ?? null, found, guest);
         break;
       }

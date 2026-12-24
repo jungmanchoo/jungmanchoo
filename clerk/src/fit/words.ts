@@ -28,6 +28,10 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   if (!best) return { text: "이 옷은 치수가 적혀 있지 않아서 맞는 사이즈를 알 수 없어요.", size: null, hemCutCm: 0 };
 
   const main = mainPart(garment.kind);
+  const { waistBanding } = garment.facts;
+  /** 고무줄 허리는 적힌 치수보다 늘어나므로, 작다고만 하면 입을 수 있는 옷을 못 입는다고 알게 된다. */
+  const bandNote = (part: RoomPart, shown: SizeFit[]) =>
+    waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < 0) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
   const basisOf = (part: RoomPart, shown: SizeFit[]): Basis => ({ label: `${partNames[part]} 여유`, value: shown.map((fit) => `${fit.size} ${roomOf(fit, part)}cm`).join(", ") });
   const guessNote = (used: (keyof typeof bodyNames)[]) => {
     const guessed = used.map((key) => bodyNames[key]).filter(([part]) => !profile.measuredParts.includes(part as BodyPart)).map(([, name]) => name);
@@ -42,7 +46,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
       cm < 0 ? `${subject(partNames[part])} ${-cm}cm 작아요`
       : part === "waist" ? `허리가 ${cm}cm 남아요`
       : (garment.kind === "outer" ? "겹쳐 입기에는 " : "") + (cm === 0 ? `${partNames[part]}에 여유가 없어요` : `${partNames[part]} 여유가 ${cm}cm뿐이에요`);
-    const text = [`맞는 사이즈가 없어요. 가장 가까운 ${best.size}도 ${problem}.`, ...guessNote([part])].join(" ");
+    const text = [`맞는 사이즈가 없어요. 가장 가까운 ${best.size}도 ${problem}.`, ...bandNote(part, [best]), ...guessNote([part])].join(" ");
     return { text, basis: basisOf(part, [best]), size: null, hemCutCm: 0 };
   }
 
@@ -64,6 +68,8 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     const own = `${subject(partNames[main])} ${amount(roomOf(best, main), next ? "고" : "아요")}`;
     said.push(next ? `${own}, ${topic(next.size)} ${amount(roomOf(next, main), "아요")}.` : `${own}.`);
   }
+
+  said.push(...bandNote(main, shown));
 
   const about = best.lengthIsEstimate ? "약 " : "";
   const length =
