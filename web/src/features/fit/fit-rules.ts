@@ -1,0 +1,99 @@
+import type { Garment, Product } from "@/features/catalog/catalog-types";
+import type { Body, FitPreference } from "./body";
+
+export type FitLine = { label: string; text: string; warn: boolean };
+export type SizeFit = {
+  garment: Garment;
+  lines: FitLine[];
+  /** 입을 수 있으면 true. 작아서 못 입거나 허리가 흘러내리면 false */
+  wearable: boolean;
+  /** 밑단을 줄여야 하는 길이(cm). 줄일 필요가 없으면 0 */
+  hemCutCm: number;
+  /** 바지가 다리보다 긴 길이(cm). 밑단은 MAX_HEM_CUT_CM까지만 줄일 수 있어 hemCutCm보다 클 수 있다. */
+  tooLongCm: number;
+  score: number;
+};
+
+export const MAX_HEM_CUT_CM = 6;
+
+export const preferenceNames: Record<FitPreference, string> = {
+  snug: "딱 맞게",
+  relaxed: "넉넉하게",
+  oversized: "오버핏",
+};
+
+/**
+ * 몇 cm 여유가 있으면 "딱 맞음"인지는 아직 팀이 정하지 않았다.
+ * 정해지면 이 표의 숫자만 바꾸면 모든 화면에 반영된다. (단위: 옷 둘레에서 몸 둘레를 뺀 cm)
+ */
+const chestSteps: [number, string][] = [[3, "작음"], [10, "딱 맞음"], [18, "넉넉함"], [Infinity, "오버핏"]];
+const hipSteps: [number, string][] = [[1, "작음"], [8, "딱 맞음"], [15, "넉넉함"], [Infinity, "아주 넉넉함"]];
+const waistSteps: [number, string][] = [[-1, "작음"], [4, "딱 맞음"], [8, "조금 큼"], [Infinity, "큼"]];
+const chestTarget: Record<FitPreference, number> = { snug: 7, relaxed: 14, oversized: 22 };
+const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversized: 16 };
+
+/** 겉옷은 안에 옷을 껴입으므로 이만큼 더 넉넉해야 한다. 임시 값 (cm) */
+const OUTER_EXTRA_CM = 8;
+
+const nameOf = (steps: [number, string][], ease: number) =>
+  steps.find(([limit]) => ease < limit)?.[1] ?? steps[steps.length - 1][1];
+
+export function measureFit(body: Body, garment: Garment, preference: FitPreference): SizeFit {
+  if (garment.kind === "top" || garment.kind === "outer") {
+    const chestEase = garment.chestFlatCm * 2 - body.chestGirthCm - (garment.kind === "outer" ? OUTER_EXTRA_CM : 0);
+    const shoulderEase = garment.shoulderCm - body.shoulderCm;
+    const chestText = nameOf(chestSteps, chestEase);
+    return {
+      garment,
+      wearable: chestText !== "작음",
+      hemCutCm: 0,
+      tooLongCm: 0,
+      score: Math.abs(chestEase - chestTarget[preference]) + (chestText === "작음" ? 50 : 0),
+      lines: [
+        { label: "가슴", text: chestText, warn: chestText === "작음" },
+        {
+          label: "어깨",
+          text: shoulderEase < -2 ? "좁음" : shoulderEase <= 3 ? "딱 맞음" : `${Math.round(shoulderEase)}cm 내려옴`,
+          warn: shoulderEase < -2,
+        },
+        { label: "길이", text: garment.lengthCm / body.heightCm > 0.42 ? "엉덩이를 덮음" : "골반까지", warn: false },
+      ],
+    };
+  }
+
+  const waistEase = garment.waistFlatCm * 2 - body.waistGirthCm;
+  const hipEase = garment.hipFlatCm * 2 - body.hipGirthCm;
+  const waistText = nameOf(waistSteps, waistEase);
+  const hipText = nameOf(hipSteps, hipEase);
+  const tooLongCm = garment.kind === "pants" ? Math.round(garment.inseamCm - body.inseamCm) : 0;
+  const lengthText =
+    garment.kind === "skirt"
+      ? garment.lengthCm / body.heightCm > 0.42 ? "종아리까지" : "무릎 위"
+      : tooLongCm >= 2 ? `${tooLongCm}cm 김` : tooLongCm < -5 ? "발목이 보임" : "딱 맞음";
+  const wearable = waistText !== "작음" && waistText !== "큼" && hipText !== "작음";
+  return {
+    garment,
+    wearable,
+    hemCutCm: tooLongCm >= 2 ? Math.min(tooLongCm, MAX_HEM_CUT_CM) : 0,
+    tooLongCm: Math.max(0, tooLongCm),
+    score: Math.abs(waistEase - 1.5) * 2 + Math.abs(hipEase - hipTarget[preference]) + (wearable ? 0 : 50),
+    lines: [
+      { label: "허리", text: waistText, warn: waistText === "작음" || waistText === "큼" },
+      { label: "엉덩이", text: hipText, warn: hipText === "작음" },
+      { label: "길이", text: lengthText, warn: tooLongCm >= 2 },
+    ],
+  };
+}
+
+export function bestFit(body: Body, product: Product, preference: FitPreference): SizeFit {
+  return product.sizes
+    .map((garment) => measureFit(body, garment, preference))
+    .reduce((best, next) => (next.score < best.score ? next : best));
+}
+
+export function fitLabel(fit: SizeFit): string {
+  if (!fit.wearable) return "맞는 사이즈가 없어요";
+  if (fit.tooLongCm > MAX_HEM_CUT_CM) return `${fit.garment.size}, ${fit.tooLongCm}cm 길어요`;
+  if (fit.hemCutCm > 0) return `${fit.garment.size}, ${fit.hemCutCm}cm 줄이면 맞아요`;
+  return `${fit.garment.size} 맞아요`;
+}
