@@ -23,6 +23,7 @@ const garments = [
   garment("c", { name: "겨울 패딩", kind: "outer", type: "패딩", price: 99000 }),
   garment("d", { name: "여름 반팔", kind: "top", type: "반팔티", price: 15000 }),
   garment("e", { name: "품절 슬랙스", soldOut: true, price: 1000 }),
+  garment("k", { name: "아이 바지", target: "키즈", price: 5000 }),
   garment("z", { name: "마지막 치마", kind: "skirt", type: "스커트", price: 50000, colors: ["red"] }),
 ];
 
@@ -49,6 +50,12 @@ describe("find", () => {
 
   it("저장한 값을 그대로 돌려준다", async () => {
     expect((await store.find(all, { count: 1 }))[0]).toEqual(garments[0]);
+  });
+
+  it("아이 옷은 아이 옷을 찾거나 정해 준 옷 가운데서 고를 때만 나온다", async () => {
+    expect(idsOf(await store.find(all, { count: 8 }))).not.toContain("k");
+    expect(idsOf(await store.find({ conditions: { target: "키즈" }, rest: "" }, { count: 8 }))).toEqual(["k"]);
+    expect(idsOf(await store.find(all, { count: 8, among: ["a", "k"], cheapestFirst: true }))).toEqual(["k", "a"]);
   });
 
   it("among과 except", async () => {

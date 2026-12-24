@@ -6,6 +6,7 @@ import { type FactField, factNames, type Garment, type Kind, sizeParts } from ".
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { colors, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
+import { readQuery } from "./search/read-query.js";
 import type { Shopper } from "./shopper.js";
 
 /*
@@ -95,6 +96,7 @@ function learn({ conversation }: Turn, fact: unknown) {
 /* "그중에"와 "여기 있는 거"를 모델이 놓치면 보여 준 적 없는 옷이 섞인다. 뜻이 분명한 말이라 손님의 말에서도 직접 찾는다. */
 const saysPrevious = /그\s?중|이\s?중에/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
+const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
   const isPrevious = raw === "previous" || saysPrevious.test(text);
   if (isPrevious && conversation.shownIds.length > 0) return conversation.shownIds;
@@ -107,6 +109,11 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = partners[base.kind];
+  if (base?.target === "키즈") query.conditions.target = "키즈";
+  // 금액은 규칙으로 정확히 읽을 수 있다. 모델이 빠뜨리면 손님이 말한 값보다 비싼 옷이 나온다.
+  // "5만원인데"처럼 넘지 말라는 뜻이 없는 금액은 조건이 아니다.
+  const { minPrice, maxPrice } = saysLimit.test(turn.text) ? readQuery(turn.text).conditions : {};
+  if (query.conditions.minPrice === undefined && query.conditions.maxPrice === undefined) Object.assign(query.conditions, minPrice !== undefined && { minPrice }, maxPrice !== undefined && { maxPrice });
 
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
   const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;

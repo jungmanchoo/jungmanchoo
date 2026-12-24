@@ -5,7 +5,7 @@ import { tokens } from "./tokens.js";
 export type Hit = { id: string; score: number };
 export type Filter = Conditions & { among?: string[]; except?: string[] };
 
-const outOfSeason = { summer: ["패딩", "무스탕", "코트"], winter: ["반팔티", "반바지"] };
+export const outOfSeason = { summer: ["패딩", "무스탕", "코트"], winter: ["반팔티", "반바지"] };
 
 /** 조건을 SQL로 바꾼다. 값은 모두 $1, $2로 넘겨서 손님의 말이 SQL로 실행되지 않게 한다. */
 function where(filter: Filter, values: unknown[]): string {
@@ -19,7 +19,9 @@ function where(filter: Filter, values: unknown[]): string {
     ...(notColors ? [`not (colors && ${add(notColors)}::text[])`] : []),
     ...(minPrice !== undefined ? [`price >= ${add(minPrice)}`] : []),
     ...(maxPrice !== undefined ? [`price <= ${add(maxPrice)}`] : []),
-    ...(target === "키즈" ? ["target = '키즈'"] : target ? [`target = any(${add([target, "유니섹스"])})`] : []),
+    ...(target === "키즈" ? ["target = '키즈'"] : target ? [`target = any(${add([target, "유니섹스"])})`]
+      // 아이 옷은 아이 옷을 찾을 때만 보여 준다. 정해 준 옷 가운데서 고를 때는 빼지 않는다.
+      : among ? [] : ["target <> '키즈'"]),
     ...(season ? [`not (type = any(${add(outOfSeason[season])}))`] : []),
     ...(among ? [`id = any(${add(among)})`] : []),
     ...(except ? [`not (id = any(${add(except)}))`] : []),

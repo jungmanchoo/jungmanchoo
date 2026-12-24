@@ -53,6 +53,13 @@ test("옷 찾기: 옷을 보여 준 뒤 말한다", async () => {
   for (const id of shownIn(events)) expect(garment(id).price).toBeLessThanOrEqual(45_000);
 });
 
+test("모델이 금액을 빠뜨려도 손님이 말한 금액을 지킨다", async () => {
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("바지예요.")];
+  const shown = shownIn(await clerk.talk("4만원 이하 바지 있어요?"));
+  expect(shown.length).toBeGreaterThan(0);
+  for (const id of shown) expect(garment(id).price).toBeLessThanOrEqual(40_000);
+});
+
 test("이어지는 말: 그중에 더 싼 것은 앞에서 보여 준 옷에서만 고르고, 남의 대화는 이어 볼 수 없다", async () => {
   const conversationId = crypto.randomUUID();
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("바지를 골라 봤어요.")];
@@ -146,14 +153,16 @@ test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async 
   expect(saidIn(await clerk.talk("바지"))).toEqual(["말씀하신 것에 가까운 옷으로 골라 봤어요. 마음에 드는 옷이 있나요?"]);
 });
 
-test("AI가 빈 답을 하면 한 번 더 묻고, 그래도 비거나 도구만 계속 불러도 말없이 끝내지 않는다", async () => {
+test("AI가 빈 답을 하거나 도구 이름을 글로 쓰면 한 번 더 묻고, 그래도 비거나 도구만 계속 불러도 말없이 끝내지 않는다", async () => {
   clerk.state.script = [saying(""), saying("안녕하세요.")];
   expect(saidIn(await clerk.talk("음"))).toEqual(["안녕하세요."]);
+  clerk.state.script = [saying('find_clothes{kinds:["pants"]}'), saying("read_product를 써서 확인해 드릴게요.")];
+  expect(saidIn(await clerk.talk("음"))[0]).toContain("잘 못 알아들었어요");
   clerk.state.script = [saying(""), saying(" ")];
   expect(await clerk.talk("음")).toEqual([{ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." }, { type: "done" }]);
   clerk.state.script = Array.from({ length: 9 }, () => calling(["measure_size", "{oops"], ["fly", {}]));
   const events = await clerk.talk("음");
-  expect(clerk.state.heard).toHaveLength(2 + 2 + 5);
+  expect(clerk.state.heard).toHaveLength(2 + 2 + 2 + 5);
   expect(typesOf(events).slice(-2)).toEqual(["say", "done"]);
 });
 
