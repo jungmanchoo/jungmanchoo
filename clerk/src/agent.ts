@@ -61,7 +61,7 @@ export class Clerk {
       if (calls.length === 0) {
         // 모델이 도구 부름을 잘못 써서 빈 답이 오거나 "find_clothes{...}"가 글로 올 때가 있다. 다시 물으면 대개 제대로 온다.
         if ((!answer.content?.trim() || namesTool(answer.content)) && !askedAgain) { askedAgain = true; continue; }
-        this.speak(answer.content ?? "", turn, looking ?? null, found, guest);
+        await this.speak(answer.content ?? "", turn, looking ?? null, found, guest);
         break;
       }
       // 모델에 따라 생각한 내용을 함께 돌려줘야 해서, 이번 답이 끝날 때까지는 받은 그대로 다시 보낸다.
@@ -78,7 +78,7 @@ export class Clerk {
         messages.push({ role: "tool", tool_call_id: call.id, content: typeof content === "string" ? content : JSON.stringify(content) });
       }
     }
-    if (!said) this.speak("", turn, looking ?? null, found, guest);
+    if (!said) await this.speak("", turn, looking ?? null, found, guest);
     return [...messages.map(forMemory), { role: "assistant", content: said }];
   }
 
@@ -106,13 +106,16 @@ export class Clerk {
   }
 
   /** AI의 말에서 지어낸 문장을 빼고 보낸다. 남는 말이 없어도 답 없이 끝내지 않는다. */
-  private speak(words: string, turn: Turn, looking: Garment | null, found: boolean, guest: string[]) {
+  private async speak(words: string, turn: Turn, looking: Garment | null, found: boolean, guest: string[]) {
     const { text, dropped } = checkWords(namesTool(words) ? "" : words, turn.conversation.known, guest);
-    if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "number" ? "치수, 가격, 사이즈" : dropped.about}`);
-    if (text) turn.send({ type: "say", text, ...(turn.basis ? { basis: turn.basis } : {}) });
+    if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "size" ? "사이즈와 치수" : dropped === "price" ? "가격" : dropped.about}`);
+    // 짐작한 사이즈를 빼기만 하면 손님은 답을 못 듣는다. 보고 있는 옷이면 여기서 재서 답한다.
+    if (dropped === "size" && looking && !found) await runTool("measure_size", {}, turn);
+    else if (text) turn.send({ type: "say", text, ...(turn.basis ? { basis: turn.basis } : {}) });
     else if (found) turn.send({ type: "say", text: "말씀하신 것에 가까운 옷으로 골라 봤어요. 마음에 드는 옷이 있나요?" });
-    else if (dropped && dropped !== "number" && looking) notStated(looking, dropped.field, dropped.about, turn);
-    else if (dropped === "number" && looking) turn.send({ type: "say", text: "정확한 치수는 재 봐야 알 수 있어요. \"이거 저한테 맞아요?\"라고 물어봐 주세요." });
+    else if (dropped === "price" && looking) turn.send({ type: "say", text: `지금 보시는 옷은 ${looking.price.toLocaleString("ko-KR")}원이에요.` });
+    else if (dropped === "size") turn.send({ type: "say", text: "어떤 옷의 사이즈가 궁금하세요? 옷을 열어 놓고 물어보시면 바로 재 드릴게요." });
+    else if (dropped && dropped !== "price" && looking) notStated(looking, dropped.field, dropped.about, turn);
     else turn.send({ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." });
   }
 }

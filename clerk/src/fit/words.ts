@@ -1,10 +1,11 @@
 import type { Basis } from "../contract.js";
-import type { BodyPart, BodyProfile, Garment } from "../garment.js";
+import type { BodyPart, BodyProfile, Garment, SizePart } from "../garment.js";
 import { bestOf, blockerOf, fitSizes, mainPart, MAX_HEM_CUT_CM, type RoomPart, type SizeFit } from "./room.js";
 
 export type SizeAnswer = { text: string; basis?: Basis; /** 맞는 사이즈. 없거나 모르면 null */ size: string | null; /** 장바구니에 담을 때 줄일 길이 */ hemCutCm: number };
 
 const partNames: Record<RoomPart, string> = { waist: "허리", hip: "엉덩이", chest: "가슴", shoulder: "어깨" };
+const flatOf: Partial<Record<RoomPart, SizePart>> = { waist: "waistFlatCm", hip: "hipFlatCm", chest: "chestFlatCm" };
 /* 모두 받침이 없어 뒤에 "와", "는"을 그대로 붙인다. */
 const bodyNames = { waist: ["waistGirthCm", "허리둘레"], hip: ["hipGirthCm", "엉덩이둘레"], chest: ["chestGirthCm", "가슴둘레"], length: ["inseamCm", "다리 길이"] } satisfies Record<string, [BodyPart, string]>;
 
@@ -15,6 +16,11 @@ function hasFinal(word: string): boolean {
 }
 const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
+
+/** "M(30)"을 손님은 M이라고 부른다. */
+const plainSize = (size: string) => size.replace(/\(.*$/, "").trim().toUpperCase();
+export const findSize = (garment: Garment, asked = "") =>
+  asked.trim() ? garment.sizes.find((row) => row.size.toUpperCase() === asked.trim().toUpperCase()) ?? garment.sizes.find((row) => plainSize(row.size) === plainSize(asked)) : undefined;
 
 const roomOf = (fit: SizeFit, part: RoomPart) => fit.rooms.find((room) => room.part === part)!.cm;
 function amount(cm: number, form: "고" | "아요"): string {
@@ -33,6 +39,8 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   const bandNote = (part: RoomPart, shown: SizeFit[]) =>
     waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < 0) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
   const basisOf = (part: RoomPart, shown: SizeFit[]): Basis => ({ label: `${partNames[part]} 여유`, value: shown.map((fit) => `${fit.size} ${roomOf(fit, part)}cm`).join(", ") });
+  const measureNote = (part: RoomPart, shown: SizeFit[]) =>
+    garment.sizes.some((row) => shown.some((fit) => fit.size === row.size) && row.guessed?.includes(flatOf[part]!)) ? [`${partNames[part]} 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.`] : [];
   const guessNote = (used: (keyof typeof bodyNames)[]) => {
     const guessed = used.map((key) => bodyNames[key]).filter(([part]) => !profile.measuredParts.includes(part as BodyPart)).map(([, name]) => name);
     return guessed.length > 0 ? [`${guessed.join("와 ")}는 짐작한 치수라 조금 다를 수 있어요.`] : [];
@@ -46,14 +54,14 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
       cm < 0 ? `${subject(partNames[part])} ${-cm}cm 작아요`
       : part === "waist" ? `허리가 ${cm}cm 남아요`
       : (garment.kind === "outer" ? "겹쳐 입기에는 " : "") + (cm === 0 ? `${partNames[part]}에 여유가 없어요` : `${partNames[part]} 여유가 ${cm}cm뿐이에요`);
-    const text = [`맞는 사이즈가 없어요. 가장 가까운 ${best.size}도 ${problem}.`, ...bandNote(part, [best]), ...guessNote([part])].join(" ");
+    const text = [`맞는 사이즈가 없어요. 가장 가까운 ${best.size}도 ${problem}.`, ...bandNote(part, [best]), ...measureNote(part, [best]), ...guessNote([part])].join(" ");
     return { text, basis: basisOf(part, [best]), size: null, hemCutCm: 0 };
   }
 
   const said: string[] = [];
   let shown: SizeFit[];
   const wanted = asked?.trim();
-  const onSale = garment.sizes.find((row) => row.size.toUpperCase() === wanted?.toUpperCase())?.size;
+  const onSale = findSize(garment, wanted)?.size;
   if (onSale !== undefined && onSale !== best.size) {
     const other = fits.find((fit) => fit.size === onSale);
     shown = other ? [other] : [];
@@ -80,7 +88,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
 
   const unstated = [best.missing.includes("hip") && "엉덩이", best.missing.includes("length") && "길이"].filter(Boolean);
   if (unstated.length > 0) said.push(`${unstated.join("와 ")} 치수는 적혀 있지 않아요.`);
-  said.push(...guessNote(length ? [main, "length"] : [main]));
+  said.push(...measureNote(main, shown), ...guessNote(length ? [main, "length"] : [main]));
 
   return {
     text: said.join(" "),

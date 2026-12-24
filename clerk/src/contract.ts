@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 
 /*
- * 화면과 껄룩이 서버가 주고받는 값. web/src/features/clerk/agent-contract.ts와 같은 모양이다.
+ * 화면과 껄룩이 서버가 주고받는 값. 화면의 web/src/features/clerk/agent-contract.ts와 같은 모양이다(2026-12-24에는 feature/web-home 브랜치에 있고, done과 error가 아직 없다).
  * 답은 SSE이고, 한 덩어리가 "data: {ClerkEvent JSON}"과 빈 줄이다. 답은 반드시 done이나 error로 끝난다.
  */
 
@@ -29,6 +29,8 @@ export type ClerkEvent =
   | { type: "done" }
   | { type: "error"; code: string; message: string };
 
+/** 로그인하지 않은 손님의 대화는 이 번호로만 구별하므로, 남이 짐작할 수 없는 값이어야 한다. */
+const isUuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_TEXT = 1_000;
 const MAX_PHOTOS = 3;
 const MAX_VISIBLE = 100;
@@ -42,7 +44,7 @@ export function parseRequest(body: unknown): ClerkRequest {
   const isShort = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
   const isList = (value: unknown, count: number, length: number) => Array.isArray(value) && value.length <= count && value.every((one) => isShort(one, length));
 
-  const conversationId = check<string>(typeof given.conversationId === "string" && /^[\w-]{8,64}$/.test(given.conversationId), given.conversationId, "conversationId는 8~64자의 영문, 숫자, -, _여야 합니다.");
+  const conversationId = check<string>(typeof given.conversationId === "string" && isUuid.test(given.conversationId), given.conversationId, "conversationId는 crypto.randomUUID()로 만든 값이어야 합니다.");
   const imageUrls = check<string[]>(isList(given.imageUrls ?? [], MAX_PHOTOS, 2_000), given.imageUrls ?? [], `imageUrls는 주소 ${MAX_PHOTOS}개까지의 배열이어야 합니다.`);
   const text = typeof given.text === "string" ? given.text.trim() : "";
   if (typeof given.text !== "string" || text.length > MAX_TEXT) wrong.push(`text는 ${MAX_TEXT}자까지의 글이어야 합니다.`);

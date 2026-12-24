@@ -53,11 +53,35 @@ test("옷 찾기: 옷을 보여 준 뒤 말한다", async () => {
   for (const id of shownIn(events)) expect(garment(id).price).toBeLessThanOrEqual(45_000);
 });
 
-test("모델이 금액을 빠뜨려도 손님이 말한 금액을 지킨다", async () => {
+test("모델이 금액을 빠뜨리거나 다르게 적어도 손님이 말한 금액을 지킨다", async () => {
+  for (const wrong of [{}, { maxPrice: 100_000 }]) {
+    clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], ...wrong }]), saying("바지예요.")];
+    const shown = shownIn(await clerk.talk("4만원 이하 바지 있어요?"));
+    expect(shown.length).toBeGreaterThan(0);
+    for (const id of shown) expect(garment(id).price).toBeLessThanOrEqual(40_000);
+  }
+});
+
+test("모델이 짐작한 대상 때문에 옷이 없으면 풀고 찾지만, 손님이 말한 대상은 지킨다", async () => {
+  // 견본 옷은 모두 유니섹스라 키즈로 찾으면 없다.
+  const ask = async (text: string, target: string) => { clerk.state.script = [calling(["find_clothes", { kinds: ["skirt"], target }]), saying("골라 봤어요.")]; return shownIn(await clerk.talk(text)); };
+  expect(await ask("아이 치마", "키즈")).toEqual([]);
+  expect((await ask("치마", "남성")).length).toBeGreaterThan(0);
+});
+
+test("화면에서 고른 사이즈나 말에 나온 사이즈를 물은 것으로 본다", async () => {
+  for (const [text, size] of [["이 사이즈 저한테 맞아요?", "L"], ["L 사면 돼요?", "M"]]) {
+    clerk.state.script = [calling(["measure_size", {}])];
+    expect(saidIn(await clerk.talk(text, { page: { ...slacks, size } }))[0], text).toMatch(/^L은 허리가 6cm 남아요\. 손님에게는 M이 맞아요\./);
+  }
+});
+
+test("여기 있는 거 말고, 그중에는 없다는 말은 그 옷들만 보여 달라는 말이 아니다", async () => {
+  const visibleProductIds = ["knit", "oxford"];
+  clerk.state.script = [calling(["find_clothes", { kinds: ["top"] }]), saying("다른 상의예요.")];
+  expect(shownIn(await clerk.talk("여기 있는 거 말고 다른 상의 보여 줘", { page: { visibleProductIds } })).length).toBeGreaterThan(2);
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("바지예요.")];
-  const shown = shownIn(await clerk.talk("4만원 이하 바지 있어요?"));
-  expect(shown.length).toBeGreaterThan(0);
-  for (const id of shown) expect(garment(id).price).toBeLessThanOrEqual(40_000);
+  expect(shownIn(await clerk.talk("여기 있는 거랑 어울리는 바지 보여 줘", { page: { visibleProductIds } }))).toHaveLength(6);
 });
 
 test("이어지는 말: 그중에 더 싼 것은 앞에서 보여 준 옷에서만 고르고, 남의 대화는 이어 볼 수 없다", async () => {
@@ -147,8 +171,13 @@ test("적힌 정보는 근거를 붙여 말하고, 없는 정보는 정해 둔 �
 test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async () => {
   clerk.state.script = [saying("네, 세탁기에 돌려도 돼요.")];
   expect(typesOf(await clerk.talk("세탁기에 돌려도 돼요?", { page: slacks }))).toEqual(["say", "offer", "done"]);
-  clerk.state.script = [saying("허리가 3cm 남아요.")];
-  expect(saidIn(await clerk.talk("허리 커요?", { page: slacks }))[0]).toContain("재 봐야 알 수 있어요");
+  // 짐작한 사이즈는 빼고, 보고 있는 옷을 재서 답한다.
+  clerk.state.script = [saying("M 사이즈로 사시면 돼요.")];
+  expect(saidIn(await clerk.talk("이거 커요?", { page: slacks }))[0]).toMatch(/^M이 맞아요\. 허리가 딱 맞고, L은 6cm 남아요\./);
+  clerk.state.script = [saying("M이 맞아요.")];
+  expect(saidIn(await clerk.talk("저는 뭐 입어요?"))).toEqual(["어떤 옷의 사이즈가 궁금하세요? 옷을 열어 놓고 물어보시면 바로 재 드릴게요."]);
+  clerk.state.script = [saying("이 바지는 2만 9천원이에요.")];
+  expect(saidIn(await clerk.talk("얼마예요?", { page: slacks }))).toEqual(["지금 보시는 옷은 39,000원이에요."]);
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("이 바지는 9,900원이에요.")];
   expect(saidIn(await clerk.talk("바지"))).toEqual(["말씀하신 것에 가까운 옷으로 골라 봤어요. 마음에 드는 옷이 있나요?"]);
 });
@@ -170,7 +199,7 @@ test("약속과 다른 요청은 400으로 답하고 AI를 부르지 않는다",
   const page = { path: "/", visibleProductIds: [] };
   const good = { conversationId: crypto.randomUUID(), text: "안녕", imageUrls: [], page };
   const wrong = [
-    null, [], {}, { ...good, conversationId: undefined }, { ...good, conversationId: "../../a" }, { ...good, text: "  " }, { ...good, text: 3 }, { ...good, text: "가".repeat(1_001) },
+    null, [], {}, { ...good, conversationId: undefined }, { ...good, conversationId: "../../a" }, { ...good, conversationId: "guest-shared-id" }, { ...good, text: "  " }, { ...good, text: 3 }, { ...good, text: "가".repeat(1_001) },
     { ...good, imageUrls: "http://a" }, { ...good, imageUrls: ["a", "b", "c", "d"] }, { ...good, page: undefined }, { ...good, page: { ...page, visibleProductIds: [1] } }, { ...good, page: { ...page, productId: {} } },
   ];
   for (const body of wrong) {

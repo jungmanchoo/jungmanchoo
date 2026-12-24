@@ -17,7 +17,7 @@ pnpm dev
 
 ```bash
 curl -N localhost:4100/clerk/messages -H 'content-type: application/json' \
-  -d '{"conversationId":"11111111-try","text":"이거 저한테 맞아요?","page":{"path":"/products/slacks","productId":"slacks","visibleProductIds":[]}}'
+  -d '{"conversationId":"11111111-1111-4111-8111-111111111111","text":"이거 저한테 맞아요?","page":{"path":"/products/slacks","productId":"slacks","visibleProductIds":[]}}'
 ```
 
 ### 진짜 옷 넣기
@@ -55,20 +55,21 @@ pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁
 - 답은 반드시 `{"type":"done"}`이나 `{"type":"error","code","message"}` 하나로 끝납니다. 둘 다 없이 끊기면 연결이 끊긴 것입니다.
 - 오래 걸리면 10초마다 `working`을 보냅니다. 화면은 마지막 이벤트를 받은 때부터 20초를 셉니다.
 - 같은 대화에서 새로 말하면 앞의 답은 `REPLACED` 오류로 끝납니다.
-- `conversationId`는 화면이 `crypto.randomUUID()`로 만듭니다. 영문, 숫자, `-`, `_`로 8~64자여야 합니다.
+- `conversationId`는 화면이 `crypto.randomUUID()`로 만듭니다. 로그인하지 않은 손님의 대화는 이 번호로만 구별하므로 다른 모양은 받지 않습니다.
 - 로그인 쿠키가 필요하므로 화면은 `credentials: "include"`로 부릅니다. 배포할 때 두 서버를 같은 도메인 아래 둡니다.
 
 | 오류 | 언제 |
 |---|---|
 | `BAD_REQUEST` (400) | 보낸 값이 약속과 다름. `details`에 틀린 칸이 있음 |
 | `UNSUPPORTED_MEDIA_TYPE` (415) | JSON이 아님 |
+| `TOO_MANY_REQUESTS` (429) | 한 IP에서 한꺼번에 10번이나 1분에 60번을 넘겨 말함 |
 | `REPLACED` | 같은 대화에 새 말이 옴 |
 | `PHOTO_REFUSED` | 사진을 받을 수 없음(허락하지 않은 주소, 5MB 초과, 사진이 아님) |
 | `TOO_SLOW` | 60초 안에 답하지 못함 |
 | `CLERK_FAILED` | AI나 DB가 답하지 않음. 까닭은 로그에 남음 |
 
 ## 지키는 것
-- 사이즈와 "적혀 있지 않아요"는 AI가 아니라 코드가 문장까지 만듭니다. AI의 말에 확인하지 않은 치수, 가격, 세탁이나 배송 이야기가 있으면 그 문장을 뺍니다(`src/guard.ts`).
+- 사이즈와 "적혀 있지 않아요"는 AI가 아니라 코드가 문장까지 만듭니다. AI가 사이즈를 직접 말하거나, 확인하지 않은 가격, 세탁, 배송 이야기를 하면 그 문장을 뺍니다(`src/guard.ts`).
 - 맞는 사이즈의 규칙은 화면의 `web/src/features/fit/fit-rules.ts`와 같습니다. 한쪽을 고치면 테스트가 실패하니 함께 고칩니다.
 - 손님의 몸 치수, 이름, 쿠키는 AI에게 보내지 않습니다. 다만 "허리가 1cm 남아요" 같은 사이즈 답은 이어지는 대화를 알아듣도록 대화 기록으로 보냅니다. 쿠키는 쇼핑몰 서버의 `GET /me`에만 넘깁니다.
 - 맞춤 추천을 끈 손님(`personalized: false`)에게는 추천할 때 치수, 성별, 취향을 쓰지 않습니다. 손님이 "저한테 맞아요?"라고 직접 물으면 재 줍니다.

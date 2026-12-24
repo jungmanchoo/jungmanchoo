@@ -81,6 +81,17 @@ describe("sizeAnswer", () => {
   it("허리가 작아 맞는 사이즈가 없다", () => {
     expect(sizeAnswer(shopper({ waistGirthCm: 95 }), slacks())).toEqual({ text: "맞는 사이즈가 없어요. 가장 가까운 XL도 허리가 3cm 작아요.", basis: { label: "허리 여유", value: "XL -3cm" }, size: null, hemCutCm: 0 });
   });
+  it("M(30)을 M이라고 물어도 알아듣는다", () => {
+    const named = garment("pants", [row("M(30)", { waistFlatCm: 40 }), row("L(32)", { waistFlatCm: 43 })]);
+    expect(sizeAnswer(measured(), named, "m").text).toMatch(/^M\(30\)이 맞아요\. 허리가 딱 맞고/);
+    expect(sizeAnswer(measured(), named, "L").text).toMatch(/^L\(32\)[은는] 허리가 6cm 남아요\. 손님에게는 M\(30\)이 맞아요\./);
+  });
+  it("재는 방법을 짐작한 치수면 그렇다고 말한다", () => {
+    const NOTE = "허리 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.";
+    expect(sizeAnswer(measured(), slacks(() => ({ guessed: ["waistFlatCm"] }))).text).toBe(`${FIT} ${HEM} ${NOTE}`);
+    expect(sizeAnswer(shopper({ waistGirthCm: 95 }), slacks(() => ({ guessed: ["waistFlatCm"] }))).text).toContain(NOTE);
+    expect(sizeAnswer(measured(), slacks(() => ({ guessed: ["hipFlatCm"] }))).text).not.toContain("짐작");
+  });
   it("고무줄 허리는 늘어날 수 있다고 함께 말한다", () => {
     const banded = (waistBanding: string) => ({ ...slacks(), facts: { waistBanding } });
     const NOTE = "허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요.";

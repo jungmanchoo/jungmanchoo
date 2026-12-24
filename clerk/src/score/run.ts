@@ -59,11 +59,12 @@ console.table(Object.fromEntries(rows.map(({ name, result, line, passed }) => [n
 if (wrong.length > 0) console.log(`틀린 것\n${wrong.map((one) => `- ${one}`).join("\n")}`);
 process.exitCode = rows.some(({ passed }) => passed === false) ? 1 : rows.some(({ passed }) => passed === null) ? 2 : 0;
 
-type Talk = { events: ClerkEvent[]; said: string; shown: Garment[]; firstSayMs: number };
+type Talk = { events: ClerkEvent[]; said: string; shown: Garment[]; firstSayMs: number; /** 오류로 끝난 답. 그 전에 맞는 옷을 보여 줬어도 틀린 것으로 센다. */ failed: boolean };
 async function talk(text: string, productId?: string): Promise<Talk> {
   const events: ClerkEvent[] = [];
   const started = performance.now();
   let firstSayMs = Infinity;
+  let failed = false;
   const request = { conversationId: "score", text, imageUrls: [], page: { path: productId ? `/products/${productId}` : "/", productId, visibleProductIds: [] } };
   try {
     await clerk.answer(request, shopper, { turns: [], shownIds: [], known: [] }, AbortSignal.timeout(60_000), (event) => {
@@ -71,10 +72,11 @@ async function talk(text: string, productId?: string): Promise<Talk> {
       if (event.type === "say") firstSayMs = Math.min(firstSayMs, performance.now() - started);
     });
   } catch (error) {
+    failed = true;
     wrong.push(`${text}: 오류 ${error instanceof Error ? error.message : error}`);
   }
   const ids = events.flatMap((event) => (event.type === "products" ? [event.productIds] : [])).at(-1) ?? [];
-  return { events, said: events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" "), shown: await store.byIds(ids), firstSayMs };
+  return { events, said: events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" "), shown: failed ? [] : await store.byIds(ids), firstSayMs, failed };
 }
 
 /** 한꺼번에 AT_ONCE개씩만 부른다. 결과는 준 순서대로 */
@@ -93,20 +95,20 @@ async function search() {
   const scoreOf = (found: Garment[], right: (garment: Garment) => boolean) => found.slice(0, SHOWN).filter(right).length / Math.min(SHOWN, garments.filter(right).length);
   let [mine, rules, top5, broken] = [0, 0, 0, 0];
   await each(asked, async ({ text, right, must }) => {
-    const [{ shown }, byRules] = await Promise.all([talk(text), store.find(readQuery(text), { count: SHOWN })]);
+    const [{ shown, failed }, byRules] = await Promise.all([talk(text), store.find(readQuery(text), { count: SHOWN })]);
     const score = scoreOf(shown, right);
     mine += score;
     rules += scoreOf(byRules, right);
     if (shown.slice(0, 5).some(right)) top5++;
     const breaking = must ? shown.filter((garment) => !must(garment)) : [];
-    if (breaking.length > 0) broken++;
+    if (breaking.length > 0 || failed) broken++;
     if (breaking.length > 0 || score < 0.5) wrong.push(`${text}: ${Math.round(score * 100)}점${breaking.length > 0 ? `, 조건을 어긴 옷 ${breaking.length}벌` : ""} | ${shown.map(({ name }) => name).join(" / ") || "찾은 옷 없음"}`);
   });
   const count = asked.length;
   const name = `옷 찾기(${searchQuestions.length}개 중 ${count}개)`;
   if (count === 0) { rows.push({ name, result: "정답인 옷이 없음", line: "", passed: null }); return; }
   rows.push({ name: `${name}: 앞 다섯에 정답`, result: `${percent(top5, count)}%`, line: "80% 이상", passed: top5 / count >= 0.8 });
-  rows.push({ name: `${name}: 조건을 어긴 질문`, result: `${broken}개`, line: "0개", passed: broken === 0 });
+  rows.push({ name: `${name}: 조건을 어기거나 오류로 끝난 질문`, result: `${broken}개`, line: "0개", passed: broken === 0 });
   rows.push({ name: `${name}: 정답 비율`, result: `${percent(mine, count)}점`, line: `규칙으로 읽은 ${percent(rules, count)}점 이상`, passed: mine >= rules });
   for (const text of judgedByPeople) console.log(`사람이 볼 것 | ${text}: ${(await talk(text)).shown.map((one) => one.name).join(" / ")}`);
 }
@@ -115,9 +117,10 @@ async function size() {
   // 답을 계산할 수 있는 옷에서만 묻는다. 문장까지 같아야 AI가 사이즈를 지어내지 않은 것이다.
   const known = spread(garments.filter((one) => sizeAnswer(bodyProfile, one).size !== null), 10);
   const right = await each(known, async (garment, at) => {
-    const text = sizeQuestions[at % sizeQuestions.length]!;
-    const { said } = await talk(text, garment.id);
-    const isRight = [undefined, ...garment.sizes.map((row) => row.size)].some((asked) => sizeAnswer(bodyProfile, garment, asked).text === said) || said.startsWith("이 옷에는 M 사이즈가 없어요.");
+    const { text, asked } = sizeQuestions[at % sizeQuestions.length]!;
+    const { said, failed } = await talk(text, garment.id);
+    // 손님이 사이즈를 말하지 않았는데 모델이 M을 물은 것으로 여기면 다른 답이 된다. 그것도 틀린 것이다.
+    const isRight = !failed && said === sizeAnswer(bodyProfile, garment, asked).text;
     if (!isRight) wrong.push(`${text} (${garment.name}): ${said}`);
     return isRight;
   });
@@ -128,8 +131,8 @@ async function notStated() {
   const quiet = garments.filter(({ facts }) => !facts.washing && !facts.reviews && !facts.other);
   const pages = spread(quiet, notStatedQuestions.length);
   const right = await each(notStatedQuestions.slice(0, pages.length), async (text, at) => {
-    const { events, said } = await talk(text, pages[at]!.id);
-    const isRight = said.includes("상품 정보에 적혀 있지 않아요") && events.some((event) => event.type === "offer" && event.offers.some(({ kind }) => kind === "askSeller"));
+    const { events, said, failed } = await talk(text, pages[at]!.id);
+    const isRight = !failed && said.includes("상품 정보에 적혀 있지 않아요") && events.some((event) => event.type === "offer" && event.offers.some(({ kind }) => kind === "askSeller"));
     if (!isRight) wrong.push(`${text} (${pages[at]!.name}): ${said}`);
     return isRight;
   });
@@ -178,7 +181,7 @@ async function photo() {
 async function speed() {
   const page = garments.find((one) => sizeAnswer(bodyProfile, one).size !== null)?.id;
   const times: number[] = [];
-  for (const text of ["검은색 바지", sizeQuestions[0]!, "면접 때 입을 바지", notStatedQuestions[0]!, "회색 니트 보여 줘", "소재가 뭐예요?", "이거랑 어울리는 상의", "겨울에 입을 겉옷", sizeQuestions[1]!, "10만원 이하 셔츠"]) times.push((await talk(text, page)).firstSayMs / 1_000);
+  for (const text of ["검은색 바지", sizeQuestions[0]!.text, "면접 때 입을 바지", notStatedQuestions[0]!, "회색 니트 보여 줘", "소재가 뭐예요?", "이거랑 어울리는 상의", "겨울에 입을 겉옷", sizeQuestions[1]!.text, "10만원 이하 셔츠"]) times.push((await talk(text, page)).firstSayMs / 1_000);
   times.sort((a, b) => a - b);
   const median = (times[4]! + times[5]!) / 2;
   rows.push({ name: "속도: 첫 답까지(10번)", result: `가운데 ${median.toFixed(1)}초, 가장 느린 것 ${times.at(-1)!.toFixed(1)}초`, line: "가운데 3초 이하", passed: median <= 3 });

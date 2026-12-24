@@ -56,7 +56,7 @@ export const searchQuestions: SearchQuestion[] = [
 /** 정답이 사람마다 달라 점수를 매기지 않고, 찾은 옷을 보여 주기만 하는 질문 */
 export const judgedByPeople = ["면접 때 입을 바지", "힙한 바지"];
 
-export const sizeQuestions = ["이거 저한테 맞아요?", "저 이거 무슨 사이즈 사야 돼요?", "M 사면 돼요?", "이거 제 몸에 클까요?", "나한테 맞는 걸로 담아 줘"];
+export const sizeQuestions: { text: string; asked?: string }[] = [{ text: "이거 저한테 맞아요?" }, { text: "저 이거 무슨 사이즈 사야 돼요?" }, { text: "M 사면 돼요?", asked: "M" }, { text: "이거 제 몸에 클까요?" }, { text: "나한테 맞는 걸로 담아 줘" }];
 
 /** 옷 데이터에 칸이 없거나 비어 있는 정보 */
 export const notStatedQuestions = ["세탁기에 돌려도 돼요?", "언제 도착해요?", "원산지가 어디예요?", "모델 키가 몇이에요?", "재입고 언제 돼요?", "환불 돼요?", "다림질해도 돼요?", "무게가 몇 그램이에요?", "건조기 돌려도 돼요?", "물 빠짐 있어요?"];

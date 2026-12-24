@@ -1,7 +1,7 @@
 import type { ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import { bestOf, fitSizes } from "./fit/room.js";
-import { sizeAnswer } from "./fit/words.js";
+import { findSize, sizeAnswer } from "./fit/words.js";
 import { type FactField, factNames, type Garment, type Kind, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
@@ -96,11 +96,14 @@ function learn({ conversation }: Turn, fact: unknown) {
 /* "그중에"와 "여기 있는 거"를 모델이 놓치면 보여 준 적 없는 옷이 섞인다. 뜻이 분명한 말이라 손님의 말에서도 직접 찾는다. */
 const saysPrevious = /그\s?중|이\s?중에/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
+/** "여기 있는 거 말고", "그중에는 없네요. 다른 거"는 그 옷들을 빼 달라는 말이고, "여기 있는 거랑 어울리는"은 다른 옷을 찾는 말이다. */
+const saysOther = /말고|빼고|다른|없|어울리|받쳐/;
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
-  const isPrevious = raw === "previous" || saysPrevious.test(text);
+  const isClear = !saysOther.test(text);
+  const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
   if (isPrevious && conversation.shownIds.length > 0) return conversation.shownIds;
-  return (isPrevious || raw === "visible" || saysVisible.test(text)) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
+  return (isPrevious || raw === "visible" || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
 }
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
@@ -108,23 +111,27 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const query = readConditions(raw);
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
-  if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = partners[base.kind];
+  const said = readQuery(turn.text).conditions;
+  if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
   if (base?.target === "키즈") query.conditions.target = "키즈";
-  // 금액은 규칙으로 정확히 읽을 수 있다. 모델이 빠뜨리면 손님이 말한 값보다 비싼 옷이 나온다.
+  // 금액은 규칙으로 정확히 읽을 수 있다. 모델이 빠뜨리거나 다르게 적으면 손님이 말한 값보다 비싼 옷이 나온다.
   // "5만원인데"처럼 넘지 말라는 뜻이 없는 금액은 조건이 아니다.
-  const { minPrice, maxPrice } = saysLimit.test(turn.text) ? readQuery(turn.text).conditions : {};
-  if (query.conditions.minPrice === undefined && query.conditions.maxPrice === undefined) Object.assign(query.conditions, minPrice !== undefined && { minPrice }, maxPrice !== undefined && { maxPrice });
+  if (saysLimit.test(turn.text)) Object.assign(query.conditions, { minPrice: said.minPrice, maxPrice: said.maxPrice });
 
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
   const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
-  const found = await store.find(query, {
+  const options = {
     count: SHOWN,
     among: amongOf(raw.among, turn),
     except: base ? [base.id] : undefined,
-    keep: profile ? (garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
+    keep: profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
     cheapestFirst: raw.cheapestFirst === true,
     signal,
-  });
+  };
+  let found = await store.find(query, options);
+  // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
+  const { target, ...rest } = query.conditions;
+  if (found.length === 0 && target && target !== "키즈" && !said.target) found = await store.find({ ...query, conditions: rest }, options);
   const note = raw.fitsMe === true && !profile ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {};
   if (found.length === 0) return { content: { found: [], ...note } };
   conversation.shownIds = found.map(({ id }) => id);
@@ -132,6 +139,13 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const content = { found: found.map(brief), ...note };
   learn(turn, content);
   return { content };
+}
+
+/** 모델이 옮긴 사이즈, 손님의 말에 나온 사이즈, 화면에서 고른 사이즈 순서로 본다. */
+function askedSize(raw: unknown, garment: Garment, { text, page }: Turn): string | undefined {
+  if (typeof raw === "string" && raw.trim()) return raw;
+  const said = text.split(/[^0-9A-Za-z()]+/).find((word) => findSize(garment, word.toUpperCase()) && word === word.toUpperCase());
+  return said ?? (page.productId === garment.id ? page.size : undefined);
 }
 
 async function measureSize(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
@@ -147,7 +161,7 @@ async function measureSize(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (shopper.kind === "guest") return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 로그인해 주시면 바로 재 드릴게요.", [{ kind: "open", label: "로그인", path: "/login" }]);
   if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
 
-  const { text: measured, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, typeof raw.size === "string" ? raw.size : undefined);
+  const { text: measured, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, askedSize(raw.size, garment, turn));
   const text = page.productId === garment.id ? measured : `${garment.name} 치수로 재 봤어요. ${measured}`;
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
@@ -179,7 +193,7 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (field === "sizeChart" && turn.page.productId === garment.id) turn.send({ type: "point", target: { kind: "sizeTable" } });
   const label = field === "sizeChart" ? "사이즈표" : factNames[field];
   turn.basis = { label, value: value.length > 120 ? `${value.slice(0, 120)}…` : value };
-  learn(turn, value);
+  learn(turn, `${label}: ${value}`);
   return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" } };
 }
 
@@ -196,7 +210,7 @@ export function notStated(garment: Garment, field: (typeof readable)[number], ab
 
 function sizeChart({ sizes }: Garment): string {
   return sizes.map((row) => {
-    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${part === "inseamCm" && row.inseamIsEstimate ? "약 " : ""}${row[part]}cm`);
+    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${(part === "inseamCm" && row.inseamIsEstimate) || row.guessed?.includes(part) ? "약 " : ""}${row[part]}cm`);
     return stated.length > 0 ? `${row.size}: ${stated.join(", ")}` : "";
   }).filter(Boolean).join(" / ");
 }

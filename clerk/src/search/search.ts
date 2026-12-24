@@ -7,6 +7,9 @@ export type Filter = Conditions & { among?: string[]; except?: string[] };
 
 export const outOfSeason = { summer: ["패딩", "무스탕", "코트"], winter: ["반팔티", "반바지"] };
 
+/** price 칸(integer)에 들어가는 가장 큰 수. "100억 이하"처럼 넘는 값이 오면 DB가 오류를 낸다. */
+const MAX_PRICE = 2_147_483_647;
+
 /** 조건을 SQL로 바꾼다. 값은 모두 $1, $2로 넘겨서 손님의 말이 SQL로 실행되지 않게 한다. */
 function where(filter: Filter, values: unknown[]): string {
   const add = (value: unknown) => `$${values.push(value)}`;
@@ -17,8 +20,8 @@ function where(filter: Filter, values: unknown[]): string {
     ...(types ? [`type = any(${add(types)})`] : []),
     ...(colors ? [`colors && ${add(colors)}::text[]`] : []),
     ...(notColors ? [`not (colors && ${add(notColors)}::text[])`] : []),
-    ...(minPrice !== undefined ? [`price >= ${add(minPrice)}`] : []),
-    ...(maxPrice !== undefined ? [`price <= ${add(maxPrice)}`] : []),
+    ...(minPrice !== undefined ? [`price >= ${add(Math.min(minPrice, MAX_PRICE))}`] : []),
+    ...(maxPrice !== undefined ? [`price <= ${add(Math.min(maxPrice, MAX_PRICE))}`] : []),
     ...(target === "키즈" ? ["target = '키즈'"] : target ? [`target = any(${add([target, "유니섹스"])})`]
       // 아이 옷은 아이 옷을 찾을 때만 보여 준다. 정해 준 옷 가운데서 고를 때는 빼지 않는다.
       : among ? [] : ["target <> '키즈'"]),

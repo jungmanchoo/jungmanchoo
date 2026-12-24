@@ -63,8 +63,8 @@ export class Conversations {
   private forgetOld() {
     for (const [key, { usedAt, running }] of this.kept) {
       if (this.kept.size <= MAX_KEPT && Date.now() - usedAt <= IDLE_MS) break;
-      running?.abort(new Replaced());
-      this.kept.delete(key);
+      // 답하는 중인 대화는 지우지 않는다. 누가 대화를 많이 열어도 다른 손님의 답이 끊기지 않는다.
+      if (!running) this.kept.delete(key);
     }
   }
 }

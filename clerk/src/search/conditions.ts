@@ -4,9 +4,10 @@ import { colorWords, targetWords, typeRules } from "./words.js";
 export const kinds: Kind[] = ["pants", "skirt", "top", "outer", "dress"];
 /**
  * 옷에 실제로 붙는 종류만 고르게 한다. 손님 말의 표(typeWords)에는 플리츠스커트나 블레이저처럼 옷에는 붙지 않는 종류가 있어서,
- * 그걸로 거르면 있는 옷도 없다고 답한다. "바지"는 자세한 종류를 모르는 바지에만 붙으므로 빼고 kinds로 찾게 한다.
+ * 그걸로 거르면 있는 옷도 없다고 답한다. "바지", "재킷", "스커트"는 자세한 종류를 모르는 옷에만 붙으므로 빼고 kinds로 찾게 한다.
  */
-export const types = [...new Set(typeRules.map(([, type]) => type))].filter((type) => type !== "바지");
+const unsure = ["바지", "재킷", "스커트"];
+export const types = [...new Set(typeRules.map(([, type]) => type))].filter((type) => !unsure.includes(type));
 export const colors = Object.keys(colorWords) as Color[];
 export const targets = Object.keys(targetWords) as Target[];
 export const seasons: NonNullable<Conditions["season"]>[] = ["summer", "winter"];
@@ -23,8 +24,10 @@ export function readConditions(raw: Record<string, unknown>): ReadQuery {
   let maxPrice = priceOf(raw.maxPrice);
   // 앞뒤가 바뀐 가격은 어느 쪽이 맞는지 알 수 없다.
   if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) minPrice = maxPrice = undefined;
+  // 종류를 자세히 골랐으면 넓은 종류는 보지 않는다. 둘이 어긋나면("바지"인 "원피스") 아무 옷도 나오지 않는다.
+  const chosen = listOf(raw.types, types);
   const found = {
-    kinds: listOf(raw.kinds, kinds), types: listOf(raw.types, types), colors: listOf(raw.colors, colors), notColors: listOf(raw.notColors, colors),
+    kinds: chosen ? undefined : listOf(raw.kinds, kinds), types: chosen, colors: listOf(raw.colors, colors), notColors: listOf(raw.notColors, colors),
     minPrice, maxPrice, target: targets.find((one) => one === raw.target), season: seasons.find((one) => one === raw.season),
   };
   return { conditions: Object.fromEntries(Object.entries(found).filter(([, value]) => value !== undefined)), rest: typeof raw.rest === "string" ? raw.rest.slice(0, 200) : "" };

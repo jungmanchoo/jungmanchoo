@@ -4,17 +4,26 @@ import { colorWords, kindWords, targetWords, typeWords } from "./words.js";
 type Found = { start: number; end: number };
 const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** "3만원대", "5만 원 이하", "10만원 넘는"처럼 적은 금액을 읽는다. */
-function readPrice(text: string): { min?: number; max?: number; at?: Found } {
-  const match = text.match(/(\d+(?:\.\d+)?)\s*(만|천)\s*(?:(\d)\s*천)?\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)?/);
-  if (!match || match.index === undefined) return {};
-  const amount = Number(match[1]) * (match[2] === "만" ? 10_000 : 1_000) + Number(match[3] ?? 0) * 1_000;
-  const at = { start: match.index, end: match.index + match[0].length };
-  const how = match[4];
-  if (how === "대") return { min: amount, max: amount + (amount >= 100_000 ? 99_999 : 9_999), at };
-  if (how === "이상" || how === "넘는" || how === "부터") return { min: amount, at };
-  if (how === "정도" || how === "쯤" || how === "내외") return { min: Math.round(amount * 0.8), max: Math.round(amount * 1.2), at };
-  return { max: amount, at };
+/** "3만원대"는 39,999원까지, "10만원대"는 199,999원까지다. */
+export const bandOf = (amount: number) => (amount % 100_000 === 0 ? 99_999 : amount % 10_000 === 0 ? 9_999 : 999);
+
+/** "3만원대", "5만 원 이하", "3만원 이상 5만원 이하"처럼 적은 금액을 읽는다. 나중에 한 말이 앞의 말보다 먼저다. */
+function readPrice(text: string): { min?: number; max?: number; at: Found[] } {
+  const all = [...text.matchAll(/(\d+(?:\.\d+)?)\s*(만|천)\s*(?:(\d)\s*천)?\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)?/g)];
+  // "이거 5만원인데 3만원 이하로 없어요?"에서 조건은 3만원이다.
+  const limits = all.filter((match) => match[4]);
+  let min: number | undefined, max: number | undefined;
+  const at: Found[] = [];
+  for (const match of limits.length > 0 ? limits : all.slice(0, 1)) {
+    const amount = Math.round(Number(match[1]) * (match[2] === "만" ? 10_000 : 1_000) + Number(match[3] ?? 0) * 1_000);
+    at.push({ start: match.index, end: match.index + match[0].length });
+    const how = match[4];
+    if (how === "대") [min, max] = [amount, amount + bandOf(amount)];
+    else if (how === "이상" || how === "넘는" || how === "부터") min = amount;
+    else if (how === "정도" || how === "쯤" || how === "내외") [min, max] = [Math.round(amount * 0.8), Math.round(amount * 1.2)];
+    else max = amount;
+  }
+  return { min, max, at };
 }
 
 /** 규칙으로 읽는 방법. 언어 모델로 바꿔도 돌려주는 모양은 같다. */
@@ -24,7 +33,9 @@ export function readQuery(text: string): ReadQuery {
   const cut = ({ start, end }: Found) => { rest = `${rest.slice(0, start)}${" ".repeat(end - start)}${rest.slice(end)}`; };
 
   const price = readPrice(rest);
-  if (price.at) { conditions.minPrice = price.min; conditions.maxPrice = price.max; cut(price.at); }
+  if (price.min !== undefined) conditions.minPrice = price.min;
+  if (price.max !== undefined) conditions.maxPrice = price.max;
+  price.at.forEach(cut);
 
   for (const [color, words] of Object.entries(colorWords) as [Color, string[]][]) {
     for (const word of words) {

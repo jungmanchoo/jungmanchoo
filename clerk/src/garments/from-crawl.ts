@@ -7,7 +7,7 @@ import { typeRules } from "../search/words.js";
 /* 크롤링 결과(crawl.db)를 옷의 모양으로 바꾼다. 색과 자세한 종류는 칸이 없어서 상품명과 상품 번호에서 읽는다. */
 
 type Row = { mall: string; id: string; name: string; price: number; sale_price: number | null; tab: string | null; material: string | null; thickness: string | null; stretch: string | null; lining: string | null; status?: string | null; waist_banding?: string | null; /** 쇼핑몰에 없어서 사람이나 AI가 짐작해 채운 칸의 이름 */ estimated?: string | null };
-type SizeSource = { mall?: string; product_id: string | number; size: string | number; part: string; cm: unknown; measure?: string | null };
+type SizeSource = { mall?: string; product_id: string | number; size: string | number; part: string; cm: unknown; measure?: string | null; estimated?: string | null };
 
 const colorRules: [RegExp, Color][] = [
   [/블랙|black/i, "black"], [/그레이|차콜|gr[ae]y|charcoal/i, "gray"], [/화이트|아이보리|에크루|크림|ivory|white/i, "white"], [/베이지|beige/i, "beige"],
@@ -40,8 +40,13 @@ const parts: [RegExp, SizePart | "rise", boolean][] = [
   [/^어깨(너비|단면|길이)?$/, "shoulderCm", false], [/^소매(길이|기장)?$/, "sleeveCm", false],
 ];
 const round = (value: number) => Math.round(value * 10) / 10;
-const letters = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
-const rankOf = (size: string) => { const at = letters.indexOf(size.toUpperCase()); return at >= 0 ? at : Number.parseFloat(size) || 0; };
+const letters = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL"];
+/** "M(30)"과 "WM"은 M으로, "2XL"은 XXL로 본다. */
+const rankOf = (size: string) => {
+  const letter = size.toUpperCase().replace(/\(.*$/, "").trim().replace(/^W(?=[SML]$)/, "").replace(/^([23])XL$/, (_, count) => `${"X".repeat(Number(count))}L`);
+  const at = letters.indexOf(letter);
+  return at >= 0 ? at : Number.parseFloat(size) || 0;
+};
 
 /** 한 옷의 치수 줄들을 사이즈별 한 줄로 모은다. */
 function sizesOf(sources: SizeSource[], kind: Kind): SizeRow[] {
@@ -62,7 +67,10 @@ function sizesOf(sources: SizeSource[], kind: Kind): SizeRow[] {
     }
     // 밑위가 앞뒤로 따로 적혀 있으면 앞밑위를 쓴다.
     if (part === "rise") { if (one.rise === null || name.startsWith("앞")) one.rise = value; }
-    else if (value !== null) one.row[part] = value;
+    else if (value !== null) {
+      one.row[part] = value;
+      if (isWidth && source.estimated?.includes("measure")) one.row.guessed = [...(one.row.guessed ?? []), part];
+    }
   }
   return [...bySize.values()].map(({ row, rise }) => (kind === "pants" && row.lengthCm !== null && rise !== null
     ? { ...row, inseamCm: round(row.lengthCm - rise), inseamIsEstimate: true } : row)).sort((a, b) => rankOf(a.size) - rankOf(b.size));

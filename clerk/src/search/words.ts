@@ -58,6 +58,7 @@ export const targetWords: Record<Target, string[]> = {
 
 /** 상품명에서 종류를 읽는 규칙. 위에서부터 먼저 맞는 것을 쓴다. "덕다운 점퍼"가 "점퍼"보다 앞에 있어야 한다. */
 export const typeRules: [RegExp, string, Kind][] = [
+  [/버튼 ?다운|button[- ]?down|dress shirt|드레스 ?셔츠/i, "셔츠", "top"],
   [/dress|원피스/i, "원피스", "dress"], [/스커트|skirt/i, "스커트", "skirt"],
   [/레깅스/, "레깅스", "pants"], [/쇼츠|하프팬츠/, "반바지", "pants"], [/카고|cargo/i, "카고팬츠", "pants"], [/슬랙스|slacks/i, "슬랙스", "pants"],
   [/데님 (카펜터 |팬츠)|데님 팬츠|플리티드 진|denim pants|데님$/i, "청바지", "pants"], [/치노|chino/i, "면바지", "pants"],
@@ -65,7 +66,7 @@ export const typeRules: [RegExp, string, Kind][] = [
   [/다운|down|패딩|padded|퍼프 자켓|인슐레이션|N2B|parka/i, "패딩", "outer"], [/코트|coat/i, "코트", "outer"], [/무스탕|shearling|시어링/i, "무스탕", "outer"],
   [/고어텍스|윈드브레이커/, "바람막이", "outer"], [/아우터형 셔츠/, "재킷", "outer"],
   [/cardigan|가디건/i, "가디건", "outer"], [/(후드 ?집업|hoody zip up)/i, "후드집업", "top"], [/후디|hoody/i, "후드티", "top"],
-  [/니트|knit|sweater/i, "니트", "top"], [/맨투맨|스웻셔츠/, "맨투맨", "top"], [/반팔/, "반팔티", "top"],
-  [/티셔츠|롱슬리브/, "긴팔티", "top"], [/셔츠|shirt/i, "셔츠", "top"], [/anorak/i, "맨투맨", "top"],
+  [/니트|knit|sweater/i, "니트", "top"], [/맨투맨|스웻 ?셔츠|스웨트 ?셔츠|sweat ?shirt/i, "맨투맨", "top"], [/반팔/, "반팔티", "top"],
+  [/티셔츠|롱슬리브|t-?shirt/i, "긴팔티", "top"], [/셔츠|shirt/i, "셔츠", "top"], [/anorak/i, "맨투맨", "top"],
   [/자켓|재킷|점퍼|jacket|jumper|MA-1|풀집업/i, "재킷", "outer"],
 ];

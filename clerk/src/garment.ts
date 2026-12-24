@@ -22,7 +22,7 @@ export type FactField = keyof typeof factNames;
 export const sizeParts = ["waistFlatCm", "hipFlatCm", "hemFlatCm", "inseamCm", "shoulderCm", "chestFlatCm", "lengthCm", "sleeveCm"] as const;
 export type SizePart = (typeof sizeParts)[number];
 /** 적혀 있지 않은 치수는 0이 아니라 null이다. */
-export type SizeRow = { size: string; /** 안쪽 길이를 총장에서 밑위를 빼서 어림했으면 true */ inseamIsEstimate: boolean } & Record<SizePart, number | null>;
+export type SizeRow = { size: string; /** 안쪽 길이를 총장에서 밑위를 빼서 어림했으면 true */ inseamIsEstimate: boolean; /** 단면인지 둘레인지 적혀 있지 않아 짐작한 부위 */ guessed?: SizePart[] } & Record<SizePart, number | null>;
 
 export type Garment = {
   id: string;

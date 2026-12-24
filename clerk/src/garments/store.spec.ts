@@ -58,6 +58,10 @@ describe("find", () => {
     expect(idsOf(await store.find(all, { count: 8, among: ["a", "k"], cheapestFirst: true }))).toEqual(["k", "a"]);
   });
 
+  it("DB가 못 담는 금액도 받는다", async () => {
+    expect(idsOf(await store.find({ conditions: { maxPrice: 10_000_000_000, kinds: ["skirt"] }, rest: "" }, { count: 8 }))).toEqual(["z"]);
+  });
+
   it("among과 except", async () => {
     expect(idsOf(await store.find(all, { count: 8, among: ["d", "c", "e", "없음"] }))).toEqual(["c", "d"]);
     expect(await store.find(all, { count: 8, among: [] })).toEqual([]);

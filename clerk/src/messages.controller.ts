@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpException, Inject, Logger, Post, Req, R
 import type { Request, Response } from "express";
 import { Clerk } from "./agent.js";
 import { type ClerkEvent, parseRequest } from "./contract.js";
+import { Limits } from "./limits.js";
 import { Conversations, ownerOf, Replaced } from "./conversations.js";
 import type { Env } from "./env.js";
 import { PhotoError } from "./photo.js";
@@ -16,6 +17,7 @@ export const SHOPPER_SOURCE = Symbol("SHOPPER_SOURCE");
 export class MessagesController {
   private readonly logger = new Logger(MessagesController.name);
   private readonly conversations = new Conversations();
+  private readonly limits = new Limits();
   constructor(@Inject(Clerk) private readonly clerk: Clerk, @Inject(SHOPPER_SOURCE) private readonly source: Env["shopper"]) {}
 
   @Post()
@@ -24,6 +26,8 @@ export class MessagesController {
     // 다른 사이트의 폼은 JSON을 보낼 수 없다. 손님의 쿠키로 몰래 말을 거는 일을 막는다.
     if (!request.is("application/json")) throw new HttpException({ code: "UNSUPPORTED_MEDIA_TYPE", message: "JSON으로 보내야 해요." }, 415);
     const asked = parseRequest(body);
+    const leave = this.limits.enter(request.ip ?? "");
+    if (!leave) throw new HttpException({ code: "TOO_MANY_REQUESTS", message: "말씀이 너무 많아서 다 못 들었어요. 잠시 뒤에 다시 말해 주세요." }, 429);
     const arrival = this.conversations.arrive();
     const stream = openStream(response);
     const { cookie } = request.headers;
@@ -42,6 +46,8 @@ export class MessagesController {
     } catch (error) {
       if (stream.closed.aborted) return;
       stream.end(this.describe(error));
+    } finally {
+      leave();
     }
   }
 
