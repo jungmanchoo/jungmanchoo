@@ -51,7 +51,7 @@ export function CartPage() {
                   const { product } = line;
                   const garment = product.sizes.find((item) => item.size === line.size)!;
                   const best = member && garment.kind === "pants" ? bestFit(member.body, product, member.preference) : null;
-                  const forgotHem = best && best.garment.size === line.size && best.hemCutCm > 0 && line.hemCutCm === 0 ? best.hemCutCm : 0;
+                  const forgotHem = best && best.garment.size === line.size && best.hemCutCm > 0 && line.hemCutCm === 0 ? best : null;
                   const over = overOf(line);
                   return (
                     <li key={line.id} className="flex gap-3 border-b border-stone-200 py-5 sm:gap-4">
@@ -64,7 +64,7 @@ export function CartPage() {
                         </div>
                         <p className="text-stone-700">{line.colorName}, {line.size}</p>
                         {line.hemCutCm > 0 && <p className="font-bold">밑단 {line.hemCutCm}cm 줄이기 +{won(HEM_PRICE)}</p>}
-                        {forgotHem > 0 && <p className="mt-2 rounded-lg bg-sunlight px-3 py-2">{forgotHem}cm 길어요. <button type="button" className="min-h-8 font-bold underline underline-offset-4" onClick={() => updateLine(line.id, { hemCutCm: forgotHem })}>줄여서 받기</button></p>}
+                        {forgotHem && <p className="mt-2 rounded-lg bg-sunlight px-3 py-2">{forgotHem.tooLongCm}cm 길어요. <button type="button" className="min-h-8 font-bold underline underline-offset-4" onClick={() => updateLine(line.id, { hemCutCm: forgotHem.hemCutCm })}>{forgotHem.tooLongCm > forgotHem.hemCutCm && `${forgotHem.hemCutCm}cm `}줄여서 받기</button></p>}
                         {over && <p className="mt-1 font-bold text-alert">{over.left === 0 ? "품절" : `${over.left}벌 남음`}</p>}
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center">
