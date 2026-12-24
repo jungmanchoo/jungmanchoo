@@ -15,7 +15,7 @@ sql() {
 exists() { [[ $(sql postgres <<< "SELECT count(*) FROM pg_roles WHERE rolname = '$1';") == 1 ]]; }
 
 check_name() {
-  if [[ ! $1 =~ ^[a-z][a-z0-9-]{1,30}$ || $1 =~ ^(postgres|public|none|team|pg-.*)$ ]]; then
+  if [[ ! $1 =~ ^[a-z][a-z0-9-]{1,30}$ || $1 =~ ^(postgres|public|none|team|api|backup|pg-.*)$ ]]; then
     echo "쓸 수 없는 이름입니다: '$1'" >&2
     exit 2
   fi
@@ -35,19 +35,22 @@ create_login() { # 이름, 접속 수, 뒤에 붙일 SQL
 # 모두가 team으로 일하게 해서, 누가 만든 테이블이든 서로 고칠 수 있다.
 create_member() { create_login "$1" 10 "GRANT team TO \"$1\"; ALTER ROLE \"$1\" SET role = 'team';"; }
 
+# DB가 꺼져 있을 때 "없는 계정"으로 잘못 판단하지 않게 먼저 접속해 본다.
+sql postgres <<< 'SELECT 1;' >/dev/null || { echo "DB에 접속할 수 없습니다: $DB_NAME" >&2; exit 1; }
+
 case ${1:-} in
   setup)
-    if ! exists team; then
-      # 데이터베이스의 주인은 postgres라서 팀원이 통째로 지울 수 없다.
-      printf 'CREATE ROLE team NOLOGIN;\nCREATE DATABASE jungmanchoo;\n' | sql postgres
-      sql jungmanchoo <<'SQL'
+    exists team || sql postgres <<< 'CREATE ROLE team NOLOGIN;'
+    # 데이터베이스의 주인은 postgres라서 팀원이 통째로 지울 수 없다.
+    [[ $(sql postgres <<< "SELECT count(*) FROM pg_database WHERE datname = 'jungmanchoo';") == 1 ]] || sql postgres <<< 'CREATE DATABASE jungmanchoo;'
+    sql jungmanchoo <<'SQL'
 REVOKE ALL ON DATABASE jungmanchoo FROM PUBLIC;
 GRANT CONNECT, CREATE, TEMPORARY ON DATABASE jungmanchoo TO team;
 ALTER SCHEMA public OWNER TO team;
 SQL
-    fi
     create_member api
-    create_login backup 2 'GRANT pg_read_all_data TO backup; GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
+    # 팀원이 행 단위 보안을 켜도 백업은 전부 읽는다.
+    create_login backup 2 'GRANT pg_read_all_data TO backup; ALTER ROLE backup BYPASSRLS; GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
     ;;
   add)
     shift
@@ -56,10 +59,17 @@ SQL
     for name in "$@"; do create_member "$name"; done
     ;;
   remove)
-    check_name "${2:-}"
-    [[ $2 != api && $2 != backup ]] || { echo "서버가 쓰는 계정이라 지우지 않습니다: $2" >&2; exit 2; }
+    [[ $# -eq 2 ]] || { echo "한 번에 한 명만 지웁니다." >&2; exit 2; }
+    check_name "$2"
     exists "$2" || { echo "없는 계정입니다: $2" >&2; exit 1; }
-    printf "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '%s';\nDROP ROLE \"%s\";\n" "$2" "$2" | sql jungmanchoo >/dev/null
+    # 먼저 로그인을 막고, 그 사람 이름으로 된 테이블은 팀에 넘긴다.
+    sql jungmanchoo >/dev/null <<SQL
+ALTER ROLE "$2" NOLOGIN;
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '$2';
+REASSIGN OWNED BY "$2" TO team;
+DROP OWNED BY "$2";
+DROP ROLE "$2";
+SQL
     sed -i "/^$2 /d" "$PASSWORDS"
     echo "지웠습니다: $2"
     ;;

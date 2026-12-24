@@ -1,5 +1,6 @@
 # 서버에서 web과 api를 켜는 설정. 이미지는 deploy.sh가 정해서 넘깁니다.
 # 두 포트는 서버 안에서만 열리고, 밖으로는 tailscale serve만 내보냅니다.
+# 1024보다 작은 포트를 써서, 컨테이너를 바꾸는 사이에 일반 계정이 포트를 가로채지 못하게 합니다.
 name: jungmanchoo
 
 x-app: &app
@@ -7,13 +8,14 @@ x-app: &app
   user: "10001:10001"
   read_only: true
   cap_drop: [ALL]
+  pids_limit: 100
   security_opt: ["no-new-privileges:true"]
 
 services:
   web:
     <<: *app
     image: ${WEB_IMAGE:-not-deployed}
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:300:3000"]
     mem_limit: 300m
     tmpfs:
       - /tmp
@@ -22,8 +24,10 @@ services:
   api:
     <<: *app
     image: ${API_IMAGE:-not-deployed}
-    ports: ["127.0.0.1:4000:4000"]
+    ports: ["127.0.0.1:400:4000"]
     mem_limit: 200m
     tmpfs: [/tmp]
-    env_file: ["${API_ENV_FILE:-/etc/jungmanchoo/api.env}"]
+    env_file:
+      # raw: 비밀번호에 $나 따옴표가 있어도 적힌 그대로 읽는다.
+      - { path: "${API_ENV_FILE:-/etc/jungmanchoo/api.env}", format: raw }
     logging: { driver: journald, options: { tag: jungmanchoo-api } }

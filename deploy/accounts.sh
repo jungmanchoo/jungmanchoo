@@ -10,11 +10,14 @@ check_name() {
 }
 
 add() {
-  local uid=2001
+  local uid=2001 limits
+  # 지운 계정의 제한 폴더는 남겨 둔다. 그 번호를 다시 쓰면 새 사람이 이전 사람의 파일을 읽게 된다.
   while getent passwd "$uid" >/dev/null || [[ -e /etc/systemd/system/user-$uid.slice.d ]]; do uid=$((uid + 1)); done
+  [[ $uid -lt 3000 ]] || { echo "쓸 수 있는 번호가 없습니다." >&2; exit 1; }
+  limits=/etc/systemd/system/user-$uid.slice.d
+  mkdir "$limits"
   # 한 사람이 메모리를 다 써서 화면이 멈추지 않게 제한한다. 클라우드 정보 주소도 막는다.
-  mkdir -p "/etc/systemd/system/user-$uid.slice.d"
-  cat > "/etc/systemd/system/user-$uid.slice.d/jungmanchoo.conf" <<'CONF'
+  cat > "$limits/jungmanchoo.conf" <<'CONF'
 [Slice]
 MemoryMax=100M
 MemorySwapMax=200M
@@ -41,13 +44,15 @@ case $command in
     for name in "$@"; do add "$name"; done
     ;;
   remove)
+    [[ $# -eq 1 ]] || { echo "한 번에 한 명만 지웁니다." >&2; exit 2; }
     uid=$(id -u "$1")
     [[ $uid -ge 2001 && $uid -lt 3000 ]] || { echo "팀원 계정이 아닙니다: $1" >&2; exit 1; }
+    usermod --lock --expiredate 1 "$1"
     loginctl terminate-user "$1" 2>/dev/null || true
+    pkill -KILL -u "$uid" || true
+    for _ in 1 2 3 4 5; do pgrep -u "$uid" >/dev/null || break; sleep 1; done
     userdel "$1"
-    rm -r "/etc/systemd/system/user-$uid.slice.d"
-    systemctl daemon-reload
-    echo "지웠습니다: $1. 파일은 /home/$1 에 남아 있습니다."
+    echo "지웠습니다: $1. 파일은 /home/$1 에 남아 있고, 관리자만 볼 수 있습니다."
     ;;
   *) echo "사용법: $0 add 이름... | $0 remove 이름" >&2; exit 2 ;;
 esac

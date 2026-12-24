@@ -12,15 +12,19 @@ for key in PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD; do
   grep -qE "^$key=.+" "$BACKUP_ENV" || { echo "$BACKUP_ENV에 $key 값이 없습니다." >&2; exit 1; }
 done
 
-# 서버와 버전이 같은 도구를 쓰려고 postgres 이미지로 실행한다.
+# 서버와 버전이 같은 도구를 쓰려고 postgres 이미지로 실행한다. 로그를 끄지 않으면 Docker가 백업 내용을 한 벌 더 저장한다.
 postgres() {
-  docker run --rm -i --memory 200m --user 10001:10001 --network "$BACKUP_NETWORK" --env-file "$BACKUP_ENV" postgres:18 "$@"
+  docker run --rm -i --log-driver none --memory 200m --user 10001:10001 --network "$BACKUP_NETWORK" --env-file "$BACKUP_ENV" postgres:18 "$@"
 }
 
-file="$BACKUP_DIR/db-$(date -u +%F).dump"
+file="$BACKUP_DIR/db-$(date -u +%FT%H%M).dump"
+exec 9> "$BACKUP_DIR/.lock"
+flock -n 9 || { echo "다른 백업이 끝나지 않았습니다." >&2; exit 1; }
 trap 'rm -f "$file.tmp"' EXIT
-postgres pg_dump -Fc > "$file.tmp"
-postgres pg_restore --list < "$file.tmp" > /dev/null
+# large object는 백업 계정이 읽을 수 없어서, 하나만 있어도 전체가 실패한다. 쓰지 않기로 하고 뺀다.
+postgres pg_dump -Fc --no-large-objects --lock-wait-timeout=10min > "$file.tmp"
+# 목록만 읽으면 뒤가 잘린 파일도 통과하므로 끝까지 읽어 본다.
+postgres pg_restore -f /dev/null < "$file.tmp"
 mv "$file.tmp" "$file"
 # 새 백업이 확인된 뒤에만 오래된 것을 지운다.
 find "$BACKUP_DIR" -maxdepth 1 -name 'db-*.dump' -mtime +14 -delete

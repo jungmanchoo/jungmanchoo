@@ -14,7 +14,8 @@ files=(
   "systemd/jungmanchoo-backup.service /etc/systemd/system/jungmanchoo-backup.service 644"
   "systemd/jungmanchoo-backup.timer /etc/systemd/system/jungmanchoo-backup.timer 644"
   "logs/rsyslog.conf /etc/rsyslog.d/30-jungmanchoo.conf 644"
-  "logs/logrotate.conf /etc/logrotate.d/jungmanchoo 644"
+  "logs/logrotate.conf /srv/jungmanchoo/logrotate.conf 644"
+  "logs/rotate.sh /etc/cron.hourly/jungmanchoo-logs 755"
 )
 
 if [[ ${1:-} == check ]]; then
@@ -34,6 +35,8 @@ for line in "${files[@]}"; do
   read -r from to mode <<< "$line"
   install -m "$mode" "$from" "$to"
 done
+# cron으로 돌린 프로그램에는 팀원 계정의 메모리 제한이 걸리지 않아서 관리자만 쓰게 한다.
+[[ -e /etc/cron.allow ]] || printf '%s\n' root "${SUDO_USER:-root}" | sort -u > /etc/cron.allow
 systemctl daemon-reload
 rsyslogd -N1 >/dev/null 2>&1 || { echo "rsyslog 설정이 잘못됐습니다. rsyslogd -N1 로 확인하세요." >&2; exit 1; }
 systemctl restart rsyslog

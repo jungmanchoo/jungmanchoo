@@ -14,7 +14,7 @@
 - **DB 접속:** 공유받은 DB 서버의 5432 포트로 접속합니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 테이블을 바꿀 수 있으니, 개발하면서 데이터를 바꾸는 일은 `api/compose.yml`의 내 DB에서 합니다.
 - **로그 보기:** 앱 서버에 SSH로 들어가 `tail -f /var/log/jungmanchoo/jungmanchoo-web.log`처럼 봅니다. `web`, `api`, `deploy`, `backup`이 있습니다.
 
-공유 DB에는 가짜 데이터만 넣습니다. SSH 계정은 한 사람당 메모리 100MB까지 쓸 수 있어서 VS Code Remote는 켜지지 않습니다.
+공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다. SSH 계정은 한 사람당 메모리 100MB까지 쓸 수 있어서 VS Code Remote는 켜지지 않습니다.
 
 ## 관리자가 하는 일
 아래 명령은 앱 서버에서 실행합니다.
@@ -24,11 +24,13 @@
 | 배포 상태 보기 | `systemctl list-timers 'jungmanchoo-*'`, `sudo docker ps` |
 | 이전 버전으로 돌아가기 | `sudo /srv/jungmanchoo/deploy.sh rollback web` |
 | 실패한 버전 다시 시도 | `sudo /srv/jungmanchoo/deploy.sh retry web` |
+| `compose.yml`이나 `api.env`를 고친 뒤 반영 | `sudo /srv/jungmanchoo/deploy.sh restart api` |
 | 지금 백업하기 | `sudo systemctl start jungmanchoo-backup` |
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
 - 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
 - **실패해도 알림이 오지 않습니다.** `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
+- `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
 
 ### 서버에 설치하기
@@ -39,7 +41,7 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다.
 
 DB 서버에서는 `db/run.sh`로 PostgreSQL을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
@@ -47,9 +49,11 @@ DB 서버에서는 `db/run.sh`로 PostgreSQL을 켜고 `db/roles.sh setup`과 `d
 백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
 
 ```bash
-sudo docker exec jungmanchoo-db createdb -U postgres restore_test
-sudo docker exec -i jungmanchoo-db pg_restore -U postgres -d restore_test --exit-on-error < db-날짜.dump
+sudo docker exec jungmanchoo-db createdb -U postgres -O team restore_test
+sudo docker exec -i jungmanchoo-db pg_restore -U api -d restore_test --no-owner --exit-on-error < db-날짜.dump
 ```
+
+복원할 때 `-U postgres`를 쓰지 않습니다. 백업에는 팀원이 만든 함수도 들어 있어서, 관리자로 복원하면 그 함수가 관리자 권한으로 실행됩니다.
 
 ## 확인
 이 폴더를 고치면 Docker를 켜고 두 명령이 `PASS`로 끝나는지 봅니다.
