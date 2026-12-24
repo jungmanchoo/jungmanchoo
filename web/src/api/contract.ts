@@ -1,0 +1,65 @@
+import type { GarmentKind, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
+
+/* 화면과 쇼핑몰 서버가 주고받는 값. 팀의 "개발 약속"을 따른다: REST, 돈은 원 단위 정수, 시간은 UTC, 목록은 { items, nextCursor, total }, 오류는 { code, message, details }. */
+
+export type ApiErrorBody = { code: string; message: string; details?: unknown };
+export type Page<T> = { items: T[]; nextCursor: string | null; total: number };
+
+export type ProductSort = "popular" | "fitting" | "sold" | "review" | "star" | "new" | "cheap" | "expensive" | "sale";
+/** 상품 색을 손님이 찾기 쉽게 묶은 이름 */
+export type ColorFamily = "black" | "gray" | "white" | "beige" | "brown" | "red" | "pink" | "khaki" | "blue" | "navy";
+/** GET /products */
+export type ProductQuery = {
+  q?: string;
+  kind?: GarmentKind;
+  brand?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  /** 여러 색을 고르면 그중 하나라도 있는 옷 */
+  color?: ColorFamily[];
+  onSale?: boolean;
+  /** 로그인한 손님의 몸에 맞는 옷만, 또는 맞는 옷 먼저 */
+  fit?: "only" | "first";
+  sort?: ProductSort;
+  /** 이 옷과 비슷한 옷 */
+  similarTo?: string;
+  /** 또래가 이 옷과 함께 많이 산 옷 */
+  boughtWith?: string;
+  limit?: number;
+  cursor?: string;
+};
+
+/** left가 null이면 재고를 아직 모르는 옷 */
+export type Stock = { size: Size; colorName: string; left: number | null };
+/** GET /products/:id */
+export type ProductDetail = { product: Product; stock: Stock[] };
+/** GET /products/suggestions?q= */
+export type Suggestions = { brands: string[]; names: string[] };
+
+/** GET /cart */
+export type CartItem = {
+  id: string;
+  product: Product;
+  size: Size;
+  colorName: string;
+  hemCutCm: number;
+  quantity: number;
+  checked: boolean;
+  left: number | null;
+};
+export type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number };
+export type CartItemChange = Partial<Pick<CartItem, "quantity" | "checked" | "hemCutCm">>;
+
+/** over는 이 금액부터 쓸 수 있다는 뜻, usable은 지금 주문에 쓸 수 있는지 */
+export type Coupon = { id: string; name: string; minus: number; over: number; usable: boolean };
+export type QuoteRequest = { couponId: string | null; repairShopId: string };
+/** POST /orders/quote. 화면이 아니라 서버가 계산한 금액 */
+export type Quote = { items: CartItem[]; goods: number; hems: number; discount: number; shipping: number; total: number; coupons: Coupon[] };
+
+export type Receiver = { name: string; phone: string; address: string; addressDetail: string; memo: string };
+export type PayWay = "card" | "bank" | "easy";
+/** POST /orders. Idempotency-Key 머리글이 같으면 한 번만 주문한다. */
+export type OrderRequest = QuoteRequest & { receiver: Receiver; payWay: PayWay; /** 손님이 화면에서 본 금액. 그사이 바뀌었으면 주문하지 않는다. */ expectedTotal: number };
+export type OrderItem = { id: string; productId: string; name: string; color: ProductColor; size: Size; hemCutCm: number; quantity: number; price: number; product: Product };
+/** GET /orders/:id */
+export type OrderView = { id: string; orderedAt: string; items: OrderItem[]; receiver: Receiver | null; goods: number; hems: number; discount: number; shipping: number; total: number; payWay: PayWay };

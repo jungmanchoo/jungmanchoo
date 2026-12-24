@@ -1,0 +1,119 @@
+"use client";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { PayWay, Receiver } from "@/api/contract";
+import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
+import { estimateBody, type BasicInfo, type Body, type FitPreference } from "@/features/fit/body";
+
+/* 서버가 생기기 전까지 이 브라우저에만 저장하는 가짜 저장소. API가 생기면 서버 값은 TanStack Query로 옮긴다. */
+
+export type Member = { name: string; info: BasicInfo; body: Body; preference: FitPreference };
+export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
+export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
+export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay };
+export type AlertKind = GarmentKind;
+export type Slot = "top" | "bottom" | "outer";
+
+export const slotOf = (kind: GarmentKind): Slot => (kind === "pants" || kind === "skirt" ? "bottom" : kind);
+
+type ShopState = {
+  /** 체형까지 입력한 회원 */
+  member: Member | null;
+  /** 가입한 이름. 체형을 건너뛰면 member는 비고 이 값만 있다. */
+  account: string | null;
+  wishes: string[];
+  owned: Choice[];
+  recent: string[];
+  wearing: Partial<Record<Slot, Choice>>;
+  cart: CartLine[];
+  orders: Order[];
+  personalized: boolean;
+  bodyFirst: boolean;
+  photoAsked: boolean;
+  /** 가입을 마치면 돌아갈 화면. 없으면 홈 */
+  returnTo: string | null;
+  /** 새 옷 알림을 켠 종류와 "다음에"를 고른 종류. 한 번 거절한 종류는 다시 묻지 않는다. */
+  alerts: AlertKind[];
+  declinedAlerts: AlertKind[];
+  join: (member: Member) => void;
+  signUp: (name: string) => void;
+  signOut: () => void;
+  setPreference: (preference: FitPreference) => void;
+  toggleWish: (productId: string) => void;
+  view: (productId: string) => void;
+  wear: (slot: Slot, choice: Choice | null) => void;
+  addToCart: (choice: Choice) => void;
+  updateLine: (id: string, change: Partial<CartLine>) => void;
+  removeLine: (id: string) => void;
+  addOrder: (order: Order) => void;
+  addSampleOrders: (orders: Order[]) => void;
+  answerAlert: (kind: AlertKind, accepted: boolean) => void;
+  stopAlert: (kind: AlertKind) => void;
+  set: (change: Partial<Pick<ShopState, "personalized" | "bodyFirst" | "photoAsked" | "returnTo">>) => void;
+  reset: () => void;
+};
+
+const empty = {
+  member: null, account: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
+  owned: [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }] as Choice[],
+  personalized: true, bodyFirst: false, photoAsked: false,
+  returnTo: null, alerts: [], declinedAlerts: [],
+};
+
+export const sameChoice = (a: Choice, b: Choice) =>
+  a.productId === b.productId && a.size === b.size && a.colorName === b.colorName && a.hemCutCm === b.hemCutCm;
+
+export const useShop = create<ShopState>()(
+  persist(
+    (set) => ({
+      ...empty,
+      join: (member) => set({ member, account: member.name }),
+      signUp: (account) => set({ account, member: null }),
+      signOut: () => set({ account: null, member: null, returnTo: null }),
+      setPreference: (preference) => set((state) => (state.member ? { member: { ...state.member, preference } } : {})),
+      toggleWish: (productId) =>
+        set((state) => ({
+          wishes: state.wishes.includes(productId) ? state.wishes.filter((id) => id !== productId) : [productId, ...state.wishes],
+        })),
+      view: (productId) => set((state) => ({ recent: [productId, ...state.recent.filter((id) => id !== productId)].slice(0, 8) })),
+      wear: (slot, choice) => set((state) => ({ wearing: { ...state.wearing, [slot]: choice ?? undefined } })),
+      addToCart: (choice) =>
+        set((state) => {
+          const same = state.cart.find((line) => sameChoice(line, choice));
+          if (same) return { cart: state.cart.map((line) => (line === same ? { ...line, quantity: line.quantity + 1 } : line)) };
+          return { cart: [...state.cart, { ...choice, id: crypto.randomUUID(), quantity: 1, checked: true }] };
+        }),
+      updateLine: (id, change) => set((state) => ({ cart: state.cart.map((line) => (line.id === id ? { ...line, ...change } : line)) })),
+      removeLine: (id) => set((state) => ({ cart: state.cart.filter((line) => line.id !== id) })),
+      addOrder: (order) =>
+        set((state) => ({
+          orders: [order, ...state.orders],
+          cart: state.cart.filter((line) => !order.lines.some(({ id }) => id === line.id)),
+          owned: [
+            ...order.lines.map(({ productId, size, colorName, hemCutCm }) => ({ productId, size, colorName, hemCutCm })),
+            ...state.owned.filter((item) => !order.lines.some((line) => sameChoice(line, item))),
+          ],
+        })),
+      addSampleOrders: (orders) => set((state) => ({ orders: [...state.orders, ...orders] })),
+      answerAlert: (kind, accepted) => set((state) => (accepted ? { alerts: [...state.alerts, kind] } : { declinedAlerts: [...state.declinedAlerts, kind] })),
+      stopAlert: (kind) => set((state) => ({ alerts: state.alerts.filter((item) => item !== kind), declinedAlerts: [...state.declinedAlerts, kind] })),
+      set: (change) => set(change),
+      reset: () => set(empty),
+    }),
+    { name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage) },
+  ),
+);
+
+export const sampleMember: Member = (() => {
+  const info: BasicInfo = { sex: "male", heightCm: 176, weightKg: 70, age: 27 };
+  return { name: "민준", info, body: estimateBody(info), preference: "snug" };
+})();
+
+/** 가입하지 않은 손님에게 입은 모습을 먼저 보여 줄 때 쓰는 몸 */
+export const exampleGuest: Member = (() => {
+  const info: BasicInfo = { sex: "female", heightCm: 168, weightKg: 56, age: 27 };
+  return { name: "손님", info, body: estimateBody(info), preference: "snug" };
+})();
+
+/** 가입한 손님의 이름. 가입하지 않았으면 null */
+export const useMyName = () => useShop((state) => state.account ?? state.member?.name ?? null);
