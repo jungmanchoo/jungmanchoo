@@ -48,7 +48,7 @@ describe("readCrawl", () => {
     expect(problemOf(unknown!)).toBe("종류를 알 수 없음");
   });
 
-  it.each([["옥스포드 버튼다운 셔츠", "셔츠"], ["Dress Shirt White", "셔츠"], ["로고 스웨트셔츠", "맨투맨"], ["Logo T-Shirt", "긴팔티"], ["덕다운 점퍼", "패딩"], ["RIBBED KNIT DRESS", "원피스"]])("%s는 %s", (name, type) => {
+  it.each([["옥스포드 버튼다운 셔츠", "셔츠"], ["Dress Shirt White", "셔츠"], ["버튼다운 원피스", "원피스"], ["Button-Down Shirt Dress", "원피스"], ["버튼 다운 스커트", "스커트"], ["로고 스웨트셔츠", "맨투맨"], ["Logo T-Shirt", "긴팔티"], ["덕다운 점퍼", "패딩"], ["RIBBED KNIT DRESS", "원피스"]])("%s는 %s", (name, type) => {
     expect(typeRules.find(([word]) => word.test(name))?.[1]).toBe(type);
   });
 

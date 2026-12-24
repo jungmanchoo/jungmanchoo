@@ -50,16 +50,16 @@ export const colorWords: Record<Color, string[]> = {
   navy: ["남색", "네이비", "곤색", "진청"],
 };
 export const targetWords: Record<Target, string[]> = {
-  남성: ["남자", "남성", "남친", "남편", "아빠", "아버지"],
-  여성: ["여자", "여성", "여친", "아내", "엄마", "어머니"],
+  남성: ["남자", "남성", "남친", "남편", "아빠", "아버지", "할아버지", "오빠", "남동생"],
+  여성: ["여자", "여성", "여친", "아내", "엄마", "어머니", "할머니", "누나", "언니", "여동생"],
   키즈: ["아이", "키즈", "아기", "유아", "아들", "조카"],
   유니섹스: [],
 };
 
 /** 상품명에서 종류를 읽는 규칙. 위에서부터 먼저 맞는 것을 쓴다. "덕다운 점퍼"가 "점퍼"보다 앞에 있어야 한다. */
 export const typeRules: [RegExp, string, Kind][] = [
+  [/dress(?! shirt)|원피스/i, "원피스", "dress"], [/스커트|skirt/i, "스커트", "skirt"],
   [/버튼 ?다운|button[- ]?down|dress shirt|드레스 ?셔츠/i, "셔츠", "top"],
-  [/dress|원피스/i, "원피스", "dress"], [/스커트|skirt/i, "스커트", "skirt"],
   [/레깅스/, "레깅스", "pants"], [/쇼츠|하프팬츠/, "반바지", "pants"], [/카고|cargo/i, "카고팬츠", "pants"], [/슬랙스|slacks/i, "슬랙스", "pants"],
   [/데님 (카펜터 |팬츠)|데님 팬츠|플리티드 진|denim pants|데님$/i, "청바지", "pants"], [/치노|chino/i, "면바지", "pants"],
   [/트레이닝팬츠|sweatpants|(플리스|fleece) (팬츠|pants)/i, "조거팬츠", "pants"], [/팬츠|pants/i, "바지", "pants"],

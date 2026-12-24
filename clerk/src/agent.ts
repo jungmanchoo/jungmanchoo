@@ -7,7 +7,7 @@ import { checkWords } from "./guard.js";
 import type { Chat, Message, See } from "./llm.js";
 import { loadPhoto } from "./photo.js";
 import type { Shopper, Taste } from "./shopper.js";
-import { brief, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
+import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
 
 const MAX_STEPS = 5;
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
@@ -112,7 +112,8 @@ export class Clerk {
     const { text, dropped } = checkWords(namesTool(words) ? "" : words, turn.conversation.known, guest);
     if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "size" ? "사이즈와 치수" : dropped === "price" ? "가격" : dropped.about}`);
     // 짐작한 사이즈를 빼기만 하면 손님은 답을 못 듣는다. 보고 있는 옷이면 여기서 재서 답한다.
-    if (dropped === "size" && looking && !found) await runTool("measure_size", {}, turn);
+    // 방금 읽은 상품 정보로 답하던 중이면 그 답이 먼저다.
+    if (dropped === "size" && looking && !found && !(turn.basis && text)) await measureSize({}, turn, true);
     else if (text) turn.send({ type: "say", text, ...(turn.basis ? { basis: turn.basis } : {}) });
     else if (found) turn.send({ type: "say", text: "말씀하신 것에 가까운 옷으로 골라 봤어요. 마음에 드는 옷이 있나요?" });
     else if (dropped === "price" && looking) turn.send({ type: "say", text: `지금 보시는 옷은 ${looking.price.toLocaleString("ko-KR")}원이에요.` });

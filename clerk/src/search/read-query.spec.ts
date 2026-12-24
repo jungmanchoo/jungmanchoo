@@ -32,6 +32,8 @@ describe("readConditions", () => {
   it("옷에 붙지 않거나 뜻이 넓은 종류는 고를 수 없다", () => {
     for (const type of ["플리츠스커트", "바지", "재킷", "스커트"]) expect(types).not.toContain(type);
     expect(readConditions({ kinds: ["outer"], types: ["재킷"] }).conditions).toEqual({ kinds: ["outer"] });
+    expect(readConditions({ types: ["스커트"] }).conditions).toEqual({ kinds: ["skirt"] });
+    expect(readConditions({ types: ["블레이저"] }).conditions).toEqual({ kinds: ["outer"] });
   });
 
   it("종류 목록", () => {

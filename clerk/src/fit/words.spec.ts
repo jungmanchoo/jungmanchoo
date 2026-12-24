@@ -88,6 +88,9 @@ describe("sizeAnswer", () => {
     expect(asked.text).toMatch(/^S는 엉덩이가 7cm 작아요\. 손님에게는 M이 맞아요\./);
     expect(asked.basis).toEqual({ label: "엉덩이 여유", value: "S -7cm" });
     expect(sizeAnswer(measured(), tightHip).text).toMatch(/^M이 맞아요\. 허리가 2cm 남고, S는 엉덩이가 7cm 작아요\./);
+    // 말한 부위가 짐작한 치수면 그 부위도 짐작이라고 한다.
+    const guessedHip = { ...tightHip, sizes: tightHip.sizes.map((one) => ({ ...one, guessed: ["hipFlatCm" as const] })) };
+    expect(sizeAnswer(shopper(), guessedHip, "S").text).toContain("엉덩이 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요. 엉덩이둘레는 짐작한 치수라 조금 다를 수 있어요.");
     // 겉옷 가슴 53 * 2 - 96 = 10(입으려면 11 이상), 56 * 2 - 96 = 16
     const jacket = garment("outer", [row("S", { chestFlatCm: 53 }), row("M", { chestFlatCm: 56 })]);
     expect(sizeAnswer(measured(), jacket, "S").text).toMatch(/^S는 겹쳐 입기에는 가슴 여유가 10cm뿐이에요\. 손님에게는 M이 맞아요\./);

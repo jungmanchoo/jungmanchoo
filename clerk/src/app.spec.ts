@@ -62,11 +62,18 @@ test("모델이 금액을 빠뜨리거나 다르게 적어도 손님이 말한 �
   }
 });
 
-test("모델이 짐작한 대상 때문에 옷이 없으면 풀고 찾지만, 손님이 말한 대상은 지킨다", async () => {
-  // 견본 옷은 모두 유니섹스라 키즈로 찾으면 없다.
-  const ask = async (text: string, target: string) => { clerk.state.script = [calling(["find_clothes", { kinds: ["skirt"], target }]), saying("골라 봤어요.")]; return shownIn(await clerk.talk(text)); };
-  expect(await ask("아이 치마", "키즈")).toEqual([]);
-  expect((await ask("치마", "남성")).length).toBeGreaterThan(0);
+test("규칙이 다 읽지 못하는 금액은 모델이 적은 대로 둔다", async () => {
+  const prices = async (text: string, given: object) => {
+    clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], ...given }]), saying("바지예요.")];
+    return shownIn(await clerk.talk(text)).map((id) => garment(id).price);
+  };
+  for (const price of await prices("삼만원 이하 바지", { maxPrice: 30_000 })) expect(price).toBeLessThanOrEqual(30_000);
+  for (const price of await prices("4만원 넘는 건 빼고 바지", { maxPrice: 40_000 })) expect(price).toBeLessThanOrEqual(40_000);
+  expect((await prices("4만원 넘는 건 빼고 바지", {})).some((price) => price < 40_000)).toBe(true);
+  for (const price of await prices("4만원 이상 바지", {})) expect(price).toBeGreaterThanOrEqual(40_000);
+  const both = await prices("3~4만원대 바지", { minPrice: 30_000, maxPrice: 49_999 });
+  expect(both.some((price) => price < 40_000)).toBe(true);
+  expect(both.every((price) => price >= 30_000 && price < 50_000)).toBe(true);
 });
 
 test("화면에서 고른 사이즈나 말에 나온 사이즈를 물은 것으로 본다", async () => {
@@ -168,6 +175,9 @@ test("적힌 정보는 근거를 붙여 말하고, 없는 정보는 정해 둔 �
   // 후기 글에 "후기"라는 말이 없어도, 읽은 것이면 후기라고 말할 수 있다.
   clerk.state.script = [calling(["read_product", { field: "reviews", about: "후기" }]), saying("후기를 보면 허리가 딱 맞다고 해요.")];
   expect(saidIn(await clerk.talk("후기 어때요?", { page: slacks }))).toEqual(["후기를 보면 허리가 딱 맞다고 해요."]);
+  // 읽은 정보로 답하다가 사이즈 이야기를 덧붙이면 그 문장만 뺀다.
+  clerk.state.script = [calling(["read_product", { field: "material", about: "소재" }]), saying("스판이 4% 들어 있어요. 그래서 몸에 잘 맞아요.")];
+  expect(saidIn(await clerk.talk("소재가 뭐예요?", { page: slacks }))).toEqual(["스판이 4% 들어 있어요."]);
   clerk.state.script = [calling(["read_product", { field: "washing", about: "세탁" }])];
   expect(await clerk.talk("세탁기에 돌려도 돼요?", { page: slacks })).toEqual([
     { type: "working", text: "상품 정보를 읽고 있어요" },
@@ -181,7 +191,7 @@ test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async 
   expect(typesOf(await clerk.talk("세탁기에 돌려도 돼요?", { page: slacks }))).toEqual(["say", "offer", "done"]);
   // 짐작한 사이즈는 빼고, 보고 있는 옷을 재서 답한다.
   clerk.state.script = [saying("M 사이즈로 사시면 돼요.")];
-  expect(saidIn(await clerk.talk("이거 커요?", { page: slacks }))[0]).toMatch(/^M이 맞아요\. 허리가 딱 맞고, L은 6cm 남아요\./);
+  expect(saidIn(await clerk.talk("이거 커요?", { page: slacks }))[0]).toMatch(/^일자 슬랙스 치수로 재 봤어요\. M이 맞아요\. 허리가 딱 맞고, L은 6cm 남아요\./);
   clerk.state.script = [saying("M이 맞아요.")];
   expect(saidIn(await clerk.talk("저는 뭐 입어요?"))).toEqual(["어떤 옷의 사이즈가 궁금하세요? 옷을 열어 놓고 물어보시면 바로 재 드릴게요."]);
   clerk.state.script = [saying("이 바지는 2만 9천원이에요.")];

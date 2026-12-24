@@ -69,13 +69,15 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   let shown: SizeFit[];
   /** 물어본 사이즈를 못 입게 하는 부위. 근거에 허리나 가슴 대신 이 부위를 보여 준다. */
   let blockedPart: RoomPart = main;
+  /** 문장에서 말한 부위. 짐작한 치수면 그렇다고 덧붙인다. */
+  const named = new Set<"waist" | "hip" | "chest">([main]);
   const wanted = asked?.trim();
   const onSale = findSize(garment, wanted)?.size;
   if (onSale !== undefined && onSale !== best.size) {
     const other = fits.find((fit) => fit.size === onSale);
     shown = other ? [other] : [];
     const problem = other && problemOf(other);
-    if (problem) blockedPart = problem.part;
+    if (problem) { blockedPart = problem.part; named.add(problem.part); }
     said.push(problem ? `${topic(onSale)} ${problem.problem}.` : other ? `${topic(onSale)} ${subject(partNames[main])} ${amount(roomOf(other, main), "아요")}.` : `${topic(onSale)} ${partNames[main]} 치수가 적혀 있지 않아요.`);
     said.push(`손님에게는 ${subject(best.size)} 맞아요.`);
   } else {
@@ -87,6 +89,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     const own = `${subject(partNames[main])} ${amount(roomOf(best, main), next ? "고" : "아요")}`;
     // 바로 앞에서 말한 부위(허리, 가슴)가 문제면 줄여 말하고, 다른 부위가 문제면 어디가 왜 안 맞는지 말한다.
     const problem = next && problemOf(next);
+    if (problem && !problem.isPlain) named.add(problem.part);
     said.push(next ? `${own}, ${topic(next.size)} ${problem && !problem.isPlain ? problem.problem : amount(roomOf(next, main), "아요")}.` : `${own}.`);
   }
 
@@ -101,7 +104,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
 
   const unstated = [best.missing.includes("hip") && "엉덩이", best.missing.includes("length") && "길이"].filter(Boolean);
   if (unstated.length > 0) said.push(`${unstated.join("와 ")} 치수는 적혀 있지 않아요.`);
-  said.push(...measureNote(main, shown), ...guessNote(length ? [main, "length"] : [main]));
+  said.push(...[...named].flatMap((part) => measureNote(part, shown)), ...guessNote([...named, ...(length ? ["length" as const] : [])]));
 
   return {
     text: said.join(" "),

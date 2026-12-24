@@ -1,5 +1,5 @@
 import type { Color, Conditions, Kind, ReadQuery, Target } from "../garment.js";
-import { colorWords, targetWords, typeRules } from "./words.js";
+import { colorWords, targetWords, typeRules, typeWords } from "./words.js";
 
 export const kinds: Kind[] = ["pants", "skirt", "top", "outer", "dress"];
 /**
@@ -18,6 +18,13 @@ const listOf = <T extends string>(value: unknown, allowed: readonly T[]): T[] | 
 };
 const priceOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined);
 
+/** 고를 수 없는 종류("스커트", "플리츠스커트")를 적었으면 넓은 종류로 바꾼다. 버리면 조건 없이 아무 옷이나 나온다. */
+function kindsOf(raw: unknown): Kind[] | undefined {
+  const known = [...typeRules.map(([, type, kind]) => ({ type, kind })), ...typeWords];
+  const found = Array.isArray(raw) ? kinds.filter((kind) => known.some((one) => one.kind === kind && raw.includes(one.type))) : [];
+  return found.length > 0 ? found : undefined;
+}
+
 /** 모델이 준 값은 믿지 않고, 정해 둔 값만 골라 받는다. */
 export function readConditions(raw: Record<string, unknown>): ReadQuery {
   let minPrice = priceOf(raw.minPrice);
@@ -27,7 +34,7 @@ export function readConditions(raw: Record<string, unknown>): ReadQuery {
   // 종류를 자세히 골랐으면 넓은 종류는 보지 않는다. 둘이 어긋나면("바지"인 "원피스") 아무 옷도 나오지 않는다.
   const chosen = listOf(raw.types, types);
   const found = {
-    kinds: chosen ? undefined : listOf(raw.kinds, kinds), types: chosen, colors: listOf(raw.colors, colors), notColors: listOf(raw.notColors, colors),
+    kinds: chosen ? undefined : listOf(raw.kinds, kinds) ?? kindsOf(raw.types), types: chosen, colors: listOf(raw.colors, colors), notColors: listOf(raw.notColors, colors),
     minPrice, maxPrice, target: targets.find((one) => one === raw.target), season: seasons.find((one) => one === raw.season),
   };
   return { conditions: Object.fromEntries(Object.entries(found).filter(([, value]) => value !== undefined)), rest: typeof raw.rest === "string" ? raw.rest.slice(0, 200) : "" };

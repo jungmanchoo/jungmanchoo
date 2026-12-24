@@ -59,4 +59,9 @@ test("한 곳에서 한꺼번에 10번, 1분에 60번까지만 받는다", () =>
   expect(limits.enter("a")).toBeNull();
   vi.setSystemTime(Date.now() + 60_000);
   expect(limits.enter("a")).not.toBeNull();
+  // IPv6는 앞의 네 묶음이 같으면 한 곳이다.
+  for (let at = 0; at < 60; at++) limits.enter(`2001:db8::${at.toString(16)}`)!();
+  expect(limits.enter("2001:db8:0:0:9:9:9:9")).toBeNull();
+  expect(limits.enter("2001:db8:0:1::1")).not.toBeNull();
+  expect(limits.enter("::1")).not.toBeNull();
 });

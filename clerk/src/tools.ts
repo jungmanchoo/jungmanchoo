@@ -2,7 +2,7 @@ import type { ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import { bestOf, fitSizes } from "./fit/room.js";
 import { findSize, sizeAnswer } from "./fit/words.js";
-import { type FactField, factNames, type Garment, type Kind, sizeParts } from "./garment.js";
+import { type Conditions, type FactField, factNames, type Garment, type Kind, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { colors, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
@@ -98,8 +98,22 @@ function learn({ conversation, signal }: Turn, fact: unknown) {
 const saysPrevious = /그\s?중|이\s?중에/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
 /** "여기 있는 거 말고", "그중에는 없네요. 다른 거"는 그 옷들을 빼 달라는 말이고, "여기 있는 거랑 어울리는"은 다른 옷을 찾는 말이다. */
-const saysOther = /말고|빼고|다른|없|어울리|받쳐/;
+const saysOther = /말고|빼고|다른\s?(?:거|것|옷|바지|치마|상의|윗옷|겉옷|신발)|없(?:네|어|었|는데)|어울리|받쳐/;
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
+/** "4만원 넘는 건 빼고", "4만원 이상은 부담스러워요"는 규칙으로 읽으면 뜻이 뒤집힌다. */
+const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
+/**
+ * 모델이 금액을 빠뜨리거나 높게 적으면 손님이 말한 값보다 비싼 옷이 나온다. 규칙으로 읽은 값으로 채우거나 낮추기만 한다.
+ * "오만원", "3~4만원대"처럼 규칙이 다 읽지 못하는 말도 있어서, 모델이 적은 값을 지우지는 않는다.
+ */
+function keepPrice(given: Conditions, said: Conditions, text: string) {
+  if (!saysLimit.test(text) || refusesPrice.test(text)) return;
+  if (given.minPrice === undefined && given.maxPrice === undefined) Object.assign(given, { minPrice: said.minPrice, maxPrice: said.maxPrice });
+  else if (said.maxPrice !== undefined) {
+    given.maxPrice = Math.min(given.maxPrice ?? Infinity, said.maxPrice);
+    if (given.minPrice !== undefined && given.minPrice > given.maxPrice) given.minPrice = said.minPrice;
+  }
+}
 function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
   const isClear = !saysOther.test(text);
   if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
@@ -117,9 +131,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const said = readQuery(turn.text).conditions;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
   if (base?.target === "키즈") query.conditions.target = "키즈";
-  // 금액은 규칙으로 정확히 읽을 수 있다. 모델이 빠뜨리거나 다르게 적으면 손님이 말한 값보다 비싼 옷이 나온다.
-  // "5만원인데"처럼 넘지 말라는 뜻이 없는 금액은 조건이 아니다.
-  if (saysLimit.test(turn.text)) Object.assign(query.conditions, { minPrice: said.minPrice, maxPrice: said.maxPrice });
+  keepPrice(query.conditions, said, turn.text);
 
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
   const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
@@ -134,8 +146,13 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   let found = await store.find(query, options);
   // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
   const { target, ...rest } = query.conditions;
-  if (found.length === 0 && target && target !== "키즈" && !said.target) found = await store.find({ ...query, conditions: rest }, options);
-  const note = raw.fitsMe === true && !profile ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {};
+  const isRelaxed = found.length === 0 && target !== undefined && target !== "키즈" && !said.target;
+  if (isRelaxed) found = await store.find({ ...query, conditions: rest }, options);
+  const notes = [
+    raw.fitsMe === true && !profile && "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것",
+    isRelaxed && found.length > 0 && `${target} 옷 가운데는 없어서 대상을 가리지 않고 찾았음. 그렇다고 말할 것`,
+  ].filter(Boolean);
+  const note = notes.length > 0 ? { note: notes.join(". ") } : {};
   if (found.length === 0) return { content: { found: [], ...note } };
   // 끊긴 답이면 send가 멈추므로, 손님이 본 옷만 "그중에"의 대상이 된다.
   const productIds = found.map(({ id }) => id);
@@ -153,7 +170,8 @@ function askedSize(raw: unknown, garment: Garment, { text, page }: Turn): string
   return said ?? (page.productId === garment.id ? page.size : undefined);
 }
 
-async function measureSize(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+/** isNamed면 보고 있는 옷이라도 어떤 옷을 쟀는지 말한다. 손님이 다른 옷을 물었을 수도 있을 때 쓴다. */
+export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNamed = false): Promise<Result> {
   const { shopper, page, send } = turn;
   const garment = await chosen(raw.productId, turn);
   if (!garment) return unclear;
@@ -167,7 +185,7 @@ async function measureSize(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
 
   const { text: measured, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, askedSize(raw.size, garment, turn));
-  const text = page.productId === garment.id ? measured : `${garment.name} 치수로 재 봤어요. ${measured}`;
+  const text = page.productId === garment.id && !isNamed ? measured : `${garment.name} 치수로 재 봤어요. ${measured}`;
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
