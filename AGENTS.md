@@ -6,6 +6,7 @@
 - `web/`: 화면 (Next.js, TypeScript, Tailwind. shadcn/ui는 아직 설치하지 않음)
 - `api/`: 쇼핑몰 서버 (NestJS, TypeScript, PostgreSQL)
 - `body-3d/`: 체형 분석과 3D 변환 (Python, FastAPI). 아직 없음
+- `deploy/`: 팀 서버 배포와 DB 백업 (Docker, Bash, systemd)
 - 실행과 테스트 명령은 각 폴더의 README에 적습니다.
 
 ## 지킬 것

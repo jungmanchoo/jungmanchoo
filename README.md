@@ -8,6 +8,7 @@
 | [`web/`](web/README.md) | 화면 | Next.js, TypeScript, Tailwind | 만드는 중 |
 | [`api/`](api/README.md) | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | 뼈대만 있음 |
 | `body-3d/` | 체형 분석과 3D 변환 | Python, FastAPI | 아직 없음 |
+| [`deploy/`](deploy/README.md) | 팀 서버 배포와 DB 백업 | Docker, Bash, systemd | 준비하는 중 |
 
 ## 실행
 화면은 Node.js 22 이상과 pnpm이 필요하고, 아래처럼 켭니다. 서버에 필요한 버전과 실행 방법은 [`api/README.md`](api/README.md)에 있습니다.

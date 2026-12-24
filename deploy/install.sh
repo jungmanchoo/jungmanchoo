@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# 앱 서버에 배포 파일을 설치합니다. 타이머는 켜지 않습니다.
+# 사용법: sudo ./install.sh | sudo ./install.sh check (서버에 있는 파일이 이 폴더와 같은지 비교)
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+files=(
+  "compose.yml /srv/jungmanchoo/compose.yml 644"
+  "deploy.sh /srv/jungmanchoo/deploy.sh 755"
+  "backup.sh /srv/jungmanchoo/backup.sh 755"
+  "accounts.sh /srv/jungmanchoo/accounts.sh 755"
+  "systemd/jungmanchoo-deploy.service /etc/systemd/system/jungmanchoo-deploy.service 644"
+  "systemd/jungmanchoo-deploy.timer /etc/systemd/system/jungmanchoo-deploy.timer 644"
+  "systemd/jungmanchoo-backup.service /etc/systemd/system/jungmanchoo-backup.service 644"
+  "systemd/jungmanchoo-backup.timer /etc/systemd/system/jungmanchoo-backup.timer 644"
+  "logs/rsyslog.conf /etc/rsyslog.d/30-jungmanchoo.conf 644"
+  "logs/logrotate.conf /etc/logrotate.d/jungmanchoo 644"
+)
+
+if [[ ${1:-} == check ]]; then
+  result=0
+  for line in "${files[@]}"; do
+    read -r from to _ <<< "$line"
+    if cmp -s "$from" "$to"; then echo "PASS $to"; else echo "FAIL $to"; result=1; fi
+  done
+  exit "$result"
+fi
+
+getent group takealook >/dev/null || groupadd --system takealook
+install -d -m 700 /srv/jungmanchoo /etc/jungmanchoo /var/backups/jungmanchoo
+# rsyslog(syslog 계정)가 쓰고 takealook 그룹이 읽는다.
+install -d -o syslog -g takealook -m 2750 /var/log/jungmanchoo
+for line in "${files[@]}"; do
+  read -r from to mode <<< "$line"
+  install -m "$mode" "$from" "$to"
+done
+systemctl daemon-reload
+rsyslogd -N1 >/dev/null 2>&1 || { echo "rsyslog 설정이 잘못됐습니다. rsyslogd -N1 로 확인하세요." >&2; exit 1; }
+systemctl restart rsyslog
+echo "설치했습니다. 타이머는 systemctl enable --now 로 직접 켭니다."

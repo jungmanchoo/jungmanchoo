@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up the shared database at 03:00 in Korea
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
