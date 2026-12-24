@@ -4,7 +4,9 @@ import type { Size } from "@/features/catalog/catalog-types";
 /*
  * 화면과 껄룩이 에이전트가 주고받는 값.
  * 손님이 말하면 화면이 ClerkRequest를 보내고, 에이전트는 ClerkEvent를 하나씩 흘려보낸다.
- * POST /clerk/messages의 답은 SSE(text/event-stream)이고, 한 덩어리가 "data: {ClerkEvent JSON}"과 빈 줄이다. 연결을 닫으면 답이 끝난 것이다.
+ * POST /clerk/messages의 답은 SSE(text/event-stream)이고, 한 덩어리가 "data: {ClerkEvent JSON}"과 빈 줄이다. 마지막에는 꼭 done이나 error가 온다.
+ * 둘 다 없이 연결이 닫히면 답하다가 끊긴 것이다. 화면은 마지막 이벤트를 받고 20초 동안 소식이 없으면 연결을 끊으므로, 오래 걸리면 서버가 10초쯤마다 working을 보낸다.
+ * 답하는 중에 손님이 새로 말하면 화면이 앞 연결을 끊고, 서버도 거기서 멈춘다.
  * 서버 주소가 없으면 practice-agent.ts가 낱말 규칙으로 답한다.
  */
 
@@ -44,4 +46,8 @@ export type ClerkEvent =
   | { type: "products"; productIds: string[] }
   | { type: "go"; path: string }
   | { type: "point"; target: PointTarget }
-  | { type: "offer"; offers: ClerkOffer[] };
+  | { type: "offer"; offers: ClerkOffer[] }
+  /** 답이 끝났다. */
+  | { type: "done" }
+  /** 답하지 못했다. message는 개발자가 보는 말이고 손님에게는 보이지 않는다. */
+  | { type: "error"; code: string; message: string };
