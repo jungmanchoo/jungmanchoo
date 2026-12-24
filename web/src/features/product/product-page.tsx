@@ -1,0 +1,272 @@
+"use client";
+import { Check, ChevronRight, Star } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
+import { kindNames } from "@/features/catalog/listing";
+import { PriceLine, ProductRow, ProductPicture, WishButton } from "@/features/catalog/product-card";
+import { ApiError, api } from "@/api/client";
+import type { Stock } from "@/api/contract";
+import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
+import { sampleProducts } from "@/features/catalog/sample-products";
+import { useClerk } from "@/features/clerk/clerk-store";
+import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
+import { BrandBadges } from "@/features/find/brand-badges";
+import { bestFit, measureFit, type SizeFit } from "@/features/fit/fit-rules";
+import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
+import { Magnifier } from "@/features/fit/magnifier";
+import { Mannequin } from "@/features/fit/mannequin";
+import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
+import { usePlace } from "@/features/shell/place";
+import { useMark } from "@/features/shell/life-store";
+import { BottomBar } from "@/features/shell/bottom-bar";
+import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
+import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
+import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
+
+const columns: Record<Garment["kind"], [string, string][]> = {
+  pants: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["hemFlatCm", "밑단단면"], ["inseamCm", "안쪽 기장"]],
+  skirt: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["lengthCm", "총장"]],
+  top: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
+  outer: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
+};
+
+function FitLines({ fit }: { fit: SizeFit }) {
+  return (
+    <dl className="mt-1">
+      {fit.lines.map((line) => (
+        <div key={line.label} className="flex justify-between gap-2 border-t border-black/10 py-1.5 text-[15px] sm:text-base">
+          <dt>{line.label}</dt>
+          <dd className={`font-bold ${line.warn ? "text-alert" : ""}`}>{line.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Compare({ product, wearer, colorHex, pair, size }: { product: Product; wearer: Member; colorHex: string; pair: Size[]; size: Size }) {
+  const partnerId = slotOf(product.sizes[0].kind) === "bottom" ? "knit" : "slacks";
+  // 마네킹이 늘 받쳐 입는 기본 옷
+  const partner = sampleProducts.find((item) => item.id === partnerId)!;
+  const partnerFit = bestFit(wearer.body, partner, wearer.preference);
+  return (
+    <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
+      <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400">
+        {pair.map((shownSize, index) => {
+          const garment = product.sizes.find((item) => item.size === shownSize)!;
+          return (
+            <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
+              <p className="text-center"><b className={`inline-block rounded-full px-4 text-lg ${shownSize === size ? "bg-ink text-white" : "text-stone-600"}`}>{shownSize}</b></p>
+              <Mannequin body={wearer.body} label={`${product.name} ${shownSize} 사이즈를 입은 모습`} className="h-[clamp(270px,38vw,500px)] w-full"
+                items={[
+                  { garment: partnerFit.garment, colorHex: partnerId === "knit" ? "#f4f3f0" : "#8b8d92", detail: partner.detail, hemCutCm: partnerFit.hemCutCm },
+                  { garment, colorHex, detail: product.detail },
+                ]} />
+              <FitLines fit={measureFit(wearer.body, garment, wearer.preference)} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function ProductPage({ id }: { id: string }) {
+  const { data, error, isPending, refetch } = useProduct(id);
+  if (isPending) return <div className="wrap grid gap-12 pt-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><BoxLoading className="h-[clamp(420px,56vw,720px)]" /><div className="grid content-start gap-4"><BoxLoading className="h-10 w-2/3" /><BoxLoading className="h-10 w-1/3" /><BoxLoading className="h-28" /><BoxLoading className="h-16" /></div></div>;
+  if (!data) return <div className="wrap pt-10">{error instanceof ApiError && error.status === 404 ? <Empty title="없는 상품이에요"><ButtonLink href="/">홈으로 가기</ButtonLink></Empty> : <LoadFailed what="상품을" error={error} onRetry={() => void refetch()} />}</div>;
+  return <ProductDetail key={id} product={data.product} stock={data.stock} />;
+}
+
+function Answer({ member, best, product }: { member: Member | null; best: SizeFit; product: Product }) {
+  const setShop = useShop((state) => state.set);
+  if (!member) {
+    const { heightCm, weightKg } = exampleGuest.info;
+    return (
+      <div className="rounded-xl bg-sunlight px-5 py-4">
+        <p className="text-xl font-black">마네킹이 입은 모습이에요</p>
+        <p className="mt-1">키 {heightCm}cm, 몸무게 {weightKg}kg이에요. 내 키와 몸무게를 적으면 내 몸으로 바뀌어요.</p>
+        <Link href="/join" onClick={() => setShop({ returnTo: `/products/${product.id}` })} className="press mt-1 inline-flex min-h-11 items-center font-bold underline underline-offset-4">내 몸으로 바꿔 보기</Link>
+      </div>
+    );
+  }
+  const { size } = best.garment;
+  return (
+    <div className="rounded-xl bg-sunlight px-5 py-4">
+      <p className="text-2xl font-black leading-tight">{best.wearable ? `${member.name} 님은 ${sizeSubject(size)} 맞아요` : `${member.name} 님께 맞는 사이즈가 없어요`}</p>
+      <p className="mt-1.5">{best.wearable ? fitReason(best) : `가장 가까운 ${size}도 ${problemOf(best)}. 비슷한 옷을 아래에서 볼 수 있어요.`}</p>
+    </div>
+  );
+}
+
+const parts = [["sizes", "사이즈표"], ["reviews", "후기"], ["questions", "질문"]] as const;
+type Part = (typeof parts)[number][0];
+
+const showPart = (id: Part) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
+/** 화면 위에 붙어 있다가, 지금 읽는 부분을 진하게 보여 주는 탭 */
+function PartTabs({ reviewCount }: { reviewCount: number }) {
+  const [now, setNow] = useState<Part>("sizes");
+  useEffect(() => {
+    const update = () => setNow(parts.findLast(([id]) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < 140)?.[0] ?? "sizes");
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return (
+    <nav aria-label="상품 설명" className="sticky top-0 z-10 grid grid-cols-3 border-b border-stone-300 bg-white">
+      {parts.map(([id, label]) => <button key={id} type="button" aria-current={now === id || undefined} onClick={() => showPart(id)} className="min-h-14 border-b-3 border-transparent text-lg text-stone-600 aria-[current]:border-ink aria-[current]:font-bold aria-[current]:text-ink">{label}{id === "reviews" && ` ${reviewCount}`}</button>)}
+    </nav>
+  );
+}
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex gap-5 py-2.5"><dt className="w-14 shrink-0 text-stone-600">{label}</dt><dd>{children}</dd></div>;
+
+function ProductDetail({ product, stock }: { product: Product; stock: Stock[] }) {
+  usePlace();
+  const router = useRouter();
+  const { member, wear, set } = useShop();
+  const cart = useCart().data;
+  const add = useAddToCart();
+  const leftOf = (of: Size) => stock.find((item) => item.size === of && item.colorName === colorName)?.left ?? null;
+  const wearer = member ?? exampleGuest;
+  const best = bestFit(wearer.body, product, wearer.preference);
+  const sizes = product.sizes.map((item) => item.size);
+  const [size, setSize] = useState<Size>(best.garment.size);
+  // 새로 고른 사이즈와 바로 전에 고른 사이즈를 나란히 둔다. 그래서 고르는 단추가 한 줄이어도 아무 두 사이즈나 견줄 수 있다.
+  const [other, setOther] = useState<Size | undefined>(() => {
+    const index = sizes.indexOf(best.garment.size);
+    return sizes[index + 1] ?? sizes[index - 1];
+  });
+  const [colorName, setColorName] = useState(product.colors[0].name);
+  const [shown, setShown] = useState<"fit" | "picture">("fit");
+  const reviews = useReviews(product);
+  const reserve = useReserveDate(product.id);
+  const [waiting, setWaiting] = useMark(`restock:${product.id}:${size}`);
+  useEffect(() => { void api.viewProduct(product.id).catch(() => {}); }, [product.id]);
+
+  const color = product.colors.find((item) => item.name === colorName)!;
+  const kind = product.sizes[0].kind;
+  const similar = useProductList({ similarTo: product.id, limit: 4 });
+  const stars = reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length;
+  const left = leftOf(size);
+  const inCart = add.isSuccess && cart?.some((line) => line.product.id === product.id);
+  const isSoldOut = left === 0;
+
+  const pickSize = (next: Size) => {
+    useClerk.getState().pickSize(product.id, next);
+    if (next === size) return;
+    setOther(size);
+    setSize(next);
+    add.reset();
+  };
+  const chosen = { productId: product.id, size, colorName, hemCutCm: 0 };
+  const putInCart = () => add.mutate(chosen, { onSuccess: () => navigator.vibrate?.(10) });
+  const tryOn = () => { wear(slotOf(kind), chosen); router.push("/closet"); };
+  const startJoin = () => { set({ returnTo: `/products/${product.id}` }); router.push("/join"); };
+
+  // 넓은 화면에서는 오른쪽 칸에, 휴대폰에서는 화면 아래에 같은 단추를 둔다.
+  const actions = (
+    <>
+      {inCart
+        ? <ButtonLink href="/cart" tone="yellow" className="pop flex-1 whitespace-nowrap !px-3">장바구니 보기</ButtonLink>
+        : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
+        : <Button tone="line" disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
+      {member
+        ? <Button onClick={tryOn} className="flex-1 whitespace-nowrap !px-3">입어 보기</Button>
+        : <Button onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
+    </>
+  );
+
+  return (
+    <div className="wrap pt-3 lg:pt-5">
+      <nav aria-label="지금 위치" className="mb-2 flex items-center gap-1 text-[15px] text-stone-600">
+        <Link href="/" className="inline-flex min-h-11 items-center hover:underline">홈</Link><ChevronRight size={15} />
+        <Link href={`/list/${kind}`} className="inline-flex min-h-11 items-center hover:underline">{kindNames[kind]}</Link><ChevronRight size={15} className="lg:hidden" /><span className="truncate lg:hidden">{product.brand} {product.name}</span>
+      </nav>
+      <div className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+        <div className="relative min-w-0">
+          <div className="absolute inset-x-4 top-4 z-1 flex justify-center">
+            <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
+          </div>
+          {shown === "picture"
+            ? <Magnifier key="picture"><div className="enter rounded-2xl bg-[#f1efec] px-6 pb-6 pt-18"><ProductPicture product={product} color={color} className="h-[clamp(340px,50vw,620px)] w-full" /></div></Magnifier>
+            : <Magnifier key="fit"><Compare product={product} wearer={wearer} colorHex={color.hex} size={size} pair={sizes.filter((item) => item === size || item === other)} /></Magnifier>}
+        </div>
+
+        {/* 휴대폰에서는 사이즈를 바꾸며 입은 모습을 볼 수 있게 사이즈 단추를 그림 바로 아래로 올린다. */}
+        <div className="flex min-w-0 flex-col lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="flex items-center justify-between gap-3"><Link href={`/brand/${product.brand}`} className="press inline-flex min-h-11 items-center gap-0.5 text-lg text-stone-600">{product.brand}<ChevronRight size={17} /></Link><WishButton product={product} className="-mr-2" /></div>
+          <div className="mb-2"><BrandBadges brand={product.brand} /></div>
+          <h1 className="text-[28px] font-black leading-tight tracking-tight">{product.name}</h1>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
+            <PriceLine product={product} big />
+            <button type="button" onClick={() => showPart("reviews")} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg underline-offset-4 hover:underline">
+              <Star size={18} className="fill-sun" /> {reviews.length > 0 && <b>{stars.toFixed(1)}</b>} 후기 {reviews.length}개
+            </button>
+          </div>
+          <LiveCount product={product} left={left} size={size} />
+          <div className="mt-4"><Answer member={member} best={best} product={product} /></div>
+          <fieldset className="max-lg:order-first max-lg:mb-5 lg:mt-5">
+            <legend className="mb-2 font-bold">사이즈</legend>
+            <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, sizes.length)}, minmax(0, 1fr))` }}>
+              {product.sizes.map((garment) => {
+                const soldOut = leftOf(garment.size) === 0;
+                return (
+                  <button key={garment.size} type="button" data-clerk={`size:${garment.size}`} aria-pressed={size === garment.size} onClick={() => pickSize(garment.size)}
+                    className="min-h-16 rounded-xl border-2 border-stone-300 px-1 py-1.5 leading-tight hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white">
+                    <b className="block text-lg">{garment.size}</b><span className="text-[15px]">{soldOut ? "품절" : sizeVerdict(measureFit(wearer.body, garment, wearer.preference), best)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <div className="mt-5"><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
+          {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
+          <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
+          <MoreActions product={product} color={color} />
+          <dl className="mt-4 border-t border-stone-300 pt-2">
+            <Fact label="설명">{product.note}</Fact>
+            <Fact label="소재">{product.fabric}</Fact>
+            {kind === "pants" && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
+          </dl>
+        </div>
+
+        <div className="min-w-0">
+          <PartTabs reviewCount={reviews.length} />
+          <section id="sizes" className="scroll-mt-16 pt-8">
+            <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm</span></h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[420px] border-collapse text-center tabular-nums">
+                <thead><tr className="border-y-2 border-ink"><th scope="col" className="py-3">사이즈</th>{columns[kind].map(([key, label]) => <th key={key} scope="col" className="py-3">{label}</th>)}</tr></thead>
+                <tbody>
+                  {product.sizes.map((garment) => (
+                    <tr key={garment.size} className={`border-b border-stone-200 ${garment.size === size ? "bg-sunlight font-bold" : ""}`}>
+                      <th scope="row" className="py-2.5">{garment.size}</th>
+                      {columns[kind].map(([key]) => <td key={key}>{(garment as unknown as Record<string, number>)[key]}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="reviews" className="scroll-mt-16 pt-14">
+            <ReviewList product={product} member={member} />
+          </section>
+          <section id="questions" className="scroll-mt-16 pt-14">
+            <h2 className="text-2xl font-black">질문</h2>
+            <AskClerk />
+            <AnsweredQuestions product={product} />
+          </section>
+        </div>
+      </div>
+
+      <section className="mt-16">
+        <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-2xl font-black">비슷한 옷</h2><Link href={`/list/${kind}`} className="press inline-flex min-h-11 items-center font-bold underline underline-offset-4">{kindNames[kind]} 모두 보기</Link></div>
+        {similar.isPending ? <ProductsLoading /> : <ProductRow products={similar.data?.items ?? []} />}
+      </section>
+      <AgeRow product={product} member={member} />
+      <BottomBar>{actions}</BottomBar>
+    </div>
+  );
+}
