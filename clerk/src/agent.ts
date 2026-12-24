@@ -47,6 +47,8 @@ export class Clerk {
     let said = "";
     const turn: Turn = { store: this.store, shopper, page, conversation, text: request.text || text, signal, send: (event) => { if (event.type === "say") said = event.text; send(event); } };
     const [looking, ...visible] = await this.seen(request);
+    // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
+    signal.throwIfAborted();
     conversation.known.push(...[looking, ...visible].flatMap((one) => (one ? [JSON.stringify(brief(one))] : [])));
 
     const system: Message = { role: "system", content: `${instruction}\n\n${situation(shopper, looking, visible)}` };

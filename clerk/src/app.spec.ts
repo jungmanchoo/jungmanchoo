@@ -146,12 +146,17 @@ test("맞춤 추천을 끈 손님: 추천에 치수, 성별, 취향을 쓰지 �
 });
 
 test("몸에 맞는 것만: 입을 수 있는 옷만 보여 준다", async () => {
-  // 가슴 96, 고를 때 겉옷은 8cm를 더 본다. 크롭 재킷은 가장 큰 XL도 단면 55라 110 - 96 - 8 = 6이 남는다.
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], fitsMe: true }]), saying("바지예요.")];
-  const shown = shownIn(await clerk.talk("나한테 맞는 바지"));
+  // 허리 90, 엉덩이 104: 허리 여유 -1 이상 8 미만, 엉덩이 여유 1 이상인 사이즈가 하나는 있어야 한다.
+  const isWearable = (id: string) => garment(id).sizes.some(({ waistFlatCm, hipFlatCm }) => waistFlatCm! * 2 - 90 >= -1 && waistFlatCm! * 2 - 90 < 8 && hipFlatCm! * 2 - 104 >= 1);
+  const wearable = samples.filter(({ id, kind }) => kind === "skirt" && isWearable(id)).length + samples.filter(({ id, kind }) => kind === "pants" && isWearable(id)).length;
+  expect(wearable).toBeLessThan(samples.filter(({ kind }) => kind === "pants" || kind === "skirt").length);
+  const shown: string[] = [];
+  for (const kinds of [["pants"], ["skirt"]]) {
+    clerk.state.script = [calling(["find_clothes", { kinds, fitsMe: true, cheapestFirst: true }]), saying("골라 봤어요.")];
+    shown.push(...shownIn(await clerk.talk("나한테 맞는 거", { who: "large" })));
+  }
   expect(shown.length).toBeGreaterThan(0);
-  // 허리 80, 엉덩이 97: 허리 여유 -1 이상 8 미만, 엉덩이 여유 1 이상인 사이즈가 하나는 있어야 한다.
-  for (const id of shown) expect(garment(id).sizes.some(({ waistFlatCm, hipFlatCm }) => waistFlatCm! * 2 - 80 >= -1 && waistFlatCm! * 2 - 80 < 8 && hipFlatCm! * 2 - 97 >= 1), id).toBe(true);
+  expect(shown.filter((id) => !isWearable(id))).toEqual([]);
 });
 
 test("적힌 정보는 근거를 붙여 말하고, 없는 정보는 정해 둔 말로 답하고 판매자에게 묻게 한다", async () => {
@@ -160,6 +165,9 @@ test("적힌 정보는 근거를 붙여 말하고, 없는 정보는 정해 둔 �
     { type: "working", text: "상품 정보를 읽고 있어요" },
     { type: "say", text: "폴리에스터에 레이온을 섞은 바지예요.", basis: { label: "소재", value: "폴리에스터 68%, 레이온 28%, 스판 4%" } }, { type: "done" },
   ]);
+  // 후기 글에 "후기"라는 말이 없어도, 읽은 것이면 후기라고 말할 수 있다.
+  clerk.state.script = [calling(["read_product", { field: "reviews", about: "후기" }]), saying("후기를 보면 허리가 딱 맞다고 해요.")];
+  expect(saidIn(await clerk.talk("후기 어때요?", { page: slacks }))).toEqual(["후기를 보면 허리가 딱 맞다고 해요."]);
   clerk.state.script = [calling(["read_product", { field: "washing", about: "세탁" }])];
   expect(await clerk.talk("세탁기에 돌려도 돼요?", { page: slacks })).toEqual([
     { type: "working", text: "상품 정보를 읽고 있어요" },

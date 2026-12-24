@@ -11,7 +11,7 @@ type SizeSource = { mall?: string; product_id: string | number; size: string | n
 
 const colorRules: [RegExp, Color][] = [
   [/블랙|black/i, "black"], [/그레이|차콜|gr[ae]y|charcoal/i, "gray"], [/화이트|아이보리|에크루|크림|ivory|white/i, "white"], [/베이지|beige/i, "beige"],
-  [/브라운|러스트|brown/i, "brown"], [/레드|red\b/i, "red"], [/핑크|pink/i, "pink"], [/카키|올리브|khaki|olive/i, "khaki"], [/그린|멜론|green/i, "green"], [/옐로우|yellow/i, "yellow"], [/퍼플|purple/i, "purple"],
+  [/브라운|러스트|brown/i, "brown"], [/레드|\bred\b/i, "red"], [/핑크|pink/i, "pink"], [/카키|올리브|khaki|olive/i, "khaki"], [/그린|멜론|green/i, "green"], [/옐로우|yellow/i, "yellow"], [/퍼플|purple/i, "purple"],
   [/네이비|다크 블루|인디고|navy/i, "navy"], [/중청|블루|\bblue|sky\b/i, "blue"],
 ];
 /** 코오롱스포츠와 시리즈는 상품 번호 끝에 색을 줄여 적는다. 뜻이 분명한 것만 읽는다. */
@@ -40,13 +40,14 @@ const parts: [RegExp, SizePart | "rise", boolean][] = [
   [/^어깨(너비|단면|길이)?$/, "shoulderCm", false], [/^소매(길이|기장)?$/, "sleeveCm", false],
 ];
 const round = (value: number) => Math.round(value * 10) / 10;
-const letters = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL"];
-/** "M(30)"과 "WM"은 M으로, "2XL"은 XXL로 본다. */
-const rankOf = (size: string) => {
-  const letter = size.toUpperCase().replace(/\(.*$/, "").trim().replace(/^W(?=[SML]$)/, "").replace(/^([23])XL$/, (_, count) => `${"X".repeat(Number(count))}L`);
-  const at = letters.indexOf(letter);
-  return at >= 0 ? at : Number.parseFloat(size) || 0;
-};
+/** 작은 사이즈부터 놓을 때 쓰는 순서. "M(30)"과 "WM"은 M과 같고, "2XL"은 "XXL"과 같다. */
+function rankOf(size: string): number {
+  const letter = size.toUpperCase().replace(/\(.*$/, "").trim().replace(/^W(?=[SML]$)/, "");
+  if (letter === "M") return 3;
+  const [, count, xs = "", end] = letter.match(/^(?:(\d)X|(X*))([SL])$/) ?? [];
+  const steps = count ? Number(count) : xs.length;
+  return end === "S" ? 2 - steps : end === "L" ? 4 + steps : Number.parseFloat(letter) || 0;
+}
 
 /** 한 옷의 치수 줄들을 사이즈별 한 줄로 모은다. */
 function sizesOf(sources: SizeSource[], kind: Kind): SizeRow[] {

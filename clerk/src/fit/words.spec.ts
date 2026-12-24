@@ -81,6 +81,18 @@ describe("sizeAnswer", () => {
   it("허리가 작아 맞는 사이즈가 없다", () => {
     expect(sizeAnswer(shopper({ waistGirthCm: 95 }), slacks())).toEqual({ text: "맞는 사이즈가 없어요. 가장 가까운 XL도 허리가 3cm 작아요.", basis: { label: "허리 여유", value: "XL -3cm" }, size: null, hemCutCm: 0 });
   });
+  it("못 입는 사이즈는 '남아요'나 '딱 맞아요'라고 하지 않고 어디가 안 맞는지 말한다", () => {
+    // 허리 40 * 2 - 80 = 0이지만 엉덩이 45 * 2 - 97 = -7
+    const tightHip = garment("pants", [row("S", { waistFlatCm: 40, hipFlatCm: 45 }), row("M", { waistFlatCm: 41, hipFlatCm: 51 })]);
+    const asked = sizeAnswer(measured(), tightHip, "S");
+    expect(asked.text).toMatch(/^S는 엉덩이가 7cm 작아요\. 손님에게는 M이 맞아요\./);
+    expect(asked.basis).toEqual({ label: "엉덩이 여유", value: "S -7cm" });
+    expect(sizeAnswer(measured(), tightHip).text).toMatch(/^M이 맞아요\. 허리가 2cm 남고, S는 엉덩이가 7cm 작아요\./);
+    // 겉옷 가슴 53 * 2 - 96 = 10(입으려면 11 이상), 56 * 2 - 96 = 16
+    const jacket = garment("outer", [row("S", { chestFlatCm: 53 }), row("M", { chestFlatCm: 56 })]);
+    expect(sizeAnswer(measured(), jacket, "S").text).toMatch(/^S는 겹쳐 입기에는 가슴 여유가 10cm뿐이에요\. 손님에게는 M이 맞아요\./);
+    expect(sizeAnswer(measured(), jacket).text).toMatch(/^M이 맞아요\. 가슴이 16cm 남고, S는 겹쳐 입기에는 가슴 여유가 10cm뿐이에요\./);
+  });
   it("M(30)을 M이라고 물어도 알아듣는다", () => {
     const named = garment("pants", [row("M(30)", { waistFlatCm: 40 }), row("L(32)", { waistFlatCm: 43 })]);
     expect(sizeAnswer(measured(), named, "m").text).toMatch(/^M\(30\)이 맞아요\. 허리가 딱 맞고/);

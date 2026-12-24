@@ -44,6 +44,7 @@ export async function startClerk() {
     const who = headers.cookie?.match(/who=(\w+)/)?.[1] ?? "";
     const { status, body } = who === "down" ? { status: 500, body: {} }
       : who === "private" ? { status: 200, body: { ...exampleShoppers.body.body, id: "private", personalized: false } }
+      : who === "large" ? { status: 200, body: { ...exampleShoppers.body.body, id: "large", bodyProfile: { ...exampleShoppers.body.body.bodyProfile, body: { ...exampleShoppers.body.body.bodyProfile.body, waistGirthCm: 90, hipGirthCm: 104 } } } }
       : who === "other" ? { status: 200, body: { ...exampleShoppers.body.body, id: "other" } }
       : exampleShoppers[who as keyof typeof exampleShoppers] ?? exampleShoppers.guest;
     response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));

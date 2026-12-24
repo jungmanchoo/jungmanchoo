@@ -1,8 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
+import { Logger } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Garment } from "../garment.js";
 import type { Embed } from "../llm.js";
+import { byMeaning } from "../search/search.js";
 import { load } from "./load.js";
 import { GarmentStore } from "./store.js";
 
@@ -96,7 +98,7 @@ describe("find", () => {
   });
 
   it("뜻이 없으면 낱말로만 찾는다", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
     const failing = new GarmentStore(db, async () => { throw new Error("멈춤"); });
     expect(idsOf(await failing.find({ conditions: {}, rest: "패딩" }, { count: 1 }))).toEqual(["c"]);
     expect(log).toHaveBeenCalledTimes(1);
@@ -115,6 +117,7 @@ describe("find", () => {
   it("뜻 숫자가 없는 옷은 뜻 순위에서 빠진다", async () => {
     const plain = await PGlite.create({ extensions: { vector } });
     await load(plain, null, garments);
+    expect(await byMeaning(plain, new Array(1024).fill(0.1), {}, 5)).toEqual([]);
     expect(idsOf(await new GarmentStore(plain, embed).find({ conditions: {}, rest: "없는말" }, { count: 2 }))).toEqual(["a", "b"]);
     await plain.close();
   });

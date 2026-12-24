@@ -89,7 +89,8 @@ async function chosen(raw: unknown, { page, conversation, store }: Turn): Promis
 }
 const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것" };
 
-function learn({ conversation }: Turn, fact: unknown) {
+function learn({ conversation, signal }: Turn, fact: unknown) {
+  signal.throwIfAborted();
   conversation.known.push(typeof fact === "string" ? fact : JSON.stringify(fact));
 }
 
@@ -101,9 +102,11 @@ const saysOther = /말고|빼고|다른|없|어울리|받쳐/;
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
   const isClear = !saysOther.test(text);
+  if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
   const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
   if (isPrevious && conversation.shownIds.length > 0) return conversation.shownIds;
-  return (isPrevious || raw === "visible" || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
+  // 가리키는 옷이 하나도 없으면 "없어요"라고 하기보다 모든 옷에서 찾는다.
+  return (isPrevious || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
 }
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
@@ -134,8 +137,10 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (found.length === 0 && target && target !== "키즈" && !said.target) found = await store.find({ ...query, conditions: rest }, options);
   const note = raw.fitsMe === true && !profile ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {};
   if (found.length === 0) return { content: { found: [], ...note } };
-  conversation.shownIds = found.map(({ id }) => id);
-  send({ type: "products", productIds: conversation.shownIds });
+  // 끊긴 답이면 send가 멈추므로, 손님이 본 옷만 "그중에"의 대상이 된다.
+  const productIds = found.map(({ id }) => id);
+  send({ type: "products", productIds });
+  conversation.shownIds = productIds;
   const content = { found: found.map(brief), ...note };
   learn(turn, content);
   return { content };

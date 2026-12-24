@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { Db } from "../db.js";
 import type { Garment, ReadQuery } from "../garment.js";
 import type { Embed } from "../llm.js";
@@ -7,6 +8,7 @@ const CANDIDATES = 40;
 export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; cheapestFirst?: boolean; signal?: AbortSignal };
 
 export class GarmentStore {
+  private readonly logger = new Logger(GarmentStore.name);
   constructor(private readonly db: Db, private readonly embed: Embed | null) {}
 
   /** 조건으로 거르고, 낱말과 뜻의 순위를 합친다. (12/24 소망 결정) 모자라면 조건만 맞는 옷으로 채운다. */
@@ -50,7 +52,7 @@ export class GarmentStore {
       return meaning ?? null;
     } catch (error) {
       signal?.throwIfAborted();
-      console.error("뜻 검색을 건너뜀:", error);
+      this.logger.error(`뜻 검색을 건너뜀: ${error instanceof Error ? error.message : error}`);
       return null;
     }
   }

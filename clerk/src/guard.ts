@@ -7,7 +7,7 @@ import { bandOf } from "./search/read-query.js";
 
 /** 도구가 알려 준 글에 같은 이야기가 있을 때만 할 수 있는 말 */
 const topics: { field: "washing" | "reviews" | "other"; about: string; words: RegExp }[] = [
-  { field: "washing", about: "세탁", words: /세탁|드라이클리닝|빨래|빨아|빨면|빨 수|건조기|다림질/ },
+  { field: "washing", about: "세탁", words: /세탁|드라이클리닝|빨래|빨아|빨면|빨 수|건조기|다림질|드라이|표백|물\s?빠짐|이염/ },
   { field: "reviews", about: "후기", words: /후기|리뷰|평점/ },
   { field: "other", about: "배송", words: /배송|도착|받아 보|받으실/ },
   { field: "other", about: "재고", words: /재고|품절|입고/ },
@@ -19,7 +19,7 @@ const size = String.raw`(?:^|[^A-Za-z0-9])(?:XXS|XS|S|M|L|XL|XXL|XXXL|[2-4]XL|F|
 /** "M이 맞는지 볼까요?"처럼 묻는 말은 사이즈를 정해 준 것이 아니다. */
 const fits = "맞(?!는지|을지|을까|나요|춰|추)";
 const sizeClaims = [
-  new RegExp(String.raw`${size}(?:사이즈)?\s*(?:이|가|을|를|은|는|로|으로)?\s*(?:(?:아주|잘|가장|제일|더|조금)\s*)?(?:${fits}|추천|어울|딱|사시|사면|사세|고르|골라|선택|가시|입으시|작|크|커|넉넉|편하)`),
+  new RegExp(String.raw`${size}(?:사이즈)?\s*(?:이|가|을|를|은|는|로|으로)?\s*(?:(?:손님\S*|아주|잘|가장|제일|더|조금)\s*)*(?:${fits}|추천|어울|딱|사시|사면|사세|고르|골라|선택|가시|입으시|작|크|커|넉넉|편하)`),
   new RegExp(String.raw`${size}사이즈(?:예요|이에요|입니다)`),
   /(?:허리|가슴|엉덩이|어깨|길이|기장|(?<![상제소])품|사이즈|치수|몸)(?:이|가|은|는|도|에|에도)?\s*(?:딱|잘|안|꼭)?\s*맞(?:아|습|을 거|네|고|으)/,
   /\d\s*(?:cm|센티|센치)[^.!?]*(?:남|작|커|크|줄|여유)/i,

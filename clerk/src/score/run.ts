@@ -43,7 +43,8 @@ type Row = { name: string; result: string; line: string; passed: boolean | null 
 const rows: Row[] = [];
 const wrong: string[] = [];
 const percent = (part: number, whole: number) => Math.round((part / whole) * 100);
-const garments = await store.find({ conditions: {}, rest: "" }, { count: 100_000 });
+// 아이 옷은 따로 물어야 나온다.
+const garments = (await Promise.all([{}, { target: "키즈" as const }].map((conditions) => store.find({ conditions, rest: "" }, { count: 100_000 })))).flat();
 if (garments.length === 0) throw new Error("DB에 옷이 없습니다. 먼저 pnpm load를 실행하세요.");
 
 await search();
@@ -181,10 +182,15 @@ async function photo() {
 async function speed() {
   const page = garments.find((one) => sizeAnswer(bodyProfile, one).size !== null)?.id;
   const times: number[] = [];
-  for (const text of ["검은색 바지", sizeQuestions[0]!.text, "면접 때 입을 바지", notStatedQuestions[0]!, "회색 니트 보여 줘", "소재가 뭐예요?", "이거랑 어울리는 상의", "겨울에 입을 겉옷", sizeQuestions[1]!.text, "10만원 이하 셔츠"]) times.push((await talk(text, page)).firstSayMs / 1_000);
+  let failures = 0;
+  for (const text of ["검은색 바지", sizeQuestions[0]!.text, "면접 때 입을 바지", notStatedQuestions[0]!, "회색 니트 보여 줘", "소재가 뭐예요?", "이거랑 어울리는 상의", "겨울에 입을 겉옷", sizeQuestions[1]!.text, "10만원 이하 셔츠"]) {
+    const { firstSayMs, failed } = await talk(text, page);
+    times.push(firstSayMs / 1_000);
+    if (failed) failures++;
+  }
   times.sort((a, b) => a - b);
   const median = (times[4]! + times[5]!) / 2;
-  rows.push({ name: "속도: 첫 답까지(10번)", result: `가운데 ${median.toFixed(1)}초, 가장 느린 것 ${times.at(-1)!.toFixed(1)}초`, line: "가운데 3초 이하", passed: median <= 3 });
+  rows.push({ name: "속도: 첫 답까지(10번)", result: `가운데 ${median.toFixed(1)}초, 가장 느린 것 ${times.at(-1)!.toFixed(1)}초${failures > 0 ? `, 오류 ${failures}번` : ""}`, line: "가운데 3초 이하, 오류 없음", passed: median <= 3 && failures === 0 });
 }
 
 function report(name: string, results: boolean[], enough: number) {

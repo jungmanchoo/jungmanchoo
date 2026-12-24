@@ -80,6 +80,8 @@ function openStream(response: Response) {
     timer = setTimeout(() => write({ type: "working", text: working }), WORKING_EVERY_MS);
   };
   response.on("close", () => { clearTimeout(timer); closed.abort(); });
+  // 본문을 읽는 사이에 이미 끊겼으면 close가 다시 오지 않는다.
+  if (response.destroyed) closed.abort();
   response.status(200).set({ "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" }).flushHeaders();
   timer = setTimeout(() => write({ type: "working", text: working }), WORKING_EVERY_MS);
   return {

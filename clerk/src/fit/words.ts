@@ -46,26 +46,37 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     return guessed.length > 0 ? [`${guessed.join("와 ")}는 짐작한 치수라 조금 다를 수 있어요.`] : [];
   };
 
-  if (!best.wearable) {
-    const part = blockerOf(profile.body, garment.sizes.find((row) => row.size === best.size)!, garment.kind)!;
-    const cm = roomOf(best, part);
-    // 옷이 몸보다 커도 여유가 모자라면 못 입는다. 그때는 "남아요"라고 하지 않는다.
+  /** 이 사이즈를 못 입는 까닭. 옷이 몸보다 커도 여유가 모자라면 못 입으므로, 그때는 "남아요"라고 하지 않는다. */
+  const problemOf = (fit: SizeFit): { part: "waist" | "hip" | "chest"; problem: string; isPlain: boolean } | null => {
+    const part = blockerOf(profile.body, garment.sizes.find((row) => row.size === fit.size)!, garment.kind);
+    if (!part) return null;
+    const cm = roomOf(fit, part);
     const problem =
       cm < 0 ? `${subject(partNames[part])} ${-cm}cm 작아요`
       : part === "waist" ? `허리가 ${cm}cm 남아요`
       : (garment.kind === "outer" ? "겹쳐 입기에는 " : "") + (cm === 0 ? `${partNames[part]}에 여유가 없어요` : `${partNames[part]} 여유가 ${cm}cm뿐이에요`);
+    return { part, problem, isPlain: part === main && (cm < 0 || part === "waist") };
+  };
+
+  const blocked = problemOf(best);
+  if (blocked) {
+    const { part, problem } = blocked;
     const text = [`맞는 사이즈가 없어요. 가장 가까운 ${best.size}도 ${problem}.`, ...bandNote(part, [best]), ...measureNote(part, [best]), ...guessNote([part])].join(" ");
     return { text, basis: basisOf(part, [best]), size: null, hemCutCm: 0 };
   }
 
   const said: string[] = [];
   let shown: SizeFit[];
+  /** 물어본 사이즈를 못 입게 하는 부위. 근거에 허리나 가슴 대신 이 부위를 보여 준다. */
+  let blockedPart: RoomPart = main;
   const wanted = asked?.trim();
   const onSale = findSize(garment, wanted)?.size;
   if (onSale !== undefined && onSale !== best.size) {
     const other = fits.find((fit) => fit.size === onSale);
     shown = other ? [other] : [];
-    said.push(other ? `${topic(onSale)} ${subject(partNames[main])} ${amount(roomOf(other, main), "아요")}.` : `${topic(onSale)} ${partNames[main]} 치수가 적혀 있지 않아요.`);
+    const problem = other && problemOf(other);
+    if (problem) blockedPart = problem.part;
+    said.push(problem ? `${topic(onSale)} ${problem.problem}.` : other ? `${topic(onSale)} ${subject(partNames[main])} ${amount(roomOf(other, main), "아요")}.` : `${topic(onSale)} ${partNames[main]} 치수가 적혀 있지 않아요.`);
     said.push(`손님에게는 ${subject(best.size)} 맞아요.`);
   } else {
     const at = fits.indexOf(best);
@@ -74,7 +85,9 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     if (wanted && onSale === undefined) said.push(`이 옷에는 ${wanted} 사이즈가 없어요.`);
     said.push(`${subject(best.size)} 맞아요.`);
     const own = `${subject(partNames[main])} ${amount(roomOf(best, main), next ? "고" : "아요")}`;
-    said.push(next ? `${own}, ${topic(next.size)} ${amount(roomOf(next, main), "아요")}.` : `${own}.`);
+    // 바로 앞에서 말한 부위(허리, 가슴)가 문제면 줄여 말하고, 다른 부위가 문제면 어디가 왜 안 맞는지 말한다.
+    const problem = next && problemOf(next);
+    said.push(next ? `${own}, ${topic(next.size)} ${problem && !problem.isPlain ? problem.problem : amount(roomOf(next, main), "아요")}.` : `${own}.`);
   }
 
   said.push(...bandNote(main, shown));
@@ -92,7 +105,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
 
   return {
     text: said.join(" "),
-    basis: shown.length > 0 ? basisOf(main, shown) : undefined,
+    basis: shown.length > 0 ? basisOf(blockedPart, shown) : undefined,
     size: best.size,
     // 어림한 안쪽 길이로는 실제 수선을 맡기지 않는다.
     hemCutCm: best.lengthIsEstimate ? 0 : best.hemCutCm,
