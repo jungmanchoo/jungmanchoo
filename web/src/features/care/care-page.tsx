@@ -1,0 +1,79 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { Product, Size } from "@/features/catalog/catalog-types";
+import { ProductPicture } from "@/features/catalog/product-card";
+import { findProduct } from "@/features/catalog/products";
+import { won } from "@/features/catalog/sample-products";
+import { Mannequin } from "@/features/fit/mannequin";
+import { repairShops } from "@/features/checkout/order-rules";
+import { useLife } from "@/features/shell/life-store";
+import { MemberOnly, Page, Stars } from "@/features/shell/parts";
+import { type Member, useShop } from "@/features/shell/shop-store";
+import { Button, Choices } from "@/features/shell/ui";
+
+const works: Record<string, [string, number][]> = {
+  bottom: [["밑단 줄이기", 3000], ["허리 줄이기", 9000], ["통 줄이기", 12000], ["무릎 덧대기", 8000]],
+  upper: [["소매 줄이기", 8000], ["품 줄이기", 12000], ["단추 바꾸기", 5000], ["이름 자수", 7000]],
+};
+const fabrics = { cotton: { label: "면", price: 0, detail: "plain" }, denim: { label: "데님", price: 6000, detail: "denim" }, wool: { label: "울", price: 18000, detail: "crease" } } as const;
+const paints = [["블랙", "#3a3a3e"], ["네이비", "#33415f"], ["베이지", "#cdb797"], ["올리브", "#7e8260"], ["와인", "#6f2f3a"]] as const;
+
+export function ShopPick({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <fieldset><legend className="mb-2 font-bold">수선 맡길 곳</legend><div className="grid gap-2">
+      {repairShops.map((shop) => <button key={shop.id} type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-stone-300 px-4 text-left aria-pressed:border-ink aria-pressed:bg-sunlight"><b className="flex-1">{shop.name}</b><Stars value={shop.stars} /><span className="w-20 text-right">{shop.days} 걸림</span><span className="w-20 text-right font-bold max-sm:hidden">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></button>)}
+    </div></fieldset>
+  );
+}
+
+function Care({ member }: { member: Member }) {
+  const router = useRouter();
+  const owned = useShop((state) => state.owned);
+  const { repairs, put } = useLife();
+  const [tab, setTab] = useState<"fix" | "make">("fix");
+  const [index, setIndex] = useState(0);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [shopId, setShopId] = useState("a");
+  const [fabric, setFabric] = useState<keyof typeof fabrics>("cotton");
+  const [paint, setPaint] = useState<string>("네이비");
+  const [ease, setEase] = useState<"slim" | "straight" | "wide">("straight");
+  const [length, setLength] = useState(0);
+  const shop = repairShops.find(({ id }) => id === shopId)!;
+  const cloth = owned[Math.min(index, owned.length - 1)];
+  const product = cloth && findProduct(cloth.productId)!;
+  const kind = product?.sizes[0].kind;
+  const options = works[kind === "pants" || kind === "skirt" ? "bottom" : "upper"];
+  const fixPrice = options.filter(([name]) => chosen.includes(name)).reduce((sum, [, price]) => sum + price, 0) + shop.extra;
+  const makePrice = 59000 + fabrics[fabric].price;
+  const send = (title: string, detail: string, price: number) => { put({ repairs: [{ id: crypto.randomUUID(), title, detail, shop: shop.name, price }, ...repairs] }); router.push("/me/repairs"); };
+  const room = { slim: 0, straight: 1.5, wide: 5 }[ease];
+  const garment = { kind: "pants" as const, size: "M" as Size, waistFlatCm: member.body.waistGirthCm / 2 + 0.8, hipFlatCm: member.body.hipGirthCm / 2 + 2 + room, hemFlatCm: { slim: 16, straight: 20, wide: 28 }[ease], inseamCm: member.body.inseamCm + length };
+  return (
+    <Page title="수선 / 맞춤 제작">
+      <Choices hideLegend legend="할 일" value={tab} onChange={setTab} options={[{ value: "fix", label: "수선" }, { value: "make", label: "맞춤 제작" }]} />
+      {tab === "fix" ? product && (
+        <div className="mt-6 grid items-start gap-8 md:grid-cols-2">
+          <ul className="grid grid-cols-3 gap-2">{owned.map((item, at) => { const row = findProduct(item.productId)!; return <li key={at}><button type="button" aria-pressed={index === at} onClick={() => { setIndex(at); setChosen([]); }} className="w-full rounded-xl border-2 border-stone-200 p-2 text-sm font-bold aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={row} color={row.colors.find(({ name }) => name === item.colorName)} className="h-28 w-full" />{row.name}</button></li>; })}</ul>
+          <div className="grid gap-6">
+            <fieldset><legend className="mb-2 font-bold">고칠 곳</legend>{options.map(([name, price]) => <label key={name} className="flex min-h-13 items-center gap-3 border-b border-stone-200 text-lg"><input type="checkbox" checked={chosen.includes(name)} onChange={(event) => setChosen(event.target.checked ? [...chosen, name] : chosen.filter((item) => item !== name))} className="size-5 accent-ink" /><span className="flex-1">{name}</span><b>{won(price)}</b></label>)}</fieldset>
+            <ShopPick value={shopId} onChange={setShopId} />
+            <Button disabled={chosen.length === 0} onClick={() => send(product.name, chosen.join(", "), fixPrice)}>{chosen.length ? `${won(fixPrice)} 맡기기` : "맡기기"}</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6 grid items-start gap-8 md:grid-cols-2">
+          <Mannequin body={member.body} label="맞춤 바지를 입은 모습" className="h-[clamp(380px,60vh,580px)] w-full rounded-2xl bg-[#f1efec] py-4" items={[{ garment, colorHex: paints.find(([name]) => name === paint)![1], detail: fabrics[fabric].detail as Product["detail"] }]} />
+          <div className="grid gap-6">
+            <Choices legend="옷감" value={fabric} onChange={setFabric} options={(Object.keys(fabrics) as (keyof typeof fabrics)[]).map((value) => ({ value, label: fabrics[value].label }))} />
+            <Choices legend="색" value={paint} onChange={setPaint} options={paints.map(([name]) => ({ value: name, label: name }))} />
+            <Choices legend="통" value={ease} onChange={setEase} options={[{ value: "slim", label: "좁게" }, { value: "straight", label: "일자" }, { value: "wide", label: "넓게" }]} />
+            <label className="font-bold"><span className="flex justify-between">길이<output className="text-xl font-black">{length === 0 ? "발목에 딱" : length < 0 ? `${-length}cm 짧게` : `${length}cm 길게`}</output></span><input type="range" aria-label="길이" min={-12} max={4} value={length} onChange={(event) => setLength(Number(event.target.value))} className="h-11 w-full accent-ink" /></label>
+            <Button onClick={() => send("맞춤 바지", `${fabrics[fabric].label}, ${paint}, ${length === 0 ? "발목에 딱" : `길이 ${length}cm`}`, makePrice)}>{won(makePrice)} 제작 주문하기</Button>
+          </div>
+        </div>
+      )}
+    </Page>
+  );
+}
+export const CarePage = () => <MemberOnly path="/care">{(member) => <Care member={member} />}</MemberOnly>;
