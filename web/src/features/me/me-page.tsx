@@ -1,8 +1,9 @@
 "use client";
-import { Bell, BookImage, CreditCard, Gift, MessageCircle, Package, Recycle, Ruler, Scissors, Shirt, Sparkles, Star, Ticket, Users } from "lucide-react";
+import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Recycle, Ruler, Scissors, Shirt, Sparkles, Star, Ticket, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { useForget, useMemories } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
 import { findProduct } from "@/features/catalog/products";
@@ -40,7 +41,7 @@ function Hub({ member }: { member: Member }) {
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
         <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", `${mine.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
-        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/alerts", Bell, "알림")]}</Part></div>
+        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림")]}</Part></div>
       </div>
     </Page>
   );
@@ -206,7 +207,19 @@ function MyQuestions() {
   );
 }
 
-const sections: Record<string, (props: { member: Member }) => ReactNode> = { orders: Orders, friends: Friends, coupons: CouponsPart, pay: Pay, repairs: Repairs, gifts: Gifts, reviews: MyReviews, posts: MyPosts, questions: MyQuestions };
+function Memories() {
+  const { data, error } = useMemories();
+  const forget = useForget();
+  if (!data) return <Page title="껄룩이가 기억하는 취향" back={home}>{error && <p>{error.message}</p>}</Page>;
+  return (
+    <Page title="껄룩이가 기억하는 취향" back={home}>
+      {data.items.length === 0 ? <Empty title="아직 기억하는 취향이 없어요"><p>껄룩이에게 “치마는 안 입어요”처럼 말하고 “기억해 줘”를 눌러 보세요.</p></Empty> : <ul className="border-t-2 border-ink">{data.items.map(({ id, text, likes }) => <li key={id} className="flex items-center gap-4 border-b border-stone-200 py-4"><span className="min-w-0 flex-1"><b className="block text-lg">{text}</b><span className="text-stone-600">{likes ? "먼저 보여 드려요" : "다른 옷부터 보여 드려요"}</span></span><button type="button" aria-label={`“${text}” 지우기`} disabled={forget.isPending} onClick={() => forget.mutate(id)} className="min-h-11 underline underline-offset-4">지우기</button></li>)}</ul>}
+      {forget.error && <p role="alert" className="mt-3 font-bold">지우지 못했어요. {forget.error.message}</p>}
+    </Page>
+  );
+}
+
+const sections: Record<string, (props: { member: Member }) => ReactNode> = { orders: Orders, friends: Friends, coupons: CouponsPart, pay: Pay, repairs: Repairs, gifts: Gifts, reviews: MyReviews, posts: MyPosts, questions: MyQuestions, memories: Memories };
 
 export function MePage({ section }: { section?: string }) {
   const Section = (section && sections[section]) || Hub;

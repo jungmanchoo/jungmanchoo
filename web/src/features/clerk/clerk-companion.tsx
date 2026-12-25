@@ -3,7 +3,8 @@ import { ArrowUp, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAddToCart } from "@/api/queries";
+import { ApiError } from "@/api/client";
+import { useAddToCart, useRemember } from "@/api/queries";
 import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { salePrice, won } from "@/features/catalog/sample-products";
@@ -148,6 +149,7 @@ export function ClerkCompanion() {
   const path = usePathname();
   const router = useRouter();
   const addToCart = useAddToCart();
+  const remember = useRemember();
   const clerk = useClerk();
   const { lines, open, resting, working, target, request, sizes, shooed, add, set } = clerk;
   const isQuiet = quietPlaces.includes(path);
@@ -289,8 +291,18 @@ export function ClerkCompanion() {
   const take = (offer: ClerkOffer) => {
     setNudge(null);
     if (offer.kind === "say") return void ask(offer.label);
-    if (offer.kind === "open") { if (offer.path === "/join") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
+    if (offer.kind === "open") { if (offer.path === "/join" || offer.path === "/login") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
     if (offer.kind === "askSeller") { useWork.getState().askSeller(offer.productId, offer.topic, offer.title, offer.question); return add({ from: "clerk", text: "판매자님께 여쭤봤어요. 답이 오면 마이페이지의 내 질문에 넣어 둘게요." }); }
+    if (offer.kind === "remember") {
+      if (remember.isPending) return;
+      return remember.mutate(offer.memory, {
+        onSuccess: ({ text }) => { motion.soon("cheer"); add({ from: "clerk", text: `“${text}” 기억해 뒀어요. 마음이 바뀌면 마이페이지에서 지울 수 있어요.`, offers: [{ kind: "open", label: "기억한 것 보기", path: "/me/memories" }] }); },
+        // 로그인하고 돌아오면 같은 단추를 다시 누를 수 있게 남겨 둔다.
+        onError: (error) => add(error instanceof ApiError && error.status === 401
+          ? { from: "clerk", text: "로그인하시면 다음에 오셔도 기억해 둘 수 있어요.", offers: [{ kind: "open", label: "로그인", path: "/login" }, { kind: "open", label: "회원가입", path: "/join" }, offer] }
+          : { from: "clerk", text: `기억하지 못했어요. ${error.message}`, offers: [offer] }),
+      });
+    }
     if (offer.kind === "wear") {
       const product = findProduct(offer.item.productId);
       if (product) useShop.getState().wear(slotOf(product.sizes[0].kind), offer.item);
