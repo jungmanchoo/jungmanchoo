@@ -18,7 +18,7 @@ const parts: { key: BodyPart; label: string }[] = [{ key: "shoulderCm", label: "
 
 /** 몸의 비율로 잘 어울리는 점만 말한다. 부족하다는 말은 하지 않는다. */
 const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }: Body) => [
-  shoulderCm * 2 > hipGirthCm * 0.9 ? "어깨선이 곧아서 재킷 모양이 잘 살아요." : "어깨선이 부드러워서 니트가 자연스럽게 떨어져요.",
+  shoulderCm * 2 > hipGirthCm * 0.8 ? "어깨선이 곧아서 재킷 모양이 잘 살아요." : "어깨선이 부드러워서 니트가 자연스럽게 떨어져요.",
   hipGirthCm - waistGirthCm > 20 ? "허리선이 또렷해서 허리에 맞춘 옷이 돋보여요." : "선이 곧아서 일자로 떨어지는 옷이 깔끔해요.",
   inseamCm / heightCm > 0.44 ? "다리 선이 길어서 와이드 바지도 멋지게 어울려요." : "발목이 보이는 길이가 산뜻해요.",
 ];
