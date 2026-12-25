@@ -122,7 +122,7 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   const hemItems = now.items.filter(({ hemCutCm }) => hemCutCm > 0);
   if (hemItems.length) put({ repairs: [...hemItems.map((item) => ({ id: item.id, title: item.product.name, detail: `밑단 ${item.hemCutCm}cm 줄이기`, shop: shop.name, price: HEM_PRICE * item.quantity })), ...repairs] });
   const order: Order = {
-    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay,
+    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined,
     lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: salePrice(product) })),
   };
   useShop.getState().addOrder(order);

@@ -19,9 +19,9 @@ export function StylesPage() {
   const wearer = member ?? exampleGuest;
   const outfitOf = (ids: (typeof styles)[number]["ids"]): Outfit => Object.fromEntries(Object.entries(ids).map(([slot, [id, color]]) => [slot, bestChoice(wearer, id, color)]));
   const tryOn = (outfit: Outfit) => {
+    if (!member) { set({ returnTo: "/styles" }); router.push("/join"); return; }
     (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, outfit[slot] ?? null));
-    if (member) router.push("/closet");
-    else { set({ returnTo: "/closet" }); router.push("/join"); }
+    router.push("/closet");
   };
   return (
     <Page title="스타일 입어 보기">

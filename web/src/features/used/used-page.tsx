@@ -47,8 +47,8 @@ export function UsedPage() {
 function Sell({ name }: { name: string }) {
   const router = useRouter();
   const { owned, orders } = useShop();
-  const { used, marks, put } = useLife();
-  const bought = [...new Map([...orders.filter((order) => !order.isSample && !marks[`cancel:${order.id}`]).flatMap((order) => order.lines), ...owned].map((item) => [`${item.productId}${item.size}`, item as Choice])).values()];
+  const { used, put } = useLife();
+  const bought = [...new Map([...orders.filter((order) => !order.isSample && !order.canceled).flatMap((order) => order.lines), ...owned].map((item) => [[item.productId, item.size, item.colorName, item.hemCutCm].join(), item as Choice])).values()];
   const [index, setIndex] = useState(0);
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");

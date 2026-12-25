@@ -40,7 +40,9 @@ export function GiftOpenPage() {
   const { gifts, friends, put } = useLife();
   const products = useProducts();
   const [opened, setOpened] = useState(false);
-  const gift = gifts[0] ?? { id: "sample", productId: "knit", from: "민준", to: "도하", message: "요즘 감기에 걸렸던데 이거 입고 따뜻하게 다녀!" };
+  // 아직 받지 않은 선물을 하나 골라 다 받을 때까지 그 선물만 보여 준다.
+  const [giftId] = useState(() => (gifts.find((item) => !item.size) ?? gifts[0])?.id);
+  const gift = gifts.find((item) => item.id === giftId) ?? { id: "sample", productId: "knit", from: "민준", to: "도하", message: "요즘 감기에 걸렸던데 이거 입고 따뜻하게 다녀!" };
   const known = friends.find(({ member }) => member.name === gift.to)?.member.info;
   const [sex, setSex] = useState<Sex>(known?.sex ?? "female");
   const [height, setHeight] = useState(known?.heightCm ?? 163);
@@ -52,7 +54,7 @@ export function GiftOpenPage() {
   const [errors, setErrors] = useState<ReceiverErrors>({});
   if (gift.size) {
     const received = findProduct(gift.receivedId ?? gift.productId)!;
-    return <Page narrow title="선물 받기 완료"><div className="flex items-center gap-5 rounded-2xl bg-sunlight p-5"><ProductPicture product={received} className="h-32 w-28 shrink-0" /><div><b className="block text-xl">{received.name}</b><p className="text-lg">{gift.size}</p><p className="mt-2 font-bold">배송 준비 중</p>{receiver.address && <p>{receiver.address} {receiver.addressDetail}</p>}</div></div><div className="mt-6 flex justify-end"><ButtonLink href="/">쇼핑 계속하기</ButtonLink></div></Page>;
+    return <Page narrow title="선물 받기 완료"><div className="flex items-center gap-5 rounded-2xl bg-sunlight p-5"><ProductPicture product={received} className="h-32 w-28 shrink-0" /><div><b className="block text-xl">{received.name}</b><p className="text-lg">{gift.size}</p><p className="mt-2 font-bold">배송 준비 중</p>{gift.receiver && <p>{gift.receiver.address} {gift.receiver.addressDetail}</p>}</div></div><div className="mt-6 flex justify-end"><ButtonLink href="/">쇼핑 계속하기</ButtonLink></div></Page>;
   }
   if (!opened) return (
     <div className="wrap max-w-lg pt-10">
@@ -77,7 +79,7 @@ export function GiftOpenPage() {
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) { document.getElementById(`receiver-${first}`)?.focus(); return; }
-    put({ gifts: [{ ...gift, size: fit.garment.size, receivedId: picked.id }, ...gifts.filter((item) => item.id !== gift.id)] });
+    put({ gifts: [{ ...gift, size: fit.garment.size, receivedId: picked.id, receiver }, ...gifts.filter((item) => item.id !== gift.id)] });
     window.scrollTo(0, 0);
   };
   if (isAddressStep) return (
@@ -92,7 +94,7 @@ export function GiftOpenPage() {
       <div className="grid items-start gap-8 md:grid-cols-2">
         <Worn body={body} label="선물을 입은 모습" className="h-[clamp(360px,58vh,560px)] w-full rounded-2xl bg-sunlight py-4" outfit={{ [slot === "bottom" ? "top" : "bottom"]: { productId: slot === "bottom" ? "knit" : "slacks", size: "M", colorName: "", hemCutCm: 4 }, [slot]: { productId: picked.id, size: fit.garment.size, colorName: "", hemCutCm: fit.hemCutCm } }} />
         <div className="grid gap-5">
-          <Choices legend="성별" value={sex} onChange={setSex} options={[{ value: "female", label: "여성" }, { value: "male", label: "남성" }]} />
+          <Choices legend="성별" value={sex} onChange={(value) => { setSex(value); setPickedId(null); }} options={[{ value: "female", label: "여성" }, { value: "male", label: "남성" }]} />
           {([["키", height, setHeight, 140, 200, "cm"], ["몸무게", weight, setWeight, 38, 120, "kg"]] as const).map(([label, value, change, min, max, unit]) => <label key={label} className="block font-bold"><span className="flex justify-between">{label}<output className="text-xl font-black">{value}{unit}</output></span><input type="range" aria-label={label} min={min} max={max} value={value} onChange={(event) => { change(Number(event.target.value)); setPickedId(null); }} className="h-11 w-full accent-ink" /></label>)}
           <ul className="grid grid-cols-4 gap-2">{[product, ...others].map((item) => <li key={item.id}><button type="button" aria-label={item.name} aria-pressed={item.id === picked.id} disabled={!fitOf(item).wearable} onClick={() => setPickedId(item.id)} className="w-full rounded-xl border-2 border-stone-200 bg-[#f1efec] p-1.5 aria-pressed:border-ink disabled:opacity-35"><ProductPicture product={item} className="h-24 w-full" /></button></li>)}</ul>
           <p className="text-lg"><b>{picked.name}</b> {fit.garment.size}</p>

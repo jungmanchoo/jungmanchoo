@@ -20,7 +20,11 @@ export function CheckoutPage() {
   const router = useRouter();
   const { marks, mark } = useLife();
   const lastReceiver = useShop((state) => state.orders.find((order) => order.receiver)?.receiver);
-  const [receiver, setReceiver] = useState<Receiver>(lastReceiver ?? emptyReceiver);
+  const [receiver, setReceiver] = useState<Receiver>(() => {
+    const last = lastReceiver ?? emptyReceiver;
+    // 결제 정보에서 주소를 바꿨으면 그 주소를 쓴다.
+    return marks.address && marks.address !== last.address ? { ...last, address: marks.address, addressDetail: "" } : last;
+  });
   const [triedOnce, setTriedOnce] = useState(false);
   const [couponId, setCouponId] = useState<string | null>(null);
   const [repairShopId, setRepairShopId] = useState(repairShops[0].id);
@@ -40,7 +44,7 @@ export function CheckoutPage() {
     const [firstWrong] = Object.keys(checkReceiver(receiver));
     setTriedOnce(true);
     if (firstWrong) { document.getElementById(`receiver-${firstWrong}`)?.focus(); return; }
-    if (!isBusy) order.mutate({ ...request, receiver, payWay, expectedTotal: quote.total }, { onSuccess: ({ id }) => router.replace(`/orders/${id}`) });
+    if (!isBusy) order.mutate({ ...request, receiver, payWay, expectedTotal: quote.total }, { onSuccess: ({ id }) => { mark("address", receiver.address); router.replace(`/orders/${id}`); } });
   };
   return (
     <div className="wrap pt-10">

@@ -94,8 +94,11 @@ export function useSellingListings(): Product[] {
 export function ownPayout(shop: Shop | null, orders: Order[], listings: Listing[], returns: ReturnRequest[]): Payout | null {
   if (!shop || shop.status !== "approved") return null;
   const priceById = new Map(listings.filter((listing) => listing.shopName === shop.name).map((listing) => [listing.id, listing.product.price]));
-  const sales = orders.flatMap((order) => order.lines).reduce((sum, line) => sum + (priceById.get(line.productId) ?? 0) * line.quantity, 0);
+  // 할인해서 판 옷은 손님이 낸 값으로 센다.
+  const paidById = new Map(orders.flatMap(({ lines }) => lines).map(({ id, paidPrice }) => [id, paidPrice]));
+  const amountOf = ({ id, productId, quantity }: { id: string; productId: string; quantity: number }) => (priceById.has(productId) ? (paidById.get(id) ?? priceById.get(productId)!) * quantity : 0);
+  const sales = orders.filter((order) => !order.canceled).flatMap((order) => order.lines).reduce((sum, line) => sum + amountOf(line), 0);
   const sumOf = (isIncluded: (item: ReturnRequest) => boolean) =>
-    returns.filter(isIncluded).reduce((sum, { line }) => sum + (priceById.get(line.productId) ?? 0) * line.quantity, 0);
+    returns.filter(isIncluded).reduce((sum, { line }) => sum + amountOf(line), 0);
   return { shopName: shop.name, sales, returned: sumOf((item) => item.status === "accepted"), held: sumOf((item) => item.status !== "accepted") };
 }

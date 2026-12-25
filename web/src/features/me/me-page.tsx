@@ -14,7 +14,7 @@ import { type Taste, tastes } from "@/features/today/taste-page";
 import { useWork } from "@/features/seller/work-store";
 import { isMine, useLife } from "@/features/shell/life-store";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
-import { type CartLine, type Member, type Order, sameChoice, useShop } from "@/features/shell/shop-store";
+import { type CartLine, type Member, type Order, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
 
 /** 판매자가 배송을 누르는 가게가 아니면 주문하고 지난 시간으로 단계를 보여 준다. */
@@ -47,30 +47,40 @@ function Hub({ member }: { member: Member }) {
 }
 
 function ReviewSheet({ line, member, onClose }: { line: CartLine; member: Member; onClose: () => void }) {
-  const { reviews, put } = useLife();
+  const { reviews, posts, put } = useLife();
+  const wearing = useShop((state) => state.wearing);
   const [stars, setStars] = useState(0);
   const [fit, setFit] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState(false);
-  const save = () => { put({ reviews: [{ productId: line.productId, name: member.name, heightCm: useShop.getState().member?.info.heightCm ?? 0, size: line.size, stars, fit: fit!, text: text.trim() }, ...reviews] }); onClose(); };
+  const hasBody = useShop((state) => !!state.member);
+  const save = () => {
+    const { productId, size, colorName, hemCutCm } = line;
+    const outfit = { ...wearing, [slotOf(findProduct(productId)!.sizes[0].kind)]: { productId, size, colorName, hemCutCm } };
+    if (photo) put({ posts: [{ id: `m${posts.length}`, author: member.name, body: member.body, heightCm: member.info.heightCm, text: text.trim(), outfit, bought: true, wants: 0, mine: true }, ...posts] });
+    put({ reviews: [{ productId: line.productId, name: member.name, heightCm: useShop.getState().member?.info.heightCm ?? 0, size: line.size, stars, fit: fit!, text: text.trim() }, ...reviews] });
+    onClose();
+  };
   return (
     <Sheet title={`${findProduct(line.productId)!.name} 후기`} open onClose={onClose} action={<Button className="w-full" disabled={!stars || !fit || !text.trim()} onClick={save}>후기 올리기</Button>}>
       <div className="grid gap-5"><Stars value={stars} onChange={setStars} /><Choices legend={`${line.size} 사이즈가 어땠나요?`} value={fit} onChange={setFit} options={["작아요", "맞아요", "커요"].map((value) => ({ value, label: value }))} />
-        <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label><Toggle label="입은 모습도 함께 올리기" checked={photo} onChange={setPhoto} /></div>
+        <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label>{hasBody && <Toggle label="입은 모습도 룩로그에 올리기" checked={photo} onChange={setPhoto} />}</div>
     </Sheet>
   );
 }
 
 function Orders({ member }: { member: Member }) {
-  const { orders } = useShop();
-  const { marks, mark, reviews } = useLife();
+  const { orders, cancelOrder } = useShop();
+  const { marks, mark, reviews, repairs, put } = useLife();
+  const { returns, cancelReturn } = useWork();
   const [reviewing, setReviewing] = useState<CartLine | null>(null);
   const mine = orders.filter((order) => !order.isSample);
-  /* 취소한 옷은 옷장에서도 뺀다. 다른 주문으로 산 같은 옷은 남긴다. */
-  const cancel = (order: Order) => {
-    mark(`cancel:${order.id}`, "yes");
-    const kept = mine.filter(({ id }) => id !== order.id && !marks[`cancel:${id}`]).flatMap(({ lines }) => lines);
-    useShop.setState(({ owned }) => ({ owned: owned.filter((item) => !order.lines.some((line) => sameChoice(line, item)) || kept.some((line) => sameChoice(line, item))) }));
+  const cancel = ({ id, couponId, lines }: Order) => {
+    cancelOrder(id);
+    if (couponId) mark(`usedCoupon:${couponId}`);
+    const ids = lines.map((line) => line.id);
+    put({ repairs: repairs.filter((item) => !ids.includes(item.id)) });
+    returns.filter(({ line }) => ids.includes(line.id)).forEach((item) => cancelReturn(item.id));
   };
   return (
     <Page title="주문 내역" back={home}>
@@ -78,7 +88,7 @@ function Orders({ member }: { member: Member }) {
       <ul className="grid gap-8">
         {mine.map((order) => {
           const step = stepOf(order, marks[`ship:${order.id}`]);
-          const canceled = marks[`cancel:${order.id}`];
+          const { canceled } = order;
           return (
             <li key={order.id} className="rounded-2xl border-2 border-stone-300 p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{new Date(order.orderedAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })} 주문</h2><b>{won(order.total)}</b></div>
@@ -102,10 +112,12 @@ function Friends() {
   const router = useRouter();
   const { friends, marks, mark, put } = useLife();
   const [invited, setInvited] = useState(false);
-  const [open, setOpen] = useState(true);
+  const invite = async () => {
+    try { await navigator.clipboard.writeText(`${window.location.origin}/join`); setInvited(true); } catch { setInvited(false); }
+  };
   return (
-    <Page title="친구" back={home} action={<Button onClick={() => setInvited(true)}>{invited ? "링크 복사 완료" : "친구 초대하기"}</Button>}>
-      <Toggle label="친구에게 내 마네킹 공개" checked={open} onChange={setOpen} />
+    <Page title="친구" back={home} action={<Button onClick={() => void invite()}>{invited ? "링크 복사 완료" : "친구 초대하기"}</Button>}>
+      <Toggle label="친구에게 내 마네킹 공개" checked={marks.hideMannequin !== "yes"} onChange={(on) => mark("hideMannequin", on ? "" : "yes")} />
       <ul className="mt-5 grid gap-4 sm:grid-cols-3">
         {friends.map((friend) => <li key={friend.id} className="rounded-2xl border-2 border-stone-200 p-4 text-center">
           {friend.shares ? <Worn body={friend.member.body} outfit={{}} label={`${friend.member.name}의 아바타`} className="h-48 w-full" /> : <div className="grid h-48 place-items-center rounded-xl bg-stone-100 text-stone-600">비공개</div>}
@@ -132,10 +144,11 @@ function CouponsPart() {
 
 function Pay() {
   const { marks, mark } = useLife();
+  const lastAddress = useShop((state) => state.orders.find((order) => order.receiver)?.receiver?.address);
   return (
     <Page narrow title="결제 정보" back={home}>
       <Choices legend="자주 쓰는 결제 방법" value={(marks.payWay || "card") as keyof typeof payWays} onChange={(value) => mark("payWay", value)} options={(Object.keys(payWays) as (keyof typeof payWays)[]).map((value) => ({ value, label: payWays[value] }))} />
-      <label htmlFor="me-address" className="mt-7 block font-bold">받을 곳<input id="me-address" value={marks.address ?? "서울시 어느 구 어느 길 12"} onChange={(event) => mark("address", event.target.value)} className="field mt-2" /></label>
+      <label htmlFor="me-address" className="mt-7 block font-bold">받을 곳<input id="me-address" value={marks.address ?? lastAddress ?? ""} onChange={(event) => mark("address", event.target.value)} className="field mt-2" /></label>
     </Page>
   );
 }
