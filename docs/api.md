@@ -107,6 +107,28 @@ type Settings = {
 };
 ```
 
+### 껄룩이가 기억하는 취향
+
+손님이 "기억해 줘"를 누를 때만 저장합니다. 로그인이 필요합니다.
+
+```
+GET    /me/memories        Page<Memory>
+POST   /me/memories        MemoryInput    Memory (201). text가 같으면 새로 만들지 않고 있던 것을 줌
+DELETE /me/memories/:id    204
+```
+
+```ts
+type MemoryInput = {
+  text: string;     // 손님에게 보여 주는 말. "치마는 안 입어요". 100자까지
+  likes: boolean;   // 좋아하면 true, 피하면 false
+  conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[] }; // 추천 계산에 씀. 조건으로 못 바꾸는 말이면 {}
+};
+type Memory = MemoryInput & { id: string; createdAt: string };
+```
+
+- 취향은 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
+- `types`에 쓸 낱말은 아직 정하지 않았습니다. 14번에 있습니다.
+
 ### 찜과 알림
 
 모두 로그인이 필요합니다. `PUT`과 `DELETE`는 두 번 보내도 결과가 같습니다. 찜 목록은 나중에 찜한 옷부터이고, 그만 파는 옷은 빠집니다.
@@ -150,6 +172,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
   GET  /products/:id/model         ?size=&colorName=   ProductModel   비슷한 체형에 입힌 3D. 12번
   GET  /products/:id/reviews       Page<Review>       ?nearMe=true면 나와 키가 비슷한 사람만
   GET  /products/:id/questions     Page<Question>     판매자가 답한 것만
+  GET  /products/changes           Page<ProductChange>  ?since=  바뀐 옷. 껄룩이 서버가 씀. 10번
   POST /products/by-photo          { imageUrl, slot }  Page<Product>  사진과 비슷한 옷
 * GET  /brands                     Page<Brand>
   GET  /brands/:name               Brand
@@ -158,6 +181,8 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 없는 상품이면 404 `PRODUCT_NOT_FOUND`, 없는 브랜드면 404 `BRAND_NOT_FOUND`
 - `alike`는 최근 본 옷과 비슷한 옷입니다. 로그인하지 않았거나 `personalized`가 꺼져 있으면 빈 배열입니다.
 - 입어 본 기록은 판매자의 "입어 본 기록" 화면에 씁니다. 판매자에게는 합친 수만 주고 손님의 치수는 주지 않습니다.
+- 손님이 옷을 보고, 입어 보고, 담고, 사고, 반품할 때마다 서버가 한 줄씩 남깁니다(`view`, `try`, `cart`, `buy`, `return`). 화면이 따로 보내는 것은 위의 `views`와 `tries`뿐이고, 나머지는 장바구니, 주문, 반품 주소에서 서버가 남깁니다.
+- 이 기록은 로그인한 손님만 남깁니다. `personalized`가 `false`면 추천에 쓰지 않습니다. 취소한 주문의 `buy`도 추천에 세지 않습니다.
 - 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
 - 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
@@ -776,6 +801,8 @@ DELETE /ops/new-shops/:shopId      204
 GET   /new-shops                   Page<NewShop>     홈에서 씀. 로그인 필요 없음
 ```
 
+승인된 가게가 고친 `pendingInput`을 받아들이면 `status`를 `approved`로 보냅니다. 받아들이지 않으면 `status`는 `approved`로 두고 `requestNote`를 함께 보냅니다. 이때 `pendingInput`은 그대로 남고, 판매자가 고쳐서 다시 보냅니다.
+
 `decision`을 `null`로 보내면 되돌리기입니다. 상품과 입점은 `status`를 `review`로 보내면 됩니다.
 
 ```ts
@@ -802,6 +829,8 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 - 마지막에 `done`이나 `error`를 꼭 보냅니다.
 - 화면은 20초 동안 아무 이벤트도 못 받으면 연결을 끊습니다. 오래 걸리면 10초쯤마다 `working`을 보냅니다.
 - 답하는 중에 손님이 새로 말하면 화면이 앞 연결을 끊습니다.
+- 대화는 두 시간 동안 말이 없으면 껄룩이 서버가 지웁니다.
+- 취향은 껄룩이 서버가 직접 저장하지 않습니다. `remember` 버튼을 보내고, 손님이 누르면 화면이 `memory`를 고치지 않고 `POST /me/memories`로 보냅니다. 로그인하지 않은 손님이 누르면 저장하지 않고 가입을 안내합니다.
 - 담기와 판매자에게 묻기는 껄룩이 서버가 직접 하지 않습니다. `offer`로 버튼을 보내고, 손님이 누르면 화면이 쇼핑몰 서버를 부릅니다.
 
 - `conversationId`는 `crypto.randomUUID()`로 만든 값만 받습니다. 로그인하지 않은 손님의 대화를 이 번호로만 구별하기 때문입니다.
@@ -846,6 +875,7 @@ type ClerkOffer = { label: string } & (
   | { kind: "addToCart"; item: NewCartItem }
   | { kind: "wear"; item: NewCartItem }
   | { kind: "askSeller"; productId: string; topic: string; title: string; question: string }
+  | { kind: "remember"; memory: MemoryInput }
   | { kind: "open"; path: string }
   | { kind: "say" } // 누르면 label이 손님 말로 전송됨
 );
@@ -859,6 +889,49 @@ data: {"type":"say","text":"S가 맞아요."}
 data: {"type":"done"}
 
 ```
+
+### 껄룩이 서버가 쇼핑몰 서버에서 받는 것
+
+껄룩이 서버는 손님, 취향, 재고를 쇼핑몰 서버에서 받습니다. 손님에 대한 것은 받은 쿠키를 그대로 넘겨서 부릅니다.
+
+```
+GET  /me                       손님과 치수
+GET  /me/memories              기억하는 취향
+POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
+GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고
+```
+
+```ts
+type RankedProduct = {
+  productId: string;
+  reason:
+    | { kind: "taste"; tags: string[] }          // 손님이 좋아하는 특징
+    | { kind: "together"; productId: string }    // 이 옷과 같이 많이 산 옷
+    | { kind: "popular" }
+    | { kind: "new" }
+    | null;                                      // 순서를 바꾸지 않음
+};
+type ProductChange = {
+  productId: string;
+  product: Product | null; // 그만 파는 옷이면 null. 찾기에서 뺌
+  stock: Stock[];
+  changedAt: string;
+};
+```
+
+취향 순서
+
+- `productIds`는 200개까지입니다. 나누지 않고 한 번에 다 줍니다. 팔지 않는 옷은 뺍니다.
+- 행동 기록과 기억하는 취향으로 계산합니다. `likes`가 `false`인 조건에 맞는 옷은 빼지 않고 뒤로 보냅니다.
+- 조건에 맞는 옷을 찾는 일은 껄룩이 서버가 하고, 여기서는 순서만 바꿉니다.
+- 로그인하지 않았거나 `personalized`가 `false`면 보낸 순서 그대로 주고 `reason`은 `null`입니다.
+
+바뀐 가격과 재고
+
+- 껄룩이 서버가 1분마다 부릅니다. 이름, 사진, 가격, 재고가 바뀌었거나 새로 팔거나 그만 파는 옷이 바뀐 순서대로 나옵니다.
+- `since`를 안 보내면 지금 파는 옷을 모두 줍니다. 처음 한 번만 이렇게 부릅니다.
+- 다음에는 마지막으로 받은 `changedAt`에서 1분을 뺀 값을 `since`로 보냅니다. 동시에 바뀐 옷을 놓치지 않기 위해서입니다. 같은 옷이 또 올 수 있으니 `productId`로 덮어씁니다.
+- 손님에게 보여 주는 재고는 화면이 쇼핑몰 서버에서 다시 받습니다.
 
 ## 11. 체형 분석 (무헌 님이 채울 칸)
 
@@ -970,6 +1043,10 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 급상승 검색어 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
+| 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
+| `types`에 쓸 옷 종류 낱말 | 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
+| 한 손님이 저장할 수 있는 취향의 수 | 적지 않음 | 준호, 소망 |
+| 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
 입고 있는 옷, 최근 검색어, 옷장의 배경과 조명은 서버에 저장하지 않고 브라우저에만 둡니다.
@@ -984,15 +1061,15 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - 옷의 치수가 `null`일 수 있습니다. 핏을 계산할 수 없는 사이즈의 문구가 필요합니다.
 - 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 3D로 입혀 볼 때 "비슷한 체형에 입힌 모습"이라고 적습니다. 남는 cm는 손님의 치수로 계산한 값을 그대로 씁니다.
+- 껄룩이의 `ClerkOffer`에 `remember`가 없습니다. "기억해 줘" 버튼과, 기억한 취향을 보고 지우는 곳을 만듭니다.
 - 할인된 가격을 화면이 `salePercent`로 계산합니다. 서버가 준 `salePrice`를 씁니다.
 - `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
 - 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
 - 가입 화면에 이메일과 비밀번호 칸이 없습니다.
 - 주문번호를 보여 주는 곳이 없습니다. 주문 완료, 내 주문, 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
-- 주문의 배송 상태가 주문마다 하나입니다. `shipments`로 나눠 보여 줍니다.
+- 배송 상태를 화면이 스스로 가게마다 나눠 셉니다. 서버의 `shipments`를 씁니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
 - 판매자가 옷을 올릴 때 누가 입는 옷인지 묻지 않습니다. `gender`를 고르는 칸을 만듭니다. 껄룩이가 옷을 찾을 때와 3D를 만들 때 씁니다.
 - 정산 화면에 쿠폰으로 깎아 준 돈이 없습니다. `coupons`를 보여 줍니다.
-- 판매자 쿠폰을 다른 브랜드의 옷에도 쓸 수 있습니다. `brand`의 옷에만 쓰게 합니다.
 - 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다. 치마 밑단도 묻지 않고 엉덩이 단면에 1.35를 곱해 채웁니다. 판매자에게 묻는 칸을 만들고, 답이 없으면 지어낸 값 대신 `null`을 보냅니다.

@@ -1,0 +1,70 @@
+import { createHash } from "node:crypto";
+import type { Message } from "./llm.js";
+import type { Shopper } from "./shopper.js";
+
+/** 같은 대화에 새 말이 와서 멈춘 답 */
+export class Replaced extends Error {}
+
+export type Conversation = {
+  /** 한 번 묻고 답한 것이 한 묶음. 도구를 부른 기록까지 있어야 AI가 이어지는 말을 알아듣는다. */
+  turns: Message[][];
+  /** 마지막으로 보여 준 옷. "그중에"가 가리키는 것 */
+  shownIds: string[];
+  /** 도구가 알려 준 사실. AI의 말이 여기에 없는 치수나 가격을 담고 있으면 내보내지 않는다. */
+  known: string[];
+};
+type Kept = { conversation: Conversation; usedAt: number; arrival: number; running: AbortController | null };
+
+const MAX_KEPT = 1_000;
+const IDLE_MS = 2 * 60 * 60 * 1_000;
+const MAX_TURNS = 20;
+const MAX_KNOWN = 200;
+
+/** 쇼핑몰 서버가 답하지 않아 누구인지 모를 때는 쿠키로 가른다. 쿠키를 그대로 두지 않으려고 해시를 쓴다. */
+export const ownerOf = (shopper: Shopper, cookie = "") =>
+  shopper.kind === "member" ? `member:${shopper.id}` : shopper.kind === "guest" ? "guest" : `unknown:${createHash("sha256").update(cookie).digest("hex")}`;
+
+/** shortcut: 대화를 이 서버의 메모리에만 둔다. 서버를 껐다 켜면 잊는다. 서버를 두 대로 늘릴 때 Redis로 옮긴다. */
+export class Conversations {
+  private readonly kept = new Map<string, Kept>();
+  private arrivals = 0;
+
+  /** 손님을 확인하는 동안 순서가 뒤바뀔 수 있어서, 요청이 온 순서를 먼저 적어 둔다. */
+  arrive = () => ++this.arrivals;
+
+  /** 같은 대화에서 아직 답하는 중이면 그 답을 멈추고 새 답을 시작한다. 손님마다 따로 두어 남의 대화는 이어 볼 수 없다. */
+  begin(owner: string, conversationId: string, arrival: number): { conversation: Conversation; signal: AbortSignal; end: (turn: Message[] | null) => void } {
+    const key = JSON.stringify([owner, conversationId]);
+    const kept: Kept = this.kept.get(key) ?? { conversation: { turns: [], shownIds: [], known: [] }, usedAt: 0, arrival: 0, running: null };
+    const running = new AbortController();
+    if (arrival < kept.arrival) {
+      running.abort(new Replaced());
+      return { conversation: kept.conversation, signal: running.signal, end: () => {} };
+    }
+    kept.running?.abort(new Replaced());
+    Object.assign(kept, { running, arrival, usedAt: Date.now() });
+    // 다시 넣어야 방금 쓴 대화가 맨 뒤로 가서, 오래 안 쓴 것부터 지울 수 있다.
+    this.kept.delete(key);
+    this.kept.set(key, kept);
+    this.forgetOld();
+    return {
+      conversation: kept.conversation,
+      signal: running.signal,
+      end: (turn) => {
+        if (kept.running !== running) return;
+        kept.running = null;
+        const { conversation } = kept;
+        if (turn) conversation.turns = [...conversation.turns, turn].slice(-MAX_TURNS);
+        conversation.known = conversation.known.slice(-MAX_KNOWN);
+      },
+    };
+  }
+
+  private forgetOld() {
+    for (const [key, { usedAt, running }] of this.kept) {
+      if (this.kept.size <= MAX_KEPT && Date.now() - usedAt <= IDLE_MS) break;
+      // 답하는 중인 대화는 지우지 않는다. 누가 대화를 많이 열어도 다른 손님의 답이 끊기지 않는다.
+      if (!running) this.kept.delete(key);
+    }
+  }
+}
