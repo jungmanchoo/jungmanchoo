@@ -38,12 +38,21 @@ function buyOffers(product: Product, colorName = product.colors[0].name): ClerkO
   ];
 }
 
+/** "이 바지랑 어울리는 니트"에서 지금 보고 있는 옷을 가리키는 말을 뺀다. */
+const withoutThis = (text: string) => text.replace(/(^|\s)(이 \S+|이거\S*|이건)/g, " ");
+
 /** 상품 화면에서는 다른 옷을 찾는 말인지, 보고 있는 옷을 묻는 말인지 가린다. */
 function wantsOtherClothes(text: string) {
-  if (/사이즈/.test(text)) return false;
-  if (/추천|찾|골라|더 ?싼|저렴|말고|다른 ?(옷|거|걸|것|상품)/.test(text)) return true;
-  const isAboutThis = /(^|\s)이 [가-힣]|이거|이건/.test(text);
-  return !isAboutThis && namesClothes(text) && /보여|있어요|있을까|다른/.test(text);
+  const rest = withoutThis(text);
+  const isNamed = namesClothes(rest);
+  if (/사이즈\S? ?(좀 )?(추천|찾|골라|보여)/.test(text)) return false;
+  if (!isNamed && /사이즈|색|컬러/.test(text)) return false;
+  if (/추천|찾|골라|더 ?싼|저렴|말고|어울리는|다른 ?(거|걸|것|상품)/.test(text)) return true;
+  if (!isNamed) return false;
+  if (/보여|다른/.test(text)) return true;
+  // "흰 셔츠 있어요?"는 찾는 말이고, "바지 밑단 줄일 수 있어요?"는 묻는 말이다.
+  const beforeHave = rest.match(/(\S+) ?있(어|을|나)/)?.[1] ?? "";
+  return namesClothes(beforeHave) || /(거|것|게)$/.test(beforeHave);
 }
 
 export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
@@ -77,12 +86,12 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
   }
 
   const looksForClothes = !product || wantsOtherClothes(text);
-  const nextWish = readWish(text, wish, shown);
+  const nextWish = readWish(product ? withoutThis(text) : text, wish, shown);
   const labels = wishLabels(nextWish);
   if (looksForClothes && labels.length > 0 && JSON.stringify(nextWish) !== "{}") {
     yield { type: "working", text: member ? `${member.name} 님께 맞는 옷만 고르고 있어요` : "옷을 고르고 있어요" };
     await pause(900);
-    const found = findClothes(allProducts(), nextWish, member);
+    const found = findClothes(allProducts().filter(({ id }) => id !== product?.id), nextWish, member);
     const conditions = labels.map(({ label }) => label).join(", ");
     if (found.length === 0) {
       wish = {};
