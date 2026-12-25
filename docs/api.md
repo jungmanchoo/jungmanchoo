@@ -54,6 +54,7 @@ POST  /auth/logout                                       204
 GET   /me                                                Me
 PATCH /me              { name?, taste?, personalized? }  Me
 PUT   /me/body         BodyProfileInput                  BodyProfile
+POST  /me/body/photos  { front, side }                   BodyProfile
 GET   /me/settings                                       Settings
 PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 ```
@@ -67,6 +68,23 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - 답의 `body`는 부위마다 직접 잰 값, 사진으로 잰 값, 키와 몸무게로 짐작한 값 순서로 먼저 있는 것을 줍니다. 짐작한 값은 서버가 계산합니다. 화면의 `estimateBody`와 같은 식입니다.
 - 키는 130~210cm, 몸무게는 30~180kg, 나이는 14~100세(정수)만 받습니다. 직접 잰 치수는 0보다 크고 300보다 작아야 합니다. `body.heightCm`은 쓰지 않고 `info.heightCm`을 저장합니다.
 - `personalized`가 `false`면 추천에 치수를 쓰지 않습니다.
+- `POST /me/body/photos`는 저장된 `info`와 사진 두 장을 11번의 체형 분석 서버로 보내고, `photoParts`에 있는 부위만 `photo`로 저장합니다. 직접 잰 값(`measuredParts`)과 짐작한 값은 그대로 두고, `photoParts`에 없는 부위의 옛 `photo` 줄도 그대로 둡니다. 답은 200이고 `BodyProfile`입니다.
+- 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
+- 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
+- 체형 서버에 닿지 못하거나, 30초 안에 답이 없거나, 답의 모양이 틀리면 503 `BODY_SERVER_UNAVAILABLE`입니다.
+- 사진은 저장하지 않습니다. 사진과 치수는 로그에 남기지 않습니다.
+- 동시에 체형 서버의 답을 기다리는 요청은 5개까지 받습니다. 넘으면 429 `TOO_MANY_REQUESTS`입니다.
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `BAD_REQUEST` | `front`나 `side`가 비었거나 빠짐 |
+| 400, 413, 422 | 체형 서버가 준 code | 11번의 오류. 체형 서버의 상태와 `code`, `message`, `details`를 그대로 답함 |
+| 409 | `BODY_REQUIRED` | 저장된 체형이 없음. "키와 몸무게를 먼저 저장해 주세요." |
+| 409 | `BODY_PROFILE_CHANGED` | 재는 동안 키, 몸무게, 나이, 성별이 바뀌어 저장하지 않음 |
+| 413 | `PAYLOAD_TOO_LARGE` | 본문이 5MB를 넘음 |
+| 422 | `PHOTO_NOT_RELIABLE` | 사진으로 치수를 재기 어려움. `details`는 `{ view: null }` |
+| 429 | `TOO_MANY_REQUESTS` | 체형 서버의 답을 기다리는 요청이 5개를 넘음 |
+| 503 | `BODY_SERVER_UNAVAILABLE` | 체형 서버에 닿지 못하거나 답의 모양이 틀림 |
 
 ```ts
 type Me = {
@@ -1079,7 +1097,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 아동복 | `gender`에 넣지 않음. 모아 둔 옷에는 아동복도 있음 | 팀 |
 | 어느 사진이 앞면이고 뒷면인지 | 3D는 옷만 나온 앞면 사진이 꼭 필요함(12번). `imageUrls`는 주소만 있어서 구분할 수 없음 | 은기, 소망 |
 | 상의와 바지를 겹칠 때 서로 뚫고 나온 곳 | 적지 않음. 3D 파일에서 막을지 화면에서 가릴지 정해야 함 | 은기, 소망 |
-| 손님의 사진을 받아 11번에 넘기는 쇼핑몰 서버의 주소 | 적지 않음. 화면이 쇼핑몰 서버에 사진을 보내고, 쇼핑몰 서버가 `POST /measure`를 불러 저장하는 방식을 제안함 | 소망, 무헌 |
 | 가까운 체형을 고르는 기준 | 적지 않음. 어느 치수를 얼마나 중요하게 볼지 정해야 함 | 은기, 무헌 |
 | 손님 몸에 맞춰 3D를 새로 만드는 시기 | 30일 발표 뒤. 그때까지는 미리 만든 체형 10개 | 은기, 소망 |
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
