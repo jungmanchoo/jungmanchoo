@@ -2,6 +2,7 @@ import { type MiddlewareConsumer, Module, type NestModule, StandardSchemaValidat
 import { APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller.js";
 import { Sessions } from "./auth/sessions.js";
+import { CartController } from "./cart/cart.controller.js";
 import { Db } from "./db.js";
 import { Env, readEnv } from "./env.js";
 import { ErrorFilter } from "./error.filter.js";
@@ -12,7 +13,7 @@ import { ProductsController } from "./products/products.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

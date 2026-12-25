@@ -1,4 +1,4 @@
-import type { Db } from "../db.js";
+import type { Connection } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
 import type { GarmentGender, GarmentKind, GarmentPart } from "../generated/prisma/enums.js";
 
@@ -48,7 +48,7 @@ export const counts = {
 };
 
 /** 번호 순서대로 상품을 읽는다. 없는 번호는 빠진다. */
-export async function readProducts(db: Db, ids: string[]): Promise<Product[]> {
+export async function readProducts(db: Connection, ids: string[]): Promise<Product[]> {
   if (ids.length === 0) return [];
   const [rows, countRows] = await Promise.all([
     db.product.findMany({
