@@ -1,5 +1,6 @@
 "use client";
 import { ChevronDown } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { ServerListing } from "@/api/contract";
 import { useChangeStock } from "@/api/queries";
@@ -8,6 +9,8 @@ import type { Product } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
 import { useLife } from "@/features/shell/life-store";
 import { useShop } from "@/features/shell/shop-store";
+import { Button } from "@/features/shell/ui";
+import { toDraft } from "./draft-rules";
 import type { Listing, ListingStatus } from "./seller-types";
 import { LOW_STOCK, stockCells } from "./stock";
 import { useWork } from "./work-store";
@@ -74,11 +77,22 @@ function ServerStock({ id, size, colorName, left }: ServerListing["stock"][numbe
     </label>
   );
 }
+/** 올린 옷의 이름, 가격, 치수를 고치러 간다. 고친 옷은 운영자가 다시 확인한다. */
+function EditListing({ listing }: { listing: ServerListing }) {
+  const router = useRouter();
+  const setEditing = useWork((state) => state.setEditing);
+  return (
+    <div className="flex w-full flex-wrap items-center justify-end gap-3 border-t border-stone-300 pt-3">
+      {listing.status === "selling" && <span>고치면 운영자가 다시 확인할 때까지 팔지 않아요.</span>}
+      <Button tone="line" onClick={() => { setEditing(toDraft(listing)); router.push("/seller/new"); }}>옷 정보 고치기</Button>
+    </div>
+  );
+}
 /** 서버에 올린 내 옷 목록 */
 export const ServerListings = ({ listings, ...open }: { listings: ServerListing[] } & Open) => (
   <ListingTable {...open} listings={listings.map((listing) => ({
     ...listing, left: listing.stock.some(({ left }) => left === null) ? null : listing.stock.reduce((sum, { left }) => sum + left!, 0),
-    editor: <div className="flex flex-wrap gap-3 bg-stone-100 px-4 py-4">{listing.stock.map((cell) => <ServerStock key={`${cell.size} ${cell.colorName}`} id={listing.id} {...cell} />)}</div>,
+    editor: <div className="flex flex-wrap gap-3 bg-stone-100 px-4 py-4">{listing.stock.map((cell) => <ServerStock key={`${cell.size} ${cell.colorName}`} id={listing.id} {...cell} />)}<EditListing listing={listing} /></div>,
   }))} />
 );
 
