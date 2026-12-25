@@ -24,7 +24,7 @@ curl -c cookie.txt -H "Content-Type: application/json" -d '{"email":"minjun@exam
 curl -b cookie.txt http://localhost:4000/me
 ```
 
-`/me`의 `role`, `shop`, `bodyProfile`은 아직 저장하는 주소가 없어서 늘 `"member"`, `null`, `null`입니다.
+`/me`의 `role`, `shop`은 아직 저장하는 주소가 없어서 늘 `"member"`, `null`입니다.
 
 상품은 로그인하지 않아도 봅니다. 연습 값에는 옷이 두 벌 있습니다.
 
