@@ -63,7 +63,7 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다. `clerk`는 화면과 이을 때까지 내보내지 않습니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다. `clerk`는 화면과 이을 때까지 내보내지 않습니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
 
 ```bash
 sudo tailscale serve --bg --https=443 http://127.0.0.1:300
