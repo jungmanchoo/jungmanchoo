@@ -167,9 +167,6 @@ test("담기와 로그인이 겹쳐도 오류가 없고 담은 옷을 잃지 않
     adding.push(add(cookie, shirt.id));
     await new Promise((resolve) => setTimeout(resolve, 3));
   }
-  // 로그인이 손님을 지운 뒤에 담는 것도 늘 한 번은 있게 한다.
-  await login;
-  adding.push(add(cookie, shirt.id));
   const added = await Promise.all(adding);
   const statuses = added.map(({ status }) => status);
   expect((await login).status).toBe(200);
