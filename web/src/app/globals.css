@@ -79,6 +79,11 @@
 @keyframes clerk-dust { 50% { translate: 8px -14px; } }
 @keyframes clerk-sweat { 0% { opacity: 0; translate: 0 -8px; } 30% { opacity: 1; } 100% { opacity: 0; translate: 0 26px; } }
 
+/* 손님이 다른 창이나 탭을 쓰는 동안 멈춘다(shell/away.ts). 끝없이 도는 움직임(infinite)을 새로 만들면 여기에도 적는다.
+   한 번만 나오는 움직임은 넣지 않는다. 나타나는 도중에 멈추면 내용이 안 보인다. */
+html[data-away] :is(.turning, .animate-pulse, .clerk-shake, .clerk-eyes, .clerk-peek, .clerk-basket, .clerk-dust, .clerk-sweat, .clerk-blink),
+html[data-away] .clerk-dots::after { animation-play-state: paused; }
+
 /* 화면을 같이 다니는 껄룩이 */
 .clerk-blink { opacity: 0; animation: clerk-blink 4.6s steps(1) infinite; }
 .clerk-aim { outline: 4px solid var(--color-sun) !important; outline-offset: 5px; border-radius: 14px; }
@@ -86,8 +91,3 @@
 @media (prefers-reduced-motion: reduce) { .clerk-blink { animation: none; } }
 .clerk-dots::after { content: "..."; display: inline-block; overflow: hidden; vertical-align: bottom; width: 0; animation: clerk-dots 1.2s steps(4) infinite; }
 @keyframes clerk-dots { to { width: 1.2em; } }
-
-/* 손님이 다른 창이나 탭을 쓰는 동안 멈춘다(shell/away.ts). 끝없이 도는 움직임(infinite)을 새로 만들면 여기에도 적는다.
-   한 번만 나오는 움직임은 넣지 않는다. 나타나는 도중에 멈추면 내용이 안 보인다. */
-html[data-away] :is(.turning, .animate-pulse, .clerk-shake, .clerk-eyes, .clerk-peek, .clerk-basket, .clerk-dust, .clerk-sweat, .clerk-blink),
-html[data-away] .clerk-dots::after { animation-play-state: paused; }
