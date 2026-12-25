@@ -10,6 +10,9 @@ export type Body = {
   inseamCm: number;
 };
 
+/** 단추로 치수를 고친다. 짐작한 값이 범위 밖이어도 누른 쪽으로만 움직인다. */
+export const stepCm = (value: number, by: 1 | -1) => (by > 0 ? Math.min(Math.max(200, value), value + 1) : Math.max(Math.min(20, value), value - 1));
+
 export type BasicInfo = { sex: Sex; heightCm: number; weightKg: number; age: number };
 
 /**

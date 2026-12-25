@@ -11,7 +11,7 @@ export type StockCell = { size: Size; colorIndex: number; colorName: string; lef
 /** 올린 재고에서 팔린 옷을 빼고, 반품으로 돌아온 옷을 더한다. */
 export function stockCells(listing: Listing, orders: Order[], returns: ReturnRequest[]): StockCell[] {
   const lines = [
-    ...orders.flatMap((order) => order.lines).map((line) => ({ line, sign: 1 })),
+    ...orders.filter((order) => !order.canceled).flatMap((order) => order.lines).map((line) => ({ line, sign: 1 })),
     ...returns.filter((item) => item.status === "accepted").map(({ line }) => ({ line, sign: -1 })),
   ].filter(({ line }) => line.productId === listing.id);
   return listing.draft.rows.flatMap((row) =>
