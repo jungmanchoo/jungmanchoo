@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpException, Para
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { Db } from "../db.js";
-import type { Page } from "../page.js";
+import { type Page, textSchema } from "../page.js";
 import { type CartItem, cartPage, changeAlone, MAX_QUANTITY } from "./cart.js";
 import { Guests } from "./guests.js";
 
@@ -12,8 +12,8 @@ const MAX_HEM_CUT_CM = 6;
 const hemSchema = z.int("줄일 길이는 정수로 적어 주세요.").min(0, "줄일 길이는 0부터예요.").max(MAX_HEM_CUT_CM, `밑단은 ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요.`);
 const newItemSchema = z.object({
   productId: z.uuid("상품 번호가 아니에요."),
-  size: z.string("사이즈를 골라 주세요."),
-  colorName: z.string("색을 골라 주세요."),
+  size: textSchema("사이즈를 골라 주세요."),
+  colorName: textSchema("색을 골라 주세요."),
   hemCutCm: hemSchema,
 });
 const changeSchema = z.object({
@@ -42,8 +42,7 @@ export class CartController {
 
   @Post("items")
   async add(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body({ schema: newItemSchema }) { productId, size, colorName, hemCutCm }: z.infer<typeof newItemSchema>): Promise<Page<CartItem>> {
-    const owner = await this.guests.welcome(request, response);
-    return changeAlone(this.db, owner, async (tx) => {
+    return this.guests.welcome(request, response, async (tx, owner) => {
       const product = await tx.product.findUnique({
         where: { id: productId, status: "selling" },
         select: { kind: true, variants: { where: { size: { label: size }, color: { name: colorName } } } },
@@ -55,7 +54,8 @@ export class CartController {
       if (variant.stock === 0) throw new HttpException({ code: "OUT_OF_STOCK", message: "방금 다 팔렸어요." }, 409);
       const line = { ...owner, variantId: variant.id, hemCutCm };
       const same = await tx.cartItem.findFirst({ where: line });
-      if (same) await tx.cartItem.update({ where: { id: same.id }, data: { quantity: Math.min(same.quantity + 1, MAX_QUANTITY) } });
+      // 체크를 풀어 둔 옷도 다시 담으면 사려는 것이므로 체크를 켠다.
+      if (same) await tx.cartItem.update({ where: { id: same.id }, data: { quantity: Math.min(same.quantity + 1, MAX_QUANTITY), checked: true } });
       else await tx.cartItem.create({ data: line });
       return cartPage(tx, owner);
     });

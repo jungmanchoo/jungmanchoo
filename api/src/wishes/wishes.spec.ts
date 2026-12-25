@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { writeCursor } from "../page.js";
 import { join, startApp, type TestApp } from "../testing.js";
 
 let app: TestApp;
@@ -30,7 +31,8 @@ test("나중에 찜한 옷부터 나오고, 넘기는 사이에 찜을 빼도 �
   const third = (await app.ask("GET", `/me/wishes?limit=2&cursor=${second.nextCursor}`, { cookie })).body;
   expect([first, second, third].flatMap(({ items }) => items.map(({ id }: { id: string }) => id))).toEqual([made[0], made[1], made[2], made[4], made[3]].map(({ id }) => id));
   expect([first.total, second.total, third.nextCursor]).toEqual([5, 4, null]);
-  expect((await app.ask("GET", "/me/wishes?cursor=abc", { cookie })).status).toBe(400);
+  const yearZero = writeCursor(["0000-01-01T00:00:00Z", made[0].id]);
+  for (const cursor of ["abc", yearZero]) expect((await app.ask("GET", `/me/wishes?cursor=${cursor}`, { cookie })).status).toBe(400);
 });
 
 test("없는 옷과 팔지 않는 옷은 찜할 수 없고, 찜한 뒤 그만 팔면 목록에서 빠진다", async () => {

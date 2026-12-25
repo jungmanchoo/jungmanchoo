@@ -147,6 +147,7 @@ test("틀린 조건과 아직 만들지 않은 조건은 400을 답한다", asyn
     [{ limit: "51" }, "limit: 1부터 50까지의 정수로 적어 주세요."],
     [{ minPrice: "" }, "minPrice: 0부터 999999999까지의 정수로 적어 주세요."],
     [{ q: "\u0000" }, "q: 쓸 수 없는 글자가 있어요."],
+    [{ q: "가 ".repeat(11) }, "q: 낱말은 10개까지 찾을 수 있어요."],
     [{ cursor: "abc" }, "cursor: 같은 조건으로 받은 nextCursor를 그대로 보내 주세요."],
     [{ cursor: nextCursor, sort: "new" }, "cursor: 같은 조건으로 받은 nextCursor를 그대로 보내 주세요."],
     [{ fit: "only" }, "fit: 아직 만들지 않은 조건이에요."],
