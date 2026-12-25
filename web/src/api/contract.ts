@@ -91,3 +91,15 @@ export type Me = {
 };
 /** PATCH /me. 답은 Me */
 export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;
+
+/** POST /me/memories. 손님이 껄룩이의 "기억해 줘"를 눌렀을 때만 보낸다. 같은 내용을 다시 보내면 있던 것이 온다. */
+export type NewMemory = {
+  /** 손님에게 다시 보여 줄 문장. 예: "치마는 안 입어요" */
+  text: string;
+  /** 좋아하면 true, 피하면 false */
+  likes: boolean;
+  /** 옷 찾기에 쓸 조건. 조건으로 바꿀 수 없는 말이면 비어 있다. */
+  conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[] };
+};
+/** GET /me/memories의 답은 Page<Memory>. 지울 때는 DELETE /me/memories/:id */
+export type Memory = NewMemory & { id: string; createdAt: string };
