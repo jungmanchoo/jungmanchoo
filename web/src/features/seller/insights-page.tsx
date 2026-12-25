@@ -4,7 +4,7 @@ import type { Product } from "@/features/catalog/catalog-types";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { salePrice, sampleProducts, won } from "@/features/catalog/sample-products";
 import { fakeNumber } from "@/features/shell/life-store";
-import { Bar, Page, Part } from "@/features/shell/parts";
+import { Bar, Page, Part, Tag } from "@/features/shell/parts";
 import { slotOf } from "@/features/shell/shop-store";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 import { SellerGate } from "./seller-gate";
@@ -13,7 +13,7 @@ import { useWork } from "./work-store";
 /** 이 수보다 적게 입어 봤으면 만들 벌 수를 말하지 않는다. */
 const ENOUGH = 30;
 
-/* 입어 본 기록을 세기만 한다. 손님의 몸 치수는 받지 않고, 팔릴 것이라고 말하지 않는다. */
+/* 지어낸 임시 값이다. 서버가 붙으면 실제로 입어 본 기록을 센 값으로 바꾼다. 손님의 몸 치수는 받지 않고, 팔릴 것이라고 말하지 않는다. */
 function recordOf({ id }: Product) {
   const tried = id === "own-0" ? 40 : id === "own-3" ? 12 : fakeNumber(`${id}tried`, 32, 76);
   const small = id === "own-0" ? 5 : Math.round(tried * (fakeNumber(id, 12, 34) / 100));
@@ -44,7 +44,7 @@ function Insights() {
   const prices = sampleProducts.filter((item) => slotOf(item.sizes[0].kind) === slotOf(product.sizes[0].kind)).map(salePrice).sort((a, b) => a - b);
   const [low, high] = [prices[Math.floor(prices.length * 0.2)], prices[Math.floor(prices.length * 0.8)]];
   return (
-    <Page title="입어 본 기록">
+    <Page title="입어 본 기록" action={<Tag tone="sun">예시 숫자</Tag>}>
       <ul className="no-bar flex gap-2 overflow-x-auto pb-2">{mine.map((listing) => <li key={listing.id} className="shrink-0"><button type="button" aria-pressed={listing.id === product.id} onClick={() => setId(listing.id)} className="w-28 rounded-xl border-2 border-stone-200 p-2 text-sm font-bold aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={listing.product} className="h-24 w-full" />{listing.product.name}</button></li>)}</ul>
       <div className="mt-6 rounded-2xl bg-sunlight p-6"><p className="text-2xl font-black">{record.tried < ENOUGH ? `아직 ${record.tried}명만 입어 봐서 더 모아야 해요` : `입어 보고 안 산 ${record.tried - record.funnel[3][1]}명 중 ${topReason[1]}명은 ${topReason[0]}`}</p>
         {record.tried >= ENOUGH && <div className="mt-4 flex justify-end"><ButtonLink href="/seller/partners">수선 업체 보기</ButtonLink></div>}</div>

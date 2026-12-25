@@ -4,31 +4,39 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProductPicture } from "@/features/catalog/product-card";
+import { allProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink } from "@/features/shell/ui";
-import { useLife } from "@/features/shell/life-store";
+import { shipKey, useLife } from "@/features/shell/life-store";
 import { useOwnOrders } from "./orders-page";
 import { ListingTable } from "./listing-table";
 import { PayoutDetail } from "./payout-detail";
-import { payoutAmount } from "./sample-seller-data";
+import { payoutAmount, sampleApplicants } from "./sample-seller-data";
 import type { ShopDocument } from "./seller-types";
 import { LOW_STOCK, stockCells } from "./stock";
-import { ownPayout, useWork } from "./work-store";
+import { ownPayout, splitPayout, useWork } from "./work-store";
 
 const documents: { key: ShopDocument; label: string }[] = [
   { key: "business", label: "사업자등록증" }, { key: "account", label: "정산 받을 계좌" }, { key: "address", label: "반품 받을 주소" },
 ];
 
+const plain = (name: string) => name.replace(/\s/g, "").toLowerCase();
+/** 가게를 이름으로 구분하므로, 이미 있거나 입점을 신청한 가게의 이름은 쓸 수 없다. */
+const isTaken = (name: string) =>
+  [...allProducts().map(({ brand }) => brand), ...useWork.getState().listings.map(({ shopName }) => shopName), ...sampleApplicants.map((applicant) => applicant.name)].some((other) => plain(other) === plain(name));
+
 function ShopForm() {
   const { setShop } = useWork();
   const [name, setName] = useState("");
   const [added, setAdded] = useState<ShopDocument[]>([]);
-  const left = (name.trim() ? 0 : 1) + documents.length - added.length;
+  const taken = name.trim() !== "" && isTaken(name);
+  const left = (name.trim() && !taken ? 0 : 1) + documents.length - added.length;
   return (
     <div className="wrap max-w-3xl pt-10">
       <h1 className="title">{left > 0 ? "이것만 채우면 신청할 수 있어요" : "이제 신청할 수 있어요"}</h1>
-      <label htmlFor="shop-name" className="mt-8 block font-bold">가게 이름<input id="shop-name" value={name} maxLength={16} onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>
+      <label htmlFor="shop-name" className="mt-8 block font-bold">가게 이름<input id="shop-name" value={name} maxLength={16} onChange={(event) => setName(event.target.value)} aria-invalid={taken} className="field mt-2" /></label>
+      {taken && <p role="alert" className="error">이미 있는 가게 이름이에요. 다른 이름을 적어 주세요.</p>}
       <ul className="mt-6 grid gap-3">
         {documents.map(({ key, label }) => {
           const done = added.includes(key);
@@ -50,10 +58,10 @@ function ShopForm() {
 
 export function SellerHomePage() {
   const router = useRouter();
-  const { shop, listings, batch, paid, returns, questions, setEditing } = useWork();
+  const { shop, listings, batch, paidOwn, returns, questions, setEditing } = useWork();
   const orders = useShop((state) => state.orders);
   const marks = useLife((state) => state.marks);
-  const ordersToSend = useOwnOrders().filter(({ id, canceled }) => !canceled && Number(marks[`ship:${id}`] || 0) < 2).length;
+  const ordersToSend = useOwnOrders().filter(({ id, canceled }) => !canceled && Number(marks[shipKey(id, shop?.name ?? "")] || 0) < 2).length;
   const [openId, setOpenId] = useState<string | null>(null);
   if (!shop) return <ShopForm />;
   if (shop.status === "review") {
@@ -74,7 +82,8 @@ export function SellerHomePage() {
   });
   const askedReturns = returns.filter((item) => item.status === "asked" && mine.some((listing) => listing.id === item.line.productId));
   const openQuestions = questions.filter((item) => !item.answer && mine.some((listing) => listing.id === item.productId));
-  const payout = ownPayout(shop, orders, listings, returns)!;
+  const { sent, next } = splitPayout(ownPayout(shop, orders, listings, returns), paidOwn);
+  const payout = next!;
   const todoCount = (ordersToSend > 0 ? 1 : 0) + toFix.length + low.length + (askedReturns.length > 0 ? 1 : 0) + (openQuestions.length > 0 ? 1 : 0) + (batch.length > 0 ? 1 : 0);
   const todo = "flex w-full items-center gap-4 rounded-xl border-2 border-ink bg-sunlight px-5 py-3 text-left hover:bg-sun";
   const showStock = (id: string) => {
@@ -116,10 +125,16 @@ export function SellerHomePage() {
         <Link href="/seller/import" className="flex min-h-36 flex-col items-start justify-between rounded-2xl border-2 border-ink p-6 hover:bg-stone-100"><Globe size={34} /><b className="text-2xl">내 사이트에서 가져오기</b></Link>
       </div>
       {mine.length > 0 && <ListingTable listings={mine} openId={openId} onOpen={setOpenId} />}
-      <section className="mt-12 rounded-2xl border-2 border-stone-300 p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 className="text-2xl font-black">{paid && payout.sales > 0 ? "이번 달에 보낸 돈" : "이번 달에 받을 돈"}</h2><strong className="text-3xl font-black">{won(payoutAmount(payout))}</strong></div>
+      {sent && sent.sales > 0 && (
+        <section className="mt-12 rounded-2xl border-2 border-stone-300 p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 className="text-2xl font-black">이번 달에 받은 돈</h2><strong className="text-3xl font-black">{won(payoutAmount(sent))}</strong></div>
+          <PayoutDetail payout={sent} />
+        </section>
+      )}
+      <section className={`rounded-2xl border-2 border-stone-300 p-6 ${sent && sent.sales > 0 ? "mt-4" : "mt-12"}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 className="text-2xl font-black">{sent && sent.sales > 0 ? "다음에 받을 돈" : "이번 달에 받을 돈"}</h2><strong className="text-3xl font-black">{won(payoutAmount(payout))}</strong></div>
         {payout.held > 0 && <p className="mt-2">반품 신청이 들어온 {won(payout.held)}은 빼 두었어요.</p>}
-        {payout.sales > 0 ? <PayoutDetail payout={payout} /> : <p className="mt-2 text-stone-700">손님이 우리 옷을 사면 여기에 바로 나와요.</p>}
+        {payout.sales !== 0 || payout.returned !== 0 ? <PayoutDetail payout={payout} /> : <p className="mt-2 text-stone-700">손님이 우리 옷을 사면 여기에 바로 나와요.</p>}
       </section>
     </div>
   );

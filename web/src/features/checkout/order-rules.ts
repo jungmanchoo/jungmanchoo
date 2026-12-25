@@ -12,6 +12,6 @@ export const repairShops = [
   { id: "c", name: "한땀공방", stars: 5, days: "4일", extra: 1000 },
 ];
 
-/** 판매자가 보낸 쿠폰. 금액은 숫자로, 가게 이름은 따로 저장하고 보여 줄 이름은 여기서 만든다. */
+/** 판매자가 보낸 쿠폰. 그 가게의 옷에만 쓴다. 금액은 숫자로, 가게 이름은 따로 저장하고 보여 줄 이름은 여기서 만든다. */
 export const sellerCouponOf = (marks: Record<string, string>) =>
-  marks.sellerCoupon ? { id: "seller", name: `${marks.sellerCouponShop} ${Number(marks.sellerCoupon).toLocaleString("ko-KR")}원`, minus: Number(marks.sellerCoupon), over: 10000 } : null;
+  marks.sellerCoupon ? { id: "seller", name: `${marks.sellerCouponShop} ${Number(marks.sellerCoupon).toLocaleString("ko-KR")}원`, minus: Number(marks.sellerCoupon), over: 10000, brand: marks.sellerCouponShop } : null;

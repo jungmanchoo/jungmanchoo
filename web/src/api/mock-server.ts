@@ -8,7 +8,7 @@ import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
 import { fakeNumber, useLife } from "@/features/shell/life-store";
 import { type CartLine, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, NewCartItem, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
 
 /* NestJS 서버가 생기기 전까지 같은 주소와 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. 서버가 붙으면 이 파일을 지운다. */
 
@@ -90,7 +90,11 @@ function quote({ couponId, repairShopId }: QuoteRequest): Quote {
   const extra = repairShops.find(({ id }) => id === repairShopId)?.extra ?? 0;
   const hems = hemItems.length ? hemItems.reduce((sum, { quantity }) => sum + HEM_PRICE * quantity, 0) + extra : 0;
   const sent = marks.gotSellerCoupon ? sellerCouponOf(marks) : null;
-  const owned = [...coupons, ...(sent ? [sent] : [])].filter(({ id }) => !marks[`usedCoupon:${id}`]).map((coupon) => ({ ...coupon, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) }));
+  const brandGoods = items.filter(({ product }) => product.brand === sent?.brand).reduce((sum, { product, quantity }) => sum + salePrice(product) * quantity, 0);
+  const owned: Coupon[] = [
+    ...coupons.map((coupon) => ({ ...coupon, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) })),
+    ...(sent ? [{ ...sent, usable: brandGoods >= sent.over }] : []),
+  ].filter(({ id }) => !marks[`usedCoupon:${id}`]);
   const discount = Math.min(goods + hems, owned.find(({ id, usable }) => usable && id === couponId)?.minus ?? 0);
   return { items, goods, hems, discount, shipping: 0, total: goods + hems - discount, coupons: owned.sort((a, b) => Number(b.usable) - Number(a.usable)) };
 }

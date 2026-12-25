@@ -82,7 +82,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
     const filled = fields.every(({ id, old }) => value(id, old).trim() !== "" && (id.startsWith("stock") ? Number(value(id, old)) >= 0 : Number(value(id, old)) > 0));
     return box(`${blank.size} 치수와 재고를 알려 주세요`, "", <>
       <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-5">
-        {fields.map(({ id, label, old }) => <label key={id} htmlFor={`answer-${id}`} className="font-bold">{label}<input id={`answer-${id}`} inputMode="decimal" value={value(id, old)} onChange={(event) => setCells({ ...cells, [id]: event.target.value })} className="field mt-1 !h-12" /></label>)}
+        {fields.map(({ id, label, old }) => <label key={id} htmlFor={`answer-${id}`} className="font-bold">{label}<input id={`answer-${id}`} inputMode="decimal" value={value(id, old)} onChange={(event) => setCells({ ...cells, [id]: id.startsWith("stock") ? event.target.value.replace(/\D/g, "") : event.target.value })} className="field mt-1 !h-12" /></label>)}
       </div>
       {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size}는 뺐어요.`)}>{blank.size} 빼기</Button>}
       <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, (row) => ({
@@ -162,7 +162,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t-2 border-stone-300 p-5">
       <div className="grid gap-3 sm:grid-cols-3">
         <label htmlFor="draft-name" className="font-bold">상품 이름<input id="draft-name" value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} className="field mt-1" /></label>
-        <label htmlFor="draft-price" className="font-bold">판매가(원)<input id="draft-price" inputMode="numeric" value={draft.price} onChange={(event) => onChange({ ...draft, price: event.target.value })} className="field mt-1" /></label>
+        <label htmlFor="draft-price" className="font-bold">판매가(원)<input id="draft-price" inputMode="numeric" value={draft.price} onChange={(event) => onChange({ ...draft, price: event.target.value.replace(/\D/g, "") })} className="field mt-1" /></label>
         <label htmlFor="draft-fabric" className="font-bold">옷감<input id="draft-fabric" value={draft.fabric} onChange={(event) => onChange({ ...draft, fabric: event.target.value })} className="field mt-1" /></label>
       </div>
       <div>
@@ -174,7 +174,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
               {draft.rows.map((row) => (
                 <tr key={row.size}><th scope="row" className="pr-2 text-left font-black">{row.size}</th>
                   {columns.map(({ key, label }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell(odd.some((item) => item.size === row.size && item.key === key) || !(Number(row.values[key]) > 0))} /></td>)}
-                  {row.stock.map((count, index) => <td key={index} className="p-1"><input id={`s-${row.size}-${index}`} aria-label={`${row.size} ${draft.colors[index].name} 재고`} inputMode="numeric" value={count} onChange={(event) => onChange({ ...draft, rows: draft.rows.map((item) => (item === row ? { ...row, stock: row.stock.map((old, i) => (i === index ? event.target.value : old)) } : item)) })} className={cell(count.trim() === "")} /></td>)}
+                  {row.stock.map((count, index) => <td key={index} className="p-1"><input id={`s-${row.size}-${index}`} aria-label={`${row.size} ${draft.colors[index].name} 재고`} inputMode="numeric" value={count} onChange={(event) => onChange({ ...draft, rows: draft.rows.map((item) => (item === row ? { ...row, stock: row.stock.map((old, i) => (i === index ? event.target.value.replace(/\D/g, "") : old)) } : item)) })} className={cell(count.trim() === "")} /></td>)}
                 </tr>
               ))}
             </tbody>
