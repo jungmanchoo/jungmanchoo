@@ -20,7 +20,8 @@
 - 내 컴퓨터에서는 `http://localhost:4000`, 배포한 서버에서는 화면 주소 뒤에 `/api`를 붙입니다.
 - 번호는 UUID, 돈은 원 단위 정수, 길이는 cm입니다. 시각은 UTC(`2026-12-25T03:00:00.000Z`), 날짜만 있으면 `2027-01-08`입니다.
 - 모르는 값은 `null`입니다. 0이나 빈 글자로 채우지 않습니다.
-- 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다.
+- 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다. 쿠키에는 `HttpOnly`, `Secure`, `SameSite=Lax`를 붙입니다.
+- 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`, `/used/:id/buy`입니다. 없으면 400 `BAD_REQUEST`입니다.
 - 영어로 정한 값(`paid`, `snug` 등)은 화면에서 한국어로 바꿔 보여 줍니다.
 
 목록은 모두 이 모양입니다. `limit`은 안 보내면 12, 최대 50입니다. 다음 쪽은 받은 `nextCursor`를 `cursor`에 그대로 넣어 부릅니다. `null`이면 끝입니다.
@@ -162,6 +163,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 ```
 q                    검색어
 kind                 top, outer, pants, skirt, dress
+gender               female, male, unisex. female과 male에는 unisex도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
 color                ColorFamily. 여러 개면 하나라도 있는 옷
 minPrice, maxPrice   salePrice 기준
@@ -199,11 +201,13 @@ type Garment = { size: Size; estimated: string[] } & (
 );
 
 type ProductColor = { name: string; hex: string }; // 한 상품 안에서 색 이름은 겹치지 않음
+type GarmentGender = "female" | "male" | "unisex"; // 누가 입는 옷인지
 type Product = {
   id: string;
   brand: string;
   name: string;
   kind: GarmentKind;
+  gender: GarmentGender | null; // 모르면 null
   price: number;       // 할인 전 가격
   salePrice: number;   // 지금 파는 값. 할인이 없으면 price와 같음
   salePercent: number; // 보여 주기용 정수. 할인이 없으면 0
@@ -266,6 +270,8 @@ type Brand = {
 
 로그인하지 않아도 장바구니에 담고 고칠 수 있습니다. 주문은 로그인해야 합니다. `/orders`, `/shipments`, `/me/coupons`는 로그인하지 않았으면 401 `UNAUTHENTICATED`입니다.
 
+주문은 전체를 한 번에 취소합니다. 두 브랜드를 함께 샀으면 한 곳이라도 준비를 시작한 뒤에는 취소할 수 없습니다.
+
 장바구니는 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
 
 - 담을 때 품절이면 409 `OUT_OF_STOCK`
@@ -280,7 +286,7 @@ type Brand = {
 | 404 | `ORDER_NOT_FOUND` | 없는 주문이거나 남의 주문 |
 | 409 | `OUT_OF_STOCK` | `details`에 `{ itemIds: string[] }` |
 | 409 | `PRICE_CHANGED` | `expectedTotal`이 서버 계산과 다름 |
-| 409 | `ALREADY_PREPARING` | 판매자가 준비를 시작해서 취소할 수 없음 |
+| 409 | `ALREADY_PREPARING` | 판매자 한 곳이라도 준비를 시작해서 취소할 수 없음 |
 
 ```ts
 type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number }; // 안 줄이면 0
@@ -299,8 +305,9 @@ type RepairShop = { id: string; name: string; stars: number; days: number; extra
 type Coupon = {
   id: string;
   name: string;
+  brand: string | null; // 이 브랜드의 옷에만 쓰는 쿠폰. null이면 떼껄룩 쿠폰
   minus: number;
-  over: number;    // 이 금액부터 쓸 수 있음
+  over: number;    // 이 금액부터 쓸 수 있음. brand가 있으면 그 브랜드 옷값만 셈
   usable: boolean; // 지금 주문에 쓸 수 있는지. GET /me/coupons에서는 state가 available이면 true
   state: "claimable" | "available" | "used";
 };
@@ -361,7 +368,7 @@ type Order = {
 
 ```
 GET    /returns                                                     Page<ReturnRequest>
-POST   /returns                { orderItemId, misfit, triedFit }    ReturnRequest (201)
+POST   /returns                { orderItemId, quantity, misfit, triedFit }    ReturnRequest (201)
 PATCH  /returns/:id            { answer }   판매자의 질문에 답하기       ReturnRequest
 DELETE /returns/:id            신청 취소 (204)
 
@@ -375,7 +382,7 @@ POST   /questions              { productId, topic, title, question }  Question (
 ```
 
 - 수선한 옷은 반품할 수 없습니다. 409 `NOT_RETURNABLE`
-- 이미 신청한 옷이면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`
+- 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`
 - 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
 
@@ -383,6 +390,7 @@ POST   /questions              { productId, topic, title, question }  Question (
 type ReturnRequest = {
   id: string;
   item: OrderItem;
+  quantity: number;        // 반품하는 벌 수. 산 수보다 적을 수 있음
   buyerName: string;
   misfit: string | null;   // 안 맞은 곳("허리", "길이"). 마음이 바뀐 반품이면 null
   triedFit: string | null; // 입어 봤을 때 그곳의 결과("4cm 김")
@@ -434,7 +442,7 @@ GET    /repairs/options   RepairOptions
 POST   /repairs           RepairRequest   Repair (201)
 ```
 
-주문하면 서버가 옷장에 옷을 넣고, 주문을 취소하면 뺍니다. 금액은 서버가 `RepairOptions`로 다시 계산합니다. `expectedTotal`과 다르면 409 `PRICE_CHANGED`입니다.
+주문하면 서버가 옷장에 옷을 넣고, 주문을 취소하면 뺍니다. 금액은 서버가 `RepairOptions`로 다시 계산합니다. `expectedTotal`과 다르면 409 `PRICE_CHANGED`입니다. `POST /repairs`에도 `Idempotency-Key`를 붙입니다.
 
 ```ts
 type OutfitInput = { [slot in Slot]?: NewCartItem };
@@ -588,6 +596,8 @@ PATCH /seller/partners        { carrierId?, repairShopIds? }   Partners
 POST  /seller/partners/storage-request     창고 상담 신청 (204)
 ```
 
+승인된 가게가 서류나 계좌를 고쳐도 `status`는 `approved` 그대로라서 계속 팔 수 있습니다. 고친 값은 `pendingInput`에 두고, 운영자가 확인하면 바뀝니다. 그때까지는 앞의 계좌로 정산합니다.
+
 ```ts
 type ShopStatus = "review" | "needsInfo" | "approved";
 type ShopInput = {
@@ -600,6 +610,7 @@ type ShopInput = {
 type Shop = ShopInput & {
   id: string;
   status: ShopStatus;
+  pendingInput: ShopInput | null; // 승인된 뒤에 고쳐서 확인을 기다리는 값
   requestNote: string | null; // 운영자가 고쳐 달라고 적은 말
   intro: string;
   bannerUrl: string | null;
@@ -655,12 +666,14 @@ GET    /seller/jobs/:id                Job
 - 올리면 상태가 `review`이고, 운영자가 확인하면 `selling`이 됩니다.
 - 자료를 읽는 일은 오래 걸리므로 `Job`을 먼저 주고, 화면이 2초마다 `GET /seller/jobs/:id`로 확인합니다. 읽은 옷은 `drafts`에 들어갑니다.
 - 사이트에 확인 코드가 없으면 409 `CODE_NOT_FOUND`, 사이트를 못 열면 409 `SITE_UNREACHABLE`
+- 판매자가 적은 사이트는 서버가 직접 엽니다. `http`와 `https`만 열고, 내부 주소(`localhost`, 사설 IP)와 그쪽으로 넘기는 리다이렉트는 열지 않습니다. 이때도 409 `SITE_UNREACHABLE`입니다.
 - 가격은 AI가 정하지 않습니다. 자료에 없으면 `null`로 둡니다.
 
 ```ts
 type ListingInput = {
   name: string;
   kind: GarmentKind;
+  gender: GarmentGender;
   price: number;
   fabric: string;
   note: string;
@@ -728,7 +741,7 @@ type Insights = {
 
 ```
 GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
-GET   /ops/shops?status=review     Page<Shop>
+GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
 PATCH /ops/shops/:id               { status, requestNote? }   Shop
 GET   /ops/products?status=review  Page<Listing>
 PATCH /ops/products                { ids, status }   Page<Listing>
@@ -775,11 +788,25 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 - 답하는 중에 손님이 새로 말하면 화면이 앞 연결을 끊습니다.
 - 담기와 판매자에게 묻기는 껄룩이 서버가 직접 하지 않습니다. `offer`로 버튼을 보내고, 손님이 누르면 화면이 쇼핑몰 서버를 부릅니다.
 
+- `conversationId`는 `crypto.randomUUID()`로 만든 값만 받습니다. 로그인하지 않은 손님의 대화를 이 번호로만 구별하기 때문입니다.
+
+답을 시작하기 전의 오류는 SSE가 아니라 1번의 `ApiError`로 보냅니다.
+
+| 언제 | code | 뜻 |
+|---|---|---|
+| 답하기 전 | 400 `BAD_REQUEST` | 값이 틀림 |
+| 답하기 전 | 415 `UNSUPPORTED_MEDIA_TYPE` | JSON이 아님 |
+| 답하기 전 | 429 `TOO_MANY_REQUESTS` | 너무 자주 보냄 |
+| 답하는 중 | `REPLACED` | 같은 대화에 새 말이 옴 |
+| 답하는 중 | `PHOTO_REFUSED` | 사진을 받을 수 없음 |
+| 답하는 중 | `TOO_SLOW` | 60초 안에 답하지 못함 |
+| 답하는 중 | `CLERK_FAILED` | AI나 DB가 답하지 않음 |
+
 ```ts
 type ClerkRequest = {
   conversationId: string;
   text: string;
-  imageUrls: string[]; // 사진 올리는 화면이 생길 때까지는 늘 []
+  imageUrls: string[]; // 세 장까지. 사진 올리는 화면이 생길 때까지는 늘 []
   page: {
     path: string;
     productId?: string; // productId, size, colorName은 상품 화면에서만 옴
@@ -894,6 +921,8 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 - `purpose`: `product`, `banner`, `document`, `closet`, `clerk`, `body`
 - `document`는 올린 판매자와 운영자만, `body`는 본인과 체형 분석 서버만 봅니다. 두 가지는 서버가 답할 때마다 잠깐만 열리는 주소를 새로 만들어 줍니다.
+- 사진과 파일의 주소를 받는 곳에서는 여기서 받은 `fileUrl`만 받습니다. 다른 주소이거나 남의 비공개 파일이면 400 `BAD_REQUEST`입니다.
+- `clerk`는 한 장에 5MB까지, JPG, PNG, WEBP만 받습니다.
 - 너무 크면 413 `PAYLOAD_TOO_LARGE`, 받지 않는 형식이면 400 `BAD_REQUEST`
 
 ## 14. 아직 안 정한 것
@@ -908,12 +937,16 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 껄룩이 서버의 주소 | 화면이 쇼핑몰 서버와 같은 주소로 부름. `/clerk`만 준호 님 서버로 보내는 설정이 필요 | 준호 |
 | 룩로그와 친구에게 나가는 몸 치수 | `Body`를 그대로 줌. 화면에 안 보여도 응답에는 남의 둘레가 들어 있음 | 팀 |
 | 사진 저장하는 곳 | S3와 R2 모두 13번 방식으로 됨 | 팀 |
-| 파일의 최대 크기와 받는 형식 | 적지 않음. 정하면 13번에 `purpose`마다 적음 | 팀 |
+| 파일의 최대 크기와 받는 형식 | `clerk`만 정함. 나머지도 정하면 13번에 `purpose`마다 적음 | 팀 |
 | 사진으로 찾기, 사진 속 옷 알아보기 | 쇼핑몰 서버가 받음. 사진을 읽는 AI는 준호 님 코드를 쓸지 정해야 함 | 준호 |
 | 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
 | 반품 거절, 교환 | 화면에 없어서 적지 않음 | 팀 |
 | 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |
-| 옷의 성별과 무게 | 3D를 만들 때 성별은 꼭, 무게는 있으면 씀(12번). 지금은 판매자 화면과 `ListingInput`에 둘 다 없음 | 은기, 소망 |
+| 판매자 쿠폰의 할인을 누가 내는지 | 그 판매자가 냄. 정하면 `Payout`에 쿠폰 칸을 더함 | 소망 |
+| 쿠폰을 쓴 주문에서 일부만 반품할 때 돌려주는 돈 | 할인을 옷값에 비례해서 나눈 뒤 돌려줌 | 소망 |
+| 옷의 무게 | 3D를 만들 때 있으면 씀(12번). 지금은 판매자 화면과 `ListingInput`에 없음 | 은기, 소망 |
+| 유니섹스 옷을 어느 체형에 입혀 만들지 | 적지 않음. 3D는 옷의 성별이 꼭 필요함(12번) | 은기 |
+| 아동복 | `gender`에 넣지 않음. 모아 둔 옷에는 아동복도 있음 | 팀 |
 | 어느 사진이 앞면이고 뒷면인지 | 3D는 옷만 나온 앞면 사진이 꼭 필요함(12번). `imageUrls`는 주소만 있어서 구분할 수 없음 | 은기, 소망 |
 | 상의와 바지를 겹칠 때 서로 뚫고 나온 곳 | 적지 않음. 3D 파일에서 막을지 화면에서 가릴지 정해야 함 | 은기, 소망 |
 | 가까운 체형을 고르는 기준 | 적지 않음. 어느 치수를 얼마나 중요하게 볼지 정해야 함 | 은기, 무헌 |
@@ -929,7 +962,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 서버를 붙일 때 `web/`에서 같이 고칩니다.
 
-- `GET /cart`와 `GET /brands`가 배열을 그대로 받고 있습니다. `Page` 모양으로 바꿉니다.
+- `GET /cart`, `POST /cart/items`, `PATCH /cart/items/:id`, `DELETE /cart/items/:id`, `GET /brands`가 배열을 그대로 받고 있습니다. `Page` 모양으로 바꿉니다.
 - `Size`가 XS에서 XL까지만 됩니다. 모아 둔 옷에는 `95`, `FREE`, `XL(34)` 같은 사이즈가 있어서 글자로 바꿉니다.
 - `GarmentKind`에 `dress`, `ColorFamily`에 `yellow`, `green`, `purple`을 더합니다.
 - 옷의 치수가 `null`일 수 있습니다. 핏을 계산할 수 없는 사이즈의 문구가 필요합니다.
@@ -943,4 +976,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - 주문의 배송 상태가 주문마다 하나입니다. `shipments`로 나눠 보여 줍니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
+- 판매자가 옷을 올릴 때 누가 입는 옷인지 묻지 않습니다. `gender`를 고르는 칸을 만듭니다. 껄룩이가 옷을 찾을 때와 3D를 만들 때 씁니다.
+- 판매자 쿠폰을 다른 브랜드의 옷에도 쓸 수 있습니다. `brand`의 옷에만 쓰게 합니다.
 - 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다. 치마 밑단도 묻지 않고 엉덩이 단면에 1.35를 곱해 채웁니다. 판매자에게 묻는 칸을 만들고, 답이 없으면 지어낸 값 대신 `null`을 보냅니다.
