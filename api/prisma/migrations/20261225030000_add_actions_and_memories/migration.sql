@@ -64,7 +64,8 @@ ALTER TABLE "product_actions"
   ADD CONSTRAINT "product_actions_order" CHECK (("order_item_id" IS NOT NULL) = ("action" IN ('buy', 'return'))),
   ADD CONSTRAINT "product_actions_hem" CHECK ("hem_cut_cm" >= 0);
 ALTER TABLE "memories"
-  ADD CONSTRAINT "memories_text" CHECK ("text" <> ''),
+  -- 길이를 막지 않으면 긴 한글을 비교하느라 DB가 멈출 수 있습니다.
+  ADD CONSTRAINT "memories_text" CHECK (char_length("text") <= 100 AND btrim("text") <> ''),
   ADD CONSTRAINT "memories_conditions" CHECK (jsonb_typeof("conditions") = 'object');
 
 -- 주문한 옷 하나에 산 기록은 하나입니다. 같은 요청을 두 번 처리해도 점수가 두 번 오르지 않습니다.

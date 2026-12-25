@@ -269,7 +269,7 @@ model ProductAction {
 model Memory {
   id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   userId     String   @map("user_id") @db.Uuid
-  /// 손님에게 보여 주는 말. "치마는 안 입어요"
+  /// 손님에게 보여 주는 말. "치마는 안 입어요". 100자까지
   text       String
   /// 좋아하면 true, 피하면 false
   likes      Boolean
