@@ -1,14 +1,15 @@
+import type { NewMemory } from "@/api/contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { allProducts, findProduct } from "@/features/catalog/products";
 import { salePrice, won } from "@/features/catalog/sample-products";
 import { bestFit } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
 import { useWork } from "@/features/seller/work-store";
-import { exampleGuest, useShop } from "@/features/shell/shop-store";
+import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, ClerkRequest } from "./agent-contract";
 import { answerQuestion } from "./answer-question";
 import type { Wish } from "./clerk-types";
-import { colorOf, findClothes, namesClothes, readWish, wishLabels } from "./find-clothes";
+import { colorOf, findClothes, namesClothes, readTaste, readWish, wishLabels } from "./find-clothes";
 
 /* 언어 모델을 붙이기 전까지 껄룩이 노릇을 하는 규칙. 서버의 에이전트가 생기면 이 파일을 지운다. */
 
@@ -24,6 +25,8 @@ const places: { words: RegExp; path: string; name: string }[] = [
 /** 이어지는 말("더 싼 거")을 알아들으려고 기억하는 앞의 조건 */
 let wish: Wish = {};
 let shown: Product[] = [];
+/** 이번 대화에서 들은 취향. 손님이 "기억해 줘"를 누르지 않아도 이 창에서는 지킨다. */
+let heard: NewMemory[] = [];
 
 function buyOffers(product: Product, colorName = product.colors[0].name): ClerkOffer[] {
   const { member } = useShop.getState();
@@ -46,7 +49,7 @@ function wantsOtherClothes(text: string) {
   const isNamed = namesClothes(withoutThis(text));
   const asksOption = /사이즈|(^|\s|다른|무슨|어떤)(색|컬러)/.test(text);
   if (/사이즈\S? ?(좀 )?(추천|찾|골라|보여)/.test(text) || (!isNamed && asksOption)) return false;
-  if (/추천|찾|골라|더 ?싼|저렴|말고|(다른|어울리는) ?(거|걸|것|상품)(?!까| ?같)/.test(text)) return true;
+  if (/추천|찾|골라|더 ?싼|저렴|말고|(다른|어울리는) ?(거|걸|것|상품)(?!까| ?같[아은애네지나습])/.test(text)) return true;
   if (!isNamed) return false;
   if (/보여|다른|어울리는/.test(text)) return true;
   // "바지 뭐 있어요?"는 찾는 말이고, "바지 밑단 줄일 수 있어요?"나 "니트 색 뭐 있어요?"는 묻는 말이다.
@@ -56,12 +59,14 @@ function wantsOtherClothes(text: string) {
 /** 상품 화면에서 찾는 조건. "이 바지 말고 다른 거"처럼 대신할 옷을 찾으면 보고 있는 옷과 같은 종류에서 새로 찾는다. */
 function wishAbout(text: string, product: Product): Wish {
   const rest = withoutThis(text);
+  // "어울리는 거 보여 줘"는 함께 입을 옷을 찾는 말이라, 아래옷이면 상의를, 윗옷이면 바지를 찾는다.
+  if (/어울리는/.test(text) && !namesClothes(rest)) return readWish(rest, { kind: slotOf(product.sizes[0].kind) === "bottom" ? "top" : "pants" }, []);
   const isInstead = /말고|보다|더 ?싼|저렴|다른 ?(거|걸|것|상품)/.test(text) && (rest !== text || !wish.kind);
   return isInstead ? readWish(rest, { kind: product.sizes[0].kind }, [product]) : readWish(rest, wish, shown);
 }
 
 export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
-  const { member } = useShop.getState();
+  const { member, account, personalized, memories: saved } = useShop.getState();
   const product = page.productId ? findProduct(page.productId) : undefined;
   await pause(350);
 
@@ -73,9 +78,19 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
     return;
   }
 
+  const taste = readTaste(text);
+  if (taste) {
+    heard = [taste, ...heard];
+    yield { type: "say", text: taste.likes ? "좋아하시는군요! 옷을 고를 때 먼저 보여 드릴게요. 다음에 오셔도 기억할까요?" : "네, 이제 다른 옷부터 보여 드릴게요. 다음에 오셔도 기억할까요?" };
+    yield { type: "offer", offers: [{ kind: "remember", label: "기억해 줘", memory: taste }] };
+    return;
+  }
+  // 저장한 취향은 로그인했고 맞춤 추천을 켠 손님에게만 쓴다. 방금 들은 말은 누구에게나 지킨다.
+  const memories = [...heard, ...((account || member) && personalized ? saved : [])];
+
   if (product && /비슷한/.test(text)) {
     const kind = product.sizes[0].kind;
-    const alike = findClothes(allProducts().filter(({ id }) => id !== product.id), { kind }, member);
+    const alike = findClothes(allProducts().filter(({ id }) => id !== product.id), { kind }, member, memories);
     yield { type: "working", text: "비슷한 옷을 찾고 있어요" };
     await pause(700);
     yield { type: "say", text: alike.length ? "이 옷들은 어떠세요?" : "비슷한 옷을 못 찾았어요." };
@@ -96,7 +111,7 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
   if (looksForClothes && labels.length > 0 && JSON.stringify(nextWish) !== "{}") {
     yield { type: "working", text: member ? `${member.name} 님께 맞는 옷만 고르고 있어요` : "옷을 고르고 있어요" };
     await pause(900);
-    const found = findClothes(allProducts().filter(({ id }) => id !== product?.id), nextWish, member);
+    const found = findClothes(allProducts().filter(({ id }) => id !== product?.id), nextWish, member, memories);
     const conditions = labels.map(({ label }) => label).join(", ");
     if (found.length === 0) {
       wish = {};

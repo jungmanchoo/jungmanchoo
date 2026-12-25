@@ -1,0 +1,33 @@
+import { expect, test } from "vitest";
+import { Clerk } from "./agent.js";
+import { samples, saying } from "./app.spec-util.js";
+import type { ClerkEvent } from "./contract.js";
+import type { Shopper } from "./shopper.js";
+import { exampleShoppers } from "./shopper-examples.js";
+
+const slacks = samples.find(({ id }) => id === "slacks")!;
+
+/** 슬랙스를 보고 있는 손님에게 AI가 도구를 부르지 않고 words라고 답했을 때 화면에 가는 것 */
+async function heard(text: string, words: string, personalized: boolean) {
+  const clerk = new Clerk({ chat: async () => saying(words), see: async () => "" }, { find: async () => [], byIds: async () => [slacks] }, []);
+  const shopper: Shopper = { kind: "member", id: "body", personalized, taste: null, sex: "male", bodyProfile: exampleShoppers.body.body.bodyProfile as Extract<Shopper, { kind: "member" }>["bodyProfile"] };
+  const page = { path: "/products/slacks", productId: "slacks", visibleProductIds: [] };
+  const events: ClerkEvent[] = [];
+  await clerk.answer({ conversationId: crypto.randomUUID(), text, imageUrls: [], page }, shopper, { turns: [], shownIds: [], known: [] }, new AbortController().signal, (event) => { events.push(event); });
+  return events;
+}
+const madeUp = "M이 딱 맞으실 거예요.";
+const measured = { type: "say", text: expect.stringContaining("M이 맞아요. 허리가 딱 맞고") };
+
+test("맞춤 추천을 끈 손님: 묻지 않았으면 지어낸 사이즈만 빼고 치수로 재지 않는다", async () => {
+  expect(await heard("이 바지 어때요?", `${madeUp} 앞주름이 있어서 단정해 보여요.`, false)).toEqual([{ type: "say", text: "앞주름이 있어서 단정해 보여요." }]);
+  expect(await heard("이 바지 어때요?", madeUp, false)).toEqual([
+    { type: "say", text: "사이즈가 궁금하시면 바로 재 드릴게요." },
+    { type: "offer", offers: [{ kind: "say", label: "저한테 맞아요?" }] },
+  ]);
+});
+
+test("맞춤 추천을 끈 손님도 직접 물으면 재고, 켠 손님은 묻지 않아도 잰다", async () => {
+  for (const text of ["저한테 맞아요?", "이거 저한테 잘 맞을까요?", "나한테 맞나?", "이거 제 몸에 클까요?", "무슨 사이즈 사야 돼요?"]) expect(await heard(text, madeUp, false), text).toContainEqual(expect.objectContaining(measured));
+  expect(await heard("이 바지 어때요?", madeUp, true)).toContainEqual(expect.objectContaining(measured));
+});

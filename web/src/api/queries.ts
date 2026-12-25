@@ -94,3 +94,15 @@ export function usePlaceOrder() {
   });
 }
 export const useOrder = (id: string) => useQuery({ queryKey: ["order", id], queryFn: () => api.orderById(id) });
+
+const memoriesKey = ["memories"];
+/** 껄룩이가 기억하는 취향 */
+export const useMemories = () => useQuery({ queryKey: memoriesKey, queryFn: api.memories });
+export function useRemember() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: api.remember, onSuccess: () => client.invalidateQueries({ queryKey: memoriesKey }) });
+}
+export function useForget() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: api.forget, onSuccess: () => client.invalidateQueries({ queryKey: memoriesKey }) });
+}

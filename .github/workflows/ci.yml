@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        folder: [web, api]
+        folder: [web, api, clerk]
     defaults:
       run:
         working-directory: ${{ matrix.folder }}

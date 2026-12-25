@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { BodyPart, PayWay, Receiver } from "@/api/contract";
+import type { BodyPart, Memory, NewMemory, PayWay, Receiver } from "@/api/contract";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { estimateBody, type BasicInfo, type Body, type FitPreference } from "@/features/fit/body";
 
@@ -41,10 +41,14 @@ type ShopState = {
   /** 새 옷 알림을 켠 종류와 "다음에"를 고른 종류. 한 번 거절한 종류는 다시 묻지 않는다. */
   alerts: AlertKind[];
   declinedAlerts: AlertKind[];
+  /** 껄룩이가 기억하는 취향. 새것부터 */
+  memories: Memory[];
   join: (member: Member) => void;
   signUp: (name: string) => void;
   signOut: () => void;
   setPreference: (preference: FitPreference) => void;
+  remember: (memory: NewMemory) => Memory;
+  forget: (id: string) => void;
   toggleWish: (productId: string) => void;
   view: (productId: string) => void;
   wear: (slot: Slot, choice: Choice | null) => void;
@@ -64,7 +68,7 @@ const empty = {
   member: null, account: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
   owned: [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }] as Owned[],
   personalized: true, bodyFirst: false, photoAsked: false,
-  returnTo: null, alerts: [], declinedAlerts: [],
+  returnTo: null, alerts: [], declinedAlerts: [], memories: [],
 };
 
 export const sameChoice = (a: Choice, b: Choice) =>
@@ -72,12 +76,19 @@ export const sameChoice = (a: Choice, b: Choice) =>
 
 export const useShop = create<ShopState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...empty,
       join: (member) => set({ member, account: member.name }),
       signUp: (account) => set({ account, member: null }),
       signOut: () => set({ account: null, member: null, returnTo: null }),
       setPreference: (preference) => set((state) => (state.member ? { member: { ...state.member, preference } } : {})),
+      remember: (memory) => {
+        const same = get().memories.find(({ text, likes }) => text === memory.text && likes === memory.likes);
+        const saved = same ?? { ...memory, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+        if (!same) set((state) => ({ memories: [saved, ...state.memories] }));
+        return saved;
+      },
+      forget: (id) => set((state) => ({ memories: state.memories.filter((memory) => memory.id !== id) })),
       toggleWish: (productId) =>
         set((state) => ({
           wishes: state.wishes.includes(productId) ? state.wishes.filter((id) => id !== productId) : [productId, ...state.wishes],
