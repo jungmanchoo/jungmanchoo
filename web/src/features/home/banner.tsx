@@ -6,7 +6,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { ClerkHello } from "@/features/clerk/clerk-face";
 import { callClerk } from "@/features/clerk/clerk-store";
-import { bestFit, fitLabel } from "@/features/fit/fit-rules";
+import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
 import { useKept } from "@/features/shell/place";
 import { exampleGuest, type Member, useMyName } from "@/features/shell/shop-store";
@@ -31,13 +31,13 @@ function Slide({ color, title, note, action, children }: { color: string; title:
 function wornOutfit(products: Product[], { body, preference }: Member, isMember: boolean) {
   const newest = products;
   const fits = (product: Product) => bestFit(body, product, preference).wearable;
-  const kindOf = (product: Product) => product.sizes[0].kind;
+  const kindOf = (product: Product) => product.kind;
   const pick = (isMember && (newest.find((product) => kindOf(product) === "pants" && fits(product)) ?? newest.find(fits))) || newest[0];
   const pickIsBottom = kindOf(pick) === "pants" || kindOf(pick) === "skirt";
   const partner = newest.find((product) => product !== pick && fits(product) && (pickIsBottom ? kindOf(product) === "top" : kindOf(product) === "pants" || kindOf(product) === "skirt"));
   const items = [pick, ...(partner ? [partner] : [])].map((product) => {
     const best = bestFit(body, product, preference);
-    return { garment: best.garment, colorHex: product.colors[0].hex, detail: product.detail, hemCutCm: best.hemCutCm };
+    return { garment: best.garment, colorHex: product.colors[0].hex, detail: product.detail, hemCutCm: hemToSuggest(best) };
   });
   return { pick, items };
 }

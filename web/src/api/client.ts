@@ -1,28 +1,39 @@
-import type { ApiErrorBody, CartItem, CartItemChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, Suggestions } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
+import { findProduct, keepProducts } from "@/features/catalog/products";
+import { useShop } from "@/features/shell/shop-store";
 import { answer } from "./mock-server";
-
-/** 쇼핑몰 서버의 주소. 비어 있으면 브라우저 안의 연습 서버가 답한다. */
-const SERVER = process.env.NEXT_PUBLIC_API_URL ?? "";
+import { SERVER } from "./server";
+import { leave } from "./session";
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly body: ApiErrorBody) { super(body.message); }
 }
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
-async function request<T>(method: Method, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
-  let status: number;
-  let data: unknown;
-  if (SERVER) {
-    const response = await fetch(SERVER + path, {
-      method, credentials: "include", headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body),
-    }).catch(() => { throw new ApiError(0, { code: "NETWORK", message: "인터넷 연결을 확인해 주세요." }); });
-    status = response.status;
-    data = status === 204 ? undefined : await response.json().catch(() => null);
-  } else ({ status, data } = await answer(method, path, body, headers));
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type Send = <T>(method: Method, path: string, body?: unknown, headers?: Record<string, string>) => Promise<T>;
+
+function read<T>(status: number, data: unknown): T {
   if (status >= 200 && status < 300) return data as T;
   throw new ApiError(status, (data as ApiErrorBody | null) ?? { code: "UNKNOWN", message: "잠시 뒤에 다시 해 주세요." });
 }
+
+const askServer: Send = async (method, path, body, headers = {}) => {
+  const { accountId, account, returnTo } = useShop.getState();
+  // 서버는 보낼 값이 없는 요청도 JSON이라고 적어야 받는다.
+  const response = await fetch(SERVER + path, {
+    method, credentials: "include", headers: { ...(method !== "GET" && { "Content-Type": "application/json" }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => { throw new ApiError(0, { code: "NETWORK", message: "인터넷 연결을 확인해 주세요." }); });
+  const data = response.status === 204 ? undefined : await response.json().catch(() => null);
+  // 로그인이 끝났으면 화면도 로그아웃한다. 기다리는 사이에 새로 로그인했으면 그대로 둔다.
+  if (response.status === 401 && data?.code === "UNAUTHENTICATED" && account && useShop.getState().accountId === accountId) leave(returnTo);
+  return read(response.status, data);
+};
+const askPractice: Send = async (method, path, body, headers = {}) => {
+  const { status, data } = await answer(method, path, body, headers);
+  return read(status, data);
+};
+const request = SERVER ? askServer : askPractice;
 
 function queryOf(query: Record<string, unknown>) {
   const params = new URLSearchParams();
@@ -34,21 +45,63 @@ function queryOf(query: Record<string, unknown>) {
   return text && `?${text}`;
 }
 
+/** 받은 답 속의 상품을 기억해 둔다. */
+async function keeping<T>(reply: Promise<T>, productsOf: (data: T) => Product[]): Promise<T> {
+  const data = await reply;
+  if (SERVER) keepProducts(productsOf(data));
+  return data;
+}
+const inCart = (reply: Promise<Page<CartItem>>) => keeping(reply, ({ items }) => items.map(({ product }) => product));
+const inOrder = (reply: Promise<OrderView>) => keeping(reply, ({ items }) => items.map(({ product }) => product));
+
+/** 나누어 주는 목록을 끝까지 받는다. */
+async function everyItem<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ limit: 50, cursor: cursor ?? undefined })}`);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items;
+}
+
+/** 몸에 맞는 옷, 비슷한 옷, 함께 산 옷은 서버가 아직 찾지 못한다(docs/api.md 3번). 비슷한 옷은 같은 종류의 옷으로 대신한다. */
+async function serverProducts({ fit: _fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
+  if (boughtWith) return { items: [], nextCursor: null, total: 0 };
+  const limit = query.limit ?? 12;
+  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: limit + 1 }) })}`);
+  return similarTo ? { ...page, items: page.items.filter(({ id }) => id !== similarTo).slice(0, limit) } : page;
+}
+
 export const api = {
-  products: (query: ProductQuery) => request<Page<Product>>("GET", `/products${queryOf(query)}`),
-  brands: () => request<string[]>("GET", "/brands"),
-  suggestions: (q: string) => request<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`),
-  recentProducts: () => request<{ seen: Product[]; alike: Product[] }>("GET", "/products/recent"),
-  product: (id: string) => request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`),
-  viewProduct: (id: string) => request<void>("POST", `/products/${encodeURIComponent(id)}/views`),
-  cart: () => request<CartItem[]>("GET", "/cart"),
-  addToCart: (item: NewCartItem) => request<CartItem[]>("POST", "/cart/items", item),
-  changeCartItem: (id: string, change: CartItemChange) => request<CartItem[]>("PATCH", `/cart/items/${id}`, change),
-  removeCartItem: (id: string) => request<CartItem[]>("DELETE", `/cart/items/${id}`),
+  me: () => request<Me>("GET", "/me"),
+  changeMe: (change: MeChange) => request<Me>("PATCH", "/me", change),
+  signup: (body: SignupInput) => request<Me>("POST", "/auth/signup", body),
+  login: (body: LoginInput) => request<Me>("POST", "/auth/login", body),
+  logout: () => request<void>("POST", "/auth/logout"),
+  products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
+  product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
+  wishes: () => keeping(everyItem<Product>("/me/wishes"), (products) => products),
+  wish: (id: string, on: boolean) => request<void>(on ? "PUT" : "DELETE", `/me/wishes/${encodeURIComponent(id)}`),
+  cart: () => inCart(request("GET", "/cart")),
+  addToCart: (item: NewCartItem) => inCart(request("POST", "/cart/items", item)),
+  changeCartItem: (id: string, change: CartItemChange) => inCart(request("PATCH", `/cart/items/${id}`, change)),
+  removeCartItem: (id: string) => inCart(request("DELETE", `/cart/items/${id}`)),
+  repairShops: () => request<Page<RepairShop>>("GET", "/repair-shops"),
   quote: (body: QuoteRequest) => request<Quote>("POST", "/orders/quote", body),
-  order: (body: OrderRequest, key: string) => request<OrderView>("POST", "/orders", body, { "Idempotency-Key": key }),
-  memories: () => request<Page<Memory>>("GET", "/me/memories"),
-  remember: (memory: NewMemory) => request<Memory>("POST", "/me/memories", memory),
-  forget: (id: string) => request<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
-  orderById: (id: string) => request<OrderView>("GET", `/orders/${encodeURIComponent(id)}`),
+  order: (body: OrderRequest, key: string) => inOrder(request("POST", "/orders", body, { "Idempotency-Key": key })),
+  orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
+  orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
+  cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+
+  /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
+  received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
+  brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
+  suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
+  recentProducts: () => askPractice<{ seen: Product[]; alike: Product[] }>("GET", "/products/recent"),
+  viewProduct: (id: string) => askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`),
+  memories: () => askPractice<Page<Memory>>("GET", "/me/memories"),
+  remember: (memory: NewMemory) => askPractice<Memory>("POST", "/me/memories", memory),
+  forget: (id: string) => askPractice<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
 };

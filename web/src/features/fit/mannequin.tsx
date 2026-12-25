@@ -1,11 +1,11 @@
 import { useId } from "react";
 import type { Garment, Product } from "@/features/catalog/catalog-types";
 import type { Body } from "./body";
-import { bodyShapes, detailLines, garmentShape, landmarks } from "./shapes";
+import { bodyShapes, detailLines, drawable, garmentShape, isUpper, landmarks } from "./shapes";
 
 export type WornItem = { garment: Garment; colorHex: string; detail: Product["detail"]; hemCutCm?: number };
 
-const layerOrder = { pants: 0, skirt: 0, top: 1, outer: 2 };
+const layerOrder = { pants: 0, skirt: 0, top: 1, dress: 1, outer: 2 };
 
 /** 3D 컴포넌트가 들어오기 전까지 쓰는 그림 마네킹. 받는 값(몸 치수, 입은 옷)은 3D 컴포넌트와 같게 둔다. */
 export function Mannequin({ body, items, view = "full", ghost = false, person = false, showHemLine = false, label, className }: {
@@ -26,9 +26,10 @@ export function Mannequin({ body, items, view = "full", ghost = false, person = 
   const { headY, headRx: rx, headRy: ry } = shapes;
   const longHair = body.hipGirthCm - body.waistGirthCm > 22;
   const height = body.heightCm;
-  const sorted = [...items].sort((a, b) => layerOrder[a.garment.kind] - layerOrder[b.garment.kind]);
-  const hasBottom = items.some((item) => item.garment.kind === "pants" || item.garment.kind === "skirt");
-  const topLength = Math.max(66, ...items.map((item) => (item.garment.kind === "top" || item.garment.kind === "outer" ? item.garment.lengthCm : 0)));
+  const drawn = items.map((item) => ({ ...item, garment: drawable(item.garment, ghost ? undefined : body.inseamCm) }));
+  const sorted = [...drawn].sort((a, b) => layerOrder[a.garment.kind] - layerOrder[b.garment.kind]);
+  const hasBottom = items.some((item) => item.garment.kind !== "top" && item.garment.kind !== "outer");
+  const topLength = Math.max(66, ...drawn.map(({ garment }) => (isUpper(garment.kind) ? garment.lengthCm : 0)));
   const viewBox = {
     full: `-42 -3 84 ${height + 9}`,
     upper: `-40 ${mark.shoulder - 9} 80 ${topLength + 14}`,

@@ -1,31 +1,45 @@
 "use client";
 import type { ColorFamily } from "@/api/contract";
+import { useWish, useWishes } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { Heart } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { estimateBody } from "@/features/fit/body";
-import { bestFit, fitLabel } from "@/features/fit/fit-rules";
+import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
+import { isUpper } from "@/features/fit/shapes";
 import { useShop } from "@/features/shell/shop-store";
 import { familyOf } from "./color-family";
 import type { Product, ProductColor } from "./catalog-types";
-import { salePrice, won } from "./sample-products";
+import { won } from "./sample-products";
 
+/** 팔기 시작한 지 하루가 안 된 옷 */
+const isNew = ({ createdAt }: Product) => Date.now() - Date.parse(createdAt) < 86_400_000;
 const displayBody = estimateBody({ sex: "male", heightCm: 174, weightKg: 66, age: 27 });
 
 export function ProductPicture({ product, color = product.colors[0], className = "" }: { product: Product; color?: ProductColor; className?: string }) {
   const garment = product.sizes.find((item) => item.size === "M") ?? product.sizes[0];
-  const isTop = garment.kind === "top" || garment.kind === "outer";
   return (
-    <Mannequin ghost body={displayBody} view={isTop ? "upper" : "lower"} label={`${product.name} ${color.name}`} className={className}
+    <Mannequin ghost body={displayBody} view={isUpper(garment.kind) ? "upper" : "lower"} label={`${product.name} ${color.name}`} className={className}
       items={[{ garment, colorHex: color.hex, detail: product.detail, hemCutCm: garment.kind === "pants" ? 5 : 0 }]} />
   );
 }
 
 export function WishButton({ product, className = "" }: { product: Product; className?: string }) {
-  const wished = useShop((state) => state.wishes.includes(product.id));
-  const toggleWish = useShop((state) => state.toggleWish);
+  const router = useRouter();
+  const path = usePathname();
+  const { account, set } = useShop();
+  const wished = !!useWishes().data?.some(({ id }) => id === product.id);
+  const wish = useWish();
+  const press = () => {
+    // 찜은 회원마다 서버에 저장하므로 로그인부터 한다.
+    if (SERVER && !account) { set({ returnTo: path }); router.push("/login"); return; }
+    wish.mutate({ product, on: !wished });
+    if (!wished) navigator.vibrate?.(10);
+  };
   return (
-    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={() => { toggleWish(product.id); if (!wished) navigator.vibrate?.(10); }}
+    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={press}
       className={`grid size-11 place-items-center rounded-full bg-white/90 hover:bg-white ${className}`}>
       <Heart key={String(wished)} size={23} strokeWidth={2.2} className={wished ? "pop fill-[#ff8fab] text-ink" : "text-ink"} />
     </button>
@@ -36,7 +50,7 @@ export function PriceLine({ product, big }: { product: Product; big?: boolean })
   return (
     <p className={`flex flex-wrap items-baseline gap-x-2 font-black ${big ? "text-3xl" : "text-xl"}`}>
       {product.salePercent > 0 && <span className="text-alert">{product.salePercent}%</span>}
-      {won(salePrice(product))}
+      {won(product.salePrice)}
       {product.salePercent > 0 && <del className="text-[0.7em] font-normal text-stone-500">{won(product.price)}</del>}
     </p>
   );
@@ -53,11 +67,11 @@ export function ProductCard({ product, rank, worn, families = [] }: { product: P
       <div className="pointer-events-none absolute inset-x-0 top-0 z-1 flex aspect-[4/5] items-end justify-end p-2"><WishButton product={product} className="pointer-events-auto" /></div>
       <Link href={`/products/${product.id}`} className="press-card block rounded-xl">
         <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5">
-          {worn && fit
-            ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: fit.hemCutCm }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
+          {worn && member && fit?.known
+            ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: hemToSuggest(fit) }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
             : <ProductPicture product={product} color={color} className="size-full transition-transform duration-300 group-hover:scale-[1.04]" />}
           {rank && <span className="absolute left-2.5 top-2.5 grid size-11 place-items-center rounded-full border-2 border-ink bg-white text-lg font-black tabular-nums">{rank}</span>}
-          {!rank && product.daysAgo === 0 && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}
+          {!rank && isNew(product) && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}
         </div>
         <p className="mt-3 text-[15px] text-stone-600">{product.brand}</p>
         <h3 className="text-[17px] font-medium">{product.name}</h3>

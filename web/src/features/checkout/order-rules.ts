@@ -7,10 +7,12 @@ export const coupons = [
 ];
 export const payWays = { card: "신용카드", bank: "계좌 이체", easy: "간편 결제" };
 export const repairShops = [
-  { id: "a", name: "동네바늘", stars: 5, days: "2일", extra: 0 },
-  { id: "b", name: "고운수선", stars: 4, days: "하루", extra: 2000 },
-  { id: "c", name: "한땀공방", stars: 5, days: "4일", extra: 1000 },
+  { id: "a", name: "동네바늘", stars: 5, days: 2, extra: 0 },
+  { id: "b", name: "고운수선", stars: 4, days: 1, extra: 2000 },
+  { id: "c", name: "한땀공방", stars: 5, days: 4, extra: 1000 },
 ];
+
+export const daysText = (days: number) => (days === 1 ? "하루" : `${days}일`);
 
 /** 판매자가 보낸 쿠폰. 그 가게의 옷에만 쓴다. 금액은 숫자로, 가게 이름은 따로 저장하고 보여 줄 이름은 여기서 만든다. */
 export const sellerCouponOf = (marks: Record<string, string>) =>

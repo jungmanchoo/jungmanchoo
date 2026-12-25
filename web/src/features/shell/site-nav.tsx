@@ -8,7 +8,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { BottomBar } from "./bottom-bar";
 
-const pictureOf = (kind: GarmentKind) => sampleProducts.find((product) => product.sizes[0].kind === kind)!;
+const pictureOf = (kind: GarmentKind) => sampleProducts.find((product) => product.kind === kind)!;
 
 /** 옷 종류를 그림과 함께 고르는 목록 */
 export const KindList = ({ className = "" }: { className?: string }) => (

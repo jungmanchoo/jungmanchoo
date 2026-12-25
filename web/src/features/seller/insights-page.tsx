@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ProductPicture } from "@/features/catalog/product-card";
-import { salePrice, sampleProducts, won } from "@/features/catalog/sample-products";
+import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { fakeNumber } from "@/features/shell/life-store";
 import { Bar, Page, Part, Tag } from "@/features/shell/parts";
 import { slotOf } from "@/features/shell/shop-store";
@@ -41,7 +41,7 @@ function Insights() {
   if (!product) return <Page title="입어 본 기록"><Empty title="파는 옷이 생기면 기록이 쌓여요"><ButtonLink href="/seller">옷 올리기</ButtonLink></Empty></Page>;
   const record = recordOf(product);
   const topReason = record.reasons[0];
-  const prices = sampleProducts.filter((item) => slotOf(item.sizes[0].kind) === slotOf(product.sizes[0].kind)).map(salePrice).sort((a, b) => a - b);
+  const prices = sampleProducts.filter((item) => slotOf(item.kind) === slotOf(product.kind)).map(({ salePrice }) => salePrice).sort((a, b) => a - b);
   const [low, high] = [prices[Math.floor(prices.length * 0.2)], prices[Math.floor(prices.length * 0.8)]];
   return (
     <Page title="입어 본 기록" action={<Tag tone="sun">예시 숫자</Tag>}>
@@ -52,7 +52,7 @@ function Insights() {
         <Part title="산 사람까지"><Rows rows={record.funnel} unit="명" /></Part>
         <div><Part title="안 산 이유"><Rows rows={record.reasons} unit="명" tone="bg-sun" /></Part></div>
         <div><Part title="다음에 40벌을 만든다면">{record.tried < ENOUGH ? <p className="text-lg">{ENOUGH}명이 넘으면 사이즈별로 나눠 드려요.</p> : <><div className="grid grid-cols-3 gap-3 text-center">{record.sizes.map(([size], index) => { const small = Math.round((record.sizes[0][1] / record.tried) * 40); const medium = Math.round((record.sizes[1][1] / record.tried) * 40); return <div key={size} className="rounded-2xl border-2 border-ink py-5"><b className="text-xl">{size}</b><p className="text-4xl font-black">{[small, medium, 40 - small - medium][index]}벌</p></div>; })}</div><p className="mt-3 text-stone-600">입어 본 {record.tried}명을 센 값이에요. 팔릴 벌 수는 아니에요.</p></>}</Part></div>
-        <div><Part title="비슷한 옷의 가격"><p className="text-lg">내 가격 <b>{won(salePrice(product))}</b></p><div className="relative mt-9 h-3 rounded-full bg-stone-200"><span className="absolute inset-y-0 left-[20%] right-[20%] rounded-full bg-ink" /><span className="absolute -top-2 size-7 -translate-x-1/2 rounded-full border-3 border-ink bg-sun" style={{ left: `${Math.max(4, Math.min(96, 20 + ((salePrice(product) - low) / Math.max(1, high - low)) * 60))}%` }} /></div><div className="mt-3 flex justify-between px-[12%]"><span>{won(low)}</span><span>{won(high)}</span></div><p className="mt-2 text-stone-600">떼껄룩에 있는 비슷한 옷 {prices.length}벌로 봤어요.</p></Part></div>
+        <div><Part title="비슷한 옷의 가격"><p className="text-lg">내 가격 <b>{won(product.salePrice)}</b></p><div className="relative mt-9 h-3 rounded-full bg-stone-200"><span className="absolute inset-y-0 left-[20%] right-[20%] rounded-full bg-ink" /><span className="absolute -top-2 size-7 -translate-x-1/2 rounded-full border-3 border-ink bg-sun" style={{ left: `${Math.max(4, Math.min(96, 20 + ((product.salePrice - low) / Math.max(1, high - low)) * 60))}%` }} /></div><div className="mt-3 flex justify-between px-[12%]"><span>{won(low)}</span><span>{won(high)}</span></div><p className="mt-2 text-stone-600">떼껄룩에 있는 비슷한 옷 {prices.length}벌로 봤어요.</p></Part></div>
       </div>
     </Page>
   );

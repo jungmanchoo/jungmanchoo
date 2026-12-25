@@ -1,8 +1,11 @@
 import type { Garment, PantsGarment, Product, Size, SkirtGarment, TopGarment } from "./catalog-types";
 
+/** 연습 후기 한 개 */
+export type Review = { name: string; heightCm: number; size: Size; stars: number; text: string };
+
 /* 모두 화면을 보려고 지어낸 상품이다. 브랜드, 가격, 후기, 판매 수는 실제가 아니다. */
 
-const allSizes: Size[] = ["XS", "S", "M", "L", "XL"];
+const allSizes = ["XS", "S", "M", "L", "XL"];
 
 /** M 치수를 기준으로 한 사이즈마다 일정하게 커지는 치수표를 만든다. */
 function grade<T extends Garment>(medium: Omit<T, "size">, step: Partial<Record<keyof T, number>>, sizes = allSizes): T[] {
@@ -17,11 +20,11 @@ function grade<T extends Garment>(medium: Omit<T, "size">, step: Partial<Record<
 }
 
 const top = (kind: TopGarment["kind"], shoulderCm: number, chestFlatCm: number, lengthCm: number, sleeveCm: number) =>
-  grade<TopGarment>({ kind, shoulderCm, chestFlatCm, lengthCm, sleeveCm } as Omit<TopGarment, "size">, { shoulderCm: 1.5, chestFlatCm: 2.5, lengthCm: 1.5, sleeveCm: 1 });
+  grade<TopGarment>({ kind, estimated: [], shoulderCm, chestFlatCm, lengthCm, sleeveCm } as Omit<TopGarment, "size">, { shoulderCm: 1.5, chestFlatCm: 2.5, lengthCm: 1.5, sleeveCm: 1 });
 const pants = (waistFlatCm: number, hipFlatCm: number, hemFlatCm: number, inseamCm: number) =>
-  grade<PantsGarment>({ kind: "pants", waistFlatCm, hipFlatCm, hemFlatCm, inseamCm }, { waistFlatCm: 3, hipFlatCm: 2.5, hemFlatCm: 0.8, inseamCm: 0.5 });
+  grade<PantsGarment>({ kind: "pants", estimated: [], waistFlatCm, hipFlatCm, thighFlatCm: null, hemFlatCm, frontRiseCm: null, backRiseCm: null, inseamCm, lengthCm: null }, { waistFlatCm: 3, hipFlatCm: 2.5, hemFlatCm: 0.8, inseamCm: 0.5 });
 const skirt = (waistFlatCm: number, hipFlatCm: number, hemFlatCm: number, lengthCm: number) =>
-  grade<SkirtGarment>({ kind: "skirt", waistFlatCm, hipFlatCm, hemFlatCm, lengthCm }, { waistFlatCm: 2.5, hipFlatCm: 2.5, hemFlatCm: 3, lengthCm: 1 });
+  grade<SkirtGarment>({ kind: "skirt", estimated: [], waistFlatCm, hipFlatCm, hemFlatCm, lengthCm }, { waistFlatCm: 2.5, hipFlatCm: 2.5, hemFlatCm: 3, lengthCm: 1 });
 
 const black = { name: "블랙", hex: "#3a3a3e" };
 const charcoal = { name: "차콜", hex: "#6c6e74" };
@@ -30,7 +33,17 @@ const cream = { name: "크림", hex: "#efe7d6" };
 const navy = { name: "네이비", hex: "#33415f" };
 const denim = { name: "인디고", hex: "#5a7699" };
 
-export const sampleProducts: Product[] = [
+const DAY_MS = 86_400_000;
+const now = Date.now();
+export const daysBefore = (days: number) => new Date(now - days * DAY_MS).toISOString();
+/** 할인율로 파는 값을 정한다. 연습 상품에만 쓴다. 서버가 준 상품은 salePrice를 그대로 쓴다. */
+export const discounted = (price: number, percent: number) => Math.round((price * (100 - percent)) / 1000) * 10;
+/** 연습 후기를 세어 상품에 적을 값으로 바꾼다. */
+export const countReviews = (reviews: Review[]) => ({ reviewCount: reviews.length, starAverage: reviews.length ? reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length : null });
+
+type Sample = Pick<Product, "id" | "brand" | "name" | "price" | "salePercent" | "fabric" | "note" | "colors" | "sizes" | "detail" | "soldCount"> & { daysAgo: number; reserveShipDate?: string; reviews: Review[] };
+
+const samples: Sample[] = [
   {
     id: "slacks", brand: "느린오후", name: "일자 슬랙스", price: 39000, salePercent: 0, fabric: "폴리에스터 68%, 레이온 28%, 스판 4%",
     note: "앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.", detail: "crease", colors: [charcoal, black, beige],
@@ -77,7 +90,7 @@ export const sampleProducts: Product[] = [
   {
     id: "crop-jacket", brand: "파랑새상회", name: "크롭 재킷", price: 52000, salePercent: 15, fabric: "울 50%, 폴리에스터 50%",
     note: "허리 위에서 끝나 다리가 길어 보이는 재킷이에요.", detail: "jacket", colors: [{ name: "체리", hex: "#94383f" }, black],
-    sizes: top("outer", 42, 50, 54, 58), daysAgo: 5, soldCount: 73,
+    sizes: top("outer", 42, 50, 54, 58), daysAgo: 5, soldCount: 73, reserveShipDate: "2027-01-08",
     reviews: [{ name: "예린", heightCm: 159, size: "S", stars: 4, text: "안에 얇은 옷을 입으면 딱 맞아요." }],
   },
   {
@@ -112,5 +125,10 @@ export const sampleProducts: Product[] = [
   },
 ];
 
-export const salePrice = (product: Product) => Math.round((product.price * (100 - product.salePercent)) / 1000) * 10;
+export const sampleProducts = samples.map(({ daysAgo, reviews, reserveShipDate = null, ...product }): Product => ({
+  ...product, kind: product.sizes[0].kind, gender: "unisex", salePrice: discounted(product.price, product.salePercent), imageUrls: [], createdAt: daysBefore(daysAgo), reserveShipDate, ...countReviews(reviews),
+}));
+/** 상품 번호마다 연습 후기 */
+export const sampleReviews: Record<string, Review[]> = Object.fromEntries(samples.map(({ id, reviews }) => [id, reviews]));
+
 export const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;

@@ -3,7 +3,9 @@ import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Recyc
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { useForget, useMemories } from "@/api/queries";
+import type { OrderItem, Shipment } from "@/api/contract";
+import { useCancelOrder, useForget, useLogout, useMemories, useOrders, useReceived } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
 import { findProduct } from "@/features/catalog/products";
@@ -13,41 +15,44 @@ import { coupons, payWays, sellerCouponOf } from "@/features/checkout/order-rule
 import { preferenceNames } from "@/features/fit/fit-rules";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useWork } from "@/features/seller/work-store";
-import { isMine, shipKey, useLife } from "@/features/shell/life-store";
+import { isMine, useLife } from "@/features/shell/life-store";
+import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
-import { type CartLine, type Member, type Order, slotOf, useShop } from "@/features/shell/shop-store";
+import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
-
-/** 내 가게의 옷은 판매자가 누른 단계를, 다른 가게의 옷은 주문하고 지난 시간으로 단계를 보여 준다. */
-const stepOf = (order: Order, brand: string, sent: string | undefined) => (sent ? Number(sent) : useWork.getState().shop?.name === brand ? 0 : Math.min(2, Math.floor((Date.now() - Date.parse(order.orderedAt)) / 60000)));
 
 const home = { href: "/me", label: "마이페이지" };
 export const shipSteps = ["결제했어요", "준비하고 있어요", "보냈어요", "도착했어요"];
+const shipStatuses: Shipment["status"][] = ["paid", "preparing", "shipped", "delivered"];
 
 function Hub({ member }: { member: Member }) {
   const router = useRouter();
-  const { orders, signOut, set } = useShop();
+  const set = useShop((state) => state.set);
+  const orders = useOrders().data;
+  const logout = useLogout();
+  // 로그아웃하면 이 화면이 바로 사라져서 mutate의 onSuccess는 불리지 않는다. 실패하면 아래에 logout.error를 보여 준다.
+  const leave = async () => { try { await logout.mutateAsync(); } catch { return; } router.push("/"); };
   const hasBody = useShop((state) => !!state.member);
   const { taste, friends, repairs, gifts, marks, reviews, posts } = useLife();
   const questions = useWork((state) => state.questions).filter((item) => item.isMine);
-  const mine = orders.filter((order) => !order.isSample);
   const row = (href: string, Icon: typeof Bell, title: string, note?: ReactNode) => <LinkRow key={href} href={href} icon={<Icon size={23} />} title={title} note={note} />;
   return (
-    <Page title={`${member.name} 님`} action={<button type="button" onClick={() => { signOut(); router.push("/"); }} className="min-h-11 text-stone-600 underline underline-offset-4">로그아웃</button>}>
+    <Page title={`${member.name} 님`} action={<button type="button" disabled={logout.isPending} onClick={() => void leave()} className="min-h-11 text-stone-600 underline underline-offset-4">로그아웃</button>}>
+      {logout.error && <p role="alert" className="mb-5 rounded-xl border-2 border-alert px-4 py-3 font-bold">로그아웃하지 못했어요. {logout.error.message}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {!hasBody ? <Link href="/join" onClick={() => set({ returnTo: "/me" })} className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Ruler size={44} /><span><b className="block text-xl font-black">체형 입력</b>키와 몸무게로 내 마네킹 만들기</span></Link>
         : <Link href="/report" className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Worn body={member.body} outfit={{}} label="내 몸" className="h-32 w-20" /><span><b className="block text-xl font-black">내 체형</b>{member.info.heightCm}cm, {member.info.weightKg}kg<br />{preferenceNames[member.preference]} 입는 편</span></Link>}
         <Link href="/taste" className="press-card flex items-center gap-4 rounded-2xl bg-[#ffdce5] p-5"><Sparkles size={44} /><span><b className="block text-xl font-black">내 추구미</b>{taste ? tastes[taste as Taste].name : "다섯 번 골라 찾아보기"}</span></Link>
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
-        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", `${mine.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
+        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
         <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림")]}</Part></div>
       </div>
     </Page>
   );
 }
 
-function ReviewSheet({ line, member, onClose }: { line: CartLine; member: Member; onClose: () => void }) {
+function ReviewSheet({ line, member, onClose }: { line: OrderItem; member: Member; onClose: () => void }) {
   const { reviews, posts, put } = useLife();
   const wearing = useShop((state) => state.wearing);
   const [stars, setStars] = useState(0);
@@ -56,14 +61,14 @@ function ReviewSheet({ line, member, onClose }: { line: CartLine; member: Member
   const [photo, setPhoto] = useState(false);
   const hasBody = useShop((state) => !!state.member);
   const save = () => {
-    const { productId, size, colorName, hemCutCm } = line;
-    const outfit = { ...wearing, [slotOf(findProduct(productId)!.sizes[0].kind)]: { productId, size, colorName, hemCutCm } };
+    const { productId, size, color, hemCutCm } = line;
+    const outfit = { ...wearing, [slotOf(line.product.kind)]: { productId, size, colorName: color.name, hemCutCm } };
     if (photo) put({ posts: [{ id: `m${posts.length}`, author: member.name, body: member.body, heightCm: member.info.heightCm, text: text.trim(), outfit, bought: true, wants: 0, mine: true }, ...posts] });
     put({ reviews: [{ productId: line.productId, name: member.name, heightCm: useShop.getState().member?.info.heightCm ?? 0, size: line.size, stars, fit: fit!, text: text.trim() }, ...reviews] });
     onClose();
   };
   return (
-    <Sheet title={`${findProduct(line.productId)!.name} 후기`} open onClose={onClose} action={<Button className="w-full" disabled={!stars || !fit || !text.trim()} onClick={save}>후기 올리기</Button>}>
+    <Sheet title={`${line.name} 후기`} open onClose={onClose} action={<Button className="w-full" disabled={!stars || !fit || !text.trim()} onClick={save}>후기 올리기</Button>}>
       <div className="grid gap-5"><Stars value={stars} onChange={setStars} /><Choices legend={`${line.size} 사이즈가 어땠나요?`} value={fit} onChange={setFit} options={["작아요", "맞아요", "커요"].map((value) => ({ value, label: value }))} />
         <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label>{hasBody && <Toggle label="입은 모습도 룩로그에 올리기" checked={photo} onChange={setPhoto} />}</div>
     </Sheet>
@@ -71,41 +76,34 @@ function ReviewSheet({ line, member, onClose }: { line: CartLine; member: Member
 }
 
 function Orders({ member }: { member: Member }) {
-  const { orders, cancelOrder } = useShop();
-  const { marks, mark, reviews, repairs, put } = useLife();
-  const { returns, cancelReturn } = useWork();
-  const [reviewing, setReviewing] = useState<CartLine | null>(null);
-  const mine = orders.filter((order) => !order.isSample);
-  const cancel = ({ id, couponId, lines }: Order) => {
-    cancelOrder(id);
-    if (couponId) mark(`usedCoupon:${couponId}`);
-    const ids = lines.map((line) => line.id);
-    put({ repairs: repairs.filter((item) => !ids.includes(item.id)) });
-    returns.filter(({ line }) => ids.includes(line.id)).forEach((item) => cancelReturn(item.id));
-  };
+  const { data: orders, error, isPending, refetch } = useOrders();
+  const cancel = useCancelOrder();
+  const receive = useReceived();
+  const [reviewing, setReviewing] = useState<OrderItem | null>(null);
+  if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
+  if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
   return (
     <Page title="주문 내역" back={home}>
-      {mine.length === 0 && <Empty title="아직 주문한 옷이 없어요"><ButtonLink href="/">쇼핑 계속하기</ButtonLink></Empty>}
+      {orders.length === 0 && <Empty title="아직 주문한 옷이 없어요"><ButtonLink href="/">쇼핑 계속하기</ButtonLink></Empty>}
       <ul className="grid gap-8">
-        {mine.map((order) => {
-          const brands = [...new Set(order.lines.map((line) => findProduct(line.productId)!.brand))];
-          const parcels = brands.map((brand) => ({ brand, step: stepOf(order, brand, marks[shipKey(order.id, brand)]), lines: order.lines.filter((line) => findProduct(line.productId)!.brand === brand) }));
-          const { canceled } = order;
+        {orders.map((order) => {
+          const canceled = !!order.canceledAt;
           return (
             <li key={order.id} className="rounded-2xl border-2 border-stone-300 p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{new Date(order.orderedAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })} 주문</h2><b>{won(order.total)}</b></div>
+              <p className="text-stone-600">주문번호 <span className="tabular-nums">{order.orderNumber}</span></p>
               {canceled && <p className="mt-3"><Tag tone="alert">취소했어요</Tag></p>}
-              {parcels.map(({ brand, step, lines }) => <section key={brand} aria-label={brand} className="mt-5">
-              {parcels.length > 1 && <h3 className="font-bold">{brand}</h3>}
+              {order.shipments.map(({ id, brand, status, itemIds }) => {
+                const step = shipStatuses.indexOf(status);
+                return <section key={id} aria-label={brand} className="mt-5">
+              {order.shipments.length > 1 && <h3 className="font-bold">{brand}</h3>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
-              <ul className="mt-4">{lines.map((line) => {
-                const product = findProduct(line.productId)!;
-                const written = reviews.some((review) => review.productId === line.productId && review.name === member.name);
-                return <li key={line.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={product} color={product.colors.find(({ name }) => name === line.colorName)} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{product.name}</b><span className="text-stone-600">{line.colorName}, {line.size}, {line.quantity}벌{line.hemCutCm > 0 && `, ${line.hemCutCm}cm 줄임`}</span></span>{!canceled && step === 3 && <Button tone="line" className="!min-h-11" disabled={written} onClick={() => setReviewing(line)}>{written ? "후기를 썼어요" : "후기 쓰기"}</Button>}</li>;
-              })}</ul>
-              {!canceled && step === 2 && <p className="text-right"><button type="button" onClick={() => mark(shipKey(order.id, brand), "3")} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
-              </section>)}
-              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{parcels.every(({ step }) => step === 0) && <button type="button" onClick={() => cancel(order)} className="min-h-11 underline underline-offset-4">주문 취소</button>}<Link href="/closet" className="inline-flex min-h-11 items-center underline underline-offset-4">교환과 반품</Link></div>}
+              <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
+                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}</li>)}</ul>
+              {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
+              </section>; })}
+              {cancel.error && cancel.variables === order.id && <p role="alert" className="mt-3 font-bold text-alert">{cancel.error.message}</p>}
+              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status }) => status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}{!SERVER && <Link href="/closet" className="inline-flex min-h-11 items-center underline underline-offset-4">교환과 반품</Link>}</div>}
             </li>
           );
         })}
@@ -140,6 +138,7 @@ function CouponsPart() {
   const { marks, mark } = useLife();
   const sent = sellerCouponOf(marks);
   const sentUsed = !!marks["usedCoupon:seller"];
+  if (SERVER) return <Page title="쿠폰" back={home}><Empty title="쓸 수 있는 쿠폰은 주문할 때 보여요"><ButtonLink href="/cart">장바구니 보기</ButtonLink></Empty></Page>;
   return (
     <Page title="쿠폰" back={home}>
       <ul className="grid gap-4 sm:grid-cols-2">
@@ -152,7 +151,7 @@ function CouponsPart() {
 
 function Pay() {
   const { marks, mark } = useLife();
-  const lastAddress = useShop((state) => state.orders.find((order) => order.receiver)?.receiver?.address);
+  const lastAddress = useOrders().data?.find((order) => order.receiver)?.receiver?.address;
   return (
     <Page narrow title="결제 정보" back={home}>
       <Choices legend="자주 쓰는 결제 방법" value={(marks.payWay || "card") as keyof typeof payWays} onChange={(value) => mark("payWay", value)} options={(Object.keys(payWays) as (keyof typeof payWays)[]).map((value) => ({ value, label: payWays[value] }))} />

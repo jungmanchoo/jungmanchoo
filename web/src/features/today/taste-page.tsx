@@ -29,7 +29,7 @@ export function TastePage() {
   const products = useProducts();
   const [picked, setPicked] = useState<Taste[] | null>(taste ? null : []);
   const wearer = member ?? exampleGuest;
-  const outfitOf = (ids: string[]): Outfit => Object.fromEntries(ids.map((id) => [slotOf(findProduct(id)!.sizes[0].kind), bestChoice(wearer, id)]));
+  const outfitOf = (ids: string[]): Outfit => Object.fromEntries(ids.map((id) => [slotOf(findProduct(id)!.kind), bestChoice(wearer, id)]));
 
   if (picked && picked.length < rounds.length) {
     const choose = (name: Taste) => {

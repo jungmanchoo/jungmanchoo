@@ -17,7 +17,7 @@ export function PhotoPage() {
   const [slot, setSlot] = useState<Slot>("bottom");
   const outfit = photo && samplePosts[photo.index].outfit;
   const target = outfit && findProduct((outfit[slot] ?? outfit.bottom)!.productId)!;
-  const found = target ? products.filter((item) => item.sizes[0].kind === target.sizes[0].kind).sort((a, b) => Number(b.detail === target.detail) - Number(a.detail === target.detail)).slice(0, 8) : [];
+  const found = target ? products.filter((item) => item.kind === target.kind).sort((a, b) => Number(b.detail === target.detail) - Number(a.detail === target.detail)).slice(0, 8) : [];
   return (
     <Page title="사진으로 찾기">
       <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">

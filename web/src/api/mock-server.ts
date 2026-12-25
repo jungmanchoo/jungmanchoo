@@ -2,15 +2,15 @@ import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOf } from "@/features/catalog/color-family";
 import { kindNames, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct } from "@/features/catalog/products";
-import { salePrice } from "@/features/catalog/sample-products";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
-import { fakeNumber, useLife } from "@/features/shell/life-store";
-import { type CartLine, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
+import { useWork } from "@/features/seller/work-store";
+import { fakeNumber, shipKey, useLife } from "@/features/shell/life-store";
+import { type CartLine, exampleGuest, type Order, slotOf, useShop } from "@/features/shell/shop-store";
+import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, Quote, QuoteRequest, Shipment } from "./contract";
 
-/* NestJS 서버가 생기기 전까지 같은 주소와 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. 서버가 붙으면 이 파일을 지운다. */
+/* NEXT_PUBLIC_API_URL이 비어 있을 때 쇼핑몰 서버와 같은 주소, 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. */
 
 const DELAY_MS = 180;
 const PAY_DELAY_MS = 700;
@@ -19,7 +19,7 @@ class Refusal extends Error { constructor(readonly status: number, readonly body
 const refuse = (status: number, code: string, message: string, details?: unknown): never => { throw new Refusal(status, { code, message, details }); };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const slot = (product: Product) => slotOf(product.sizes[0].kind);
+const slot = (product: Product) => slotOf(product.kind);
 const fitsMember = (product: Product) => {
   const { member } = useShop.getState();
   return !!member && bestFit(member.body, product, member.preference).wearable;
@@ -33,11 +33,11 @@ function listProducts(params: URLSearchParams): Page<Product> {
   const { member } = useShop.getState();
   const base = findProduct(text("similarTo") || text("boughtWith"));
   let found = allProducts().filter((product) => {
-    const about = `${product.brand} ${product.name} ${product.note} ${kindNames[product.sizes[0].kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
+    const about = `${product.brand} ${product.name} ${product.note} ${kindNames[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
     return words.every((word) => about.includes(word))
-      && (!text("kind") || product.sizes[0].kind === text("kind"))
+      && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
-      && (!text("minPrice") || salePrice(product) >= Number(text("minPrice"))) && (!text("maxPrice") || salePrice(product) <= Number(text("maxPrice")))
+      && (!text("minPrice") || product.salePrice >= Number(text("minPrice"))) && (!text("maxPrice") || product.salePrice <= Number(text("maxPrice")))
       && (colors.length === 0 || product.colors.some(({ hex }) => colors.includes(familyOf(hex))))
       && (!text("onSale") || product.salePercent > 0)
       && (text("fit") !== "only" || !member || fitsMember(product))
@@ -75,6 +75,7 @@ const cartItem = ({ id, productId, size, colorName, hemCutCm, quantity, checked 
   return product ? [{ id, product, size, colorName, hemCutCm, quantity, checked, left: stockLeftOf(productId, size, colorName) }] : [];
 };
 const cart = () => useShop.getState().cart.flatMap(cartItem);
+const pageOf = <T>(items: T[]): Page<T> => ({ items, nextCursor: null, total: items.length });
 
 /** 같은 옷을 색과 수선만 다르게 여러 줄 담아도 남은 재고와 견줄 수 있게 합쳐서 센다. */
 const shortOf = (items: CartItem[]) => items.filter((item) => {
@@ -85,30 +86,70 @@ const shortOf = (items: CartItem[]) => items.filter((item) => {
 function quote({ couponId, repairShopId }: QuoteRequest): Quote {
   const items = cart().filter(({ checked }) => checked);
   const { marks } = useLife.getState();
-  const goods = items.reduce((sum, { product, quantity }) => sum + salePrice(product) * quantity, 0);
+  const goods = items.reduce((sum, { product, quantity }) => sum + product.salePrice * quantity, 0);
   const hemItems = items.filter(({ hemCutCm }) => hemCutCm > 0);
   const extra = repairShops.find(({ id }) => id === repairShopId)?.extra ?? 0;
   const hems = hemItems.length ? hemItems.reduce((sum, { quantity }) => sum + HEM_PRICE * quantity, 0) + extra : 0;
   const sent = marks.gotSellerCoupon ? sellerCouponOf(marks) : null;
-  const brandGoods = items.filter(({ product }) => product.brand === sent?.brand).reduce((sum, { product, quantity }) => sum + salePrice(product) * quantity, 0);
+  const brandGoods = items.filter(({ product }) => product.brand === sent?.brand).reduce((sum, { product, quantity }) => sum + product.salePrice * quantity, 0);
   const owned: Coupon[] = [
-    ...coupons.map((coupon) => ({ ...coupon, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) })),
-    ...(sent ? [{ ...sent, usable: brandGoods >= sent.over }] : []),
+    ...coupons.map((coupon) => ({ ...coupon, brand: null, state: "available" as const, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) })),
+    ...(sent ? [{ ...sent, state: "available" as const, usable: brandGoods >= sent.over }] : []),
   ].filter(({ id }) => !marks[`usedCoupon:${id}`]);
   const discount = Math.min(goods + hems, owned.find(({ id, usable }) => usable && id === couponId)?.minus ?? 0);
   return { items, goods, hems, discount, shipping: 0, total: goods + hems - discount, coupons: owned.sort((a, b) => Number(b.usable) - Number(a.usable)) };
 }
 
+function detailOf(product: Product): ProductDetail {
+  const { body, preference } = useShop.getState().member ?? exampleGuest;
+  const total = fakeNumber(product.id, 18, 60);
+  return {
+    product, viewerCount: fakeNumber(product.id, 4, 38), similarBodies: { total, count: Math.round(total * 0.78), size: bestFit(body, product, preference).garment.size },
+    stock: product.sizes.flatMap(({ size }) => product.colors.map((color) => ({ size, colorName: color.name, left: stockLeftOf(product.id, size, color.name) }))),
+  };
+}
+
+const statuses = ["paid", "preparing", "shipped", "delivered"] as const;
+/** 내 가게의 옷은 판매자가 누른 단계를, 다른 가게의 옷은 주문하고 지난 시간으로 단계를 정한다. */
+function statusOf(order: Order, brand: string): Shipment["status"] {
+  const sent = useLife.getState().marks[shipKey(order.id, brand)];
+  return statuses[sent ? Number(sent) : useWork.getState().shop?.name === brand ? 0 : Math.min(2, Math.floor((Date.now() - Date.parse(order.orderedAt)) / 60000))];
+}
+const myOrders = () => useShop.getState().orders.filter((order) => !order.isSample);
+/** 진짜 서버처럼 한국 날짜 뒤에 이어지는 번호를 붙인다. */
+const orderNumberOf = (order: Order) => `${new Date(Date.parse(order.orderedAt) + 9 * 3600_000).toISOString().slice(0, 10).replaceAll("-", "")}-${String(myOrders().length - myOrders().findIndex(({ id }) => id === order.id)).padStart(4, "0")}`;
+
+/** 취소하면 쓴 쿠폰을 돌려주고, 맡긴 수선과 반품 신청도 없앤다. */
+function cancelOrder(order: Order) {
+  if (order.canceled) return;
+  if (shipmentsOf(order).some(({ status }) => status !== "paid")) refuse(409, "ALREADY_PREPARING", "판매자가 준비를 시작해서 취소할 수 없어요.");
+  const ids = order.lines.map(({ id }) => id);
+  const { mark, put, repairs } = useLife.getState();
+  const { returns, cancelReturn } = useWork.getState();
+  useShop.getState().cancelOrder(order.id);
+  if (order.couponId) mark(`usedCoupon:${order.couponId}`);
+  put({ repairs: repairs.filter(({ id }) => !ids.includes(id)) });
+  returns.filter(({ line }) => ids.includes(line.id)).forEach(({ id }) => cancelReturn(id));
+}
+
+function shipmentsOf(order: Order): Shipment[] {
+  const brandOf = (line: CartLine) => findProduct(line.productId)?.brand;
+  const brands = [...new Set(order.lines.flatMap((line) => brandOf(line) ?? []))];
+  return brands.map((brand) => ({ id: `${order.id}:${brand}`, brand, itemIds: order.lines.filter((line) => brandOf(line) === brand).map(({ id }) => id), status: statusOf(order, brand), carrier: null, trackingNumber: null }));
+}
+
 function orderView(order: Order): OrderView {
+  const { account, member } = useShop.getState();
+  const written = new Set(useLife.getState().reviews.filter(({ name }) => name === (member?.name ?? account)).map(({ productId }) => productId));
   const items = order.lines.flatMap((line) => {
     const product = findProduct(line.productId);
     if (!product) return [];
     const { id, size, hemCutCm, quantity } = line;
-    return [{ id, productId: product.id, name: product.name, color: product.colors.find(({ name }) => name === line.colorName) ?? product.colors[0], size, hemCutCm, quantity, price: line.paidPrice ?? salePrice(product), product }];
+    return [{ id, productId: product.id, name: product.name, color: product.colors.find(({ name }) => name === line.colorName) ?? product.colors[0], size, hemCutCm, quantity, price: line.paidPrice ?? product.salePrice, product, reviewed: written.has(product.id) }];
   });
   const goods = items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
   const { hems = 0, discount = 0, receiver = null, payWay = "card" } = order;
-  return { id: order.id, orderedAt: order.orderedAt, items, receiver, goods, hems, discount, shipping: 0, total: order.total, payWay };
+  return { id: order.id, orderNumber: orderNumberOf(order), orderedAt: order.orderedAt, canceledAt: order.canceledAt ?? (order.canceled ? order.orderedAt : null), items, shipments: shipmentsOf(order), receiver, goods, hems, discount, shipping: 0, total: order.total, payWay };
 }
 
 /** 같은 열쇠로 두 번 온 주문에는 처음 만든 주문을 그대로 돌려준다. */
@@ -128,7 +169,7 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   if (hemItems.length) put({ repairs: [...hemItems.map((item) => ({ id: item.id, title: item.product.name, detail: `밑단 ${item.hemCutCm}cm 줄이기`, shop: shop.name, price: HEM_PRICE * item.quantity })), ...repairs] });
   const order: Order = {
     id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined,
-    lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: salePrice(product) })),
+    lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: product.salePrice })),
   };
   useShop.getState().addOrder(order);
   return orderView(order);
@@ -139,28 +180,30 @@ async function route(method: string, path: string, body: unknown, headers: Recor
   const [name, id, child] = pathname.slice(1).split("/").map(decodeURIComponent);
   const shop = useShop.getState();
   const known = (productId: string) => findProduct(productId) ?? refuse(404, "PRODUCT_NOT_FOUND", "없는 상품이에요.");
+  const orderOf = (orderId: string) => myOrders().find((order) => order.id === orderId) ?? refuse(404, "ORDER_NOT_FOUND", "없는 주문이에요.");
   switch (`${method} ${name}`) {
     case "GET brands": return { status: 200, data: [...new Set(allProducts().map(({ brand }) => brand))] };
     case "GET products": {
       if (!id) return { status: 200, data: listProducts(searchParams) };
       if (id === "suggestions") return { status: 200, data: suggest(searchParams.get("q") ?? "") };
       if (id === "recent") return { status: 200, data: recent() };
-      const product = known(id);
-      return { status: 200, data: { product, stock: product.sizes.flatMap(({ size }) => product.colors.map((color) => ({ size, colorName: color.name, left: stockLeftOf(id, size, color.name) }))) } };
+      return { status: 200, data: detailOf(known(id)) };
     }
     case "POST products": known(id); if (child === "views") shop.view(id); return { status: 204 };
-    case "GET cart": return { status: 200, data: cart() };
+    case "GET repair-shops": return { status: 200, data: pageOf(repairShops) };
+    case "GET cart": return { status: 200, data: pageOf(cart()) };
     case "POST cart": {
       const item = body as NewCartItem;
       known(item.productId);
       if (stockLeftOf(item.productId, item.size as Size, item.colorName) === 0) refuse(409, "OUT_OF_STOCK", "방금 다 팔렸어요.");
       shop.addToCart(item);
-      return { status: 201, data: cart() };
+      return { status: 201, data: pageOf(cart()) };
     }
-    case "PATCH cart": shop.updateLine(child, body as CartItemChange); return { status: 200, data: cart() };
-    case "DELETE cart": shop.removeLine(child); return { status: 200, data: cart() };
+    case "PATCH cart": shop.updateLine(child, body as CartItemChange); return { status: 200, data: pageOf(cart()) };
+    case "DELETE cart": shop.removeLine(child); return { status: 200, data: pageOf(cart()) };
     case "POST orders": {
       if (id === "quote") return { status: 200, data: quote(body as QuoteRequest) };
+      if (child === "cancel") { cancelOrder(orderOf(id)); return { status: 200, data: orderView(orderOf(id)) }; }
       const key = headers["Idempotency-Key"];
       if (!orderKeys.has(key)) {
         const made = placeOrder(body as OrderRequest);
@@ -171,13 +214,23 @@ async function route(method: string, path: string, body: unknown, headers: Recor
       return { status: 201, data: await orderKeys.get(key) };
     }
     case "GET orders": {
-      const order = shop.orders.find((item) => item.id === id && !item.isSample);
-      return { status: 200, data: orderView(order ?? refuse(404, "ORDER_NOT_FOUND", "없는 주문이에요.")) };
+      return { status: 200, data: id ? orderView(orderOf(id)) : pageOf(myOrders().map(orderView)) };
     }
-    case "GET me": case "POST me": case "DELETE me": {
+    case "POST shipments": {
+      const [orderId, brand] = id.split(/:(.*)/);
+      const order = orderOf(orderId);
+      useLife.getState().mark(shipKey(orderId, brand), "3");
+      return { status: 200, data: orderView(order) };
+    }
+    case "GET me": case "POST me": case "PUT me": case "DELETE me": {
+      if (id === "wishes") {
+        if (method === "GET") return { status: 200, data: pageOf(shop.wishes.flatMap((wished) => findProduct(wished) ?? [])) };
+        shop.wish(known(child).id, method === "PUT");
+        return { status: 204 };
+      }
       if (id !== "memories") return refuse(404, "NOT_FOUND", "없는 주소예요.");
       if (!shop.account && !shop.member) return refuse(401, "UNAUTHENTICATED", "로그인하고 다시 해 주세요.");
-      if (method === "GET") return { status: 200, data: { items: shop.memories, nextCursor: null, total: shop.memories.length } };
+      if (method === "GET") return { status: 200, data: pageOf(shop.memories) };
       if (method === "DELETE") { shop.forget(child); return { status: 204 }; }
       return { status: 201, data: shop.remember(body as NewMemory) };
     }

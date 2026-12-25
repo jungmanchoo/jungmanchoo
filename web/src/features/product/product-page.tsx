@@ -7,14 +7,15 @@ import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
 import { kindNames } from "@/features/catalog/listing";
 import { PriceLine, ProductRow, ProductPicture, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
-import type { Stock } from "@/api/contract";
+import type { ProductDetail as Detail } from "@/api/contract";
 import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
-import { bestFit, measureFit, type SizeFit } from "@/features/fit/fit-rules";
+import { bestFit, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
+import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
@@ -26,11 +27,16 @@ import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
 
 const columns: Record<Garment["kind"], [string, string][]> = {
-  pants: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["hemFlatCm", "밑단단면"], ["inseamCm", "안쪽 기장"]],
+  pants: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["hemFlatCm", "밑단단면"], ["inseamCm", "안쪽 기장"], ["lengthCm", "총장"]],
   skirt: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["lengthCm", "총장"]],
   top: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
   outer: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
+  dress: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
 };
+
+const cmOf = (garment: Garment, key: string) => (garment as unknown as Record<string, number | null>)[key] ?? null;
+/** 사이즈표에 보여 줄 칸. 어느 사이즈에도 값이 없는 칸은 뺀다. */
+const knownColumns = ({ kind, sizes }: Product) => columns[kind].filter(([key]) => sizes.some((garment) => cmOf(garment, key) !== null));
 
 function FitLines({ fit }: { fit: SizeFit }) {
   return (
@@ -38,15 +44,18 @@ function FitLines({ fit }: { fit: SizeFit }) {
       {fit.lines.map((line) => (
         <div key={line.label} className="flex justify-between gap-2 border-t border-black/10 py-1.5 text-[15px] sm:text-base">
           <dt>{line.label}</dt>
-          <dd className={`font-bold ${line.warn ? "text-alert" : ""}`}>{line.text}</dd>
+          <dd className={`font-bold ${line.warn ? "text-alert" : ""}`}>{line.text}{line.guessed && <GuessMark />}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
+/** 치수를 모르는 사이즈는 입은 모습을 그리지 않는다. 짐작한 그림이 내 몸에 맞춘 것처럼 보이기 때문이다. */
+const NoFit = () => <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>;
+
 function Compare({ product, wearer, colorHex, pair, size }: { product: Product; wearer: Member; colorHex: string; pair: Size[]; size: Size }) {
-  const partnerId = slotOf(product.sizes[0].kind) === "bottom" ? "knit" : "slacks";
+  const partnerId = slotOf(product.kind) === "bottom" ? "knit" : "slacks";
   // 마네킹이 늘 받쳐 입는 기본 옷
   const partner = sampleProducts.find((item) => item.id === partnerId)!;
   const partnerFit = bestFit(wearer.body, partner, wearer.preference);
@@ -55,15 +64,16 @@ function Compare({ product, wearer, colorHex, pair, size }: { product: Product; 
       <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400">
         {pair.map((shownSize, index) => {
           const garment = product.sizes.find((item) => item.size === shownSize)!;
+          const fit = measureFit(wearer.body, garment, wearer.preference);
           return (
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
               <p className="text-center"><b className={`inline-block rounded-full px-4 text-lg ${shownSize === size ? "bg-ink text-white" : "text-stone-600"}`}>{shownSize}</b></p>
-              <Mannequin body={wearer.body} label={`${product.name} ${shownSize} 사이즈를 입은 모습`} className="h-[clamp(270px,38vw,500px)] w-full"
+              {!fit.known ? <NoFit /> : <Mannequin body={wearer.body} label={`${product.name} ${shownSize} 사이즈를 입은 모습`} className="h-[clamp(270px,38vw,500px)] w-full"
                 items={[
                   { garment: partnerFit.garment, colorHex: partnerId === "knit" ? "#f4f3f0" : "#8b8d92", detail: partner.detail, hemCutCm: partnerFit.hemCutCm },
                   { garment, colorHex, detail: product.detail },
-                ]} />
-              <FitLines fit={measureFit(wearer.body, garment, wearer.preference)} />
+                ]} />}
+              <FitLines fit={fit} />
             </div>
           );
         })}
@@ -76,7 +86,7 @@ export function ProductPage({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useProduct(id);
   if (isPending) return <div className="wrap grid gap-12 pt-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><BoxLoading className="h-[clamp(420px,56vw,720px)]" /><div className="grid content-start gap-4"><BoxLoading className="h-10 w-2/3" /><BoxLoading className="h-10 w-1/3" /><BoxLoading className="h-28" /><BoxLoading className="h-16" /></div></div>;
   if (!data) return <div className="wrap pt-10">{error instanceof ApiError && error.status === 404 ? <Empty title="없는 상품이에요"><ButtonLink href="/">홈으로 가기</ButtonLink></Empty> : <LoadFailed what="상품을" error={error} onRetry={() => void refetch()} />}</div>;
-  return <ProductDetail key={id} product={data.product} stock={data.stock} />;
+  return <ProductDetail key={id} {...data} />;
 }
 
 function Answer({ member, best, product }: { member: Member | null; best: SizeFit; product: Product }) {
@@ -92,6 +102,7 @@ function Answer({ member, best, product }: { member: Member | null; best: SizeFi
     );
   }
   const { size } = best.garment;
+  if (!best.known) return <div className="rounded-xl bg-sunlight px-5 py-4"><p className="text-2xl font-black leading-tight">{UNKNOWN_FIT}</p><p className="mt-1.5">이 옷은 치수를 다 알지 못해요. 사이즈표를 보고 골라 주세요.</p></div>;
   return (
     <div className="rounded-xl bg-sunlight px-5 py-4">
       <p className="text-2xl font-black leading-tight">{best.wearable ? `${member.name} 님은 ${sizeSubject(size)} 맞아요` : `${member.name} 님께 맞는 사이즈가 없어요`}</p>
@@ -122,7 +133,7 @@ function PartTabs({ reviewCount }: { reviewCount: number }) {
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex gap-5 py-2.5"><dt className="w-14 shrink-0 text-stone-600">{label}</dt><dd>{children}</dd></div>;
 
-function ProductDetail({ product, stock }: { product: Product; stock: Stock[] }) {
+function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   usePlace();
   const router = useRouter();
   const { member, wear, set } = useShop();
@@ -141,12 +152,12 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
   const [colorName, setColorName] = useState(product.colors[0].name);
   const [shown, setShown] = useState<"fit" | "picture">("fit");
   const reviews = useReviews(product);
-  const reserve = useReserveDate(product.id);
+  const reserve = useReserveDate(product);
   const [waiting, setWaiting] = useMark(`restock:${product.id}:${size}`);
   useEffect(() => { void api.viewProduct(product.id).catch(() => {}); }, [product.id]);
 
   const color = product.colors.find((item) => item.name === colorName)!;
-  const kind = product.sizes[0].kind;
+  const kind = product.kind;
   const similar = useProductList({ similarTo: product.id, limit: 4 });
   const stars = reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length;
   const left = leftOf(size);
@@ -196,7 +207,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
 
         {/* 휴대폰에서는 사이즈를 바꾸며 입은 모습을 볼 수 있게 사이즈 단추를 그림 바로 아래로 올린다. */}
         <div className="flex min-w-0 flex-col lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="flex items-center justify-between gap-3"><Link href={`/brand/${product.brand}`} className="press inline-flex min-h-11 items-center gap-0.5 text-lg text-stone-600">{product.brand}<ChevronRight size={17} /></Link><WishButton product={product} className="-mr-2" /></div>
+          <div className="flex items-center justify-between gap-3"><Link href={`/brand/${encodeURIComponent(product.brand)}`} className="press inline-flex min-h-11 items-center gap-0.5 text-lg text-stone-600">{product.brand}<ChevronRight size={17} /></Link><WishButton product={product} className="-mr-2" /></div>
           <div className="mb-2"><BrandBadges brand={product.brand} /></div>
           <h1 className="text-[28px] font-black leading-tight tracking-tight">{product.name}</h1>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
@@ -205,7 +216,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
               <Star size={18} className="fill-sun" /> {reviews.length > 0 && <b>{stars.toFixed(1)}</b>} 후기 {reviews.length}개
             </button>
           </div>
-          <LiveCount product={product} left={left} size={size} />
+          <LiveCount product={product} viewerCount={viewerCount} left={left} size={size} />
           <div className="mt-4"><Answer member={member} best={best} product={product} /></div>
           <fieldset className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
@@ -226,8 +237,8 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
           <MoreActions product={product} color={color} />
           <dl className="mt-4 border-t border-stone-300 pt-2">
-            <Fact label="설명">{product.note}</Fact>
-            <Fact label="소재">{product.fabric}</Fact>
+            {product.note && <Fact label="설명">{product.note}</Fact>}
+            {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
             {kind === "pants" && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
           </dl>
         </div>
@@ -235,15 +246,15 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
         <div className="min-w-0">
           <PartTabs reviewCount={reviews.length} />
           <section id="sizes" className="scroll-mt-16 pt-8">
-            <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm</span></h2>
+            <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm{product.sizes.some(({ estimated }) => knownColumns(product).some(([key]) => estimated.includes(key))) && ", '약'은 추정한 치수"}</span></h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[420px] border-collapse text-center tabular-nums">
-                <thead><tr className="border-y-2 border-ink"><th scope="col" className="py-3">사이즈</th>{columns[kind].map(([key, label]) => <th key={key} scope="col" className="py-3">{label}</th>)}</tr></thead>
+                <thead><tr className="border-y-2 border-ink"><th scope="col" className="py-3">사이즈</th>{knownColumns(product).map(([key, label]) => <th key={key} scope="col" className="py-3">{label}</th>)}</tr></thead>
                 <tbody>
                   {product.sizes.map((garment) => (
                     <tr key={garment.size} className={`border-b border-stone-200 ${garment.size === size ? "bg-sunlight font-bold" : ""}`}>
                       <th scope="row" className="py-2.5">{garment.size}</th>
-                      {columns[kind].map(([key]) => <td key={key}>{(garment as unknown as Record<string, number>)[key]}</td>)}
+                      {knownColumns(product).map(([key]) => <td key={key}>{cmOf(garment, key) === null ? "모름" : `${garment.estimated.includes(key) ? "약 " : ""}${cmOf(garment, key)}`}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -251,7 +262,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
             </div>
           </section>
           <section id="reviews" className="scroll-mt-16 pt-14">
-            <ReviewList product={product} member={member} />
+            <ReviewList product={product} similarBodies={similarBodies} member={member} />
           </section>
           <section id="questions" className="scroll-mt-16 pt-14">
             <h2 className="text-2xl font-black">질문</h2>

@@ -2,13 +2,15 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAddToCart, useWishes } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
-import { findProduct } from "@/features/catalog/products";
-import { salePrice, won } from "@/features/catalog/sample-products";
-import { bestFit, MAX_HEM_CUT_CM, measureFit } from "@/features/fit/fit-rules";
+import { canBuy, findProduct } from "@/features/catalog/products";
+import { won } from "@/features/catalog/sample-products";
+import { bestFit, guessesLength, hemToSuggest, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
+import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { alertNames } from "@/features/shell/wish-alert";
@@ -32,7 +34,9 @@ const slotNames: Record<Slot, string> = { top: "상의", bottom: "하의", outer
 export function ClosetPage() {
   const router = useRouter();
   const { alerts, stopAlert } = useShop();
-  const { member, wishes, owned, recent, wearing, wear, addToCart, photoAsked, set } = useShop();
+  const { member, owned, recent, wearing, wear, photoAsked, set } = useShop();
+  const wishes = useWishes().data;
+  const add = useAddToCart();
   const [list, setList] = useState<ListName>("owned");
   const [backdrop, setBackdrop] = useState<keyof typeof backdrops>("studio");
   const { looks, photoClothes, friends, togetherId, put } = useLife();
@@ -43,7 +47,13 @@ export function ClosetPage() {
   const friend = friends.find(({ id, shares }) => id === togetherId && shares);
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
-  useEffect(() => { if (wishes.length > 0) setList("wishes"); }, []); // 찜한 옷이 있으면 처음에 그 목록을 연다.
+  // 찜한 옷이 있으면 처음에 그 목록을 연다.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!wishes || opened.current) return;
+    opened.current = true;
+    if (wishes.length > 0) setList("wishes");
+  }, [wishes]);
 
   if (!member && name) return <NeedsBody path="/closet" />;
   if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><ButtonLink href="/join" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink></Empty></div>;
@@ -52,9 +62,11 @@ export function ClosetPage() {
     const product = findProduct(productId)!;
     return { productId, size: bestFit(member.body, product, member.preference).garment.size, colorName: product.colors[0].name, hemCutCm: 0 };
   };
-  const choices: Record<ListName, Choice[]> = { wishes: wishes.map(suggest), owned, recent: recent.map(suggest) };
-  const slots = (["outer", "top", "bottom"] as Slot[]).filter((slot) => wearing[slot]);
-  const current: Slot | undefined = wearing[selected] ? selected : slots[0];
+  // 오래전에 본 옷은 상품 정보가 이 브라우저에 남아 있지 않을 수 있다.
+  const known = (id: string) => !!findProduct(id);
+  const choices: Record<ListName, Choice[]> = { wishes: (wishes ?? []).map(({ id }) => id).filter(known).map(suggest), owned: owned.filter(({ productId }) => known(productId)), recent: recent.filter(known).map(suggest) };
+  const slots = (["outer", "top", "bottom"] as Slot[]).filter((slot) => wearing[slot] && known(wearing[slot].productId));
+  const current = slots.find((slot) => slot === selected) ?? slots[0];
   const items = slots.map((slot) => {
     const choice = wearing[slot]!;
     const product = findProduct(choice.productId)!;
@@ -64,14 +76,26 @@ export function ClosetPage() {
     };
   });
   const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
-  const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice));
+  const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice) && canBuy(choice.productId));
+  // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
+  const added = useRef<Choice[]>([]);
+  const buy = async () => {
+    try {
+      for (const item of buyable) {
+        if (added.current.some((one) => sameChoice(one, item))) continue;
+        await add.mutateAsync(item);
+        added.current.push(item);
+      }
+    } catch { return; }
+    router.push("/cart");
+  };
 
   const choice = current && wearing[current]!;
   const product = choice && findProduct(choice.productId)!;
   const garment = product && product.sizes.find((item) => item.size === choice.size)!;
   const fit = garment && measureFit(member.body, garment, member.preference);
   const change = (next: Partial<Choice>) => current && choice && wear(current, { ...choice, ...next });
-  const hemNeeded = fit?.hemCutCm ?? 0;
+  const hemNeeded = fit ? hemToSuggest(fit) : 0;
 
   return (
     <div className="wrap pt-8">
@@ -94,7 +118,7 @@ export function ClosetPage() {
           <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:max-h-[620px] lg:grid-cols-1 lg:overflow-y-auto">
             {choices[list].map((item) => {
               const row = findProduct(item.productId)!;
-              const slot = slotOf(row.sizes[0].kind);
+              const slot = slotOf(row.kind);
               const worn = wearing[slot];
               const on = !!worn && (list === "owned" ? sameChoice(worn, item) : worn.productId === item.productId);
               return (
@@ -144,16 +168,17 @@ export function ClosetPage() {
           {!choice || !product || !fit || !current ? <p className="rounded-xl bg-stone-100 px-5 py-10 text-center text-lg">옷을 누르면 마네킹이 입어요.</p> : <>
             {slots.length > 1 && <Choices hideLegend legend="살펴볼 옷" value={current} onChange={setSelected} options={slots.map((slot) => ({ value: slot, label: slotNames[slot] }))} />}
             <div className="mt-4 flex items-start justify-between gap-2">
-              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(salePrice(product))}</p></div>
+              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(product.salePrice)}</p></div>
               <button type="button" aria-label={`${product.name} 벗기`} onClick={() => wear(current, null)} className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-ink"><X size={20} /></button>
             </div>
             <div className="mt-4"><Choices legend="사이즈" value={choice.size} onChange={(size: Size) => change({ size, hemCutCm: 0 })} options={product.sizes.map(({ size }) => ({ value: size, label: size }))} /></div>
+            {!fit.known && <p className="mt-5 rounded-xl bg-stone-100 px-4 py-3">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>}
             <dl className="mt-5 border-b border-stone-200">
               {fit.lines.map((line) => {
-                const cutDone = line.label === "길이" && choice.hemCutCm > 0;
+                const cutDone = line.label === "길이" && knowsLength(fit) && choice.hemCutCm > 0;
                 const left = fit.tooLongCm - choice.hemCutCm;
                 const text = !cutDone ? line.text : left > 1 ? `아직 ${left}cm 김` : left < -1 ? `${-left}cm 짧음` : "딱 맞음";
-                return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}</dd></div>;
+                return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}{line.guessed && <GuessMark />}</dd></div>;
               })}
             </dl>
             {garment.kind === "pants" && (
@@ -161,13 +186,15 @@ export function ClosetPage() {
                 <label htmlFor="hem-cut" className="flex items-baseline justify-between font-bold">밑단 줄이기 <output className="text-2xl font-black">{choice.hemCutCm}cm</output></label>
                 <input id="hem-cut" type="range" min={0} max={MAX_HEM_CUT_CM} step={1} value={choice.hemCutCm} onChange={(event) => change({ hemCutCm: Number(event.target.value) })} className="mt-1 h-11 w-full accent-ink" />
                 {hemNeeded > 0 && choice.hemCutCm !== hemNeeded && <Button tone="yellow" className="w-full" onClick={() => change({ hemCutCm: hemNeeded })}>추천대로 {hemNeeded}cm 줄이기</Button>}
+                {guessesLength(fit) && <p className="mt-3 rounded-lg bg-stone-100 px-4 py-3">안쪽 기장은 추정한 치수예요. 먼저 입어 보고 줄이세요.</p>}
                 {choice.hemCutCm > 0 && <p className="mt-3 rounded-lg border-2 border-stone-300 px-4 py-3"><b>수선한 옷은 교환과 반품이 안 돼요.</b></p>}
               </div>
             )}
             {isOwned(choice) && <ReturnBox key={`${choice.productId}${choice.size}${choice.colorName}`} choice={choice} fit={fit} />}
           </>}
-          <Button className="mt-6 w-full" disabled={buyable.length === 0} onClick={() => { buyable.forEach(addToCart); router.push("/cart"); }}>
-            {buyable.length > 0 ? "입은 옷 장바구니에 담기" : wornCount > 0 ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
+          {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
+          <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>
+            {buyable.length > 0 ? "입은 옷 장바구니에 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
           </Button>
         </section>
       </div>

@@ -6,6 +6,7 @@ export const measures: Record<GarmentKind, { key: string; label: string }[]> = {
   skirt: [{ key: "waist", label: "허리" }, { key: "hip", label: "엉덩이" }, { key: "length", label: "총장" }],
   top: [{ key: "shoulder", label: "어깨" }, { key: "chest", label: "가슴" }, { key: "sleeve", label: "소매" }, { key: "length", label: "총장" }],
   outer: [{ key: "shoulder", label: "어깨" }, { key: "chest", label: "가슴" }, { key: "sleeve", label: "소매" }, { key: "length", label: "총장" }],
+  dress: [{ key: "shoulder", label: "어깨" }, { key: "chest", label: "가슴" }, { key: "sleeve", label: "소매" }, { key: "length", label: "총장" }],
 };
 
 export type OddValue = { size: Size; key: string; label: string; value: number; nearSize: Size; nearValue: number; fix: number | null };
@@ -40,18 +41,19 @@ const RISE_CM = 24;
 function toGarment(draft: Draft, row: Draft["rows"][number]): Garment {
   const value = (key: string) => Number(row.values[key]);
   if (draft.kind === "pants") {
-    return { kind: "pants", size: row.size, waistFlatCm: value("waist"), hipFlatCm: value("hip"), hemFlatCm: draft.wide ? 27 : 20, inseamCm: value("length") - RISE_CM };
+    return { kind: "pants", size: row.size, estimated: ["hemFlatCm", "inseamCm"], thighFlatCm: null, frontRiseCm: null, backRiseCm: null, lengthCm: value("length"), waistFlatCm: value("waist"), hipFlatCm: value("hip"), hemFlatCm: draft.wide ? 27 : 20, inseamCm: value("length") - RISE_CM };
   }
   if (draft.kind === "skirt") {
-    return { kind: "skirt", size: row.size, waistFlatCm: value("waist"), hipFlatCm: value("hip"), hemFlatCm: Math.round(value("hip") * 1.35), lengthCm: value("length") };
+    return { kind: "skirt", size: row.size, estimated: ["hemFlatCm"], waistFlatCm: value("waist"), hipFlatCm: value("hip"), hemFlatCm: Math.round(value("hip") * 1.35), lengthCm: value("length") };
   }
-  return { kind: draft.kind, size: row.size, shoulderCm: value("shoulder"), chestFlatCm: value("chest"), sleeveCm: value("sleeve"), lengthCm: value("length") };
+  const upper = { size: row.size, estimated: [], shoulderCm: value("shoulder"), chestFlatCm: value("chest"), sleeveCm: value("sleeve"), lengthCm: value("length") };
+  return draft.kind === "dress" ? { kind: "dress", ...upper, hemFlatCm: null } : { kind: draft.kind, ...upper };
 }
 
 export function toProduct(draft: Draft, shopName: string): Product {
   return {
-    id: draft.id, brand: shopName, name: draft.name.trim(), price: priceOf(draft), salePercent: 0, fabric: draft.fabric, note: draft.note,
-    colors: draft.colors, sizes: draft.rows.map((row) => toGarment(draft, row)), detail: draft.detail, daysAgo: 0, soldCount: 0, reviews: [],
+    id: draft.id, brand: shopName, name: draft.name.trim(), kind: draft.kind, gender: null, price: priceOf(draft), salePrice: priceOf(draft), salePercent: 0, fabric: draft.fabric, note: draft.note,
+    colors: draft.colors, sizes: draft.rows.map((row) => toGarment(draft, row)), imageUrls: [], detail: draft.detail, createdAt: new Date().toISOString(), soldCount: 0, reviewCount: 0, starAverage: null, reserveShipDate: null,
   };
 }
 

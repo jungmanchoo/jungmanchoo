@@ -1,6 +1,7 @@
 import type { Product } from "@/features/catalog/catalog-types";
-import { salePrice, won } from "@/features/catalog/sample-products";
-import { bestFit, MAX_HEM_CUT_CM } from "@/features/fit/fit-rules";
+import { reviewsOf } from "@/features/catalog/products";
+import { won } from "@/features/catalog/sample-products";
+import { bestFit, guessesLength, knowsLength, MAX_HEM_CUT_CM, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
 import type { Member } from "@/features/shell/shop-store";
 import type { QuestionGroup } from "./clerk-types";
@@ -43,11 +44,14 @@ export function answerQuestion(question: string, product: Product, member: Membe
   const isPants = fit.garment.kind === "pants";
   const who = member ? `${member.name} 님` : "마네킹";
   if (topic === "size") {
+    if (!fit.known) return { known: true, text: `이 옷은 치수를 다 알지 못해서 ${UNKNOWN_FIT}.`, basis: { label: "상품 정보", value: "사이즈표" } };
     const text = fit.wearable ? `${who}은 ${sizeSubject(size)} 맞아요. ${fitReason(fit)}` : `맞는 사이즈가 없어요. 가장 가까운 ${size}도 ${problemOf(fit)}.`;
     return { known: true, text, basis: { label: "치수 계산", value: `${who} 치수와 ${size} 사이즈표를 비교했어요` } };
   }
+  if (topic === "hem" && isPants && !knowsLength(fit)) return { known: true, text: `네, ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. 이 바지는 치수를 다 알지 못해서 얼마나 줄이면 좋은지는 말씀드리기 어려워요.`, basis: { label: "수선 안내", value: "밑단 줄이기" } };
   if (topic === "hem" && isPants) {
     if (!fit.wearable) return { known: true, text: `${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. 그런데 맞는 사이즈가 없어요. 가장 가까운 ${size}도 ${problemOf(fit)}.`, basis: { label: "치수 계산", value: `${who} 치수와 ${size} 사이즈표를 비교했어요` } };
+    if (guessesLength(fit) && fit.hemCutCm > 0) return { known: true, text: `네, ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. ${who}은 ${size} 사이즈가 약 ${fit.tooLongCm}cm 길어요. 추정한 치수라서 먼저 입어 보고 줄이는 걸 추천해요. 줄인 옷은 교환과 반품이 안 돼요.`, basis: { label: "치수 계산과 수선 안내", value: "안쪽 기장은 추정한 치수예요" } };
     const need = fit.tooLongCm > MAX_HEM_CUT_CM ? `${who}은 ${size} 사이즈를 입으면 ${MAX_HEM_CUT_CM}cm를 줄여도 ${fit.tooLongCm - MAX_HEM_CUT_CM}cm 길어요.` : fit.hemCutCm > 0 ? `${who}은 ${size} 사이즈를 입으면 ${fit.hemCutCm}cm 줄이는 걸 추천해요.` : `${who}은 ${size} 사이즈를 줄이지 않아도 돼요.`;
     return { known: true, text: `네, ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. ${need} 줄인 옷은 교환과 반품이 안 돼요.`, basis: { label: "치수 계산과 수선 안내", value: "옷장에서 줄인 모습을 먼저 볼 수 있어요" } };
   }
@@ -55,9 +59,9 @@ export function answerQuestion(question: string, product: Product, member: Membe
   if (topic === "fabric") return { known: true, text: `${product.fabric}예요.`, basis: { label: "상품 정보", value: "소재" } };
   if (topic === "stretch" && product.fabric.includes("스판")) return { known: true, text: `스판이 들어 있어요. 옷감은 ${product.fabric}예요.`, basis: { label: "상품 정보", value: "소재" } };
   if (topic === "color") return { known: true, text: `${product.colors.map(({ name }) => name).join(", ")} 색이 있어요.`, basis: { label: "상품 정보", value: "색" } };
-  if (topic === "price") return { known: true, text: `${won(salePrice(product))}이에요.${product.salePercent > 0 ? ` ${product.salePercent}% 할인한 가격이에요.` : ""}`, basis: { label: "상품 정보", value: "가격" } };
+  if (topic === "price") return { known: true, text: `${won(product.salePrice)}이에요.${product.salePercent > 0 ? ` ${product.salePercent}% 할인한 가격이에요.` : ""}`, basis: { label: "상품 정보", value: "가격" } };
 
-  const review = reviewWords[topic] && product.reviews.find(({ text }) => reviewWords[topic].test(text));
+  const review = reviewWords[topic] && reviewsOf(product.id).find(({ text }) => reviewWords[topic].test(text));
   if (review) return { known: true, text: `사 입은 손님이 이렇게 적었어요. “${review.text}”`, basis: { label: "후기", value: `${review.name} 님, ${review.size} 구매` } };
   return { known: false, topic, title };
 }

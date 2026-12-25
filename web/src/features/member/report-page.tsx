@@ -34,7 +34,7 @@ function Report({ member: saved }: { member: Member }) {
   const { body, preference, info, measuredParts = [] } = member;
   const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])] });
   const sizeOf = (kind: GarmentKind) => {
-    const sizes = sampleProducts.filter((product) => product.sizes[0].kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
+    const sizes = sampleProducts.filter((product) => product.kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
     return sizes.sort((a, b) => sizes.filter((size) => size === b).length - sizes.filter((size) => size === a).length)[0] ?? "없음";
   };
   const wearable = products.filter((product) => bestFit(body, product, preference).wearable);

@@ -6,7 +6,7 @@ import { useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit } from "@/features/fit/fit-rules";
 import { estimateBody } from "@/features/fit/body";
-import { findProduct } from "@/features/catalog/products";
+import { findProduct, reviewsOf } from "@/features/catalog/products";
 import { BoughtInk } from "@/features/community/scrap";
 import { newShopName, newShopPeriods, newShopPlaces, useNewShop } from "@/features/home/new-shop";
 import { useLife } from "@/features/shell/life-store";
@@ -44,7 +44,7 @@ export function ReportsPage() {
     const name = rest.join(":");
     const product = findProduct(productId);
     // 쓴 사람이 지운 후기는 볼 것이 없으므로 건수에서도 뺀다.
-    const review = [...reviews.filter((item) => item.productId === productId), ...(product?.reviews ?? [])].find((item) => item.name === name);
+    const review = [...reviews.filter((item) => item.productId === productId), ...reviewsOf(productId)].find((item) => item.name === name);
     return review ? [{ key, name, product, review }] : [];
   });
   const reportedPosts = posts.filter((post) => marks[`report:${post.id}`]);

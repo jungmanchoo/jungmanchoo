@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { findProduct } from "@/features/catalog/products";
-import { bestFit } from "@/features/fit/fit-rules";
+import { bestFit, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin, type WornItem } from "@/features/fit/mannequin";
 import type { Outfit } from "./life-store";
 import { type Choice, type Member, exampleGuest, slotOf, useMyName, useShop } from "./shop-store";
@@ -53,12 +53,12 @@ export const Worn = ({ body, outfit, label, className = "" }: { body: Member["bo
 export const bestChoice = (member: Member, productId: string, colorName?: string): Choice => {
   const product = findProduct(productId)!;
   const fit = bestFit(member.body, product, member.preference);
-  return { productId, size: fit.garment.size, colorName: colorName ?? product.colors[0].name, hemCutCm: fit.hemCutCm };
+  return { productId, size: fit.garment.size, colorName: colorName ?? product.colors[0].name, hemCutCm: hemToSuggest(fit) };
 };
 /** 다른 사람이 입은 옷을 내 사이즈로 바꾼다. */
 export const refit = (member: Member, outfit: Outfit): Outfit => Object.fromEntries(Object.values(outfit).flatMap((choice) => {
   const product = choice && findProduct(choice.productId);
-  return product ? [[slotOf(product.sizes[0].kind), bestChoice(member, product.id, choice.colorName)]] : [];
+  return product ? [[slotOf(product.kind), bestChoice(member, product.id, choice.colorName)]] : [];
 }));
 
 /** 체형을 입력해야 쓸 수 있는 화면에서 대신 보여 주는 안내 */

@@ -8,25 +8,30 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { useCart, useChangeCart } from "@/api/queries";
 import type { CartItem, CartItemChange } from "@/api/contract";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
-import { salePrice, won } from "@/features/catalog/sample-products";
-import { bestFit } from "@/features/fit/fit-rules";
-import { useShop } from "@/features/shell/shop-store";
+import { won } from "@/features/catalog/sample-products";
+import { bestFit, hemToSuggest } from "@/features/fit/fit-rules";
+import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
 
 export function CartPage() {
   const member = useShop((state) => state.member);
+  const myName = useMyName();
   const { data: cart, error, isPending, refetch } = useCart();
   const change = useChangeCart();
   const updateLine = (id: string, next: CartItemChange) => change.mutate({ id, change: next });
   const removeLine = (id: string) => change.mutate({ id, change: null });
   const router = useRouter();
+  const goOrder = () => {
+    if (!myName) useShop.getState().set({ returnTo: "/checkout" });
+    router.push(myName ? "/checkout" : "/login");
+  };
 
   if (isPending) return <div className="wrap pt-10"><h1 className="title mb-8">장바구니</h1><BoxLoading className="h-80" /></div>;
   if (!cart) return <div className="wrap pt-10"><LoadFailed what="장바구니를" error={error} onRetry={() => void refetch()} /></div>;
   if (cart.length === 0) return <div className="wrap pt-10"><h1 className="title mb-8">장바구니</h1><Empty picture={<ClerkEmptyBasket className="w-52 sm:w-60" />} title="아직 담은 옷이 없어요"><ButtonLink href="/">쇼핑 계속하기</ButtonLink></Empty></div>;
 
   const checked = cart.filter((line) => line.checked);
-  const goods = checked.reduce((sum, line) => sum + salePrice(line.product) * line.quantity, 0);
+  const goods = checked.reduce((sum, line) => sum + line.product.salePrice * line.quantity, 0);
   const hems = checked.reduce((sum, line) => sum + (line.hemCutCm > 0 ? HEM_PRICE * line.quantity : 0), 0);
   // 수선만 다르게 두 줄 담은 같은 옷은 합쳐서 재고와 견준다.
   const sameCloth = (a: CartItem, b: CartItem) => a.product.id === b.product.id && a.size === b.size && a.colorName === b.colorName;
@@ -51,7 +56,7 @@ export function CartPage() {
                   const { product } = line;
                   const garment = product.sizes.find((item) => item.size === line.size)!;
                   const best = member && garment.kind === "pants" ? bestFit(member.body, product, member.preference) : null;
-                  const forgotHem = best && best.garment.size === line.size && best.hemCutCm > 0 && line.hemCutCm === 0 ? best : null;
+                  const forgotHem = best && best.garment.size === line.size && hemToSuggest(best) > 0 && line.hemCutCm === 0 ? best : null;
                   const over = overOf(line);
                   return (
                     <li key={line.id} className="flex gap-3 border-b border-stone-200 py-5 sm:gap-4">
@@ -72,7 +77,7 @@ export function CartPage() {
                             <b className="w-11 text-center text-lg">{line.quantity}</b>
                             <button type="button" className="stepper" aria-label={`${product.name} 한 벌 더하기`} onClick={() => updateLine(line.id, { quantity: line.quantity + 1 })}>+</button>
                           </div>
-                          <b className="text-xl">{won((salePrice(product) + (line.hemCutCm > 0 ? HEM_PRICE : 0)) * line.quantity)}</b>
+                          <b className="text-xl">{won((product.salePrice + (line.hemCutCm > 0 ? HEM_PRICE : 0)) * line.quantity)}</b>
                         </div>
                       </div>
                     </li>
@@ -90,7 +95,7 @@ export function CartPage() {
             <div className="mt-2 flex items-baseline justify-between border-t border-stone-300 pt-4 font-black"><dt>결제할 금액</dt><dd className="text-2xl">{won(goods + hems)}</dd></div>
           </dl>
           {hems > 0 && <p className="mt-4 text-base text-stone-700">수선한 옷은 교환과 반품이 안 돼요.</p>}
-          <Button className="mt-5 w-full" disabled={checked.length === 0 || isOver} onClick={() => router.push("/checkout")}>주문하기</Button>
+          <Button className="mt-5 w-full" disabled={checked.length === 0 || isOver} onClick={goOrder}>주문하기</Button>
         </aside>
       </div>
     </div>

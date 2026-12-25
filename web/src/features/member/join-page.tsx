@@ -2,7 +2,10 @@
 import { ShoppingBag, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ApiError } from "@/api/client";
 import type { BodyPart } from "@/api/contract";
+import { useSignup } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { findProduct } from "@/features/catalog/products";
 import { type Body, type FitPreference, type Sex, estimateBody, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
@@ -12,6 +15,8 @@ import { bestChoice, Worn } from "@/features/shell/parts";
 import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
+import { NoRealInfo } from "@/features/shell/no-real-info";
+import { AccountFields, checkAccount } from "./account-fields";
 
 const steps = ["회원", "추구미", "체형", "내 마네킹"];
 const tasteOutfits: Record<Taste, string[]> = { neat: ["vneck", "tapered", "long-coat"], easy: ["knit", "wide-denim", "shirt-jacket"], bold: ["oxford", "wide-slacks", "crop-jacket"] };
@@ -41,6 +46,10 @@ export function JoinPage() {
   const [step, setStep] = useState(isLate ? 2 : 0);
   const [role, setRole] = useState<"buyer" | "seller" | null>(null);
   const [name, setName] = useState(isLate ? account! : "");
+  const [login, setLogin] = useState({ email: "", password: "" });
+  const [triedAccount, setTriedAccount] = useState(false);
+  const signup = useSignup();
+  const accountErrors = SERVER ? checkAccount(login) : {};
   const [taste, setTaste] = useState<Taste | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
   const [numbers, setNumbers] = useState({ heightCm: "", weightKg: "", age: "" });
@@ -64,12 +73,23 @@ export function JoinPage() {
 
   /** 체형을 건너뛰면 이름만으로 가입한다. */
   const enter = (member: Member | null) => {
+    if (!SERVER || isLate) { finish(member); return; }
+    if (signup.isPending) return;
+    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste }, {
+      onSuccess: () => finish(member),
+      // 이미 가입한 이메일이면 고칠 수 있게 첫 단계로 돌아간다.
+      onError: (error) => { if (error instanceof ApiError && error.status < 500 && error.status >= 400) { setStep(0); window.scrollTo(0, 0); } },
+    });
+  };
+  const finish = (member: Member | null) => {
     if (member) join(member);
-    else if (!isLate) signUp(name.trim());
+    else if (!SERVER && !isLate) signUp(name.trim());
     if (taste) put({ taste });
     set({ returnTo: null });
     router.push(returnTo ?? "/");
   };
+
+  const problem = signup.error && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">가입하지 못했어요. {signup.error.message}</p>;
 
   return (
     <div className="wrap max-w-5xl pt-10">
@@ -91,8 +111,11 @@ export function JoinPage() {
               </button>
             ))}
           </div>
-          <form onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (name.trim()) { setStep(1); window.scrollTo(0, 0); } }}>
+          <form noValidate onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) { signup.reset(); setStep(1); window.scrollTo(0, 0); } }}>
+            {role === "buyer" && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
             {role === "buyer" && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
+            {role === "buyer" && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
+            {problem}
             <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || (role === "buyer" && !name.trim())}>다음</Button></div>
           </form>
         </section>
@@ -104,7 +127,7 @@ export function JoinPage() {
           <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-5">
             {(Object.keys(tastes) as Taste[]).map((value) => (
               <button key={value} type="button" aria-pressed={taste === value} onClick={() => setTaste(value)} className="rounded-2xl border-2 border-stone-200 bg-[#f1efec] p-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun sm:p-4">
-                <Worn body={exampleGuest.body} outfit={Object.fromEntries(tasteOutfits[value].map((id) => [slotOf(findProduct(id)!.sizes[0].kind), bestChoice(exampleGuest, id)]))} label="" className="h-[clamp(190px,34vw,380px)] w-full" />
+                <Worn body={exampleGuest.body} outfit={Object.fromEntries(tasteOutfits[value].map((id) => [slotOf(findProduct(id)!.kind), bestChoice(exampleGuest, id)]))} label="" className="h-[clamp(190px,34vw,380px)] w-full" />
                 <b className="mt-2 block sm:text-xl">{tastes[value].name}</b>
               </button>
             ))}
@@ -146,9 +169,10 @@ export function JoinPage() {
               ))}
             </div>
           </div>
+          {problem}
           <div className="mt-9 flex gap-3">
             {!isLate && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
-            <Button tone="line" className="ml-auto" onClick={() => enter(null)}>건너뛰기</Button>
+            <Button tone="line" className="ml-auto" disabled={signup.isPending} onClick={() => enter(null)}>건너뛰기</Button>
             <Button type="submit">다음</Button>
           </div>
         </form>
@@ -183,9 +207,10 @@ export function JoinPage() {
               <Choices legend="평소 어떤 핏을 좋아하세요?" options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} value={preference} onChange={setPreference} />
               <p className="mt-2 text-stone-700">{preferenceNotes[preference]}</p>
             </div>
+            {problem}
             <div className="mt-9 flex gap-3">
               <Button tone="line" onClick={() => setStep(2)}>이전</Button>
-              <Button className="flex-1" onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
+              <Button className="flex-1" disabled={signup.isPending} onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
             </div>
           </div>
         </section>

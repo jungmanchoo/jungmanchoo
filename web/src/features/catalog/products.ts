@@ -1,17 +1,37 @@
 "use client";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { SERVER } from "@/api/server";
 import { sellingOf, useSellingListings, useWork } from "@/features/seller/work-store";
 import type { Product } from "./catalog-types";
-import { moreProducts } from "./more-products";
-import { sampleProducts } from "./sample-products";
+import { moreProducts, moreReviews } from "./more-products";
+import { type Review, sampleProducts, sampleReviews } from "./sample-products";
 
 const everyProduct = [...sampleProducts, ...moreProducts];
+/** 연습 상품에 달린 연습 후기 */
+export const reviewsOf = (productId: string): Review[] => sampleReviews[productId] ?? moreReviews[productId] ?? [];
+
+const KEEP_COUNT = 120;
+/** 서버에서 받은 상품. 옷장과 껄룩이처럼 번호만 아는 화면이 다시 묻지 않고 찾는다. */
+const useReceived = create<{ products: Product[] }>()(persist(() => ({ products: [] as Product[] }), { name: "takealook-products-v1", storage: createJSONStorage(() => localStorage) }));
+export function keepProducts(products: Product[]) {
+  const fresh = [...new Map(products.map((product) => [product.id, product])).values()];
+  if (fresh.length > 0) useReceived.setState((state) => ({ products: [...fresh, ...state.products.filter(({ id }) => !fresh.some((product) => product.id === id))].slice(0, KEEP_COUNT) }));
+}
 
 /** 화면 밖(연습 서버)에서 쓰는, 지금 살 수 있는 옷 모두 */
-export const allProducts = (): Product[] => [...sellingOf(useWork.getState().listings), ...everyProduct];
+export const allProducts = (): Product[] => SERVER ? useReceived.getState().products : [...sellingOf(useWork.getState().listings), ...everyProduct];
 
 /** 지금 살 수 있는 옷 모두. 운영자가 방금 승인한 옷이 앞에 온다. */
-export const useProducts = (): Product[] => [...useSellingListings(), ...everyProduct];
+export function useProducts(): Product[] {
+  const received = useReceived((state) => state.products);
+  const listings = useSellingListings();
+  return SERVER ? received : [...listings, ...everyProduct];
+}
+
+/** 장바구니에 담을 수 있는 옷인지. 서버에 연결하면 옷장의 연습 옷은 담을 수 없다. */
+export const canBuy = (id: string) => !SERVER || useReceived.getState().products.some((product) => product.id === id);
 
 /** 장바구니와 옷장에 담긴 옷은 판매가 멈춰도 보여야 해서 상태를 가리지 않고 찾는다. */
 export const findProduct = (id: string): Product | undefined =>
-  everyProduct.find((product) => product.id === id) ?? useWork.getState().listings.find((listing) => listing.id === id)?.product;
+  everyProduct.find((product) => product.id === id) ?? useReceived.getState().products.find((product) => product.id === id) ?? useWork.getState().listings.find((listing) => listing.id === id)?.product;

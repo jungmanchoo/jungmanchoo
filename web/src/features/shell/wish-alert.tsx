@@ -2,7 +2,7 @@
 import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { findProduct } from "@/features/catalog/products";
+import { useWishes } from "@/api/queries";
 import { type AlertKind, useShop } from "./shop-store";
 import { Button } from "./ui";
 
@@ -11,21 +11,24 @@ export const alertNames: Record<AlertKind, { short: string; full: string }> = {
   skirt: { short: "치마", full: "허리가 맞는 치마" },
   top: { short: "상의", full: "품이 맞는 상의" },
   outer: { short: "겉옷", full: "품이 맞는 겉옷" },
+  dress: { short: "원피스", full: "원피스" },
 };
 
 /** 옷을 찜한 바로 뒤에만, 어떤 알림인지 적고 한 번 묻는다. 화면을 막지 않고 아래쪽에 붙는다. */
 export function WishAlert() {
-  const { member, wishes, alerts, declinedAlerts, answerAlert } = useShop();
+  const { member, alerts, declinedAlerts, answerAlert } = useShop();
+  const wishes = useWishes().data;
   const path = usePathname();
   const [asked, setAsked] = useState<{ kind: AlertKind; accepted: boolean } | null>(null);
   const before = useRef(wishes);
 
   useEffect(() => {
-    const added = wishes.find((id) => !before.current.includes(id));
+    // 처음 받은 목록은 방금 찜한 것이 아니다.
+    const had = before.current;
+    const kind = had && wishes?.find(({ id }) => !had.some((product) => product.id === id))?.kind;
     before.current = wishes;
-    const kind = added && findProduct(added)?.sizes[0].kind;
     if (kind && member && !alerts.includes(kind) && !declinedAlerts.includes(kind)) setAsked({ kind, accepted: false });
-    else if (wishes.length === 0) setAsked(null);
+    else if (!wishes?.length) setAsked(null);
   }, [wishes, member, alerts, declinedAlerts]);
   useEffect(() => setAsked(null), [path]);
 
