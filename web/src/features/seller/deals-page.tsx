@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { BrandBanner, brandKeys, cropBanner } from "@/features/find/brand-banner";
 import { ProductPicture } from "@/features/catalog/product-card";
+import { sellerCouponOf } from "@/features/checkout/order-rules";
 import { salePrice, won } from "@/features/catalog/sample-products";
 import { useLife } from "@/features/shell/life-store";
 import { Page, Part, Tag } from "@/features/shell/parts";
@@ -21,6 +22,9 @@ function Deals() {
   const [percent, setPercent] = useState<(typeof percents)[number]>("10");
   const [date, setDate] = useState(dates[0]);
   const [coupon, setCoupon] = useState("3000");
+  const sent = sellerCouponOf(marks);
+  // 새 쿠폰은 지난 쿠폰을 받았거나 다 쓴 손님도 다시 받을 수 있다.
+  const sendCoupon = () => { mark("sellerCouponShop", shop?.name); mark("gotSellerCoupon"); mark("usedCoupon:seller"); mark("sellerCoupon", coupon); };
   const apply = () => {
     if (kind === "sale") setSale(chosen, Number(percent));
     else chosen.forEach((id) => mark(`reserve:${id}`, date));
@@ -36,7 +40,7 @@ function Deals() {
           <Button disabled={chosen.length === 0} onClick={apply}>{chosen.length ? `${chosen.length}벌에 적용하기` : "적용하기"}</Button>
         </div>
       </div>
-      <Part title="쿠폰 만들기"><div className="flex flex-wrap items-end justify-between gap-5 rounded-2xl border-2 border-stone-300 p-5"><Choices legend="깎아 줄 금액" value={coupon} onChange={setCoupon} options={["1000", "3000", "5000"].map((value) => ({ value, label: won(Number(value)) }))} />{marks.sellerCoupon ? <p className="text-lg"><b>{marks.sellerCoupon}</b> 쿠폰을 손님에게 보냈어요. <button type="button" onClick={() => mark("sellerCoupon")} className="min-h-11 underline underline-offset-4">그만 주기</button></p> : <Button onClick={() => mark("sellerCoupon", `${shop?.name} ${Number(coupon).toLocaleString()}원`)}>쿠폰 보내기</Button>}</div></Part>
+      <Part title="쿠폰 만들기"><div className="flex flex-wrap items-end justify-between gap-5 rounded-2xl border-2 border-stone-300 p-5"><Choices legend="깎아 줄 금액" value={coupon} onChange={setCoupon} options={["1000", "3000", "5000"].map((value) => ({ value, label: won(Number(value)) }))} />{sent ? <p className="text-lg"><b>{sent.name}</b> 쿠폰을 손님에게 보냈어요. <button type="button" onClick={() => mark("sellerCoupon")} className="min-h-11 underline underline-offset-4">그만 주기</button></p> : <Button onClick={sendCoupon}>쿠폰 보내기</Button>}</div></Part>
     </Page>
   );
 }

@@ -8,7 +8,7 @@ import { PostCard } from "@/features/community/community-page";
 import { findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { CouponCard } from "@/features/checkout/coupon-card";
-import { coupons, payWays } from "@/features/checkout/order-rules";
+import { coupons, payWays, sellerCouponOf } from "@/features/checkout/order-rules";
 import { preferenceNames } from "@/features/fit/fit-rules";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useWork } from "@/features/seller/work-store";
@@ -18,7 +18,7 @@ import { type CartLine, type Member, type Order, slotOf, useShop } from "@/featu
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
 
 /** 판매자가 배송을 누르는 가게가 아니면 주문하고 지난 시간으로 단계를 보여 준다. */
-const stepOf = (order: Order, sent: string | undefined) => (sent ? Number(sent) : order.lines.some((line) => useWork.getState().listings.some(({ id }) => id === line.productId)) ? 0 : Math.min(2, Math.floor((Date.now() - Date.parse(order.orderedAt)) / 60000)));
+const stepOf = (order: Order, sent: string | undefined) => (sent ? Number(sent) : order.lines.some((line) => useWork.getState().listings.some(({ id, shopName }) => id === line.productId && shopName === useWork.getState().shop?.name)) ? 0 : Math.min(2, Math.floor((Date.now() - Date.parse(order.orderedAt)) / 60000)));
 
 const home = { href: "/me", label: "마이페이지" };
 export const shipSteps = ["결제했어요", "준비하고 있어요", "보냈어요", "도착했어요"];
@@ -39,7 +39,7 @@ function Hub({ member }: { member: Member }) {
         <Link href="/taste" className="press-card flex items-center gap-4 rounded-2xl bg-[#ffdce5] p-5"><Sparkles size={44} /><span><b className="block text-xl font-black">내 추구미</b>{taste ? tastes[taste as Taste].name : "다섯 번 골라 찾아보기"}</span></Link>
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
-        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", `${mine.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", `${coupons.filter(({ id }) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
+        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", `${mine.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
         <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/alerts", Bell, "알림")]}</Part></div>
       </div>
     </Page>
@@ -131,12 +131,13 @@ function Friends() {
 
 function CouponsPart() {
   const { marks, mark } = useLife();
-  const created = marks.sellerCoupon;
+  const sent = sellerCouponOf(marks);
+  const sentUsed = !!marks["usedCoupon:seller"];
   return (
     <Page title="쿠폰" back={home}>
       <ul className="grid gap-4 sm:grid-cols-2">
         {coupons.map((coupon) => { const used = !!marks[`usedCoupon:${coupon.id}`]; return <li key={coupon.id}><CouponCard {...coupon} dim={used}>{used && <Tag>사용 완료</Tag>}</CouponCard></li>; })}
-        {created && <li><CouponCard id="seller" name={created} over={10000}><Button className="!min-h-11 !px-4 whitespace-nowrap" disabled={!!marks["gotSellerCoupon"]} onClick={() => mark("gotSellerCoupon", "yes")}>{marks["gotSellerCoupon"] ? "받았어요" : "받기"}</Button></CouponCard></li>}
+        {sent && <li><CouponCard {...sent} dim={sentUsed}>{sentUsed ? <Tag>사용 완료</Tag> : <Button className="!min-h-11 !px-4 whitespace-nowrap" disabled={!!marks["gotSellerCoupon"]} onClick={() => mark("gotSellerCoupon", "yes")}>{marks["gotSellerCoupon"] ? "받았어요" : "받기"}</Button>}</CouponCard></li>}
       </ul>
     </Page>
   );
