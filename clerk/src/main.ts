@@ -11,9 +11,11 @@ const logger = new Logger("Clerk");
 if (!env.embed) logger.warn("EMBED_API_KEY가 없어 낱말로만 옷을 찾습니다.");
 if ("example" in env.shopper) logger.warn(`모든 손님을 예시 손님(${env.shopper.example})으로 봅니다.`);
 
-const db = new pg.Pool({ connectionString: env.databaseUrl, connectionTimeoutMillis: 5_000 });
+// allowExitOnIdle이 없으면 서버를 끌 때 쉬고 있는 연결이 끊길 때까지 10초쯤 기다린다.
+const db = new pg.Pool({ connectionString: env.databaseUrl, connectionTimeoutMillis: 5_000, allowExitOnIdle: true });
 // 쉬고 있던 연결이 끊겨도 서버가 꺼지지 않게 한다. 다음 질의는 새 연결로 한다.
 db.on("error", (error) => logger.error(`DB 연결이 끊김: ${error.message}`));
 
 const app = await createApp(env, { db, embed: env.embed && makeEmbed(env.embed), ai: makeChat(env.chat) });
+app.enableShutdownHooks();
 await app.listen(env.port);
