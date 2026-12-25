@@ -102,7 +102,8 @@ async function talk(text: string, productId?: string, who = shopper): Promise<Ta
     failed = true;
     wrong.push(`${text}: 오류 ${error instanceof Error ? error.message : error}`);
   }
-  const ids = events.flatMap((event) => (event.type === "products" ? [event.productIds] : [])).at(-1) ?? [];
+  // 화면에는 찾은 옷이 모두 남으므로 모두 본다.
+  const ids = [...new Set(events.flatMap((event) => (event.type === "products" ? event.productIds : [])))];
   return { events, said: events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" "), shown: failed ? [] : await store.byIds(ids), firstSayMs, failed };
 }
 
