@@ -1049,7 +1049,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - 옷의 치수가 `null`일 수 있습니다. 핏을 계산할 수 없는 사이즈의 문구가 필요합니다.
 - 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 3D로 입혀 볼 때 "비슷한 체형에 입힌 모습"이라고 적습니다. 남는 cm는 손님의 치수로 계산한 값을 그대로 씁니다.
-- 껄룩이의 `ClerkOffer`에 `remember`가 없습니다. "기억해 줘" 버튼과, 기억한 취향을 보고 지우는 곳을 만듭니다.
 - 할인된 가격을 화면이 `salePercent`로 계산합니다. 서버가 준 `salePrice`를 씁니다.
 - `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
 - 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
