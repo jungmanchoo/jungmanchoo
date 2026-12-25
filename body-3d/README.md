@@ -14,7 +14,7 @@ python -m venv .venv
 pip install torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132
 pip install -r requirements.txt
 New-Item -ItemType Directory -Force models
-Invoke-WebRequest https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task -OutFile models\pose_landmarker_heavy.task
+Invoke-WebRequest https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task -OutFile models\pose_landmarker_heavy.task
 python -m uvicorn main:app --port 8000
 ```
 
@@ -24,7 +24,7 @@ python -m uvicorn main:app --port 8000
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 mkdir -p models
-curl -o models/pose_landmarker_heavy.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task
+curl -o models/pose_landmarker_heavy.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task
 python -m uvicorn main:app --port 8000
 ```
 
@@ -61,7 +61,7 @@ python -m pytest -q
 1. MediaPipe로 관절을 찾고 BiRefNet으로 몸의 윤곽을 땁니다(`photo.py`).
 2. 어깨에서 골반 아래까지 20개 높이에서 앞모습의 너비와 옆모습의 두께를 잽니다.
 3. 키, 몸무게, 나이, 성별로 둘레를 짐작하고(`size_model.json`), 사진의 값으로 고칩니다(`photo_model.json`). 어깨너비는 사진 속 두 어깨 관절 사이를 함께 씁니다(`shoulder_model.json`).
-4. 짐작한 값과 7cm 넘게 다르면 사진을 버리고 짐작한 값을 줍니다(`sizes.py`).
+4. 짐작한 값과 7cm 넘게 다르면 사진을 버리고 짐작한 값을 줍니다(`sizes.py`). 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 쓰고 `photoParts`에서 뺍니다.
 
 계산식은 `jungmanchoo/body-type-analysis` 레포에서 만들었습니다. `photo.py`의 `WIDTHS`를 바꾸면 그 레포에서 식을 다시 만들어야 합니다.
 

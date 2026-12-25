@@ -205,7 +205,16 @@ async def measure(request: Request):
         return _photo_error(e)
     reason, final = sizes.blend(girths, widths, req["basic"], req["guess"])
     used = reason is None
-    shoulder = round(sizes.shoulder(req["basic"], shoulder_joint if used else None), 1)
+    info_shoulder = sizes.shoulder(req["basic"])
+    photo_shoulder = sizes.shoulder(req["basic"], shoulder_joint)
+    shoulder_from_photo = used and abs(photo_shoulder - info_shoulder) <= sizes.SHOULDER_LIMIT
+    shoulder = round(photo_shoulder if shoulder_from_photo else info_shoulder, 1)
+    if not used:
+        photo_parts = []
+    elif shoulder_from_photo:
+        photo_parts = ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm"]
+    else:
+        photo_parts = ["chestGirthCm", "waistGirthCm", "hipGirthCm"]
     result = {
         "body": {
             "heightCm": req["height"],
@@ -215,9 +224,9 @@ async def measure(request: Request):
             "hipGirthCm": final["hips"][0],
             "inseamCm": None,
         },
-        "photoParts": ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm"] if used else [],
+        "photoParts": photo_parts,
         "errorCm": {
-            "shoulderCm": sizes.shoulder_mae(req["sex"]) if used else None,
+            "shoulderCm": sizes.shoulder_mae(req["sex"]) if shoulder_from_photo else None,
             "chestGirthCm": final["bust"][1],
             "waistGirthCm": final["waist"][1],
             "hipGirthCm": final["hips"][1],

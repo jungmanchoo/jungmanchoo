@@ -9,6 +9,8 @@ GIRTHS = ("bust", "waist", "hips")
 SIZE_MODEL = json.loads((HERE / "size_model.json").read_text(encoding="utf-8"))
 PHOTO_MODEL = json.loads((HERE / "photo_model.json").read_text(encoding="utf-8"))
 SHOULDER_MODEL = json.loads((HERE / "shoulder_model.json").read_text(encoding="utf-8"))
+# 식을 만든 사진 1,242장에서 가장 큰 차이가 2.18cm였다.
+SHOULDER_LIMIT = 2.5
 
 
 def terms(X):

@@ -127,6 +127,41 @@ def test_shoulder_branch_through_api(stub_photo, sex, mae):
     assert data["body"]["shoulderCm"] == round(sizes.shoulder(basic, 38.1), 1)
 
 
+def _joint_for_shoulder(sex, shoulder):
+    basic = [163, 55, 28, sex == "female"]
+    m = sizes.SHOULDER_MODEL["f" if sex == "female" else "m"]
+    return (shoulder - m["intercept"] - np.dot(m["coef"][:3], basic[:3])) / m["coef"][3]
+
+
+@pytest.mark.parametrize("sex,joint", [("female", 25.0), ("female", 55.0), ("male", 25.0), ("male", 55.0)])
+def test_shoulder_far_from_info_uses_info_shoulder(stub_photo, monkeypatch, sex, joint):
+    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, joint))
+    r = _post({"info": {**INFO, "sex": sex}, "front": PNG, "side": PNG})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    basic = [163, 55, 28, sex == "female"]
+    assert data["body"]["shoulderCm"] == round(sizes.shoulder(basic), 1)
+    assert data["photoParts"] == ["chestGirthCm", "waistGirthCm", "hipGirthCm"]
+    assert data["errorCm"]["shoulderCm"] is None
+    base = sizes.size_girths(basic)
+    for k, key in (("bust", "chestGirthCm"), ("waist", "waistGirthCm"), ("hips", "hipGirthCm")):
+        assert data["body"][key] == round(base[k] + 1.0, 1)
+        assert data["errorCm"][key] == sizes.PHOTO_MODEL["mae"][k]
+
+
+@pytest.mark.parametrize("sex", ["female", "male"])
+def test_shoulder_just_inside_limit_uses_photo_shoulder(stub_photo, monkeypatch, sex):
+    basic = [163, 55, 28, sex == "female"]
+    joint = _joint_for_shoulder(sex, sizes.shoulder(basic) + sizes.SHOULDER_LIMIT - 0.01)
+    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, joint))
+    r = _post({"info": {**INFO, "sex": sex}, "front": PNG, "side": PNG})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["body"]["shoulderCm"] == round(sizes.shoulder(basic, joint), 1)
+    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm"]
+    assert data["errorCm"]["shoulderCm"] == sizes.shoulder_mae(sex)
+
+
 @pytest.mark.parametrize("content", [b"{bad", b"", b"null", b"[]", b'"x"', b"1", b"NaN"])
 def test_malformed_or_non_object_body(content):
     r = client.post("/measure", content=content, headers={"content-type": "application/json"})

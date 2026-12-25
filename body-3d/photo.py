@@ -40,7 +40,7 @@ def _seg():
     from transformers import AutoModelForImageSegmentation
     net = AutoModelForImageSegmentation.from_pretrained(SEG_MODEL, revision=SEG_REV, code_revision=SEG_REV,
                                                          trust_remote_code=True).eval()
-    # GPU가 없으면 CPU로 돌지만 사진 두 장에 1분 넘게 걸린다
+    # GPU가 없으면 CPU로 돌지만 사진 두 장에 25초쯤 걸린다 (PR #92 검토자가 한 번 잼)
     return net.half().cuda() if torch.cuda.is_available() else net.float()
 
 
