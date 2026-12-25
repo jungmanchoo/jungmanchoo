@@ -20,7 +20,7 @@
 - 내 컴퓨터에서는 `http://localhost:4000`, 배포한 서버에서는 화면 주소 뒤에 `/api`를 붙입니다.
 - 번호는 UUID, 돈은 원 단위 정수, 길이는 cm입니다. 시각은 UTC(`2026-12-25T03:00:00.000Z`), 날짜만 있으면 `2027-01-08`입니다.
 - 모르는 값은 `null`입니다. 0이나 빈 글자로 채우지 않습니다.
-- 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다. 쿠키에는 `HttpOnly`, `Secure`, `SameSite=Lax`를 붙입니다.
+- 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다. 쿠키에는 `HttpOnly`, `Secure`, `SameSite=Lax`를 붙입니다. 화면 주소가 `http`인 내 컴퓨터에서만 `Secure`를 뺍니다. 쿠키 이름은 `session`이고 30일 동안 로그인이 유지됩니다.
 - 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`, `/used/:id/buy`입니다. 없으면 400 `BAD_REQUEST`입니다.
 - 영어로 정한 값(`paid`, `snug` 등)은 화면에서 한국어로 바꿔 보여 줍니다.
 
@@ -56,7 +56,7 @@ GET   /me/settings                                       Settings
 PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 ```
 
-- 가입: 이미 있는 이메일이면 409 `EMAIL_TAKEN`
+- 가입: 이미 있는 이메일이면 409 `EMAIL_TAKEN`. 비밀번호는 8자부터 100자, 이름은 20자까지입니다. `taste`는 건너뛰면 `null`입니다.
 - 로그인: 이메일이나 비밀번호가 틀리면 401 `WRONG_LOGIN`. 어느 쪽이 틀렸는지는 알려 주지 않습니다.
 - 체형은 가입한 뒤 `PUT /me/body`로 따로 보냅니다. 건너뛰면 `bodyProfile`이 `null`입니다.
 - 서버는 `body`에서 `measuredParts`에 있는 부위만 직접 잰 값으로 저장합니다. 나머지 부위의 숫자는 쓰지 않습니다. 화면이 받은 값을 그대로 다시 보내도 사진으로 잰 값이 바뀌지 않습니다.

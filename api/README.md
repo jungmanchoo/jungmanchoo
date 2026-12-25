@@ -1,6 +1,6 @@
 # 쇼핑몰 서버 (api)
 
-떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 상태 확인 주소와 공통 오류 모양만 있고, DB에는 아직 연결하지 않습니다.
+떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃과 내 정보(`/me`)가 됩니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
 
 ## 실행
 Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm이 필요합니다. 아래 명령은 `api/` 폴더에서 실행합니다.
@@ -8,6 +8,8 @@ Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm이 
 ```bash
 pnpm install
 cp .env.example .env
+docker compose up -d --wait
+pnpm db:setup
 pnpm dev
 ```
 
@@ -15,14 +17,28 @@ http://localhost:4000/health 를 열어 `{"status":"ok"}`가 보이면 됩니다
 
 DB를 켜고 표를 만드는 방법과 지킬 것은 [prisma/README.md](prisma/README.md)에 있습니다.
 
+연습 회원으로 로그인해 봅니다(Mac 터미널이나 Git Bash). 두 번째 명령이 이름이 `민준`인 내 정보를 답하면 됩니다.
+
+```bash
+curl -c cookie.txt -H "Content-Type: application/json" -d '{"email":"minjun@example.com","password":"local-only"}' http://localhost:4000/auth/login
+curl -b cookie.txt http://localhost:4000/me
+```
+
+`/me`의 `role`, `shop`, `bodyProfile`은 아직 저장하는 주소가 없어서 늘 `"member"`, `null`, `null`입니다.
+
 ## 확인
-PR을 올리기 전에 세 명령이 오류 없이 끝나는지 봅니다.
+PR을 올리기 전에 세 명령이 오류 없이 끝나는지 봅니다. `pnpm test`는 Docker로 테스트용 DB를 따로 켰다가 지우므로 Docker가 켜져 있어야 합니다. 연습 DB의 값은 바뀌지 않습니다.
 
 ```bash
 pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+## 로그인한 손님만 부르는 주소
+컨트롤러나 주소에 `@UseGuards(LoginGuard)`를 붙이고 `@UserId()`로 회원 번호를 받습니다. 예시는 `src/me/me.controller.ts`에 있습니다.
+
+받는 값은 `@Body({ schema })`에 zod로 적습니다. 틀린 칸은 `details`에 저절로 담깁니다.
 
 ## 오류를 답하는 방법
 모든 오류는 `src/error.filter.ts`가 `{ code, message, details }`로 바꿉니다. 화면이 구분해야 하는 오류는 `code`와 `message`를 함께 정합니다. 하나라도 빠지면 정한 `code`가 쓰이지 않습니다.
