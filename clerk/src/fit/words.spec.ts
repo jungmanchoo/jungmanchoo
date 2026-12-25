@@ -69,6 +69,45 @@ describe("sizeAnswer", () => {
   it("물어본 사이즈가 맞는 것이면 그대로 답한다", () => {
     expect(sizeAnswer(shopper(), slacks(), "m").text).toBe(`${FIT} ${HEM} ${LEG}`);
   });
+  /*
+   * 애매한 치마. 두 사이즈의 점수 차이가 2 이하면 둘 다 권한다.
+   *       허리 여유  엉덩이 여유  점수
+   *   S      -6         2         15 + 3 + 50 = 68
+   *   M       0         5          3 + 0      = 3
+   *   L       3         7          3 + 2      = 5
+   */
+  const close = garment("skirt", [row("S", { waistFlatCm: 37, hipFlatCm: 49.5 }), row("M", { waistFlatCm: 40, hipFlatCm: 51 }), row("L", { waistFlatCm: 41.5, hipFlatCm: 52 })]);
+  const BOTH = "M은 허리가 딱 맞고, L은 3cm 남아요.";
+  it("애매하면 두 사이즈를 권하고 어디가 다른지 말한다", () => {
+    const answer = { text: `M과 L 둘 다 맞아요. ${BOTH}`, basis: { label: "허리 여유", value: "M 0cm, L 3cm" }, size: "M", hemCutCm: 0, second: { size: "L", hemCutCm: 0 } };
+    expect(sizeAnswer(measured(), close)).toEqual(answer);
+    expect(sizeAnswer(measured(), close, "M")).toEqual(answer);
+    expect(sizeAnswer(measured(), close, "L")).toEqual(answer);
+  });
+  it("애매할 때 다른 사이즈를 물으면 그것부터 답하고 둘을 권한다", () => {
+    expect(sizeAnswer(measured(), close, "S").text).toBe(`S는 허리가 6cm 작아요. 손님에게는 M과 L이 맞아요. ${BOTH}`);
+    expect(sizeAnswer(measured(), close, "XXL").text).toBe(`이 옷에는 XXL 사이즈가 없어요. M과 L 둘 다 맞아요. ${BOTH}`);
+  });
+  // 가슴 여유 8(점수 1), L은 10(점수 3)이면 차이 2, 11(점수 4)이면 차이 3
+  it("점수 차이가 2면 둘, 3이면 하나를 권한다", () => {
+    const shirt = (flat: number) => garment("top", [row("M", { chestFlatCm: 52 }), row("L", { chestFlatCm: flat })]);
+    expect(sizeAnswer(measured(), shirt(53)).text).toBe("M과 L 둘 다 맞아요. M은 가슴이 8cm 남고, L은 10cm 남아요.");
+    expect(sizeAnswer(measured(), shirt(53.5)).text).toBe("M이 맞아요. 가슴이 8cm 남고, L은 11cm 남아요.");
+  });
+  // 다리 79: M은 81 - 79 = 2, L은 82 - 79 = 3
+  it("애매한 두 바지는 줄일 길이를 따로 말하고, 같으면 한 번만 말한다", () => {
+    const pants = (long: number) => garment("pants", [row("M", { waistFlatCm: 40, hipFlatCm: 51, inseamCm: 81 }), row("L", { waistFlatCm: 41.5, hipFlatCm: 52, inseamCm: long })]);
+    const answer = sizeAnswer(measured(), pants(82));
+    expect(answer.text).toBe(`M과 L 둘 다 맞아요. ${BOTH} M 길이는 2cm 줄이면 돼요. L 길이는 3cm 줄이면 돼요.`);
+    expect([answer.hemCutCm, answer.second]).toEqual([2, { size: "L", hemCutCm: 3 }]);
+    expect(sizeAnswer(measured(), pants(81)).text).toBe(`M과 L 둘 다 맞아요. ${BOTH} 길이는 2cm 줄이면 돼요.`);
+  });
+  it("못 입는 사이즈는 점수가 비슷해도 함께 권하지 않는다", () => {
+    // S는 허리 -2, 엉덩이 5(점수 7 + 0 + 50 = 57), M은 허리 0, 엉덩이 57(점수 3 + 52 = 55)
+    const odd = garment("skirt", [row("S", { waistFlatCm: 39, hipFlatCm: 51 }), row("M", { waistFlatCm: 40, hipFlatCm: 77 })]);
+    expect(sizeAnswer(measured(), odd)).toMatchObject({ text: "M이 맞아요. 허리가 딱 맞고, S는 2cm 작아요.", size: "M" });
+    expect(sizeAnswer(measured(), odd).second).toBeUndefined();
+  });
   it("없는 사이즈를 물었다", () => {
     expect(sizeAnswer(shopper(), slacks(), "XXL").text).toBe(`이 옷에는 XXL 사이즈가 없어요. ${FIT} ${HEM} ${LEG}`);
   });
