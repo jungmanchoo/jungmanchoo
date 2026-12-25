@@ -21,4 +21,4 @@
 ## 확인
 - `api/`에서 `pnpm typecheck`, `pnpm test`, `pnpm build`가 통과했습니다.
 - `web/`에서 `pnpm typecheck`, `pnpm build`가 통과했습니다. 연습 서버를 쓰는 화면에서 가입, 체형 리포트, 상품 화면을 눌러 봤습니다.
-- `clerk/`에서 `pnpm typecheck`와 핏, 옷, 도구 테스트가 통과했습니다.
+- `clerk/`에서 `pnpm typecheck`와 `pnpm test`가 통과했습니다.
