@@ -9,7 +9,7 @@ import { photoName, PriceLine, ProductRow, WishButton } from "@/features/catalog
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail as Detail } from "@/api/contract";
 import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
-import { openedProduct, type ProductView } from "@/features/catalog/products";
+import { forgetOpenedView, openedProduct, type ProductView } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
@@ -161,6 +161,8 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const [colorName, setColorName] = useState(product.colors[0].name);
   // 카드를 눌러 왔으면 카드에 보이던 그림을 그대로 보여 주고, 다른 길로 왔으면 입은 모습을 먼저 보여 준다.
   const [shown, setShown] = useKept<ProductView>(place, "shown", openedProduct(product.id)?.view ?? "fit");
+  // 뒤로 왔을 때도 같은 그림이 보이게 처음 고른 그림을 적어 둔다.
+  useEffect(() => { place.shown ??= shown; forgetOpenedView(); }, []);
   const reviews = useReviews(product);
   const reserve = useReserveDate(product);
   const myName = useMyName();

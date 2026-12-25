@@ -35,7 +35,7 @@ export function ProductPhotos({ product, color, onWear }: { product: Product; co
         <Button tone="yellow" onClick={onWear} className="pointer-events-auto shadow-lg"><Shirt size={21} />{isMember ? "내가 입은 모습 보기" : "입은 모습 보기"}</Button>
       </div>
       {urls.length > 1 && (
-        <ul aria-label="사진 고르기" className="no-bar mt-3 flex gap-2 overflow-x-auto">
+        <ul aria-label="사진 고르기" className="no-bar mt-7 flex gap-2 overflow-x-auto">
           {urls.map((url, index) => (
             <li key={url} className="shrink-0">
               <button type="button" aria-label={`사진 ${index + 1}`} aria-pressed={url === shown} onClick={() => setPicked(url)} className="block overflow-hidden rounded-xl border-2 border-stone-200 aria-pressed:border-ink">

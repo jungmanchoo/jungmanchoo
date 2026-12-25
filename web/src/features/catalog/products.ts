@@ -21,10 +21,12 @@ export function keepProducts(products: Product[]) {
 
 /** 상세 화면에서 보여 줄 그림. 옷을 입은 모습이나 상품 사진 */
 export type ProductView = "fit" | "picture";
-let opened: { product: Product; view: ProductView } | null = null;
+let opened: { product: Product; view?: ProductView } | null = null;
 /** 카드를 눌러 연 상품과 카드에 보이던 그림. 상세 화면이 같은 그림으로 시작하고, 서버의 답을 기다리는 동안 이 상품을 먼저 보여 준다. */
 export const openProduct = (product: Product, view: ProductView) => { opened = { product, view }; };
 export const openedProduct = (id: string) => (opened?.product.id === id ? opened : undefined);
+/** 카드에 보이던 그림은 카드를 눌러 들어온 그 한 번에만 쓴다. */
+export const forgetOpenedView = () => { delete opened?.view; };
 
 /** 화면 밖(연습 서버)에서 쓰는, 지금 살 수 있는 옷 모두 */
 export const allProducts = (): Product[] => SERVER ? useReceived.getState().products : [...sellingOf(useWork.getState().listings), ...everyProduct];
