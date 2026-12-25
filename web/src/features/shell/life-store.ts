@@ -87,7 +87,7 @@ type LifeState = {
   taste: string | null;
   /** 옷장에서 옆에 세워 함께 입어 볼 친구 */
   togetherId: string | null;
-  /** 켜고 끄거나 하나를 고른 값. 예: "coupon:welcome" = "yes", "ship:o1" = "sent" */
+  /** 켜고 끄거나 하나를 고른 값. 예: "coupon:welcome" = "yes", "follow:느린오후" = "yes" */
   marks: Record<string, string>;
   mark: (key: string, value?: string) => void;
   put: (change: Partial<Omit<LifeState, "mark" | "put" | "reset">>) => void;
@@ -126,3 +126,6 @@ export const fakeNumber = (key: string, min: number, max: number) => {
   for (const letter of key) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
   return min + (hash % (max - min + 1));
 };
+
+/** 배송 단계를 저장하는 이름. 한 주문에 여러 가게의 옷이 있으면 가게마다 따로 보낸다. */
+export const shipKey = (orderId: string, shopName: string) => `ship:${orderId}:${shopName}`;
