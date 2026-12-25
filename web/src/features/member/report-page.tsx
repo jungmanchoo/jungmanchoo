@@ -2,6 +2,7 @@
 import { Camera, Check } from "lucide-react";
 import { useState } from "react";
 import type { BodyPart } from "@/api/contract";
+import { useSaveBody } from "@/api/queries";
 import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
@@ -10,7 +11,7 @@ import { useProducts } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
-import { type Member, useShop } from "@/features/shell/shop-store";
+import type { Member } from "@/features/shell/shop-store";
 import { useMark } from "@/features/shell/life-store";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 
@@ -24,13 +25,15 @@ const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }:
 ];
 
 function Report({ member: saved }: { member: Member }) {
-  const { join, setPreference } = useShop();
+  const saveBody = useSaveBody();
+  const savePreference = useSaveBody();
   const products = useProducts();
   const [photos, setPhotos] = useMark("bodyPhotos");
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
   const [draft, setDraft] = useState<Pick<Member, "body" | "measuredParts"> | null>(null);
   const editing = draft !== null;
-  const member = { ...saved, ...draft };
+  // 좋아하는 핏은 누르는 즉시 바꿔 보여 주고, 저장하지 못하면 저절로 돌아온다.
+  const member = { ...saved, ...draft, ...(savePreference.isPending && savePreference.variables) };
   const { body, preference, info, measuredParts = [] } = member;
   const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])] });
   const sizeOf = (kind: GarmentKind) => {
@@ -48,10 +51,11 @@ function Report({ member: saved }: { member: Member }) {
         <div>
           <ul className="grid gap-2 text-lg">{strengths(body).map((text) => <li key={text} className="flex items-start gap-3"><Check size={22} className="mt-1 shrink-0" />{text}</li>)}</ul>
           <dl className="mt-6 grid grid-cols-4 gap-2 text-center">{kinds.map((kind) => <div key={kind} className="rounded-xl bg-stone-100 py-3"><dt>{kindNames[kind]}</dt><dd className="text-2xl font-black">{sizeOf(kind)}</dd></div>)}</dl>
-          <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={setPreference} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} /></div>
+          <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={(value) => savePreference.mutate({ preference: value })} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} />{savePreference.error && <p role="alert" className="error">바꾸지 못했어요. {savePreference.error.message}</p>}</div>
           <div className="mt-6 flex items-center justify-between"><h2 className="text-xl font-black">내 치수</h2>{editing
-            ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" onClick={() => setDraft(null)}>취소</Button><Button className="!min-h-11" onClick={() => { join(member); setDraft(null); }}>저장</Button></div>
+            ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" disabled={saveBody.isPending} onClick={() => { saveBody.reset(); setDraft(null); }}>취소</Button><Button className="!min-h-11" disabled={saveBody.isPending} onClick={() => draft && saveBody.mutate(draft, { onSuccess: () => setDraft(null) })}>저장</Button></div>
             : <button type="button" onClick={() => setDraft({ body, measuredParts })} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
+          {saveBody.error && <p role="alert" className="error mb-3">저장하지 못했어요. {saveBody.error.message}</p>}
           <dl className="divide-y divide-stone-200 border-y border-stone-200">
             <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>
             {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}

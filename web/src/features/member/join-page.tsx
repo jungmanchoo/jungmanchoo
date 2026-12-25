@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import type { BodyPart } from "@/api/contract";
-import { useSignup } from "@/api/queries";
+import { useSaveBody, useSignup } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { findProduct } from "@/features/catalog/products";
 import { type Body, type FitPreference, type Sex, estimateBody, stepCm } from "@/features/fit/body";
@@ -39,7 +39,7 @@ const preferenceNotes: Record<FitPreference, string> = {
 
 export function JoinPage() {
   const router = useRouter();
-  const { account, member: joined, join, signUp, returnTo, set } = useShop();
+  const { account, member: joined, signUp, returnTo, set } = useShop();
   const put = useLife((state) => state.put);
   // 체형을 건너뛰었던 손님이 다시 오면 체형부터 묻는다.
   const [isLate] = useState(!!account && !joined);
@@ -49,6 +49,10 @@ export function JoinPage() {
   const [login, setLogin] = useState({ email: "", password: "" });
   const [triedAccount, setTriedAccount] = useState(false);
   const signup = useSignup();
+  const saveBody = useSaveBody();
+  const isBusy = signup.isPending || saveBody.isPending;
+  // 가입은 됐는데 체형을 저장하지 못했으면, 다시 누를 때 체형만 보낸다.
+  const hasAccount = isLate || (SERVER !== "" && !!account);
   const accountErrors = SERVER ? checkAccount(login) : {};
   const [taste, setTaste] = useState<Taste | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
@@ -73,23 +77,24 @@ export function JoinPage() {
 
   /** 체형을 건너뛰면 이름만으로 가입한다. */
   const enter = (member: Member | null) => {
-    if (!SERVER || isLate) { finish(member); return; }
-    if (signup.isPending) return;
+    if (isBusy) return;
+    const saveAndFinish = () => { if (member) saveBody.mutate(member, { onSuccess: () => finish(member) }); else finish(null); };
+    if (!SERVER || hasAccount) { saveAndFinish(); return; }
     signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste }, {
-      onSuccess: () => finish(member),
+      onSuccess: saveAndFinish,
       // 이미 가입한 이메일이면 고칠 수 있게 첫 단계로 돌아간다.
       onError: (error) => { if (error instanceof ApiError && error.status < 500 && error.status >= 400) { setStep(0); window.scrollTo(0, 0); } },
     });
   };
   const finish = (member: Member | null) => {
-    if (member) join(member);
-    else if (!SERVER && !isLate) signUp(name.trim());
+    if (!member && !SERVER && !isLate) signUp(name.trim());
     if (taste) put({ taste });
     set({ returnTo: null });
     router.push(returnTo ?? "/");
   };
 
-  const problem = signup.error && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">가입하지 못했어요. {signup.error.message}</p>;
+  const failure = signup.error ? `가입하지 못했어요. ${signup.error.message}` : saveBody.error && `체형을 저장하지 못했어요. ${saveBody.error.message}`;
+  const problem = failure && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">{failure}</p>;
 
   return (
     <div className="wrap max-w-5xl pt-10">
@@ -152,6 +157,7 @@ export function JoinPage() {
         }}>
           <h1 className="title">내 마네킹을 만들어 볼까요?</h1>
           <p className="mt-3 text-[17px] text-stone-700">줄자가 없어도 괜찮아요. 가슴, 허리, 엉덩이 둘레는 저희가 짐작해서 채워 드려요.</p>
+          <div className="mt-6 max-w-md empty:hidden"><NoRealInfo>실제 키와 몸무게는</NoRealInfo></div>
           <div className="mt-8 grid gap-6">
             <div>
               <Choices legend="성별" options={[{ value: "female", label: "여성" }, { value: "male", label: "남성" }]} value={sex} onChange={setSex} />
@@ -161,7 +167,7 @@ export function JoinPage() {
               {fields.map(({ key, label, unit }) => (
                 <label key={key} htmlFor={`join-${key}`} className="font-bold">{label}
                   <span className="relative mt-2 block">
-                    <input id={`join-${key}`} inputMode="numeric" value={numbers[key]} onChange={(event) => setNumbers({ ...numbers, [key]: event.target.value.replace(/[^\d.]/g, "").slice(0, 5) })} className="field pr-12" />
+                    <input id={`join-${key}`} inputMode="numeric" value={numbers[key]} onChange={(event) => setNumbers({ ...numbers, [key]: event.target.value.replace(key === "age" ? /\D/g : /[^\d.]/g, "").slice(0, 5) })} className="field pr-12" />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 font-normal text-stone-600">{unit}</span>
                   </span>
                   {tried && !isValid(key) && <span className="error">{limits[key][0]}에서 {limits[key][1]} 사이로 적어 주세요.</span>}
@@ -171,8 +177,8 @@ export function JoinPage() {
           </div>
           {problem}
           <div className="mt-9 flex gap-3">
-            {!isLate && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
-            <Button tone="line" className="ml-auto" disabled={signup.isPending} onClick={() => enter(null)}>건너뛰기</Button>
+            {!hasAccount && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
+            <Button tone="line" className="ml-auto" disabled={isBusy} onClick={() => enter(null)}>건너뛰기</Button>
             <Button type="submit">다음</Button>
           </div>
         </form>
@@ -210,7 +216,7 @@ export function JoinPage() {
             {problem}
             <div className="mt-9 flex gap-3">
               <Button tone="line" onClick={() => setStep(2)}>이전</Button>
-              <Button className="flex-1" disabled={signup.isPending} onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
+              <Button className="flex-1" disabled={isBusy} onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
             </div>
           </div>
         </section>
