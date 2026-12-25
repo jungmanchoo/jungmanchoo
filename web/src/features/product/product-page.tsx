@@ -22,7 +22,7 @@ import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loadin
 import { usePlace } from "@/features/shell/place";
 import { useMark } from "@/features/shell/life-store";
 import { BottomBar } from "@/features/shell/bottom-bar";
-import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
+import { exampleGuest, type Member, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
 import { ProductPhotos } from "./product-photos";
@@ -154,7 +154,13 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const [shown, setShown] = useState<"fit" | "picture">("fit");
   const reviews = useReviews(product);
   const reserve = useReserveDate(product);
-  const [waiting, setWaiting] = useMark(`restock:${product.id}:${size}`);
+  const myName = useMyName();
+  const [waiting, markWaiting] = useMark(`restock:${product.id}:${size}:${colorName}`);
+  const setWaiting = (value: string) => {
+    // 알림은 로그인해야 볼 수 있어서 로그인부터 한다.
+    if (!myName) { set({ returnTo: `/products/${product.id}` }); router.push("/login"); return; }
+    markWaiting(value);
+  };
   useEffect(() => { void api.viewProduct(product.id).catch(() => {}); }, [product.id]);
 
   const color = product.colors.find((item) => item.name === colorName)!;
