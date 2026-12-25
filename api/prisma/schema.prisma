@@ -74,7 +74,7 @@ model BodyProfile {
 }
 
 /// 몸 치수. 한 부위라도 알아낸 방법(source)마다 한 줄씩 있어서, 사진으로 잰 값이 줄자로 잰 값을 덮어쓰지 않습니다.
-/// 핏을 계산할 때는 tape, photo, estimated 순서로 먼저 있는 값을 씁니다.
+/// 핏을 계산할 때는 tape, photo 순서로 먼저 있는 값을 쓰고, 둘 다 없으면 서버가 키와 몸무게로 짐작합니다(src/me/body.ts).
 model BodyMeasurement {
   userId     String     @map("user_id") @db.Uuid
   part       BodyPart
@@ -565,7 +565,7 @@ enum BodyPart {
   @@map("body_part")
 }
 
-/// tape는 손님이 줄자로 잰 값, photo는 사진으로 잰 값, estimated는 키와 몸무게로 짐작한 값
+/// tape는 손님이 줄자로 잰 값, photo는 사진으로 잰 값, estimated는 키와 몸무게로 짐작한 값(지금은 쓰지 않음)
 enum BodySource {
   tape
   photo

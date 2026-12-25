@@ -50,7 +50,14 @@ test("다시 보내면 새 줄을 만들지 않고 고친다. 동시에 보내�
   const taller = await save(cookie, { ...input, info: { ...info, heightCm: 186 }, preference: "relaxed" });
   expect(taller.body).toMatchObject({ info: { heightCm: 186 }, body: { heightCm: 186, inseamCm: 84 }, preference: "relaxed" });
   expect(await app.db.bodyProfile.count({ where: { userId } })).toBe(1);
-  expect(await app.db.bodyMeasurement.count({ where: { userId } })).toBe(5);
+  expect(await app.db.bodyMeasurement.count({ where: { userId } })).toBe(0);
+});
+
+test("DB에 짐작한 값이 있어도 새로 계산한 값을 준다", async () => {
+  const { id: userId, cookie } = await join(app);
+  await save(cookie, input);
+  await app.db.bodyMeasurement.create({ data: { userId, part: "shoulder", source: "estimated", cm: 99 } });
+  expect((await me(cookie)).body.shoulderCm).toBe(45);
 });
 
 test("로그인하지 않았거나 값이 틀리면 저장하지 않는다", async () => {
@@ -59,7 +66,7 @@ test("로그인하지 않았거나 값이 틀리면 저장하지 않는다", asy
   const { inseamCm: _, ...missing } = guessed;
   for (const change of [
     { info: { ...info, heightCm: 129 } }, { info: { ...info, weightKg: 181 } }, { info: { ...info, age: 27.5 } }, { info: { ...info, sex: "other" } }, { info: undefined },
-    { body: missing }, { body: { ...guessed, inseamCm: null } }, { body: { ...guessed, waistGirthCm: 0 }, measuredParts: ["waistGirthCm"] }, { body: { ...guessed, waistGirthCm: 300 }, measuredParts: ["waistGirthCm"] },
+    { body: missing }, { body: { ...guessed, inseamCm: null } }, { body: { ...guessed, waistGirthCm: 14.9 }, measuredParts: ["waistGirthCm"] }, { body: { ...guessed, waistGirthCm: 250.1 }, measuredParts: ["waistGirthCm"] },
     { measuredParts: ["heightCm"] }, { measuredParts: undefined }, { preference: "tight" },
   ]) expect(await save(cookie, { ...input, ...change }), JSON.stringify(change)).toMatchObject({ status: 400, body: { code: "BAD_REQUEST" } });
   expect(await me(cookie)).toBeNull();

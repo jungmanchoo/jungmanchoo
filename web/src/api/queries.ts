@@ -3,12 +3,12 @@ import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery,
 import { useRef } from "react";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
-import { useShop } from "@/features/shell/shop-store";
+import { type Member, useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ApiError, api } from "./client";
 import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, ServerListing, SignupInput } from "./contract";
 import { SERVER } from "./server";
-import { enter, leave } from "./session";
+import { enter, leave, memberOf } from "./session";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -47,8 +47,9 @@ export function followStores(client: QueryClient) {
 /** 저장해 둔 로그인이 서버의 쿠키와 같은지 화면을 켤 때 한 번 맞춘다. 로그인하지 않았다는 답은 client.ts가 처리한다. */
 export function checkLogin() {
   if (!SERVER) return;
-  const { accountId } = useShop.getState();
-  void api.me().then((me) => { if (useShop.getState().accountId === accountId) enter(me); }).catch(() => {});
+  const { accountId, member } = useShop.getState();
+  // 기다리는 사이에 다시 로그인했거나 체형을 저장했으면 그 값을 그대로 둔다.
+  void api.me().then((me) => { const now = useShop.getState(); if (now.accountId === accountId && now.member === member) enter(me); }).catch(() => {});
 }
 /** 서버에 고른 추구미가 있을 때만 바꾼다. */
 const welcome = (me: Me) => { enter(me); if (me.taste) useLife.getState().put({ taste: me.taste }); };
@@ -57,6 +58,20 @@ export const useSignup = () => useMutation({ mutationFn: (input: SignupInput) =>
 export const useLogout = () => useMutation({
   mutationFn: async () => { if (SERVER) await api.logout(); },
   onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); },
+});
+
+/** 체형을 저장한다. 바꿀 칸만 받고, 나머지는 보낼 차례가 됐을 때의 값을 쓴다. 그래서 잇달아 고쳐도 앞에 고친 것을 잃지 않는다. */
+export const useSaveBody = () => useMutation({
+  mutationFn: async (change: Partial<Member>) => {
+    const next = { ...useShop.getState().member, ...change } as Member;
+    if (!SERVER) return next;
+    const { name, info, body, preference, measuredParts = [] } = next;
+    return memberOf(name, await api.saveBody({ info, body, preference, measuredParts }));
+  },
+  scope: { id: "body" },
+  onMutate: () => useShop.getState().accountId,
+  // 기다리는 사이에 로그아웃했으면 버린다.
+  onSuccess: (member, _change, accountId) => { if (useShop.getState().accountId === accountId) useShop.getState().join(member); },
 });
 
 /** "내 몸에 맞는 옷 추천받기"를 켜고 끈다. 누르는 즉시 바꾸고, 서버가 거절하면 되돌린다. */

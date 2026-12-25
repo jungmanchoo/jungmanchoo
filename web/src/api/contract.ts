@@ -89,7 +89,7 @@ export type BodyProfileInput = {
   measuredParts: BodyPart[];
   preference: FitPreference;
 };
-export type BodyProfile = BodyProfileInput & { updatedAt: string };
+export type BodyProfile = BodyProfileInput & { /** body의 값이 사진으로 잰 값인 부위 */ photoParts: BodyPart[]; updatedAt: string };
 /** POST /auth/login. 답은 Me */
 export type LoginInput = { email: string; password: string };
 /** POST /auth/signup. 가입하고 바로 로그인한다. 답은 Me */

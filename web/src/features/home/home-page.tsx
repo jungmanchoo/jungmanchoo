@@ -38,20 +38,24 @@ function Loaded({ query, loading = <ProductsLoading />, children }: { query: Ret
   return children(query.data.items);
 }
 
-/** 두 벌씩 보여 주고, 단추를 누르면 그 자리에서 다음 두 벌로 바뀐다. */
-function PairSection({ title, more, query }: { title: string; more: string; query: ReturnType<typeof useProductList> }) {
+/** 두 벌씩 보여 주고, 단추를 누르면 그 자리에서 다음 두 벌로 바뀐다. beside는 옆 구역의 옷이고, 여기서는 빼고 보여 준다. */
+function PairSection({ title, more, query, beside }: { title: string; more: string; query: ReturnType<typeof useProductList>; beside?: ReturnType<typeof useProductList> }) {
   const [page, setPage] = useState(0);
+  const loading = <ProductsLoading count={2} className="grid grid-cols-2 gap-4 lg:gap-5" />;
   return (
     <div className="min-w-0">
       <Section title={title} more={more}>
-        <Loaded query={query} loading={<ProductsLoading count={2} className="grid grid-cols-2 gap-4 lg:gap-5" />}>{(products) => {
+        {beside?.isPending ? loading : <Loaded query={query} loading={loading}>{(all) => {
+          const others = all.filter(({ id }) => !beside?.data?.items.some((product) => product.id === id));
+          // 옷이 몇 벌 없는 가게에서는 빈칸보다 겹치는 편이 낫다.
+          const products = others.length < 2 ? all : others;
           const pages = Math.max(1, Math.min(3, Math.floor(products.length / 2)));
           const current = page % pages;
           return <>
             <div key={current} className="enter grid grid-cols-2 gap-4 lg:gap-5">{products.slice(current * 2, current * 2 + 2).map((product) => <ProductCard key={product.id} product={product} />)}</div>
             {pages > 1 && <button type="button" onClick={() => setPage(current + 1)} className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 font-medium hover:border-ink"><RotateCw size={17} />다른 옷 보기 <span className="tabular-nums text-stone-600">{current + 1} / {pages}</span></button>}
           </>;
-        }}</Loaded>
+        }}</Loaded>}
       </Section>
     </div>
   );
@@ -135,7 +139,7 @@ export function HomePage() {
         <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-7 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href}><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
         <div className="-mt-6 grid gap-x-12 lg:grid-cols-2">
           <PairSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} />
-          <PairSection title="신상품" more="/list/new" query={newest} />
+          <PairSection title="신상품" more="/list/new" query={newest} beside={chosen} />
         </div>
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}
         <Later place={place} name="ranking" height={430}><Section title="베스트 랭킹" more="/list/ranking"><Ranking /></Section></Later>
