@@ -12,6 +12,8 @@ docker compose up -d --wait
 pnpm db:setup
 ```
 
+PowerShell에서 "이 시스템에서 스크립트를 실행할 수 없으므로"라는 오류가 나면 `pnpm` 대신 `pnpm.cmd`를 씁니다. 예: `pnpm.cmd db:setup`
+
 `db:setup`이 표를 만들고 연습 값을 넣습니다. 아래 명령으로 옷 두 벌이 보이면 된 것입니다.
 
 ```bash
