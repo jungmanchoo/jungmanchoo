@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
 import { kindNames } from "@/features/catalog/listing";
-import { PriceLine, ProductRow, ProductPicture, WishButton } from "@/features/catalog/product-card";
+import { PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail as Detail } from "@/api/contract";
 import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
@@ -24,6 +24,7 @@ import { BottomBar } from "@/features/shell/bottom-bar";
 import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
+import { ProductPhotos } from "./product-photos";
 
 const columns: Record<Garment["kind"], [string, string][]> = {
   pants: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["hemFlatCm", "밑단단면"], ["inseamCm", "안쪽 기장"], ["lengthCm", "총장"]],
@@ -200,7 +201,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
           </div>
           {shown === "picture"
-            ? <Magnifier key="picture"><div className="enter rounded-2xl bg-[#f1efec] px-6 pb-6 pt-18"><ProductPicture product={product} color={color} className="h-[clamp(340px,50vw,620px)] w-full" /></div></Magnifier>
+            ? <ProductPhotos product={product} color={color} />
             : <Magnifier key="fit"><Compare product={product} wearer={wearer} colorHex={color.hex} size={size} pair={sizes.filter((item) => item === size || item === other)} /></Magnifier>}
         </div>
 

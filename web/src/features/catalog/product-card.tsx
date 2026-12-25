@@ -5,6 +5,7 @@ import { SERVER } from "@/api/server";
 import { Heart } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { estimateBody } from "@/features/fit/body";
 import { bestFit, fitLabel } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -18,7 +19,11 @@ import { won } from "./sample-products";
 const isNew = ({ createdAt }: Product) => Date.now() - Date.parse(createdAt) < 86_400_000;
 const displayBody = estimateBody({ sex: "male", heightCm: 174, weightKg: 66, age: 27 });
 
+/** 대표 사진. 사진이 없거나 열리지 않으면 치수와 색으로 그린 그림을 보여 준다. */
 export function ProductPicture({ product, color = product.colors[0], className = "" }: { product: Product; color?: ProductColor; className?: string }) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const url = product.imageUrls.find((item) => !broken.includes(item));
+  if (url) return <img src={url} alt={product.name} loading="lazy" onError={() => setBroken([...broken, url])} className={`object-contain mix-blend-multiply ${className}`} />;
   const garment = product.sizes.find((item) => item.size === "M") ?? product.sizes[0];
   return (
     <Mannequin ghost body={displayBody} view={isUpper(garment.kind) ? "upper" : "lower"} label={`${product.name} ${color.name}`} className={className}
@@ -66,10 +71,10 @@ export function ProductCard({ product, rank, worn, families = [] }: { product: P
       {/* 찜 단추는 사진 오른쪽 아래에 놓되, 링크 안에 단추가 들어가지 않게 사진과 같은 비율의 층을 따로 겹친다. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-1 flex aspect-[4/5] items-end justify-end p-2"><WishButton product={product} className="pointer-events-auto" /></div>
       <Link href={`/products/${product.id}`} className="press-card block rounded-xl">
-        <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5 has-[img]:p-0">
           {worn && member && fit?.known
             ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: fit.hemCutCm }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
-            : <ProductPicture product={product} color={color} className="size-full transition-transform duration-300 group-hover:scale-[1.04]" />}
+            : <ProductPicture product={product} color={color} className="size-full object-cover! transition-transform duration-300 group-hover:scale-[1.04]" />}
           {rank && <span className="absolute left-2.5 top-2.5 grid size-11 place-items-center rounded-full border-2 border-ink bg-white text-lg font-black tabular-nums">{rank}</span>}
           {!rank && isNew(product) && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}
         </div>
