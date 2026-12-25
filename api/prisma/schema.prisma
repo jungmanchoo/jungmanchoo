@@ -125,6 +125,8 @@ model Product {
   fabric          String         @default("")
   note            String         @default("")
   status          ProductStatus  @default(review)
+  /// 운영자가 고쳐 달라고 적은 말. status가 fix일 때만 있습니다.
+  requestNote     String?        @map("request_note")
   /// 예약 판매면 보내는 날
   reserveShipDate DateTime?      @map("reserve_ship_date") @db.Date
   /// 판매를 시작한 시각

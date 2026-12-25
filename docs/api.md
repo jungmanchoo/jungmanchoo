@@ -762,6 +762,7 @@ type Listing = {
   product: Product;
   stock: Stock[];
   status: "review" | "fix" | "selling";
+  requestNote: string | null; // 운영자가 고쳐 달라고 적은 말
   risk: string | null; // 운영자가 먼저 봐야 하는 이유
   evidence: { left: Evidence; right: Evidence } | null;
   model: ModelState | null;   // 12번. 3D 서버를 잇기 전이면 null
@@ -815,6 +816,7 @@ type Insights = {
 지금 서버에는 `/ops/shops`와 `/ops/products`가 있습니다.
 - 먼저 신청하거나 올린 것부터 나옵니다. 크롤링한 옷처럼 주인이 없는 브랜드와 그 옷은 나오지 않습니다.
 - 가게를 `needsInfo`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
+- 옷을 `fix`로 바꿀 때도 `requestNote`가 꼭 있어야 하고, 판매자가 받는 `Listing`의 `requestNote`에 나옵니다. 고쳐서 다시 올리면 지워집니다.
 - `PATCH /ops/products`는 50벌까지이고, 한 벌이라도 없으면 404 `PRODUCT_NOT_FOUND`이고 모두 그대로 둡니다.
 
 ```
@@ -822,7 +824,7 @@ GET   /ops/home                    { shops, products, payouts, trades, reports }
 * GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
 * PATCH /ops/shops/:id               { status, requestNote? }   Shop
 * GET   /ops/products?status=review  Page<Listing>
-* PATCH /ops/products                { ids, status }   Page<Listing>
+* PATCH /ops/products                { ids, status, requestNote? }   Page<Listing>
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래

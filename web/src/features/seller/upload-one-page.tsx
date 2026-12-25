@@ -9,7 +9,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
-import { countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, measures, priceOf, toInput, toProduct } from "./draft-rules";
+import { countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, isUnknown, measures, priceOf, toInput, toProduct } from "./draft-rules";
 import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
 import { ApprovedGate, SellerGate } from "./seller-gate";
 import type { Draft } from "./seller-types";
@@ -112,17 +112,20 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
     </>);
   }
   if (blank) {
-    const fields = [...measures[draft.kind].map(({ key, label }) => ({ id: key, label: `${label}(cm)`, old: blank.values[key] ?? "" })), ...draft.colors.map(({ name }, index) => ({ id: `stock${index}`, label: `${name} 재고`, old: blank.stock[index] }))];
+    const asksSize = !isUnknown(draft, blank.size);
+    const fields = [...(asksSize ? measures[draft.kind] : []).map(({ key, label }) => ({ id: key, label: `${label}(cm)`, old: blank.values[key] ?? "" })), ...draft.colors.map(({ name }, index) => ({ id: `stock${index}`, label: `${name} 재고`, old: blank.stock[index] }))];
     const value = (id: string, old: string) => cells[id] ?? old;
     const filled = fields.every(({ id, old }) => value(id, old).trim() !== "" && (id.startsWith("stock") ? Number(value(id, old)) >= 0 : Number(value(id, old)) > 0));
-    return box(`${blank.size} 치수와 재고를 알려 주세요`, "", <>
+    const save = (row: Draft["rows"][number]) => ({
+      ...row, values: { ...row.values, ...Object.fromEntries(measures[draft.kind].map(({ key }) => [key, value(key, row.values[key] ?? "")])) }, stock: row.stock.map((old, index) => value(`stock${index}`, old)),
+    });
+    return box(asksSize ? `${blank.size} 치수와 재고를 알려 주세요` : `${blank.size} 재고를 알려 주세요`, "", <>
       <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-5">
         {fields.map(({ id, label, old }) => <label key={id} htmlFor={`answer-${id}`} className="font-bold">{label}<input id={`answer-${id}`} inputMode="decimal" value={value(id, old)} onChange={(event) => setCells({ ...cells, [id]: id.startsWith("stock") ? event.target.value.replace(/\D/g, "") : event.target.value })} className="field mt-1 !h-12" /></label>)}
       </div>
       {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size}는 뺐어요.`)}>{blank.size} 빼기</Button>}
-      <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, (row) => ({
-        ...row, values: { ...row.values, ...Object.fromEntries(measures[draft.kind].map(({ key }) => [key, value(key, row.values[key] ?? "")])) }, stock: row.stock.map((old, index) => value(`stock${index}`, old)),
-      })), `${blank.size} 치수와 재고를 적었어요.`)}>{blank.size} 저장하기</Button>
+      {asksSize && <Button tone="line" onClick={() => onAnswer({ ...replaceRow(blank.size, save), unknownSizes: [...(draft.unknownSizes ?? []), blank.size] }, `${blank.size}의 빈 치수는 모르는 것으로 두었어요. 손님에게 "모름"으로 보여요.`)}>치수는 몰라요</Button>}
+      <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, save), asksSize ? `${blank.size} 치수와 재고를 적었어요.` : `${blank.size} 재고를 적었어요.`)}>{blank.size} 저장하기</Button>
     </>);
   }
   if (!draft.fabric) {
@@ -157,7 +160,7 @@ function Check({ draft, request, isFix, isSending = false, failure, onChange, on
   return (
     <div className="wrap max-w-5xl pt-10">
       <h1 className="title">{left > 0 ? `${left}개만 답하면 올릴 수 있어요` : isFix ? "이제 다시 보낼 수 있어요" : "이제 올릴 수 있어요"}</h1>
-      {request && <p className="mt-2 text-lg">운영자가 고쳐 달라고 했어요. <b>{request}.</b></p>}
+      {request && <p className="mt-2 text-lg">운영자가 고쳐 달라고 했어요. <b>{request.replace(/[.]$/, "")}.</b></p>}
       <button type="button" onClick={onBack} className="mt-1 min-h-11 font-bold underline underline-offset-4">{isFix ? "판매자 홈으로" : "자료 다시 고르기"}</button>
       <div className="mt-4 grid items-start gap-6 grid-cols-[minmax(0,1fr)] md:grid-cols-[260px_minmax(0,1fr)]">
         <div className="aspect-[2/1] rounded-2xl bg-[#f1efec] p-5 md:aspect-[4/5]"><ProductPicture product={{ ...toProduct(draft, ""), sizes: toProduct(draft, "").sizes.slice(0, 1) }} className="size-full" /></div>
@@ -198,7 +201,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
   const setValue = (size: Size, key: string, value: string) =>
     onChange({ ...draft, confirmed: draft.confirmed.filter((item) => item !== `${size}.${key}`), rows: draft.rows.map((row) => (row.size === size ? { ...row, values: { ...row.values, [key]: value } } : row)) });
   const cell = (isBad: boolean) => `h-11 w-full min-w-15 rounded-lg border-2 text-center font-medium ${isBad ? "border-alert bg-[#fdecea]" : "border-stone-400"}`;
-  const valueCell = (row: Draft["rows"][number]) => ({ key, label }: { key: string; label: string }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell(odd.some((item) => item.size === row.size && item.key === key) || (needed.some((item) => item.key === key) && !(Number(row.values[key]) > 0)))} /></td>;
+  const valueCell = (row: Draft["rows"][number]) => ({ key, label }: { key: string; label: string }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell(odd.some((item) => item.size === row.size && item.key === key) || (needed.some((item) => item.key === key) && !isUnknown(draft, row.size) && !(Number(row.values[key]) > 0)))} /></td>;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t-2 border-stone-300 p-5">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -247,7 +250,7 @@ function ServerUpload() {
   const isFix = !!editing.savedId;
   const details = save.error instanceof ApiError && Array.isArray(save.error.body.details) ? save.error.body.details.map(String) : [];
   return (
-    <Check draft={editing} request={null} isFix={isFix} isSending={save.isPending} onChange={setEditing} onBack={() => { setEditing(null); if (isFix) window.history.back(); }}
+    <Check draft={editing} request={editing.requestNote ?? null} isFix={isFix} isSending={save.isPending} onChange={setEditing} onBack={() => { setEditing(null); if (isFix) window.history.back(); }}
       failure={save.error && <div role="alert" className="rounded-xl border-2 border-alert px-4 py-3"><b>올리지 못했어요. {save.error.message}</b>{details.map((line) => <p key={line}>{line}</p>)}</div>}
       onDone={() => save.mutate({ id: editing.savedId, input: toInput(editing) }, { onSuccess: () => { setSentName(editing.name); setEditing(null); window.scrollTo(0, 0); } })} />
   );

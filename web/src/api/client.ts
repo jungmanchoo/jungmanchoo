@@ -105,7 +105,7 @@ export const api = {
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
   decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
   waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
-  decideListings: (body: { ids: string[]; status: ListingStatus }) => request<Page<ServerListing>>("PATCH", "/ops/products", body),
+  decideListings: (body: { ids: string[]; status: ListingStatus; requestNote?: string }) => request<Page<ServerListing>>("PATCH", "/ops/products", body),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),

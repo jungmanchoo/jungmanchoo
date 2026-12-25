@@ -57,7 +57,7 @@ function Listings() {
         <ul className="mt-6 grid gap-3">
           {toFix.map((listing) => (
             <li key={listing.id}><button type="button" onClick={() => { setEditing(toDraft(listing)); router.push("/seller/new"); }} className={todo}>
-              <span className="h-20 w-16 shrink-0"><ProductPicture product={listing.product} className="size-full" /></span><b className="flex-1 text-lg">{listing.product.name}, 고쳐 달라는 요청이 왔어요</b><ChevronRight />
+              <span className="h-20 w-16 shrink-0"><ProductPicture product={listing.product} className="size-full" /></span><span className="flex-1"><b className="block text-lg">{listing.product.name}, 고쳐 달라는 요청이 왔어요</b>{listing.requestNote}</span><ChevronRight />
             </button></li>
           ))}
           {low.map(({ listing, least }) => (

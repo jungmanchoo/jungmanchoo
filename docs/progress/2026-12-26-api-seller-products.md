@@ -9,7 +9,7 @@
 - 재고를 모를 때 팔린 옷은 취소해도 재고가 늘지 않게 했습니다(#63의 남은 의견).
 
 ## 표가 바뀝니다
-`20261226050000_add_shops`가 `users.role`, `brands.owner_id`, `brands.status`, `brands.request_note`, `order_items.stock_taken`을 더합니다. 지우는 칸은 없습니다. **합친 뒤 공유 DB에 `pnpm db:deploy`를 실행해야 합니다.** 반영하기 전에 새 서버가 켜지면 로그인과 상품 목록이 500을 답합니다. 지금 켜져 있는 서버는 먼저 반영해도 그대로 됩니다.
+`20261226050000_add_shops`가 `users.role`, `brands.owner_id`, `brands.status`, `brands.request_note`, `products.request_note`, `order_items.stock_taken`을 더합니다. 지우는 칸은 없습니다. **합친 뒤 공유 DB에 `pnpm db:deploy`를 실행해야 합니다.** 반영하기 전에 새 서버가 켜지면 로그인과 상품 목록이 500을 답합니다. 지금 켜져 있는 서버는 먼저 반영해도 그대로 됩니다.
 
 운영자는 DB를 관리하는 사람이 정합니다(`api/prisma/README.md`).
 

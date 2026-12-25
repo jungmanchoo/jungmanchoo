@@ -17,6 +17,10 @@ export type Draft = {
   fabric: string;
   note: string;
   colors: ProductColor[];
+  /** 판매자가 치수를 모른다고 답한 사이즈. 재고만 받는다. */
+  unknownSizes?: Size[];
+  /** 운영자가 고쳐 달라고 적은 말 */
+  requestNote?: string;
   /** 자료를 읽지 않고 판매자가 직접 적은 옷인지 */
   isWritten?: boolean;
   /** 서버에 이미 있는 사진. 고쳐서 보낼 때 그대로 돌려준다. */

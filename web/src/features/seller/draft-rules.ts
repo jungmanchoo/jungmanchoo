@@ -1,6 +1,6 @@
 import type { ListingInput, ServerListing } from "@/api/contract";
 import { SERVER } from "@/api/server";
-import type { Garment, GarmentKind, Product, Size } from "@/features/catalog/catalog-types";
+import type { Cm, Garment, GarmentKind, Product, Size } from "@/features/catalog/catalog-types";
 import type { Draft, Evidence, Listing } from "./seller-types";
 
 export const measures: Record<GarmentKind, { key: string; label: string }[]> = {
@@ -42,8 +42,10 @@ export function findOddValues(draft: Draft): OddValue[] {
 }
 
 const isFilled = (text: string) => text.trim() !== "" && Number(text) >= 0;
+export const isUnknown = (draft: Draft, size: Size) => !!draft.unknownSizes?.includes(size);
+const lacksValue = (draft: Draft, row: Draft["rows"][number]) => measures[draft.kind].some(({ key }) => !(Number(row.values[key]) > 0));
 export const findBlankRows = (draft: Draft) =>
-  draft.rows.filter((row) => measures[draft.kind].some(({ key }) => !(Number(row.values[key]) > 0)) || row.stock.some((count) => !isFilled(count)));
+  draft.rows.filter((row) => (!isUnknown(draft, row.size) && lacksValue(draft, row)) || row.stock.some((count) => !isFilled(count)));
 
 export const priceOf = (draft: Draft) => Number(draft.price.replace(/\D/g, ""));
 export const countLeft = (draft: Draft) =>
@@ -58,8 +60,8 @@ function toGarment(draft: Draft, row: Draft["rows"][number]): Garment {
   const garment = { kind: draft.kind, size: row.size, estimated: [] as string[], ...Object.fromEntries(all.map(({ key }) => [cmNames[key], value(key)])) } as Garment;
   // 서버에는 지어낸 치수를 보내지 않는다. 판매자가 적지 않은 칸은 모르는 값(null)이다.
   if (SERVER || (garment.kind !== "pants" && garment.kind !== "skirt")) return garment;
-  const guesses: Record<string, number> = garment.kind === "pants" ? { hemFlatCm: draft.wide ? 27 : 20, inseamCm: (garment.lengthCm ?? 0) - RISE_CM } : { hemFlatCm: Math.round((garment.hipFlatCm ?? 0) * 1.35) };
-  const missing = Object.entries(guesses).filter(([name]) => (garment as unknown as Record<string, number | null>)[name] === null);
+  const guesses: Record<string, Cm> = garment.kind === "pants" ? { hemFlatCm: draft.wide ? 27 : 20, inseamCm: garment.lengthCm && garment.lengthCm - RISE_CM } : { hemFlatCm: garment.hipFlatCm && Math.round(garment.hipFlatCm * 1.35) };
+  const missing = Object.entries(guesses).filter(([name, cm]) => cm !== null && (garment as unknown as Record<string, number | null>)[name] === null);
   return { ...garment, ...Object.fromEntries(missing), estimated: missing.map(([name]) => name) } as Garment;
 }
 
@@ -93,14 +95,15 @@ export function toInput(draft: Draft): ListingInput {
 }
 
 /** 서버에 올린 옷을 고칠 수 있게 되돌린다. 모르는 값과 추정한 치수는 빈칸으로 두어 판매자가 적게 한다. */
-export function toDraft({ id, product, stock }: ServerListing): Draft {
+export function toDraft({ id, product, stock, requestNote }: ServerListing): Draft {
   const { name, kind, gender, detail, price, fabric, note, colors, imageUrls } = product;
-  return {
-    id, savedId: id, name, kind, gender: gender ?? undefined, detail, price: String(price), fabric, note, colors, imageUrls, confirmed: [],
+  const draft: Draft = {
+    id, savedId: id, requestNote: requestNote ?? undefined, name, kind, gender: gender ?? undefined, detail, price: String(price), fabric, note, colors, imageUrls, confirmed: [],
     rows: product.sizes.map((garment) => ({
       size: garment.size,
       values: Object.fromEntries([...measures[kind], ...extraMeasures[kind]].map(({ key }) => [key, garment.estimated.includes(cmNames[key]) ? "" : String((garment as unknown as Record<string, number | null>)[cmNames[key]] ?? "")])),
       stock: colors.map((color) => String(stock.find(({ size, colorName }) => size === garment.size && colorName === color.name)?.left ?? "")),
     })),
   };
+  return { ...draft, unknownSizes: draft.rows.filter((row) => lacksValue(draft, row)).map(({ size }) => size) };
 }

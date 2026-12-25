@@ -10,9 +10,11 @@ import { OperatorGuard } from "./operator.guard.js";
 
 const shopsSchema = z.object({ limit: limitSchema, cursor: idCursorSchema.optional(), status: z.enum(ShopStatus).optional() });
 const productsSchema = shopsSchema.extend({ status: z.enum(ProductStatus).optional() });
-const shopSchema = z.object({ status: z.enum(ShopStatus), requestNote: textSchema().trim().optional() })
-  .refine(({ status, requestNote }) => status !== "needsInfo" || requestNote, { path: ["requestNote"], message: "판매자가 무엇을 고칠지 적어 주세요." });
-const decideSchema = z.object({ ids: z.array(z.uuid()).min(1, "옷을 골라 주세요.").max(50, "한 번에 50벌까지 정할 수 있어요."), status: z.enum(ProductStatus) });
+const requestNote = textSchema().trim().optional();
+const needsNote = { path: ["requestNote"], message: "판매자가 무엇을 고칠지 적어 주세요." };
+const shopSchema = z.object({ status: z.enum(ShopStatus), requestNote }).refine(({ status, requestNote }) => status !== "needsInfo" || requestNote, needsNote);
+const decideSchema = z.object({ ids: z.array(z.uuid()).min(1, "옷을 골라 주세요.").max(50, "한 번에 50벌까지 정할 수 있어요."), status: z.enum(ProductStatus), requestNote })
+  .refine(({ status, requestNote }) => status !== "fix" || requestNote, needsNote);
 
 /** 크롤링한 옷처럼 주인이 없는 브랜드는 운영자가 확인할 것이 아니라서 나오지 않는다. */
 const owned = { ownerId: { not: null } };
@@ -55,7 +57,7 @@ export class OpsController {
 
   /** 한 벌이라도 없으면 모두 그대로 둔다. */
   @Patch("products")
-  decideProducts(@Body({ schema: decideSchema }) { ids, status }: z.output<typeof decideSchema>): Promise<Page<Listing>> {
+  decideProducts(@Body({ schema: decideSchema }) { ids, status, requestNote }: z.output<typeof decideSchema>): Promise<Page<Listing>> {
     return this.db.$transaction(async (tx) => {
       // 주문도 상품을 번호 순서로 잡는다. 순서가 다르면 서로 기다리다 멈춘다(prisma/README.md).
       const found = await tx.$queryRaw<{ id: string }[]>`
@@ -63,7 +65,7 @@ export class OpsController {
       if (found.length !== new Set(ids).size) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "그사이 없어진 옷이 있어요." }, 404);
       // 판매를 시작한 시각은 처음 것을 그대로 둔다. 되돌렸다가 다시 승인해도 신상품 맨 앞으로 가지 않는다.
       await tx.$executeRaw`
-        UPDATE products SET status = ${status}::product_status, listed_at = CASE WHEN ${status} = 'selling' THEN coalesce(listed_at, now()) ELSE listed_at END WHERE id = ANY(${ids}::uuid[])`;
+        UPDATE products SET status = ${status}::product_status, request_note = ${status === "fix" ? requestNote : null}, listed_at = CASE WHEN ${status} = 'selling' THEN coalesce(listed_at, now()) ELSE listed_at END WHERE id = ANY(${ids}::uuid[])`;
       const items = await readListings(tx, found.map(({ id }) => id));
       return { items, nextCursor: null, total: items.length };
     });

@@ -133,9 +133,14 @@ test("고친 옷은 다시 확인받고, 재고만 고치면 계속 팔린다", 
   expect((await call(me, "PATCH", `/seller/products/${id}/stock`, { size: "XL", colorName: "검정", left: 3 })).status).toBe(400);
   expect((await call(me, "PATCH", `/seller/products/${id}/stock`, { size: "M", colorName: "검정", left: -1 })).status).toBe(400);
 
+  // 고쳐 달라고 할 때는 무엇을 고칠지 꼭 적고, 고쳐서 다시 보내면 그 말은 지워진다.
+  expect((await call(ops, "PATCH", "/ops/products", { ids: [id], status: "fix" })).status).toBe(400);
+  await call(ops, "PATCH", "/ops/products", { ids: [id], status: "fix", requestNote: "총장을 다시 재 주세요." });
+  expect((await call(me, "GET", "/seller/products")).body.items[0]).toMatchObject({ status: "fix", requestNote: "총장을 다시 재 주세요." });
+
   // 사이즈 순서를 바꾸고 L을 더하고 베이지를 뺀다. 담아 둔 검정 M은 장바구니에 남는다.
   const next = { ...pants, price: 42000, colors: [pants.colors[0]], sizes: [size("L", 39), size("M", 38)], stock: ["L", "M"].map((size) => ({ size, colorName: "검정", left: 5 })) };
-  expect((await call(me, "PUT", `/seller/products/${id}`, next)).body).toMatchObject({ id, status: "review", stock: next.stock, product: { price: 42000, salePrice: 42000, colors: [{ name: "검정" }], sizes: [{ size: "L" }, { size: "M", waistFlatCm: 38 }] } });
+  expect((await call(me, "PUT", `/seller/products/${id}`, next)).body).toMatchObject({ id, status: "review", requestNote: null, stock: next.stock, product: { price: 42000, salePrice: 42000, colors: [{ name: "검정" }], sizes: [{ size: "L" }, { size: "M", waistFlatCm: 38 }] } });
   expect((await call(buyer, "GET", "/cart")).body.items).toMatchObject([{ size: "M", left: 0 }]);
 
   await call(ops, "PATCH", "/ops/products", { ids: [id], status: "selling" });
