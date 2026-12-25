@@ -25,7 +25,8 @@ services:
     <<: *app
     image: ${API_IMAGE:-not-deployed}
     ports: ["127.0.0.1:400:4000"]
-    mem_limit: 200m
+    # 200MB에서는 로그인 20개가 겹치면 메모리가 모자라 꺼졌다.
+    mem_limit: 300m
     tmpfs: [/tmp]
     env_file:
       # raw: 비밀번호에 $나 따옴표가 있어도 적힌 그대로 읽는다.

@@ -4,9 +4,12 @@ set -euo pipefail
 
 service=$1 image=$2
 cd "$(dirname "$(readlink -f "$0")")"
-export WEB_IMAGE=$image API_IMAGE=$image API_ENV_FILE=/dev/null
+API_ENV_FILE=$(mktemp)
+export WEB_IMAGE=$image API_IMAGE=$image API_ENV_FILE
+# api는 DB 주소가 없으면 켜지지 않는다. /health는 DB에 묻지 않으므로 없는 주소를 준다.
+echo 'DATABASE_URL=postgresql://smoke@localhost/smoke' > "$API_ENV_FILE"
 compose() { docker compose -p "jungmanchoo-smoke-$service" "$@"; }
-trap 'compose down -t 3 >/dev/null 2>&1' EXIT
+trap 'compose down -t 3 >/dev/null 2>&1; rm -f "$API_ENV_FILE"' EXIT
 
 if ! compose up -d --no-deps --wait --wait-timeout 90 "$service"; then
   compose logs "$service"
