@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { PriceLine, ProductCard, ProductGrid, ProductPicture, ProductRow } from "@/features/catalog/product-card";
-import { useBrands, useProductList, useRecentProducts } from "@/api/queries";
+import { useBrands, usePersonalize, useProductList, useRecentProducts } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
@@ -109,7 +109,8 @@ export function HomePage() {
   const newShop = useNewShop();
   const posts = useLife((state) => state.posts);
   const taste = useLife((state) => state.taste);
-  const { member, personalized, set } = useShop();
+  const { member, personalized } = useShop();
+  const personalize = usePersonalize();
   const wantsFit = !SERVER && !!member && personalized;
   // 몸에 맞는 옷이 한 벌도 없으면 빈칸 대신 인기 상품을 보여 준다.
   const fitting = useProductList({ sort: "popular", fit: wantsFit ? "only" : undefined, limit: 6 });
@@ -143,7 +144,7 @@ export function HomePage() {
         {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
         <Later place={place} name="sale" height={480}><Section title="세일 특가" more="/list/sale"><OnSale /></Section></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}
-        {member && <div className="mt-14 border-t border-stone-300 pt-4"><Toggle label="내 몸에 맞는 옷 추천받기" checked={personalized} onChange={(value) => set({ personalized: value })} /></div>}
+        {member && <div className="mt-14 border-t border-stone-300 pt-4"><Toggle label="내 몸에 맞는 옷 추천받기" checked={personalized} onChange={(value) => personalize.mutate(value)} />{personalize.error && <p role="alert" className="font-bold text-alert">바꾸지 못했어요. {personalize.error.message}</p>}</div>}
       </div>
     </>
   );

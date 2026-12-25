@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
 import { ColorFamily, GarmentGender, GarmentKind } from "../generated/prisma/enums.js";
-import { limitSchema, readCursor } from "../page.js";
+import { limitSchema, readCursor, textSchema } from "../page.js";
 import { counts } from "./product.js";
 
 const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
@@ -21,7 +21,10 @@ const sortKeys = {
 };
 type Sort = keyof typeof sortKeys;
 
-const text = z.string().max(100, "100자까지 적을 수 있어요.").regex(/^\P{Cc}*$/u, "쓸 수 없는 글자가 있어요.").transform((value) => value.normalize("NFC"));
+const text = textSchema().transform((value) => value.normalize("NFC"));
+/** 낱말마다 모든 옷의 글을 한 번씩 더 찾으므로 수를 막는다. */
+const MAX_WORDS = 10;
+const wordsOf = (q: string) => q.split(/\s+/).filter(Boolean);
 const won = z.string().regex(/^\d{1,9}$/, "0부터 999999999까지의 정수로 적어 주세요.").transform(Number);
 /** brand=가&brand=나처럼 여러 번 온 값. 한 번만 오면 글자 하나로 들어온다. */
 const many = <T extends z.ZodType>(each: T) => z.preprocess((value) => (typeof value === "string" ? [value] : value), z.array(each).max(50, "50개까지 고를 수 있어요."));
@@ -33,7 +36,7 @@ export type ProductCursor = z.infer<typeof cursorSchema>;
 /** GET /products의 조건. docs/api.md 3번 */
 export const productQuerySchema = z
   .object({
-    q: text,
+    q: text.refine((q) => wordsOf(q).length <= MAX_WORDS, `낱말은 ${MAX_WORDS}개까지 찾을 수 있어요.`),
     kind: z.enum(GarmentKind),
     gender: z.enum(GarmentGender),
     brand: many(text),
@@ -67,7 +70,7 @@ export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, on
   // 낱말이 모두 들어 있는 옷을 찾는다. LIKE와 달리 %와 _도 글자 그대로 찾는다.
   const kindName = Prisma.sql`CASE p.kind ${Prisma.join(Object.entries(kindNames).map(([kind, name]) => Prisma.sql`WHEN ${kind}::garment_kind THEN ${name}`), " ")} END`;
   const about = Prisma.sql`lower(concat_ws(' ', b.name, p.name, p.note, ${kindName}, (SELECT string_agg(c.name, ' ') FROM product_colors c WHERE c.product_id = p.id)))`;
-  for (const word of (q ?? "").split(/\s+/).filter(Boolean)) where.push(Prisma.sql`strpos(${about}, lower(${word})) > 0`);
+  for (const word of wordsOf(q ?? "")) where.push(Prisma.sql`strpos(${about}, lower(${word})) > 0`);
   if (kind) where.push(Prisma.sql`p.kind = ${kind}::garment_kind`);
   if (gender === "unisex") where.push(Prisma.sql`p.gender = 'unisex'`);
   else if (gender) where.push(Prisma.sql`(p.gender IS NULL OR p.gender IN (${gender}::garment_gender, 'unisex'))`);

@@ -8,8 +8,9 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
 import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
+import { bestFit, guessesLength, hemToSuggest, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
+import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { alertNames } from "@/features/shell/wish-alert";
@@ -76,8 +77,16 @@ export function ClosetPage() {
   });
   const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
   const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice) && canBuy(choice.productId));
+  // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
+  const added = useRef<Choice[]>([]);
   const buy = async () => {
-    try { for (const item of buyable) await add.mutateAsync(item); } catch { return; }
+    try {
+      for (const item of buyable) {
+        if (added.current.some((one) => sameChoice(one, item))) continue;
+        await add.mutateAsync(item);
+        added.current.push(item);
+      }
+    } catch { return; }
     router.push("/cart");
   };
 
@@ -86,7 +95,7 @@ export function ClosetPage() {
   const garment = product && product.sizes.find((item) => item.size === choice.size)!;
   const fit = garment && measureFit(member.body, garment, member.preference);
   const change = (next: Partial<Choice>) => current && choice && wear(current, { ...choice, ...next });
-  const hemNeeded = fit?.hemCutCm ?? 0;
+  const hemNeeded = fit ? hemToSuggest(fit) : 0;
 
   return (
     <div className="wrap pt-8">
@@ -169,7 +178,7 @@ export function ClosetPage() {
                 const cutDone = line.label === "길이" && knowsLength(fit) && choice.hemCutCm > 0;
                 const left = fit.tooLongCm - choice.hemCutCm;
                 const text = !cutDone ? line.text : left > 1 ? `아직 ${left}cm 김` : left < -1 ? `${-left}cm 짧음` : "딱 맞음";
-                return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}</dd></div>;
+                return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}{line.guessed && <GuessMark />}</dd></div>;
               })}
             </dl>
             {garment.kind === "pants" && (
@@ -177,6 +186,7 @@ export function ClosetPage() {
                 <label htmlFor="hem-cut" className="flex items-baseline justify-between font-bold">밑단 줄이기 <output className="text-2xl font-black">{choice.hemCutCm}cm</output></label>
                 <input id="hem-cut" type="range" min={0} max={MAX_HEM_CUT_CM} step={1} value={choice.hemCutCm} onChange={(event) => change({ hemCutCm: Number(event.target.value) })} className="mt-1 h-11 w-full accent-ink" />
                 {hemNeeded > 0 && choice.hemCutCm !== hemNeeded && <Button tone="yellow" className="w-full" onClick={() => change({ hemCutCm: hemNeeded })}>추천대로 {hemNeeded}cm 줄이기</Button>}
+                {guessesLength(fit) && <p className="mt-3 rounded-lg bg-stone-100 px-4 py-3">안쪽 기장은 추정한 치수예요. 먼저 입어 보고 줄이세요.</p>}
                 {choice.hemCutCm > 0 && <p className="mt-3 rounded-lg border-2 border-stone-300 px-4 py-3"><b>수선한 옷은 교환과 반품이 안 돼요.</b></p>}
               </div>
             )}

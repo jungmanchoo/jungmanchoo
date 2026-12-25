@@ -8,6 +8,8 @@ const SILENCE_MS = 20_000;
 
 let id = "";
 export const conversationId = () => (id ||= crypto.randomUUID());
+/** 다음 말부터 새 대화로 시작한다. */
+export const endConversation = () => { id = ""; };
 
 /** 껄룩이의 답을 하나씩 받는다. 답이 끝나면 그냥 끝나고, 끊기거나 서버가 못 한다고 하면 오류를 던진다. signal을 멈추면 연결도 바로 끊는다. */
 export const askAgent = (request: ClerkRequest, signal: AbortSignal): AsyncGenerator<ClerkEvent> => (SERVER ? askServer(request, signal) : practiceAgent(request));

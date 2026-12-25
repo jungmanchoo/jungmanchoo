@@ -9,7 +9,7 @@ import { useCart, useChangeCart } from "@/api/queries";
 import type { CartItem, CartItemChange } from "@/api/contract";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit } from "@/features/fit/fit-rules";
+import { bestFit, hemToSuggest } from "@/features/fit/fit-rules";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
 
@@ -56,7 +56,7 @@ export function CartPage() {
                   const { product } = line;
                   const garment = product.sizes.find((item) => item.size === line.size)!;
                   const best = member && garment.kind === "pants" ? bestFit(member.body, product, member.preference) : null;
-                  const forgotHem = best && best.garment.size === line.size && best.hemCutCm > 0 && line.hemCutCm === 0 ? best : null;
+                  const forgotHem = best && best.garment.size === line.size && hemToSuggest(best) > 0 && line.hemCutCm === 0 ? best : null;
                   const over = overOf(line);
                   return (
                     <li key={line.id} className="flex gap-3 border-b border-stone-200 py-5 sm:gap-4">

@@ -59,6 +59,15 @@ export const useLogout = () => useMutation({
   onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); },
 });
 
+/** "내 몸에 맞는 옷 추천받기"를 켜고 끈다. 누르는 즉시 바꾸고, 서버가 거절하면 되돌린다. */
+export const usePersonalize = () => useMutation({
+  mutationFn: async (personalized: boolean) => { if (SERVER) await api.changeMe({ personalized }); },
+  scope: { id: "personalized" },
+  onMutate: (personalized) => useShop.getState().set({ personalized }),
+  // 로그인이 끝나서 거절됐으면 이미 비웠으므로 그대로 둔다.
+  onError: (_error, personalized) => { if (useShop.getState().account) useShop.getState().set({ personalized: !personalized }); },
+});
+
 const wishesKey = ["wishes"];
 /** 찜한 옷. 나중에 찜한 옷부터 */
 export function useWishes() {

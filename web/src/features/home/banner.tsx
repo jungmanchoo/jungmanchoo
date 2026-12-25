@@ -6,7 +6,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { ClerkHello } from "@/features/clerk/clerk-face";
 import { callClerk } from "@/features/clerk/clerk-store";
-import { bestFit, fitLabel } from "@/features/fit/fit-rules";
+import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
 import { useKept } from "@/features/shell/place";
 import { exampleGuest, type Member, useMyName } from "@/features/shell/shop-store";
@@ -37,7 +37,7 @@ function wornOutfit(products: Product[], { body, preference }: Member, isMember:
   const partner = newest.find((product) => product !== pick && fits(product) && (pickIsBottom ? kindOf(product) === "top" : kindOf(product) === "pants" || kindOf(product) === "skirt"));
   const items = [pick, ...(partner ? [partner] : [])].map((product) => {
     const best = bestFit(body, product, preference);
-    return { garment: best.garment, colorHex: product.colors[0].hex, detail: product.detail, hemCutCm: best.hemCutCm };
+    return { garment: best.garment, colorHex: product.colors[0].hex, detail: product.detail, hemCutCm: hemToSuggest(best) };
   });
   return { pick, items };
 }
