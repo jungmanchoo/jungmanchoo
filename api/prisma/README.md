@@ -78,6 +78,13 @@ DATABASE_URL='공유받은 주소' pnpm db:deploy
 
 `db:change`와 `db:setup`의 연습 값 넣기는 공유 DB 주소로 실행하면 멈추게 해 두었습니다. 직접 접속해서 쓴 SQL은 막지 못합니다.
 
+## 운영자 정하기
+운영자로 바꾸는 주소는 일부러 만들지 않았습니다. DB를 관리하는 사람이 가입한 회원의 이메일로 바꿉니다. 돌려놓을 때는 `member`로 적습니다.
+
+```sql
+UPDATE users SET role = 'operator' WHERE email = 'operator@example.com';
+```
+
 ## 표
 화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`는 그림에서 뺐습니다.
 
@@ -145,7 +152,7 @@ users-->mem
 | `sessions` | 로그인 한 번. 로그아웃하면 지웁니다 |
 | `body_profiles` | 회원이 적은 키, 몸무게, 나이, 좋아하는 핏 |
 | `body_measurements` | 몸 치수 하나. 줄자(`tape`), 사진(`photo`), 짐작(`estimated`)을 따로 적습니다 |
-| `brands` | 브랜드 하나 |
+| `brands` | 브랜드이면서 판매자의 가게 하나. 크롤링한 옷의 브랜드는 주인(`owner_id`)이 없습니다 |
 | `products` | 옷 한 가지. 가격은 여기 있습니다 |
 | `product_colors`, `product_sizes` | 그 옷의 색 하나, 사이즈 하나 |
 | `garment_measurements` | 한 사이즈의 치수 하나. 모르는 치수는 줄이 없습니다 |
@@ -184,6 +191,6 @@ users-->mem
 ## 아직 없는 표
 - 옷 3D 파일과 만드는 상태: 3D 담당이 정해지면 더합니다.
 - 뜻으로 찾는 검색 값: AI 서버에서 정합니다.
-- 운영자 권한, 가게 주인과 승인 상태, 브랜드 소개와 배너, 브랜드 찜, 쿠폰을 만든 가게: 판매자와 운영자 API를 만들 때 더합니다.
+- 브랜드 소개와 배너, 브랜드 찜, 쿠폰을 만든 가게: 판매자와 운영자 API를 만들 때 더합니다.
 - 설정, 알림, 재입고 기다리기, 친구: 그 API를 만들 때 더합니다.
 - 반품, 질문, 옷장, 룩로그, 선물, 중고, 판매자 서류, 정산, 신고: 그 API를 만들 때 같은 PR에서 더합니다.
