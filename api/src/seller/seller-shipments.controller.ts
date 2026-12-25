@@ -5,7 +5,7 @@ import { type Connection, Db } from "../db.js";
 import type { ShipmentStatus } from "../generated/prisma/enums.js";
 import { idCursorSchema, limitSchema, type Page, pageOf } from "../page.js";
 import { readShipments, type SellerShipment } from "./shipment.js";
-import { SellerGuard, ShopId } from "./shop.js";
+import { ShopId, ShopOwnerGuard } from "./shop.js";
 
 const tabs = {
   new: { status: { in: ["paid", "preparing"] as ShipmentStatus[] }, order: { canceledAt: null } },
@@ -21,7 +21,7 @@ const refuse = (code: string, message: string) => new HttpException({ code, mess
 
 /** 우리 가게가 보낼 주문. 도착했는지는 택배사와 이어야 알 수 있어서 아직 바꾸지 않는다. */
 @Controller("seller/shipments")
-@UseGuards(LoginGuard, SellerGuard)
+@UseGuards(LoginGuard, ShopOwnerGuard)
 export class SellerShipmentsController {
   constructor(private readonly db: Db) {}
 

@@ -4,14 +4,14 @@ import { LoginGuard } from "../auth/login.guard.js";
 import { Db } from "../db.js";
 import type { Page } from "../page.js";
 import { readReturns, type ReturnView } from "../returns/return.js";
-import { SellerGuard, ShopId } from "./shop.js";
+import { ShopId, ShopOwnerGuard } from "./shop.js";
 
 // 여러 줄로 적을 수 있게 줄바꿈은 받는다.
 const question = z.string("물어볼 말을 적어 주세요.").trim().min(1, "물어볼 말을 적어 주세요.").max(200, "200자까지 적을 수 있어요.").regex(/^(\P{Cc}|\n)*$/u, "쓸 수 없는 글자가 있어요.");
 const decideSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("question"), question }), z.object({ status: z.enum(["accepted", "asked"]) })], "status는 question, accepted, asked 가운데 하나예요.");
 
 @Controller("seller/returns")
-@UseGuards(LoginGuard, SellerGuard)
+@UseGuards(LoginGuard, ShopOwnerGuard)
 export class SellerReturnsController {
   constructor(private readonly db: Db) {}
 

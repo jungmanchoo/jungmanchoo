@@ -785,11 +785,11 @@ type SiteImport = { id: string; address: string; code: string }; // code는 사�
 ### 주문, 반품, 질문, 후기
 
 ```
-* GET   /seller/shipments                  Page<SellerShipment>   ?tab=new, sent, canceled
-* POST  /seller/shipments/:id/prepare      준비 시작. SellerShipment
-* POST  /seller/shipments/:id/send         { carrier, trackingNumber }   보냈다고 알리기. SellerShipment
-* GET   /seller/returns                    Page<ReturnRequest>
-* PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
+GET   /seller/shipments                  Page<SellerShipment>   ?tab=new, sent, canceled
+POST  /seller/shipments/:id/prepare      준비 시작. SellerShipment
+POST  /seller/shipments/:id/send         { carrier, trackingNumber }   보냈다고 알리기. SellerShipment
+GET   /seller/returns                    Page<ReturnRequest>
+PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
 GET   /seller/questions                    Page<Question>
 PUT   /seller/questions/:id/answer         { answer }   Question
 GET   /seller/reviews                      Page<Review>   ?tab=open, low, all
@@ -800,7 +800,7 @@ POST  /seller/coupons                      { minus }   Coupon (201)
 DELETE /seller/coupons/:id                 그만 주기 (204)
 ```
 
-지금 서버에는 `*`가 붙은 주소가 있습니다.
+지금 서버에는 `/seller/shipments`와 `/seller/returns`가 있습니다. 운영자가 멈춘 가게의 주인도 이미 받은 주문과 반품은 처리할 수 있습니다.
 
 - 택배사와 아직 잇지 않아서, 판매자가 택배사와 송장 번호를 직접 적습니다. 준비를 시작하지 않았으면 409 `NOT_PREPARING`입니다. 보낸 뒤에 `send`를 다시 부르면 잘못 적은 번호를 고칩니다.
 - 도착했는지는 택배사와 이어야 알 수 있어서, `delivered`로 바꾸는 주소는 아직 없습니다. 반품은 `shipped`부터 신청할 수 있습니다.
