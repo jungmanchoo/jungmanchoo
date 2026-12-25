@@ -1,0 +1,59 @@
+import { Logger } from "@nestjs/common";
+import type { Db } from "../db.js";
+import type { Garment, ReadQuery } from "../garment.js";
+import type { Embed } from "../llm.js";
+import { byConditions, byMeaning, byWords, mix, type Filter } from "../search/search.js";
+
+const CANDIDATES = 40;
+export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; cheapestFirst?: boolean; signal?: AbortSignal };
+
+export class GarmentStore {
+  private readonly logger = new Logger(GarmentStore.name);
+  constructor(private readonly db: Db, private readonly embed: Embed | null) {}
+
+  /** 조건으로 거르고, 낱말과 뜻의 순위를 합친다. (12/24 소망 결정) 모자라면 조건만 맞는 옷으로 채운다. */
+  async find({ conditions, rest }: ReadQuery, { count, among, except, keep, cheapestFirst, signal }: FindOptions): Promise<Garment[]> {
+    signal?.throwIfAborted();
+    const filter: Filter = { ...conditions, among, except };
+    const meaning = await this.meaningOf(rest, signal);
+    const [words, near] = await Promise.all([byWords(this.db, rest, filter, CANDIDATES), meaning ? byMeaning(this.db, meaning, filter, CANDIDATES) : []]);
+    const ranked = mix([{ hits: words, weight: 1 }, { hits: near, weight: 1 }], CANDIDATES * 2).map(({ id }) => id);
+
+    // keep과 값 순서는 자르기 전에 조건에 맞는 옷을 모두 봐야 한다.
+    const whole = keep !== undefined || cheapestFirst === true;
+    const others = whole || ranked.length < count ? (await byConditions(this.db, filter, whole ? null : count * 2)).map(({ id }) => id) : [];
+    const ids = [...new Set([...ranked, ...others])];
+    let found = await this.byIds(whole ? ids : ids.slice(0, count));
+    if (keep) found = found.filter(keep);
+    if (cheapestFirst) {
+      // among 안에서는 모두를, 아니면 말에 맞는 옷을 먼저 값 순서로 놓는다. 나머지는 모자랄 때만 뒤에 붙는다.
+      const candidates = new Set(among || ranked.length === 0 ? ids : ranked);
+      found.sort((a, b) => Number(candidates.has(b.id)) - Number(candidates.has(a.id)) || a.price - b.price || a.id.localeCompare(b.id));
+    }
+    signal?.throwIfAborted();
+    return found.slice(0, count);
+  }
+
+  /** 준 순서대로 돌려주고, 없는 번호는 뺀다. */
+  async byIds(ids: string[]): Promise<Garment[]> {
+    if (ids.length === 0) return [];
+    const { rows } = await this.db.query(
+      `select id, name, brand, target, price, kind, type, colors, color_names as "colorNames", material, description, sold_out as "soldOut", facts, sizes
+       from search_products where id = any($1)`, [ids]);
+    const byId = new Map((rows as Garment[]).map((garment) => [garment.id, garment]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  /** 뜻을 읽는 AI가 늦거나 멈춰도 검색은 되어야 하므로, 그때는 낱말 순위만 쓴다. */
+  private async meaningOf(rest: string, signal?: AbortSignal): Promise<number[] | null> {
+    if (!rest || !this.embed) return null;
+    try {
+      const [meaning] = await this.embed([rest], signal);
+      return meaning ?? null;
+    } catch (error) {
+      signal?.throwIfAborted();
+      this.logger.error(`뜻 검색을 건너뜀: ${error instanceof Error ? error.message : error}`);
+      return null;
+    }
+  }
+}

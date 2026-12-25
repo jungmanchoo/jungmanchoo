@@ -89,6 +89,7 @@ PR 하나에는 한 가지 일만 담습니다. 리뷰어가 한 번에 읽기 �
 |---|---|---|
 | 화면 | Next.js, TypeScript | `web/` |
 | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | `api/` |
+| 껄룩이(AI 점원) 서버 | NestJS, TypeScript, PostgreSQL(pgvector) | `clerk/` |
 | 체형 분석과 3D 변환 | Python, FastAPI | `body-3d/` |
 
 - 화면과 서버는 REST로 주고받습니다. 응답 모양은 세 서버가 같습니다. 목록은 `{ items, nextCursor, total }`, 오류는 `{ code, message, details }`입니다.

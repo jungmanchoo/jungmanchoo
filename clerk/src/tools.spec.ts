@@ -1,0 +1,81 @@
+import { expect, test } from "vitest";
+import { samples } from "./app.spec-util.js";
+import type { ClerkEvent, PageView } from "./contract.js";
+import type { Garment, ReadQuery } from "./garment.js";
+import { exampleShoppers } from "./shopper-examples.js";
+import { runTool, type Turn } from "./tools.js";
+
+const dress = { ...samples[0]!, id: "dress", target: "여성" as const };
+
+/** 여성 옷 한 벌만 있는 가게 */
+function turnOf(text: string) {
+  const asked: ReadQuery[] = [];
+  const events: ClerkEvent[] = [];
+  const turn: Turn = {
+    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [] },
+    shopper: { kind: "guest" }, page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [] },
+    text, signal: new AbortController().signal, send: (event) => { events.push(event); },
+  };
+  return { turn, asked, events };
+}
+
+test("모델이 짐작한 대상에 맞는 옷이 없으면 풀고 찾고, 풀었다고 모델에게 알린다", async () => {
+  const { turn, asked, events } = turnOf("원피스 있어요?");
+  const { content } = await runTool("find_clothes", { kinds: ["dress"], target: "남성" }, turn);
+  expect(asked.map(({ conditions }) => conditions.target)).toEqual(["남성", undefined]);
+  expect(events).toEqual([{ type: "products", productIds: ["dress"] }]);
+  expect(content).toMatchObject({ note: "남성 옷 가운데는 없어서 대상을 가리지 않고 찾았음. 그렇다고 말할 것" });
+});
+
+test("손님이 말한 대상과 아이 옷은 풀지 않는다", async () => {
+  for (const [text, target] of [["남자 원피스 있어요?", "남성"], ["원피스 있어요?", "키즈"]]) {
+    const { turn, asked, events } = turnOf(text!);
+    expect(await runTool("find_clothes", { kinds: ["dress"], target }, turn), text).toEqual({ content: { found: [] } });
+    expect(asked).toHaveLength(1);
+    expect(events).toEqual([]);
+  }
+});
+
+/** 치수를 넣은 손님이 슬랙스(차콜, 블랙, 베이지)의 사이즈를 물었을 때 */
+async function measure(text: string, page: Partial<PageView> = {}, over: Partial<Garment> = {}) {
+  const slacks = { ...samples.find(({ id }) => id === "slacks")!, ...over };
+  const { turn, events } = turnOf(text);
+  const shopper = { kind: "member", id: "body", personalized: true, taste: null, sex: "male", bodyProfile: exampleShoppers.body.body.bodyProfile } as Turn["shopper"];
+  await runTool("measure_size", { productId: "slacks" }, { ...turn, shopper, page: { path: "/products/slacks", productId: "slacks", visibleProductIds: [], ...page }, store: { ...turn.store, byIds: async () => [slacks] } });
+  return events;
+}
+const labels = async (...given: Parameters<typeof measure>) => (await measure(...given)).flatMap((event) => (event.type === "offer" ? event.offers.map(({ label }) => label) : []));
+
+test("담기와 입어 보기 단추: 손님이 말한 색, 화면에서 고른 색 순서로 따른다", async () => {
+  expect(await labels("저한테 맞는 걸로 담아 줘", { colorName: "블랙" })).toEqual(["블랙 M 담기", "블랙 M 입어 보기"]);
+  expect(await labels("베이지로 담아 줘", { colorName: "블랙" })).toEqual(["베이지 M 담기", "베이지 M 입어 보기"]);
+  const all = ["차콜 M 담기", "블랙 M 담기", "베이지 M 담기", "차콜 M 입어 보기"];
+  // 이 옷의 색 이름과 다르게 말했거나, 없는 색이거나, 다른 옷 화면에서 고른 색이면 좁히지 않는다.
+  expect(await labels("회색으로 담아 줘", { colorName: "블랙" })).toEqual(all);
+  expect(await labels("저한테 맞아요?", { colorName: "핑크" })).toEqual(all);
+  expect(await labels("저한테 맞아요?", { productId: "other", visibleProductIds: ["slacks"], colorName: "블랙" })).toEqual(all);
+});
+
+test("담기와 입어 보기 단추: 싫다고 한 색은 뺀다", async () => {
+  const beige = ["베이지 M 담기", "베이지 M 입어 보기"];
+  for (const text of ["블랙 말고 베이지로 담아 줘", "블랙은 싫고 베이지로", "블랙색 빼고 베이지요", "블랙보다 베이지로 담아 줘", "차콜이랑 블랙 말고 베이지로", "블랙도 차콜도 싫고 베이지", "베이지로 담아 줘, 블랙은 별로예요"]) expect(await labels(text), text).toEqual(beige);
+  const others = ["차콜 M 담기", "베이지 M 담기", "차콜 M 입어 보기"];
+  // 싫은 색만 말했으면 나머지 색을 모두 보여 준다. 화면에서 고른 색이 바로 그 색이어도, "검정"이라고 불러도 같다.
+  for (const text of ["블랙 말고 담아 줘", "검정 말고 담아 줘"]) expect(await labels(text, { colorName: "블랙" }), text).toEqual(others);
+  // 같은 회색이라도 이 옷의 다른 색 이름을 콕 집어 싫다고 한 것이면 그 색만 뺀다.
+  expect(await labels("차콜 말고 담아 줘", {}, { colorNames: ["차콜", "그레이"] })).toEqual(["그레이 M 담기", "그레이 M 입어 보기"]);
+  expect(await labels("블랙 말고 담아 줘", {}, { colorNames: ["블랙"] })).toEqual(["비슷한 옷 보여 줘"]);
+  // 빈칸을 길게 넣은 말에도 서버가 멈추지 않는다.
+  const started = performance.now();
+  await labels(`블랙${" ".repeat(990)}x`);
+  expect(performance.now() - started).toBeLessThan(200);
+  // 싫다는 말이 아니면 빼지 않는다.
+  for (const text of ["블랙 안 되나요?", "블랙 있으면 담아 줘"]) expect(await labels(text), text).toEqual(["블랙 M 담기", "블랙 M 입어 보기"]);
+  expect(await labels("블랙 아니면 베이지로 담아 줘")).toEqual(["블랙 M 담기", "베이지 M 담기", "블랙 M 입어 보기"]);
+});
+
+test("품절인 옷은 사이즈는 재 주지만 담기 단추를 주지 않는다", async () => {
+  const events = await measure("저한테 맞아요?", {}, { soldOut: true });
+  expect(events).toContainEqual(expect.objectContaining({ type: "say", text: expect.stringMatching(/^M이 맞아요\..* 지금은 품절이라 담을 수 없어요\.$/) }));
+  expect(events.at(-1)).toEqual({ type: "offer", offers: [{ kind: "say", label: "비슷한 옷 보여 줘" }] });
+});
