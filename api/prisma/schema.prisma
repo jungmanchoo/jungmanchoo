@@ -294,6 +294,9 @@ model RepairShop {
 /// 주문. 나중에 가격이나 주소가 바뀌어도 그대로 남도록 주문한 때의 값을 복사해 둡니다.
 model Order {
   id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 사람이 읽고 말하는 주문번호. 예: 20261225-0013. 앞은 한국 날짜이고 뒤는 날이 바뀌어도 계속 늘어납니다.
+  /// 표를 잇거나 주소에 쓰는 번호는 id입니다. 이 값은 DB가 만드니 직접 넣지 않습니다.
+  orderNumber    String    @unique @default(dbgenerated("((to_char((now() AT TIME ZONE 'Asia/Seoul'::text), 'YYYYMMDD'::text) || '-'::text) || to_char(nextval('order_number_seq'::regclass), 'FM999999990000'::text))")) @map("order_number")
   userId         String    @map("user_id") @db.Uuid
   /// 화면이 보낸 Idempotency-Key. 결제를 두 번 눌러도 주문이 하나만 생깁니다.
   idempotencyKey String    @map("idempotency_key")
