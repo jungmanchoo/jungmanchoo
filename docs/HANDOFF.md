@@ -1,7 +1,5 @@
 # 지금 상태 (HANDOFF)
 
-지금 상태만 적습니다. 바뀌면 덧붙이지 않고 그 자리에서 고칩니다. 지난 일은 [`progress/`](progress/)에 있습니다.
-
 - **기준:** 2026-12-25, `develop`의 `e10f6fc`
 - **확인:** `e10f6fc`의 GitHub Actions에서 `web`과 `api`의 typecheck와 build, `api`의 test가 통과했습니다. [V] (실행 번호 51714903114)
 - **목표:** 여러 브랜드의 옷을 팔고, 3D로 옷이 몸에 맞는지 보여 주는 패션 플랫폼
@@ -36,9 +34,7 @@
 
 ## 다음 할 일
 1. 열린 PR을 검토하고 합칩니다. 목록은 `gh pr list`로 봅니다. PR #37이 합쳐지면 `docs/WORKFLOW.md`의 문서 지도에 `api.md`를 더합니다.
-2. `feature/llm-start`에 `develop`을 합치고, 껄룩이 서버가 화면이 보내는 `colorName`을 받게 고친 뒤 PR을 만듭니다.
-3. `feature/deploy`의 PR을 만듭니다.
-4. 화면이 `/clerk`로 보낸 요청을 껄룩이 서버로 넘기는 설정을 정합니다.
+2. 나머지는 [이슈](https://github.com/jungmanchoo/jungmanchoo/issues)에 있습니다. `gh issue list`로 봅니다. 아직 껄룩이와 배포(#40~#43)만 이슈로 만들었습니다.
 
 ## 남은 문제
 - 껄룩이만 따로 연결할 수 없습니다. `NEXT_PUBLIC_API_URL`을 넣으면 상품과 주문도 같은 주소로 요청하는데, `api`에는 아직 그 기능이 없습니다. [V] (`web/src/api/client.ts:6`, `web/src/features/clerk/agent-client.ts:5`)
