@@ -111,7 +111,7 @@ type Settings = {
 
 ```
 GET    /me/memories        Page<Memory>
-POST   /me/memories        MemoryInput    Memory (201). 같은 내용이면 새로 만들지 않고 있던 것을 줌
+POST   /me/memories        MemoryInput    Memory (201). text가 같으면 새로 만들지 않고 있던 것을 줌
 DELETE /me/memories/:id    204
 ```
 
@@ -1024,6 +1024,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 급상승 검색어 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
+| 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
