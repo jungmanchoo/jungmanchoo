@@ -33,7 +33,7 @@ test("담을 수 없는 옷은 까닭을 답하고 장바구니를 그대로 둔
   const { cookie } = await join(app);
   expect(await add(cookie, soldOut.id)).toMatchObject({ status: 409, body: { code: "OUT_OF_STOCK" } });
   expect(await add(cookie, review.id)).toMatchObject({ status: 404, body: { code: "PRODUCT_NOT_FOUND" } });
-  for (const change of [{ size: "XL" }, { colorName: "흰색" }, { hemCutCm: 2 }, { hemCutCm: 7 }, { hemCutCm: -1 }, { hemCutCm: 1.5 }, { productId: "x" }]) {
+  for (const change of [{ size: "XL" }, { colorName: "흰색" }, { hemCutCm: 2 }, { hemCutCm: 7 }, { hemCutCm: -1 }, { hemCutCm: 1.5 }, { productId: "x" }, { size: "\u0000" }, { colorName: "\u0000" }]) {
     expect(await add(cookie, shirt.id, change)).toMatchObject({ status: 400, body: { code: "BAD_REQUEST" } });
   }
   expect((await app.ask("GET", "/cart", { cookie })).body.total).toBe(0);
@@ -49,6 +49,9 @@ test("고친 칸만 바뀌고, 수선 길이가 같아진 두 줄은 하나로 �
   const [plain, cut] = (await add(cookie, pants.id, { hemCutCm: 4 })).body.items;
   expect((await patch(cookie, plain.id, { quantity: 3 })).body.items[0]).toMatchObject({ quantity: 3, checked: true, hemCutCm: 0 });
   expect((await patch(cookie, plain.id, { checked: false })).body.items[0]).toMatchObject({ quantity: 3, checked: false });
+  // 체크를 풀어 둔 옷을 다시 담으면 체크가 켜진다.
+  await patch(cookie, plain.id, { quantity: 2 });
+  expect((await add(cookie, pants.id)).body.items[0]).toMatchObject({ quantity: 3, checked: true });
   expect((await patch(cookie, cut.id, { hemCutCm: 0 })).body.items).toMatchObject([{ id: cut.id, hemCutCm: 0, quantity: 4 }]);
   for (const body of [{ quantity: 0 }, { quantity: 100 }, { quantity: 1.5 }, { checked: "yes" }]) expect((await patch(cookie, cut.id, body)).status).toBe(400);
 });
@@ -125,6 +128,38 @@ test("가입해도 담아 둔 옷이 남고, 틀린 비밀번호로는 옮기지
   expect((await cartOf(guest)).total).toBe(1);
   const joined = await app.ask("POST", "/auth/signup", { cookie: guest, body: { email: "keep@example.com", password: "correct horse", name: "하린" } });
   expect((await cartOf(joined.cookie)).items).toMatchObject([{ product: { id: shirt.id }, quantity: 1 }]);
+});
+
+test("담지 못하면 손님도 쿠키도 만들지 않는다", async () => {
+  const [soldOut] = await app.shop("못담는손님가게", [{}]);
+  await app.stock(soldOut.id, 0);
+  const before = await app.db.guest.count();
+  expect(await add("", soldOut.id)).toMatchObject({ status: 409, cookie: "" });
+  expect(await add("", "00000000-0000-7000-8000-00000000ffff")).toMatchObject({ status: 404, cookie: "" });
+  expect(await app.db.guest.count()).toBe(before);
+});
+
+test("담기와 로그인이 겹쳐도 오류가 없고 담은 옷을 잃지 않는다", async () => {
+  const [shirt] = await app.shop("겹치는가게", [{}]);
+  await app.stock(shirt.id, 5);
+  const person = { email: "overlap@example.com", password: "correct horse", name: "민준" };
+  const member = (await app.ask("POST", "/auth/signup", { body: person })).cookie;
+  const { cookie } = await add("", shirt.id);
+  const login = app.ask("POST", "/auth/login", { cookie, body: person });
+  let done = false;
+  void login.finally(() => { done = true; });
+  // 비밀번호를 확인하는 동안과 옮기는 동안에 계속 담는다.
+  const adding: ReturnType<typeof add>[] = [];
+  while (!done && adding.length < 90) {
+    adding.push(add(cookie, shirt.id));
+    await new Promise((resolve) => setTimeout(resolve, 3));
+  }
+  const statuses = (await Promise.all(adding)).map(({ status }) => status);
+  expect((await login).status).toBe(200);
+  expect(new Set(statuses)).toEqual(new Set([201]));
+  // 옮긴 뒤에 담긴 옷은 손님의 장바구니에 남고, 다음 로그인 때 합쳐진다.
+  const count = async (who: string) => (await cartOf(who)).items.reduce((sum: number, { quantity }: { quantity: number }) => sum + quantity, 0);
+  expect((await count(member)) + (await count(cookie))).toBe(statuses.length + 1);
 });
 
 test("30일이 지난 손님은 잊고, 새 손님이 담을 때 지운다", async () => {

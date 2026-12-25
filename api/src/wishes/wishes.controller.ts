@@ -5,8 +5,8 @@ import { Db } from "../db.js";
 import { limitSchema, type Page, readCursor, writeCursor } from "../page.js";
 import { type Product, readProducts } from "../products/product.js";
 
-/** 마지막에 본 찜의 시각과 상품 번호 */
-const cursorSchema = z.tuple([z.iso.datetime(), z.uuid()]);
+/** 마지막에 본 찜의 시각과 상품 번호. PostgreSQL에는 0년이 없다. */
+const cursorSchema = z.tuple([z.iso.datetime().refine((time) => !time.startsWith("0000")), z.uuid()]);
 const listSchema = z.object({
   limit: limitSchema,
   cursor: z.string().transform((text, context) => {
