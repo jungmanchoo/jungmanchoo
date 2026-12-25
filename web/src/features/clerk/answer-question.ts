@@ -22,8 +22,9 @@ const topics: { topic: string; title: string; words: RegExp }[] = [
   { topic: "hem", title: "길이를 줄일 수 있나요?", words: /줄여|줄이|줄일|잘라|자르|수선|밑단/ },
   { topic: "fabric", title: "옷감이 무엇인가요?", words: /소재|옷감|재질|원단|천이/ },
   { topic: "color", title: "어떤 색이 있나요?", words: /색|컬러/ },
-  { topic: "price", title: "가격이 얼마인가요?", words: /얼마|가격|할인|세일/ },
+  { topic: "price", title: "가격이 얼마인가요?", words: /얼마(?!나)|얼마나 (해|하나|비싸)|가격|할인|세일/ },
   { topic: "size", title: "어떤 사이즈가 맞나요?", words: /사이즈|맞을|맞아|맞나|커요|클까|큰가|작을|작아|작나|길어|길까|긴가|짧|허리|엉덩이|어깨|기장|핏/ },
+  { topic: "color", title: "어떤 색이 있나요?", words: /검정|검은|까만|블랙|흰|하얀|화이트|아이보리|크림|베이지|네이비|그레이|차콜|브라운|카멜/ },
 ];
 const reviewWords: Record<string, RegExp> = { thick: /얇|두꺼|두껍|따뜻|겨울/, stretch: /늘어|스판/, sheer: /비치|비침/, wash: /세탁|빨/ };
 
@@ -46,6 +47,7 @@ export function answerQuestion(question: string, product: Product, member: Membe
     return { known: true, text, basis: { label: "치수 계산", value: `${who} 치수와 ${size} 사이즈표를 비교했어요` } };
   }
   if (topic === "hem" && isPants) {
+    if (!fit.wearable) return { known: true, text: `${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. 그런데 맞는 사이즈가 없어요. 가장 가까운 ${size}도 ${problemOf(fit)}.`, basis: { label: "치수 계산", value: `${who} 치수와 ${size} 사이즈표를 비교했어요` } };
     const need = fit.tooLongCm > MAX_HEM_CUT_CM ? `${who}은 ${size} 사이즈를 입으면 ${MAX_HEM_CUT_CM}cm를 줄여도 ${fit.tooLongCm - MAX_HEM_CUT_CM}cm 길어요.` : fit.hemCutCm > 0 ? `${who}은 ${size} 사이즈를 입으면 ${fit.hemCutCm}cm 줄이는 걸 추천해요.` : `${who}은 ${size} 사이즈를 줄이지 않아도 돼요.`;
     return { known: true, text: `네, ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. ${need} 줄인 옷은 교환과 반품이 안 돼요.`, basis: { label: "치수 계산과 수선 안내", value: "옷장에서 줄인 모습을 먼저 볼 수 있어요" } };
   }

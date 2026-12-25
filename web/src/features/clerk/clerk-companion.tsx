@@ -34,7 +34,8 @@ function readPage(path: string): PageView {
   const visible = [...document.querySelectorAll<HTMLElement>('[data-clerk^="product:"]')].filter((item) => isOnScreen(item.getBoundingClientRect()));
   const productId = path.match(/^\/products\/(.+)/)?.[1];
   const size = document.querySelector<HTMLElement>('[data-clerk^="size:"][aria-pressed="true"]')?.dataset.clerk?.slice(5) as PageView["size"];
-  return { path, productId, size, visibleProductIds: [...new Set(visible.map((item) => item.dataset.clerk!.slice(8)))] };
+  const colorName = document.querySelector<HTMLElement>('[data-clerk^="color:"]')?.dataset.clerk?.slice(6);
+  return { path, productId, size, colorName, visibleProductIds: [...new Set(visible.map((item) => item.dataset.clerk!.slice(8)))] };
 }
 
 /** 바닥에서 설 자리를 고른다. 단추와 글 칸은 피하고, 피할 곳이 없으면 링크 위에 선다. 비용이 같으면 원하던 자리에 가까운 곳 */
@@ -268,7 +269,7 @@ export function ClerkCompanion() {
   useEffect(() => {
     if (!canSpeak || !productId || open || spoken.current.has(productId)) return;
     const timer = setTimeout(() => {
-      const words = firstWords(findProduct(productId));
+      const words = firstWords(findProduct(productId), readPage(path).colorName);
       spoken.current.add(productId);
       if (words) setNudge(words);
     }, 6000);
@@ -281,7 +282,7 @@ export function ClerkCompanion() {
     spoken.current.add(`sizes:${productId}`);
     spoken.current.add(productId);
     const product = findProduct(productId);
-    const words = product && betweenSizes(product, b, c);
+    const words = product && betweenSizes(product, b, c, readPage(path).colorName);
     if (words) setNudge(words);
   }, [sizes, canSpeak, productId, open]);
 
@@ -299,14 +300,14 @@ export function ClerkCompanion() {
     setDesk(true);
     set({ open: true });
     addToCart.mutate(offer.item, {
-      onSuccess: () => { motion.soon("cheer"); add({ from: "clerk", text: `${offer.item.size} 사이즈를 장바구니에 담았어요.${offer.item.hemCutCm ? ` 밑단은 ${offer.item.hemCutCm}cm 줄이는 걸로 넣었어요.` : ""}`, offers: [{ kind: "open", label: "장바구니 보기", path: "/cart" }] }); },
+      onSuccess: () => { motion.soon("cheer"); add({ from: "clerk", text: `${offer.item.colorName} ${offer.item.size} 사이즈를 장바구니에 담았어요.${offer.item.hemCutCm ? ` 밑단은 ${offer.item.hemCutCm}cm 줄이는 걸로 넣었어요.` : ""}`, offers: [{ kind: "open", label: "장바구니 보기", path: "/cart" }] }); },
       onError: (error) => add({ from: "clerk", text: `담지 못했어요. ${error.message}` }),
     });
   };
 
   // 끌어서 옮기기. 거의 움직이지 않았으면 누른 것으로 본다.
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const grab = (event: ReactPointerEvent) => { drag.current = { x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); };
+  const grab = (event: ReactPointerEvent) => { if (event.button !== 0) return; drag.current = { x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); };
   const pull = (event: ReactPointerEvent) => {
     const start = drag.current;
     if (!start) return motion.pet(Math.hypot(event.movementX, event.movementY));

@@ -14,8 +14,9 @@ const kinds: { words: RegExp; kind: GarmentKind; detail?: Wish["detail"] }[] = [
   { words: /코트/, kind: "outer", detail: { label: "코트", value: "coat" } },
   { words: /겉옷|재킷|자켓|아우터/, kind: "outer" },
   { words: /니트|스웨터/, kind: "top", detail: { label: "니트", value: "knit" } },
+  { words: /티셔츠|반팔/, kind: "top", detail: { label: "티셔츠", value: "plain" } },
   { words: /셔츠/, kind: "top", detail: { label: "셔츠", value: "shirt" } },
-  { words: /상의|윗옷|티셔츠|반팔/, kind: "top" },
+  { words: /상의|윗옷/, kind: "top" },
 ];
 export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷" };
 const colors: { words: RegExp; label: string; names: string[] }[] = [
@@ -31,6 +32,8 @@ const moods: { words: RegExp; style: "neat" | "easy" }[] = [
   { words: /편하|편한|여행|산책|집에서|동네/, style: "easy" },
 ];
 const fitsMood: Record<"neat" | "easy", Product["detail"][]> = { neat: ["crease", "shirt", "coat", "jacket", "pleats"], easy: ["plain", "knit", "denim"] };
+
+export const namesClothes = (text: string) => /옷(?!감)/.test(text) || kinds.some(({ words }) => words.test(text));
 
 export function readWish(text: string, before: Wish, shown: Product[]): Wish {
   const next = { ...before };

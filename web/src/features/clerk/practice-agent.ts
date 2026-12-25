@@ -8,7 +8,7 @@ import { exampleGuest, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, ClerkRequest } from "./agent-contract";
 import { answerQuestion } from "./answer-question";
 import type { Wish } from "./clerk-types";
-import { colorOf, findClothes, readWish, wishLabels } from "./find-clothes";
+import { colorOf, findClothes, namesClothes, readWish, wishLabels } from "./find-clothes";
 
 /* 언어 모델을 붙이기 전까지 껄룩이 노릇을 하는 규칙. 서버의 에이전트가 생기면 이 파일을 지운다. */
 
@@ -25,15 +25,25 @@ const places: { words: RegExp; path: string; name: string }[] = [
 let wish: Wish = {};
 let shown: Product[] = [];
 
-const itemOf = (product: Product, size: Size, hemCutCm = 0) => ({ productId: product.id, size, colorName: product.colors[0].name, hemCutCm });
-
-function buyOffers(product: Product): ClerkOffer[] {
+function buyOffers(product: Product, colorName = product.colors[0].name): ClerkOffer[] {
   const { member } = useShop.getState();
   if (!member) return [{ kind: "open", label: "내 치수 알려 주기", path: "/join" }];
   const fit = bestFit(member.body, product, member.preference);
   if (!fit.wearable) return [{ kind: "say", label: "비슷한 옷 찾아 줘" }];
-  const item = itemOf(product, fit.garment.size, fit.hemCutCm);
-  return [{ kind: "wear", label: `${item.size} 입어 보기`, item }, { kind: "addToCart", label: `${item.size} 담기`, item }];
+  const { size } = fit.garment;
+  // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
+  return [
+    { kind: "wear", label: `${colorName} ${size} 입어 보기`, item: { productId: product.id, size, colorName, hemCutCm: fit.hemCutCm } },
+    { kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId: product.id, size, colorName, hemCutCm: 0 } },
+  ];
+}
+
+/** 상품 화면에서는 다른 옷을 찾는 말인지, 보고 있는 옷을 묻는 말인지 가린다. */
+function wantsOtherClothes(text: string) {
+  if (/사이즈/.test(text)) return false;
+  if (/추천|찾|골라|더 ?싼|저렴|말고|다른 ?(옷|거|걸|것|상품)/.test(text)) return true;
+  const isAboutThis = /(^|\s)이 [가-힣]|이거|이건/.test(text);
+  return !isAboutThis && namesClothes(text) && /보여|있어요|있을까|다른/.test(text);
 }
 
 export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
@@ -60,13 +70,13 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
   }
 
   if (product && /담아|담을|살래|살게|입어 ?볼|입혀/.test(text)) {
-    const offers = buyOffers(product);
+    const offers = buyOffers(product, page.colorName);
     yield { type: "say", text: member ? "네, 이렇게 도와드릴까요?" : "키랑 몸무게를 알려 주시면 맞는 사이즈로 도와드릴게요." };
     yield { type: "offer", offers };
     return;
   }
 
-  const looksForClothes = /추천|찾|보여|있어요|있을까|골라|더 ?싼|저렴|말고|다른/.test(text) || !product;
+  const looksForClothes = !product || wantsOtherClothes(text);
   const nextWish = readWish(text, wish, shown);
   const labels = wishLabels(nextWish);
   if (looksForClothes && labels.length > 0 && JSON.stringify(nextWish) !== "{}") {
@@ -110,7 +120,7 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
       yield { type: "point", target: { kind: "size", size: bestFit(wearer.body, product, wearer.preference).garment.size } };
     }
     yield { type: "say", text: reply.text, basis: reply.basis };
-    if (reply.basis.label.startsWith("치수 계산")) yield { type: "offer", offers: buyOffers(product) };
+    if (reply.basis.label.startsWith("치수 계산")) yield { type: "offer", offers: buyOffers(product, page.colorName) };
     return;
   }
   yield { type: "say", text: "어디에 입고 가실지, 얼마까지 생각하시는지 알려 주시면 골라 드릴게요." };
@@ -124,21 +134,21 @@ export function starters(path: string): ClerkOffer[] {
 }
 
 /** 껄룩이가 먼저 하는 말. 한 화면에 한 번만 쓴다. */
-export function firstWords(product: Product | undefined): { text: string; offers: ClerkOffer[] } | null {
+export function firstWords(product: Product | undefined, colorName?: string): { text: string; offers: ClerkOffer[] } | null {
   const { member } = useShop.getState();
   if (!product) return null;
   if (!member) return { text: "키랑 몸무게만 알려 주시면 맞는 사이즈를 찾아 드릴게요.", offers: buyOffers(product) };
   const fit = bestFit(member.body, product, member.preference);
   if (!fit.wearable) return { text: `${member.name} 님께는 ${problemOf(fit)}. 비슷한 옷을 찾아 드릴까요?`, offers: buyOffers(product) };
-  return { text: `${member.name} 님은 ${sizeSubject(fit.garment.size)} 맞아요. ${fitReason(fit)}`, offers: buyOffers(product) };
+  return { text: `${member.name} 님은 ${sizeSubject(fit.garment.size)} 맞아요. ${fitReason(fit)}`, offers: buyOffers(product, colorName) };
 }
 
 /** 두 사이즈를 번갈아 눌러 보는 손님에게 건네는 말 */
-export function betweenSizes(product: Product, a: Size, b: Size): { text: string; offers: ClerkOffer[] } | null {
+export function betweenSizes(product: Product, a: Size, b: Size, colorName?: string): { text: string; offers: ClerkOffer[] } | null {
   const { member } = useShop.getState();
   if (!member) return null;
   const best = bestFit(member.body, product, member.preference);
   const pick = best.wearable && [a, b].find((size) => size === best.garment.size);
   if (!pick) return null;
-  return { text: `${a}랑 ${b} 중에 고민되세요? ${member.name} 님은 ${sizeSubject(pick)} 더 잘 맞아요.`, offers: buyOffers(product) };
+  return { text: `${a}랑 ${b} 중에 고민되세요? ${member.name} 님은 ${sizeSubject(pick)} 더 잘 맞아요.`, offers: buyOffers(product, colorName) };
 }
