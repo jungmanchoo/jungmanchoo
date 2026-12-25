@@ -95,6 +95,23 @@ test("마지막 두 벌을 여러 명이 동시에 주문해도 두 명만 산�
   expect(await app.db.orderItem.count({ where: { productId: shirt.id } })).toBe(2);
 });
 
+test("같은 옷의 두 사이즈를 사는 주문과 한 사이즈만 사는 주문이 겹쳐도 멈추지 않는다", async () => {
+  const [shirt] = await app.shop("두사이즈가게", [{}]);
+  await app.stock(shirt.id, 100);
+  const medium = await app.db.productVariant.findFirstOrThrow({ where: { productId: shirt.id } });
+  const small = await app.db.productSize.create({ data: { productId: shirt.id, label: "S", sortOrder: 9 } });
+  await app.db.productVariant.create({ data: { id: "00000000-0000-7000-8000-000000000001", productId: shirt.id, colorId: medium.colorId, sizeId: small.id, stock: 100 } });
+  const people = await Promise.all(Array.from({ length: 8 }, () => join(app)));
+  for (let round = 0; round < 4; round++) {
+    await Promise.all(people.map(async ({ cookie }, index) => {
+      if (index % 2) await app.ask("POST", "/cart/items", { cookie, body: { productId: shirt.id, size: "S", colorName: "검정", hemCutCm: 0 } });
+      await add(cookie, shirt.id);
+    }));
+    const made = await Promise.all(people.map(({ cookie }, index) => order(cookie, index % 2 ? 20000 : 10000)));
+    expect(made.map(({ status }) => status)).toEqual(people.map(() => 201));
+  }
+}, 20_000);
+
 test("같은 옷들을 반대 순서로 담은 주문이 겹쳐도 멈추지 않는다", async () => {
   const made = await app.shop("순서반대가게", [{}, {}, {}]);
   for (const { id } of made) await app.stock(id, 100);

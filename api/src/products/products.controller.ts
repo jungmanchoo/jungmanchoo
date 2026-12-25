@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Db } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { type Page, writeCursor } from "../page.js";
-import { type Product, readProducts } from "./product.js";
+import { onSale, type Product, readProducts } from "./product.js";
 import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
 
 type ProductDetail = {
@@ -38,7 +38,7 @@ export class ProductsController {
   @Get(":id")
   async read(@Param("id") id: string): Promise<ProductDetail> {
     const found = z.uuid().safeParse(id).success && (await this.db.product.findUnique({
-      where: { id, status: "selling" },
+      where: { id, ...onSale },
       select: { variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
     }));
     const [product] = found ? await readProducts(this.db, [id]) : [];
