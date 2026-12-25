@@ -8,12 +8,13 @@
 |---|---|---|
 | 누가 무엇을 하고 있는지 | [보드](https://github.com/orgs/jungmanchoo/projects/1), [이슈](https://github.com/jungmanchoo/jungmanchoo/issues) | 자동으로 바뀜 |
 | 팀 전체가 지금 어디까지 됐고 다음은 무엇인지 | [`HANDOFF.md`](HANDOFF.md) | 최신 |
-| 폴더 하나의 자세한 상태 | [`web/HANDOFF.md`](../web/HANDOFF.md), [`api/HANDOFF.md`](../api/HANDOFF.md) | 최신 |
+| 폴더 하나의 자세한 상태 | [`web/HANDOFF.md`](../web/HANDOFF.md), [`api/HANDOFF.md`](../api/HANDOFF.md), [`clerk/HANDOFF.md`](../clerk/HANDOFF.md) | 최신 |
 | 무엇을 왜 바꿨는지 | [`progress/`](progress/) | 최신 |
 | 브랜치, 커밋, PR, 리뷰 규칙 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | 최신 |
 | AI와 코드가 지킬 규칙, 용어 | [`AGENTS.md`](../AGENTS.md) | 최신 |
 | 화면을 켜고 확인하는 방법 | [`web/README.md`](../web/README.md) | 연습 서버 설명이 빠짐 |
 | 쇼핑몰 서버를 켜고 확인하는 방법 | [`api/README.md`](../api/README.md) | 최신 |
+| 껄룩이 서버를 켜고 확인하는 방법 | [`clerk/README.md`](../clerk/README.md) | 최신 |
 | 화면과 서버가 주고받는 주소와 값 | [`api.md`](api.md) | 초안. 체형 분석 칸이 비어 있음 |
 | DB 표와 바꾸는 순서 | [`api/prisma/README.md`](../api/prisma/README.md) | 초안 |
 | 팀 서버에 배포하고 DB를 백업하는 방법 | [`deploy/README.md`](../deploy/README.md), 지금 상태는 [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) | 최신 |

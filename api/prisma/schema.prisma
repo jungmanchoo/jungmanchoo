@@ -2,31 +2,57 @@
 // 이름은 여기서 camelCase, DB 안에서 snake_case로 씁니다. 번호는 UUID, 돈은 원 단위 정수, 길이는 cm, 시간은 UTC입니다.
 // 값의 범위(재고는 0 이상 등)는 Prisma로 적을 수 없어 migrations 폴더의 SQL에 있습니다.
 
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
 datasource db {
   provider = "postgresql"
 }
 
 // ---------- 회원과 체형 ----------
 
-/// 회원. 이메일과 로그인 칸은 로그인 방식을 정한 뒤에 더합니다.
 model User {
   id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 소문자로 바꿔서 넣습니다. 로그인하지 않는 연습용 회원은 비웁니다.
+  email        String?  @unique
+  /// 비밀번호를 되돌릴 수 없게 바꾼 값(scrypt). 비밀번호 자체는 저장하지 않습니다.
+  passwordHash String?  @map("password_hash")
   name         String
   taste        Taste?
   /// false면 추천에 체형 치수를 쓰지 않습니다.
   personalized Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  sessions     Session[]
   bodyProfile  BodyProfile?
   measurements BodyMeasurement[]
   cartItems    CartItem[]
   wishes       Wish[]
   views        ProductView[]
+  actions      ProductAction[]
+  memories     Memory[]
   coupons      UserCoupon[]
   orders       Order[]
   reviews      Review[]
 
   @@map("users")
+}
+
+/// 로그인 한 번. 로그아웃하면 줄을 지웁니다.
+model Session {
+  /// 쿠키에 든 값의 SHA-256. DB가 새어 나가도 이 값으로는 로그인할 수 없습니다.
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
 }
 
 /// 손님이 직접 적은 기본 정보. 체형 입력을 건너뛴 회원은 줄이 없습니다.
@@ -96,7 +122,9 @@ model Product {
   sourceMall      String?        @map("source_mall")
   sourceProductId String?        @map("source_product_id")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// 옷, 색, 사이즈, 치수, 사진, 재고 중 하나라도 바뀐 시각. 껄룩이 서버가 바뀐 옷만 받아 갈 때 씁니다.
+  /// DB가 스스로 적으니 직접 넣지 않습니다.
+  updatedAt       DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   brand      Brand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
   colors     ProductColor[]
@@ -105,12 +133,14 @@ model Product {
   images     ProductImage[]
   wishes     Wish[]
   views      ProductView[]
+  actions    ProductAction[]
   reviews    Review[]
   orderItems OrderItem[]
 
   @@unique([sourceMall, sourceProductId])
   @@index([brandId])
   @@index([status, listedAt])
+  @@index([updatedAt, id])
   @@map("products")
 }
 
@@ -228,6 +258,53 @@ model ProductView {
   @@id([userId, productId])
   @@index([userId, viewedAt])
   @@map("product_views")
+}
+
+// ---------- 추천에 쓰는 기록 ----------
+
+/// 회원이 옷에 한 행동. 할 때마다 한 줄씩 쌓고 고치지 않습니다. 추천 점수는 이 기록을 읽는 코드가 계산합니다.
+/// 취소한 주문의 buy도 남아 있으니, 셀 때 order_item_id로 주문의 canceled_at을 확인합니다.
+model ProductAction {
+  id          String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  productId   String            @map("product_id") @db.Uuid
+  action      ProductActionKind
+  /// 입어 본 사이즈와 색. 판매자가 사이즈를 지워도 기록이 남도록 글자로 복사해 둡니다.
+  sizeLabel   String?           @map("size_label")
+  colorName   String?           @map("color_name")
+  /// 입어 볼 때 줄여 본 밑단 길이
+  hemCutCm    Float?            @map("hem_cut_cm")
+  /// 산 옷과 반품한 옷이면 어느 주문의 옷인지
+  orderItemId String?           @map("order_item_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // 다른 상품의 주문을 연결하지 못하게 합니다.
+  orderItem OrderItem? @relation(fields: [productId, orderItemId], references: [productId, id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([productId, action, createdAt])
+  @@index([orderItemId])
+  @@map("product_actions")
+}
+
+/// 껄룩이가 기억하는 취향. 손님이 "기억해 줘"를 누를 때만 저장합니다. 대화 내용은 저장하지 않습니다.
+model Memory {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  /// 손님에게 보여 주는 말. "치마는 안 입어요". 100자까지
+  text       String
+  /// 좋아하면 true, 피하면 false
+  likes      Boolean
+  /// 추천 계산에 쓰는 조건. {"kinds": ["skirt"]}처럼 kinds, types, colors를 적고, 조건으로 바꿀 수 없으면 {}
+  conditions Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, text])
+  @@map("memories")
 }
 
 // ---------- 장바구니와 주문 ----------
@@ -366,12 +443,14 @@ model OrderItem {
   /// 주문한 때의 한 벌 값
   price      Int
 
-  shipment Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  product  Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  shipment Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  product  Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
   // 다른 상품의 색과 사이즈를 연결하지 못하게 합니다.
-  variant  ProductVariant @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
+  variant  ProductVariant  @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
   review   Review?
+  actions  ProductAction[]
 
+  @@unique([productId, id])
   @@index([shipmentId])
   @@index([productId])
   @@map("order_items")
@@ -504,6 +583,17 @@ enum ProductStatus {
   selling
 
   @@map("product_status")
+}
+
+/// view는 보기, try는 입어 보기, cart는 담기, buy는 사기, return은 반품
+enum ProductActionKind {
+  view
+  try
+  cart
+  buy
+  return
+
+  @@map("product_action_kind")
 }
 
 enum ImageKind {

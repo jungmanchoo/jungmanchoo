@@ -11,7 +11,7 @@
 |---|---|---|
 | `web/` 화면 | 손님, 판매자, 운영자 화면이 있고, 연습 서버로 움직임 | [`web/HANDOFF.md`](../web/HANDOFF.md) |
 | `api/` 쇼핑몰 서버 | 상태 확인 주소만 있음. API 명세와 DB 표는 초안 | [`api/HANDOFF.md`](../api/HANDOFF.md) |
-| `clerk/` 껄룩이 서버 | `feature/llm-start` 브랜치에 있고 아직 push하지 않음 | 이슈 #40 |
+| `clerk/` 껄룩이 서버 | 켜서 말을 걸면 답함. 화면, 쇼핑몰 서버와는 아직 잇지 않음 | [`clerk/HANDOFF.md`](../clerk/HANDOFF.md) |
 | `deploy/` 배포 | `feature/deploy` 브랜치에 있고 PR은 아직 없음 | 이슈 #41 |
 | `body-3d/` 체형 분석과 3D | 아직 없음 | |
 

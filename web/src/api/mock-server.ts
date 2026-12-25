@@ -8,7 +8,7 @@ import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
 import { fakeNumber, useLife } from "@/features/shell/life-store";
 import { type CartLine, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
 
 /* NestJS 서버가 생기기 전까지 같은 주소와 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. 서버가 붙으면 이 파일을 지운다. */
 
@@ -173,6 +173,13 @@ async function route(method: string, path: string, body: unknown, headers: Recor
     case "GET orders": {
       const order = shop.orders.find((item) => item.id === id && !item.isSample);
       return { status: 200, data: orderView(order ?? refuse(404, "ORDER_NOT_FOUND", "없는 주문이에요.")) };
+    }
+    case "GET me": case "POST me": case "DELETE me": {
+      if (id !== "memories") return refuse(404, "NOT_FOUND", "없는 주소예요.");
+      if (!shop.account && !shop.member) return refuse(401, "UNAUTHENTICATED", "로그인하고 다시 해 주세요.");
+      if (method === "GET") return { status: 200, data: { items: shop.memories, nextCursor: null, total: shop.memories.length } };
+      if (method === "DELETE") { shop.forget(child); return { status: 204 }; }
+      return { status: 201, data: shop.remember(body as NewMemory) };
     }
     default: return refuse(404, "NOT_FOUND", "없는 주소예요.");
   }

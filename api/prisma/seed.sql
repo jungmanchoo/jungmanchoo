@@ -2,10 +2,14 @@
 -- 번호를 외우기 쉽게 끝자리만 다르게 적었습니다. 실제 번호는 DB가 만듭니다.
 BEGIN;
 
-INSERT INTO users (id, name, taste) VALUES
-  ('00000000-0000-7000-8000-000000000001', '민준', 'neat'),
-  ('00000000-0000-7000-8000-000000000002', '하린', NULL)
-ON CONFLICT DO NOTHING;
+-- 두 사람 모두 비밀번호는 local-only입니다. 아래 긴 값은 그 비밀번호를 바꾼 값입니다.
+INSERT INTO users (id, name, taste, email, password_hash)
+SELECT v.id::uuid, v.name, v.taste::taste, v.email, 'scrypt:00112233445566778899aabbccddeeff:e1be43ddd9f51794dd06990109069acc2aa5323f5a9f709687616d07d281a1b6'
+FROM (VALUES
+  ('00000000-0000-7000-8000-000000000001', '민준', 'neat', 'minjun@example.com'),
+  ('00000000-0000-7000-8000-000000000002', '하린', NULL, 'harin@example.com')
+) AS v (id, name, taste, email)
+ON CONFLICT (id) DO UPDATE SET email = excluded.email, password_hash = excluded.password_hash;
 
 -- 민준은 체형을 넣었고, 하린은 건너뛰었습니다. 민준의 허리만 줄자로 쟀습니다.
 INSERT INTO body_profiles (user_id, sex, height_cm, weight_kg, age, preference) VALUES
@@ -83,6 +87,15 @@ ON CONFLICT DO NOTHING;
 INSERT INTO repair_shops (id, name, stars, days, extra_price) VALUES
   ('00000000-0000-7000-8000-000000000041', '동네바늘', 5, 2, 0),
   ('00000000-0000-7000-8000-000000000042', '고운수선', 4, 1, 2000)
+ON CONFLICT DO NOTHING;
+
+-- 민준은 일자 슬랙스를 보고 입어 봤고, 껄룩이에게 치마는 안 입는다고 기억해 달라고 했습니다.
+INSERT INTO product_actions (id, user_id, product_id, action, size_label, color_name, hem_cut_cm) VALUES
+  ('00000000-0000-7000-8000-000000000051', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000021', 'view', NULL, NULL, NULL),
+  ('00000000-0000-7000-8000-000000000052', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000021', 'try', 'M', '차콜', 4)
+ON CONFLICT DO NOTHING;
+INSERT INTO memories (user_id, text, likes, conditions) VALUES
+  ('00000000-0000-7000-8000-000000000001', '치마는 안 입어요', false, '{"kinds": ["skirt"]}')
 ON CONFLICT DO NOTHING;
 
 COMMIT;
