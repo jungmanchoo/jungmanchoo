@@ -11,7 +11,7 @@
 
 ## 팀원이 할 수 있는 일
 - **화면 보기:** 공유받은 앱 서버의 HTTPS 주소를 엽니다.
-- **DB 접속:** 공유받은 DB 서버의 5432 포트로 접속합니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 테이블을 바꿀 수 있으니, 개발하면서 데이터를 바꾸는 일은 `api/compose.yml`의 내 DB에서 합니다.
+- **DB 접속:** 공유받은 DB 서버의 5432 포트로 접속합니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 표를 바꿀 권한이 있지만, 표는 [`api/prisma/README.md`](../api/prisma/README.md)의 순서대로 PR로만 바꾸고 연습은 내 컴퓨터의 DB에서 합니다.
 - **로그 보기:** 앱 서버에 SSH로 들어가 `tail -f /var/log/jungmanchoo/jungmanchoo-web.log`처럼 봅니다. `web`, `api`, `deploy`, `backup`이 있습니다.
 
 공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다. SSH 계정은 한 사람당 메모리 100MB까지 쓸 수 있어서 VS Code Remote는 켜지지 않습니다.
