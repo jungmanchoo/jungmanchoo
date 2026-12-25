@@ -189,19 +189,30 @@ export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNa
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
-  if (size) send({ type: "offer", offers: cartOffers(garment, size, hemCutCm, page) });
+  if (size) send({ type: "offer", offers: cartOffers(garment, size, hemCutCm, turn) });
   return { content: text, ends: true };
 }
 
-function cartOffers(garment: Garment, size: string, hemCutCm: number, page: PageView): ClerkOffer[] {
+/** 단추에 넣을 색. 손님이 말한 색, 상품 화면에서 고른 색 순서로 보고, 둘 다 없으면 이 옷의 모든 색에서 고르게 한다. */
+function colorsToOffer({ id, colorNames }: Garment, { text, page }: Turn): string[] {
+  const said = colorNames.filter((name) => text.includes(name));
+  if (said.length > 0) return said;
+  // "검정"처럼 색 이름과 다르게 말했으면 어느 색인지 확실하지 않으니, 화면에서 고른 색으로 좁히지 않는다.
+  const isPicked = page.productId === id && !readQuery(text).conditions.colors && colorNames.some((name) => name === page.colorName);
+  return isPicked ? [page.colorName!] : colorNames;
+}
+
+function cartOffers(garment: Garment, size: string, hemCutCm: number, turn: Turn): ClerkOffer[] {
+  const { page } = turn;
   const path = `/products/${encodeURIComponent(garment.id)}`;
   // 색 이름을 모르면 장바구니에 담을 수 없어서, 손님이 상품 화면에서 직접 고르게 한다.
   if (garment.colorNames.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
-  const item = (colorName: string) => ({ productId: garment.id, size, colorName, hemCutCm });
-  const cut = hemCutCm > 0 ? ` (밑단 ${hemCutCm}cm 줄여서)` : "";
+  const colors = colorsToOffer(garment, turn).slice(0, COLOR_BUTTONS);
+  const item = { productId: garment.id, size };
+  // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [
-    ...garment.colorNames.slice(0, COLOR_BUTTONS).map((color): ClerkOffer => ({ kind: "addToCart", label: `${color} ${size} 담기${cut}`, item: item(color) })),
-    { kind: "wear", label: "입어 보기", item: item(garment.colorNames[0]) },
+    ...colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { ...item, colorName, hemCutCm: 0 } })),
+    { kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { ...item, colorName: colors[0]!, hemCutCm } },
   ];
 }
 

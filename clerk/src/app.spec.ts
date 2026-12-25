@@ -17,16 +17,16 @@ const garment = (id: string) => samples.find((one) => one.id === id)!;
 
 test("이거 저한테 맞아요?: 재고, 가리키고, 말하고, 단추를 준 뒤 끝낸다", async () => {
   clerk.state.script = [calling(["measure_size", {}])];
-  const item = { productId: "slacks", size: "M", hemCutCm: 4 };
+  const item = { productId: "slacks", size: "M", hemCutCm: 0 };
   expect(await clerk.talk("이거 저한테 맞아요?", { page: slacks })).toEqual([
     { type: "working", text: "사이즈를 재 보고 있어요" },
     { type: "point", target: { kind: "size", size: "M" } },
     { type: "say", text: "M이 맞아요. 허리가 딱 맞고, L은 6cm 남아요. 길이는 4cm 줄이면 돼요. 다리 길이는 짐작한 치수라 조금 다를 수 있어요.", basis: { label: "허리 여유", value: "M 0cm, L 6cm" } },
     { type: "offer", offers: [
-      { kind: "addToCart", label: "차콜 M 담기 (밑단 4cm 줄여서)", item: { ...item, colorName: "차콜" } },
-      { kind: "addToCart", label: "블랙 M 담기 (밑단 4cm 줄여서)", item: { ...item, colorName: "블랙" } },
-      { kind: "addToCart", label: "베이지 M 담기 (밑단 4cm 줄여서)", item: { ...item, colorName: "베이지" } },
-      { kind: "wear", label: "입어 보기", item: { ...item, colorName: "차콜" } },
+      { kind: "addToCart", label: "차콜 M 담기", item: { ...item, colorName: "차콜" } },
+      { kind: "addToCart", label: "블랙 M 담기", item: { ...item, colorName: "블랙" } },
+      { kind: "addToCart", label: "베이지 M 담기", item: { ...item, colorName: "베이지" } },
+      { kind: "wear", label: "차콜 M 입어 보기", item: { ...item, colorName: "차콜", hemCutCm: 4 } },
     ] },
     { type: "done" },
   ]);
@@ -218,7 +218,7 @@ test("약속과 다른 요청은 400으로 답하고 AI를 부르지 않는다",
   const good = { conversationId: crypto.randomUUID(), text: "안녕", imageUrls: [], page };
   const wrong = [
     null, [], {}, { ...good, conversationId: undefined }, { ...good, conversationId: "../../a" }, { ...good, conversationId: "guest-shared-id" }, { ...good, text: "  " }, { ...good, text: 3 }, { ...good, text: "가".repeat(1_001) },
-    { ...good, imageUrls: "http://a" }, { ...good, imageUrls: ["a", "b", "c", "d"] }, { ...good, page: undefined }, { ...good, page: { ...page, visibleProductIds: [1] } }, { ...good, page: { ...page, productId: {} } },
+    { ...good, imageUrls: "http://a" }, { ...good, imageUrls: ["a", "b", "c", "d"] }, { ...good, page: undefined }, { ...good, page: { ...page, visibleProductIds: [1] } }, { ...good, page: { ...page, productId: {} } }, { ...good, page: { ...page, colorName: 3 } },
   ];
   for (const body of wrong) {
     const response = await clerk.send(body);

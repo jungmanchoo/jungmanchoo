@@ -2,7 +2,7 @@ import type { Basis } from "../contract.js";
 import type { BodyPart, BodyProfile, Garment, SizePart } from "../garment.js";
 import { bestOf, blockerOf, fitSizes, mainPart, MAX_HEM_CUT_CM, type RoomPart, type SizeFit } from "./room.js";
 
-export type SizeAnswer = { text: string; basis?: Basis; /** 맞는 사이즈. 없거나 모르면 null */ size: string | null; /** 장바구니에 담을 때 줄일 길이 */ hemCutCm: number };
+export type SizeAnswer = { text: string; basis?: Basis; /** 맞는 사이즈. 없거나 모르면 null */ size: string | null; /** 입어 볼 때 줄여서 보여 줄 길이 */ hemCutCm: number };
 
 const partNames: Record<RoomPart, string> = { waist: "허리", hip: "엉덩이", chest: "가슴", shoulder: "어깨" };
 const flatOf: Partial<Record<RoomPart, SizePart>> = { waist: "waistFlatCm", hip: "hipFlatCm", chest: "chestFlatCm" };
@@ -110,7 +110,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     text: said.join(" "),
     basis: shown.length > 0 ? basisOf(blockedPart, shown) : undefined,
     size: best.size,
-    // 어림한 안쪽 길이로는 실제 수선을 맡기지 않는다.
+    // 어림한 안쪽 길이로는 줄인 모습을 보여 주지 않는다.
     hemCutCm: best.lengthIsEstimate ? 0 : best.hemCutCm,
   };
 }

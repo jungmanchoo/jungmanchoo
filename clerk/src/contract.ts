@@ -1,11 +1,11 @@
 import { BadRequestException } from "@nestjs/common";
 
 /*
- * 화면과 껄룩이 서버가 주고받는 값. 화면의 web/src/features/clerk/agent-contract.ts와 같은 모양이다(2026-12-24에는 feature/web-home 브랜치에 있고, done과 error가 아직 없다).
+ * 화면과 껄룩이 서버가 주고받는 값. 기준은 화면의 web/src/features/clerk/agent-contract.ts이고, 바꾸면 docs/api.md 10번까지 셋을 같이 고친다.
  * 답은 SSE이고, 한 덩어리가 "data: {ClerkEvent JSON}"과 빈 줄이다. 답은 반드시 done이나 error로 끝난다.
  */
 
-export type PageView = { path: string; productId?: string; size?: string; visibleProductIds: string[] };
+export type PageView = { path: string; productId?: string; size?: string; /** 상품 화면에서 손님이 고른 색 */ colorName?: string; visibleProductIds: string[] };
 export type ClerkRequest = { conversationId: string; text: string; imageUrls: string[]; page: PageView };
 
 export type PointTarget = { kind: "product"; productId: string } | { kind: "size"; size: string } | { kind: "sizeTable" };
@@ -52,10 +52,11 @@ export function parseRequest(body: unknown): ClerkRequest {
   const path = check<string>(isShort(page.path, 500), page.path, "page.path가 있어야 합니다.");
   const productId = check<string | undefined>(page.productId === undefined || isShort(page.productId, 100), page.productId, "page.productId는 100자까지의 글이어야 합니다.");
   const size = check<string | undefined>(page.size === undefined || isShort(page.size, 20), page.size, "page.size는 20자까지의 글이어야 합니다.");
+  const colorName = check<string | undefined>(page.colorName === undefined || isShort(page.colorName, 50), page.colorName, "page.colorName은 50자까지의 글이어야 합니다.");
   const visibleProductIds = check<string[]>(isList(page.visibleProductIds, MAX_VISIBLE, 100), page.visibleProductIds, `page.visibleProductIds는 상품 번호 ${MAX_VISIBLE}개까지의 배열이어야 합니다.`);
 
   if (wrong.length > 0) throw new BadRequestException({ code: "BAD_REQUEST", message: "입력한 값을 확인해 주세요.", details: wrong });
-  return { conversationId, text, imageUrls, page: { path, productId, size, visibleProductIds } };
+  return { conversationId, text, imageUrls, page: { path, productId, size, colorName, visibleProductIds } };
 }
 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
