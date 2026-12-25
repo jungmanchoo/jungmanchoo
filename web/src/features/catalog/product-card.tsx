@@ -5,7 +5,7 @@ import { SERVER } from "@/api/server";
 import { Heart } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, ViewTransition } from "react";
 import { estimateBody } from "@/features/fit/body";
 import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -13,6 +13,7 @@ import { isUpper } from "@/features/fit/shapes";
 import { useShop } from "@/features/shell/shop-store";
 import { familyOf } from "./color-family";
 import type { Product, ProductColor } from "./catalog-types";
+import { openProduct } from "./products";
 import { won } from "./sample-products";
 
 /** 팔기 시작한 지 하루가 안 된 옷 */
@@ -61,20 +62,29 @@ export function PriceLine({ product, big }: { product: Product; big?: boolean })
   );
 }
 
+/** 카드의 사진과 상세 화면의 그림에 같은 이름을 붙이면, 브라우저가 둘을 하나로 이어서 움직인다. */
+export const photoName = (id: string) => `product-photo-${id}`;
+
 export function ProductCard({ product, rank, worn, families = [] }: { product: Product; rank?: number; worn?: boolean; families?: ColorFamily[] }) {
   // 색으로 찾았으면 그 색으로 보여 준다.
   const color = product.colors.find(({ hex }) => families.includes(familyOf(hex))) ?? product.colors[0];
   const member = useShop((state) => state.member);
   const fit = member && bestFit(member.body, product, member.preference);
+  // 같은 옷이 한 화면에 여러 번 나올 수 있어서, 누른 카드에만 상세 화면과 같은 이름을 붙인다.
+  const [isOpening, setIsOpening] = useState(false);
   return (
     <article data-clerk={`product:${product.id}`} className="group relative min-w-0">
       {/* 찜 단추는 사진 오른쪽 아래에 놓되, 링크 안에 단추가 들어가지 않게 사진과 같은 비율의 층을 따로 겹친다. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-1 flex aspect-[4/5] items-end justify-end p-2"><WishButton product={product} className="pointer-events-auto" /></div>
-      <Link href={`/products/${product.id}`} className="press-card block rounded-xl">
-        <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5 has-[img]:p-0">
-          {worn && member && fit?.known
-            ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: hemToSuggest(fit) }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
-            : <ProductPicture product={product} color={color} className="size-full object-cover! transition-transform duration-300 group-hover:scale-[1.04]" />}
+      <Link href={`/products/${product.id}`} transitionTypes={["from-card"]} onNavigate={() => { openProduct(product); setIsOpening(true); }} className="press-card block rounded-xl">
+        <div className="relative">
+          <ViewTransition name={isOpening ? photoName(product.id) : undefined} share="product-photo" default="none">
+            <div className="aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5 has-[img]:p-0">
+              {worn && member && fit?.known
+                ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: hemToSuggest(fit) }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
+                : <ProductPicture product={product} color={color} className="size-full object-cover! transition-transform duration-300 group-hover:scale-[1.04]" />}
+            </div>
+          </ViewTransition>
           {rank && <span className="absolute left-2.5 top-2.5 grid size-11 place-items-center rounded-full border-2 border-ink bg-white text-lg font-black tabular-nums">{rank}</span>}
           {!rank && isNew(product) && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}
         </div>

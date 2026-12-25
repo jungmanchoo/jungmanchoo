@@ -2,10 +2,10 @@
 import { Check, ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "react";
 import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
 import { kindNames } from "@/features/catalog/listing";
-import { PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
+import { photoName, PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail as Detail } from "@/api/contract";
 import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
@@ -219,14 +219,16 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         <Link href={`/list/${kind}`} className="inline-flex min-h-11 items-center hover:underline">{kindNames[kind]}</Link><ChevronRight size={15} className="lg:hidden" /><span className="truncate lg:hidden">{product.brand} {product.name}</span>
       </nav>
       <div className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-        <div className="relative min-w-0">
-          <div className="absolute inset-x-4 top-4 z-1 flex justify-center">
-            <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
+        <ViewTransition name={photoName(product.id)} share="product-photo" default="none">
+          <div className="relative min-w-0">
+            <div className="absolute inset-x-4 top-4 z-1 flex justify-center">
+              <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
+            </div>
+            {shown === "picture"
+              ? <ProductPhotos product={product} color={color} />
+              : <Magnifier key="fit"><Compare product={product} wearer={wearer} colorHex={color.hex} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} /></Magnifier>}
           </div>
-          {shown === "picture"
-            ? <ProductPhotos product={product} color={color} />
-            : <Magnifier key="fit"><Compare product={product} wearer={wearer} colorHex={color.hex} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} /></Magnifier>}
-        </div>
+        </ViewTransition>
 
         {/* 휴대폰에서는 사이즈를 바꾸며 입은 모습을 볼 수 있게 사이즈 단추를 그림 바로 아래로 올린다. */}
         <div className="flex min-w-0 flex-col lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -239,7 +241,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
               <Star size={18} className="fill-sun" /> {reviews.length > 0 && <b>{stars.toFixed(1)}</b>} 후기 {reviews.length}개
             </button>
           </div>
-          <LiveCount product={product} viewerCount={viewerCount} left={left} size={shownSize} />
+          <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
           <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} /></div>
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>

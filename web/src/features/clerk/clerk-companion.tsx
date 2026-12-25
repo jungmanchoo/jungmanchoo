@@ -356,7 +356,7 @@ export function ClerkCompanion() {
   return (
     <aside aria-label="점원 껄룩이">
       <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onClick={press}
-        className={`fixed left-0 top-0 touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
+        className={`fixed left-0 top-0 [view-transition-name:clerk] touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
         style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
       </button>
@@ -392,7 +392,7 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
   const y = Math.max(8, spot.y - tall - 10);
   const room = spot.y - 20;
   return (
-    <div className="fixed left-0 top-0 z-40" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
+    <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
       <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > innerWidth / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
     </div>
   );

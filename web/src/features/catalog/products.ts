@@ -19,6 +19,11 @@ export function keepProducts(products: Product[]) {
   if (fresh.length > 0) useReceived.setState((state) => ({ products: [...fresh, ...state.products.filter(({ id }) => !fresh.some((product) => product.id === id))].slice(0, KEEP_COUNT) }));
 }
 
+let opened: Product | null = null;
+/** 카드를 눌러 연 상품. 상세 화면이 서버의 답을 기다리는 동안 먼저 보여 준다. */
+export const openProduct = (product: Product) => { opened = product; };
+export const openedProduct = (id: string) => (opened?.id === id ? opened : undefined);
+
 /** 화면 밖(연습 서버)에서 쓰는, 지금 살 수 있는 옷 모두 */
 export const allProducts = (): Product[] => SERVER ? useReceived.getState().products : [...sellingOf(useWork.getState().listings), ...everyProduct];
 
