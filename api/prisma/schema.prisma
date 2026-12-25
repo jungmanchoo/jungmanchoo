@@ -309,9 +309,25 @@ model Memory {
 
 // ---------- 장바구니와 주문 ----------
 
+/// 로그인하지 않았지만 옷을 담은 손님. 가입하거나 로그인하면 담은 옷을 옮기고 지웁니다.
+model Guest {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 쿠키에 든 값의 SHA-256
+  tokenHash String   @unique @map("token_hash")
+  /// 마지막으로 담은 때부터 30일 뒤. 지나면 장바구니와 함께 지웁니다.
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  cartItems CartItem[]
+
+  @@index([expiresAt])
+  @@map("guests")
+}
+
+/// 장바구니의 한 줄. 주인은 회원(user_id)이나 로그인하지 않은 손님(guest_id) 중 하나입니다.
 model CartItem {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  guestId   String?  @map("guest_id") @db.Uuid
   variantId String   @map("variant_id") @db.Uuid
   /// 밑단을 줄일 길이. 줄이지 않으면 0
   hemCutCm  Float    @default(0) @map("hem_cut_cm")
@@ -320,10 +336,12 @@ model CartItem {
   checked   Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guest   Guest?         @relation(fields: [guestId], references: [id], onDelete: Cascade)
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   @@unique([userId, variantId, hemCutCm])
+  @@unique([guestId, variantId, hemCutCm])
   @@map("cart_items")
 }
 
