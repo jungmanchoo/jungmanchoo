@@ -32,10 +32,10 @@
 |---|---|---|
 | D-team-01 | 문서를 코드와 함께 고친다. 규칙은 `AGENTS.md`의 "문서"를 따른다. | 2026-12-25 |
 
-이 문서가 생기기 전에 정한 것은 `AGENTS.md`의 "지킬 것"과 `CONTRIBUTING.md`에 있습니다.
+이 문서가 생기기 전에 정한 것은 `AGENTS.md`의 "지킬 것", `CONTRIBUTING.md`, [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/categories/회의록)에 있습니다.
 
 ## 다음 할 일
-1. 열린 PR을 검토하고 합칩니다. 목록은 `gh pr list`로 봅니다. PR #37이 합쳐지면 `docs/README.md`의 목록에 `api.md`를 더합니다.
+1. 열린 PR을 검토하고 합칩니다. 목록은 `gh pr list`로 봅니다. PR #37이 합쳐지면 `docs/WORKFLOW.md`의 문서 지도에 `api.md`를 더합니다.
 2. `feature/llm-start`에 `develop`을 합치고, 껄룩이 서버가 화면이 보내는 `colorName`을 받게 고친 뒤 PR을 만듭니다.
 3. `feature/deploy`의 PR을 만듭니다.
 4. 화면이 `/clerk`로 보낸 요청을 껄룩이 서버로 넘기는 설정을 정합니다.

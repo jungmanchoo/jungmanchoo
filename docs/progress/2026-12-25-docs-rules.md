@@ -1,18 +1,41 @@
-# 2026-12-25 문서 규칙 추가
+# 2026-12-25 AI와 함께 일하는 규칙과 문서 추가
 
 브랜치: `feature/docs-rules`
 
 ## 바꾼 것
-- `AGENTS.md`에 "문서" 규칙을 더하고, 세션을 시작할 때 `docs/HANDOFF.md`를 읽게 했습니다.
-- `docs/README.md`(목록), `docs/HANDOFF.md`(지금 상태), `docs/progress/`(기록)를 만들었습니다.
-- `README.md`와 `CONTRIBUTING.md`에서 새 문서로 가는 길을 적었습니다.
+- `AGENTS.md`: 절대 규칙, 목표, 용어, "지킬 것"의 자세한 규칙, AI가 코드를 쓸 때의 규칙, 문서 규칙을 더했습니다. 세션을 시작할 때 `docs/HANDOFF.md`를 읽게 했습니다.
+- `CONTRIBUTING.md`: 커밋 메시지, PR 크기, AI로 만든 코드, 리뷰, 충돌을 줄이는 방법을 더했습니다.
+- `docs/WORKFLOW.md`(일하는 방법과 문서 지도), `docs/HANDOFF.md`(지금 상태), `docs/progress/`(기록)를 만들었습니다.
 
 ## 까닭
-- 레포가 빠르게 커졌는데 지금 상태를 모아 둔 문서가 없었습니다. 새로 시작하는 사람과 AI가 git 기록과 PR에서 다시 찾아야 했습니다.
+- 코드를 대부분 AI가 쓰는데, AI가 지킬 규칙과 지금 상태를 모아 둔 문서가 없었습니다. 새로 시작하는 사람과 AI가 git 기록과 PR에서 다시 찾아야 했습니다.
 - 기록을 파일 하나에 모으면 동시에 열린 PR마다 같은 줄에서 충돌합니다. 그래서 작업마다 파일을 나눴습니다. HANDOFF도 폴더별로 나눠 적습니다.
 
-## 사람이 정한 것
-- D-team-01: 문서를 코드와 함께 고친다.
+## 규칙의 출처
+| 규칙 | 출처 |
+|---|---|
+| 커밋 메시지, PR 크기, 12시간 리뷰, 스크럼, 정하는 방법, 발표 전날 동결 | [협업 프로세스](https://github.com/jungmanchoo/jungmanchoo/discussions/2) |
+| 핏이 먼저, "찜"으로 통일, 이름에 AI를 붙이지 않기 | 회의록 [#21](https://github.com/jungmanchoo/jungmanchoo/discussions/21), [#27](https://github.com/jungmanchoo/jungmanchoo/discussions/27) |
+| 사이즈는 하나, 애매할 때만 두 개. 얼굴과 개인 정보 보호 | 회의록 [#29](https://github.com/jungmanchoo/jungmanchoo/discussions/29) |
+| 금액과 주문, 단면과 둘레, 껄룩이는 제안만 | `web/src/api/contract.ts`, `web/src/features/fit/`, `web/src/features/clerk/agent-contract.ts` (`e10f6fc`) |
+| 모르는 값은 `null` | PR #37, #38의 초안 |
+
+문서의 구성과 `P1`, `P2`, `nit`, `q` 표시는 [dae-pa](https://github.com/jungwoo9454/dae-pa)의 문서를 참고했습니다.
+
+## 새로 제안하는 것
+회의에서 정한 적이 없어서 이 PR에서 팀이 확인해야 합니다.
+
+- 리뷰 의견의 `P1`, `P2`, `nit`, `q` 표시와 리뷰하는 순서
+- `AGENTS.md`의 "AI가 코드를 쓸 때"와, 얼굴 사진과 몸 치수를 로그에 남기지 않는 규칙
+- 리뷰 봇만 보고 승인하지 않기
+- 함께 쓰는 파일을 고치기 전에 Slack에 알리기
+- 무엇을 먼저 할지 갈릴 때 보는 순서
+- D-team-01: 문서를 코드와 함께 고친다
+
+협업 프로세스 글의 PR 크기, 리뷰 시간, 스크럼 시간, 동결 기간은 추천으로 적혀 있고 투표 칸이 비어 있습니다. 이것도 이 PR에서 함께 확인합니다.
+
+## 뺀 것
+- 모든 작업을 이슈에서 시작하고 브랜치 이름에 이슈 번호를 넣는 규칙은 넣지 않았습니다. 지금은 이슈를 쓰지 않고, 나중에 쓴 `CONTRIBUTING.md`에도 없습니다.
 
 ## 확인
 - 문서만 바꿔서 typecheck와 test는 돌리지 않았습니다.

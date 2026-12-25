@@ -2,7 +2,7 @@
 
 사기 전에 내 몸에 입혀 볼 수 있는 패션 플랫폼입니다. 여러 브랜드가 들어와 옷을 팔고, 손님은 3D로 옷이 몸에 맞는지 확인합니다.
 
-지금 상태와 다음 할 일은 [`docs/HANDOFF.md`](docs/HANDOFF.md), 문서 목록은 [`docs/README.md`](docs/README.md)에 있습니다.
+지금 상태와 다음 할 일은 [`docs/HANDOFF.md`](docs/HANDOFF.md), 일하는 방법과 문서 지도는 [`docs/WORKFLOW.md`](docs/WORKFLOW.md)에 있습니다.
 
 ## 폴더
 | 폴더 | 내용 | 기술 | 상태 |
