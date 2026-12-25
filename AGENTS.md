@@ -22,7 +22,7 @@ git switch -c feature/짧은-설명 --no-track origin/develop   # 버그는 fix/
 ## 폴더
 - `web/`: 화면 (Next.js, TypeScript, Tailwind. shadcn/ui는 아직 설치하지 않음)
 - `api/`: 쇼핑몰 서버 (NestJS, TypeScript, PostgreSQL)
-- `clerk/`: 껄룩이(AI 점원) 서버 (NestJS, TypeScript, PostgreSQL과 pgvector). 화면과 주고받는 약속은 `clerk/src/contract.ts`
+- `clerk/`: 껄룩이(AI 점원) 서버 (NestJS, TypeScript, PostgreSQL과 pgvector)
 - `body-3d/`: 체형 분석과 3D 변환 (Python, FastAPI). 아직 없음
 - 실행과 테스트 명령은 각 폴더의 README에 적습니다.
 

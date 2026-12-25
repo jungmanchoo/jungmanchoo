@@ -50,7 +50,7 @@ pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁
 끝낼 때 0은 모두 통과, 1은 기준 미달, 2는 재지 못한 것이 있다는 뜻입니다.
 
 ## 화면과 주고받는 값
-모양은 [`src/contract.ts`](src/contract.ts)에 있습니다. `POST /clerk/messages`로 말을 받고 SSE로 답합니다.
+기준은 화면의 [`agent-contract.ts`](../web/src/features/clerk/agent-contract.ts)이고, 서버의 [`src/contract.ts`](src/contract.ts)가 같은 모양입니다. `POST /clerk/messages`로 말을 받고 SSE로 답합니다.
 
 - 답은 반드시 `{"type":"done"}`이나 `{"type":"error","code","message"}` 하나로 끝납니다. 둘 다 없이 끊기면 연결이 끊긴 것입니다.
 - 오래 걸리면 10초마다 `working`을 보냅니다. 화면은 마지막 이벤트를 받은 때부터 20초를 셉니다.
@@ -73,7 +73,7 @@ pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁
 - 맞는 사이즈의 규칙은 화면의 `web/src/features/fit/fit-rules.ts`와 같습니다. 한쪽을 고치면 테스트가 실패하니 함께 고칩니다.
 - 손님의 몸 치수, 이름, 쿠키는 AI에게 보내지 않습니다. 다만 "허리가 1cm 남아요" 같은 사이즈 답은 이어지는 대화를 알아듣도록 대화 기록으로 보냅니다. 쿠키는 쇼핑몰 서버의 `GET /me`에만 넘깁니다.
 - 맞춤 추천을 끈 손님(`personalized: false`)에게는 추천할 때 치수, 성별, 취향을 쓰지 않습니다. 손님이 "저한테 맞아요?"라고 직접 물으면 재 줍니다.
-- 담기와 판매자에게 묻기는 단추만 보여 줍니다. 결제는 하지 않습니다.
+- 담기와 판매자에게 묻기는 단추만 보여 줍니다. 담기는 손님이 말하거나 화면에서 고른 색으로, 밑단을 줄이지 않고 담습니다. 결제는 하지 않습니다.
 
 ## 아직 안 된 것
 - `GET /me`가 생기기 전까지 모든 손님을 `EXAMPLE_SHOPPER`의 예시 손님으로 봅니다. 생기면 `SHOP_API_URL`을 적고 `EXAMPLE_SHOPPER`를 비웁니다.
