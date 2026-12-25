@@ -1,0 +1,153 @@
+# 쇼핑몰 DB
+
+DB는 PostgreSQL 하나를 다섯 명이 같이 씁니다. 만들고 고치는 연습은 각자 컴퓨터의 DB에서 하고, 공유 DB는 합쳐진 파일로만 바꿉니다.
+
+## 처음 켜기
+Docker Desktop을 켠 뒤 `api/` 폴더에서 실행합니다. `.env`가 이미 있으면 덮어쓰지 말고 `.env.example`의 `DATABASE_URL` 줄만 옮겨 적습니다.
+
+```bash
+pnpm install
+cp .env.example .env
+docker compose up -d --wait
+pnpm db:setup
+```
+
+`db:setup`이 표를 만들고 연습 값을 넣습니다. 아래 명령으로 옷 두 벌이 보이면 된 것입니다.
+
+```bash
+docker compose exec db psql -U api -c "select name, price, sale_price from products"
+```
+
+화면으로 보고 싶으면 `pnpm prisma studio`를 실행합니다. DBeaver 같은 프로그램을 쓰면 주소는 `localhost`, 포트는 `5432`, 데이터베이스와 사용자는 `api`, 비밀번호는 `local-only`입니다.
+
+값을 망가뜨렸으면 지우고 다시 만듭니다. 내 컴퓨터의 DB만 지워집니다.
+
+```bash
+docker compose down -v
+docker compose up -d --wait
+pnpm db:setup
+```
+
+## 지킬 것
+1. **연습은 내 컴퓨터에서 합니다.** 공유 DB에서 표를 지우면 다섯 명이 다 멈춥니다. `.env`에는 공유 DB 주소를 적지 않습니다.
+2. **표 하나에 값을 쓰는 서버는 하나입니다.** 읽는 것은 누구나 됩니다. 이 폴더의 표에는 쇼핑몰 서버만 씁니다. 껄룩이도 장바구니 표를 직접 고치지 않고 쇼핑몰 서버에 부탁합니다.
+3. **표와 칸은 PR로만 바꿉니다.** 그 표를 읽는 사람이 보고 나서 합칩니다. DB에 직접 들어가 고치면 다른 사람은 무엇이 바뀌었는지 알 수 없습니다.
+4. **합쳐진 migration 파일은 고치지 않습니다.** 틀렸으면 고치는 파일을 새로 만듭니다. 이미 실행한 DB는 옛 파일을 다시 읽지 않습니다.
+5. **사진과 3D 파일은 DB에 넣지 않습니다.** 파일 저장소에 올리고 주소만 적습니다.
+6. **모르는 값은 비워 둡니다.** 0이나 짐작한 값을 넣지 않습니다. 추정한 치수에는 추정했다는 표시를 남깁니다.
+7. **공유 DB에는 가짜 데이터만 넣습니다.** 진짜 이름, 전화번호, 몸 치수, 비밀번호는 넣지 않습니다.
+
+## 값을 적는 방법
+| 값 | 적는 방법 | 예 |
+|---|---|---|
+| 이름 | 표는 여러 개를 뜻하는 영어, 칸은 snake_case | `products`, `sale_price` |
+| 번호 | UUID. DB가 만들어 줍니다 | |
+| 돈 | 원 단위 정수 | `39000` |
+| 길이 | cm. 칸 이름에 cm를 붙입니다 | `height_cm` |
+| 시간 | UTC(`timestamptz`) | `2026-12-25T03:00:00Z` |
+| 옷 치수 | 펴 놓고 잰 단면은 `_flat`. 둘레로 받았으면 2로 나눕니다 | `waist_flat` 40 |
+
+## 표를 바꾸는 방법
+상품에 `season` 칸을 더한다면 이렇게 합니다.
+
+1. `prisma/schema.prisma`의 `Product`에 `season String?`을 적습니다.
+2. `pnpm db:change --name add_season`을 실행합니다. `migrations/`에 SQL 파일이 생기고 내 DB에 반영됩니다.
+3. 생긴 SQL을 읽습니다. `DROP`이 있으면 값이 지워지니 멈추고 다시 봅니다. 칸 이름을 바꾸면 Prisma가 지우고 새로 만드는 SQL을 씁니다.
+4. 두 파일을 같은 PR에 올립니다.
+5. 다른 사람은 합쳐진 코드를 받고 `pnpm db:deploy`를 실행합니다. 새 파일만 반영되고 값은 남습니다.
+
+값이 있는 표에 꼭 채워야 하는 칸을 더하면 실패합니다. 비워도 되는 칸(`?`)으로 만들거나 기본값을 줍니다.
+
+## 공유 DB에 반영하기
+DB를 관리하는 한 사람만 합니다. PR이 `develop`에 합쳐진 뒤에 합니다.
+
+```bash
+git switch develop
+git pull
+DATABASE_URL='공유받은 주소' pnpm db:deploy
+```
+
+위 명령은 Mac 터미널이나 Git Bash에서 씁니다. PowerShell에서는 `$env:DATABASE_URL='공유받은 주소'`를 먼저 실행하고, 끝나면 창을 닫습니다. 창을 그대로 두면 다음 명령도 공유 DB로 갑니다.
+
+`db:change`와 `db:setup`의 연습 값 넣기는 공유 DB 주소로 실행하면 멈추게 해 두었습니다. 직접 접속해서 쓴 SQL은 막지 못합니다.
+
+## 표
+화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `wishes`와 `product_views`는 그림에서 뺐습니다.
+
+```mermaid
+flowchart LR
+subgraph A["회원과 체형"]
+users["users<br/>회원"]
+bp["body_profiles<br/>키, 몸무게"]
+bm["body_measurements<br/>몸 치수"]
+end
+subgraph B["상품"]
+brands["brands<br/>브랜드"]
+products["products<br/>옷, 가격"]
+pi["product_images<br/>사진 주소"]
+pc["product_colors<br/>색"]
+ps["product_sizes<br/>사이즈"]
+gm["garment_measurements<br/>옷 치수"]
+pv["product_variants<br/>색과 사이즈 조합, 재고"]
+end
+subgraph C["장바구니와 주문"]
+cart["cart_items<br/>장바구니"]
+orders["orders<br/>주문"]
+ship["shipments<br/>브랜드마다 배송"]
+oi["order_items<br/>주문한 옷"]
+rev["reviews<br/>후기"]
+end
+subgraph D["쿠폰과 수선"]
+coupons["coupons<br/>쿠폰 종류"]
+uc["user_coupons<br/>받은 쿠폰"]
+rs["repair_shops<br/>수선집"]
+end
+users-->bp
+users-->bm
+brands-->products
+products-->pi
+products-->pc
+products-->ps
+ps-->gm
+pc-->pv
+ps-->pv
+pv-->cart
+users-->cart
+users-->orders
+orders-->ship
+ship-->oi
+pv-->oi
+oi-->rev
+coupons-->uc
+uc-->orders
+rs-->orders
+users-->uc
+```
+
+| 표 | 한 줄이 뜻하는 것 |
+|---|---|
+| `users` | 회원 한 명 |
+| `body_profiles` | 회원이 적은 키, 몸무게, 나이, 좋아하는 핏 |
+| `body_measurements` | 몸 치수 하나. 줄자(`tape`), 사진(`photo`), 짐작(`estimated`)을 따로 적습니다 |
+| `brands` | 브랜드 하나 |
+| `products` | 옷 한 가지. 가격은 여기 있습니다 |
+| `product_colors`, `product_sizes` | 그 옷의 색 하나, 사이즈 하나 |
+| `garment_measurements` | 한 사이즈의 치수 하나. 모르는 치수는 줄이 없습니다 |
+| `product_variants` | 색 하나와 사이즈 하나의 조합. 재고가 여기 있습니다 |
+| `product_images` | 사진 주소 하나 |
+| `wishes`, `product_views` | 찜한 옷, 최근 본 옷 |
+| `cart_items` | 장바구니의 한 줄 |
+| `coupons`, `user_coupons` | 쿠폰 종류, 손님이 받은 쿠폰 |
+| `repair_shops` | 수선집 하나 |
+| `orders` | 주문 한 번. 금액과 배송지는 주문한 때의 값입니다 |
+| `shipments` | 배송 한 건. 한 주문에 두 브랜드가 있으면 두 줄입니다 |
+| `order_items` | 주문한 옷 하나 |
+| `reviews` | 후기 하나 |
+
+재고가 0보다 작아지거나, 파는 값이 원래 값보다 비싸거나, 주문 금액의 합이 안 맞으면 DB가 저장을 거절합니다.
+
+## 아직 없는 표
+- 이메일과 비밀번호: 로그인 방식을 정한 뒤에 더합니다.
+- 옷 3D 파일과 만드는 상태: 3D 담당이 정해지면 더합니다.
+- 껄룩이 대화와 뜻으로 찾는 검색 값: AI 서버에서 정합니다.
+- 반품, 질문, 옷장, 룩로그, 선물, 중고, 판매자 서류, 정산, 신고: 그 API를 만들 때 같은 PR에서 더합니다.

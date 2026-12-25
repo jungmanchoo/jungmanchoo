@@ -13,11 +13,7 @@ pnpm dev
 
 http://localhost:4000/health 를 열어 `{"status":"ok"}`가 보이면 됩니다.
 
-PostgreSQL이 필요하면 Docker로 켭니다. `docker compose down`으로 끄고, 데이터까지 지우려면 `docker compose down -v`를 씁니다.
-
-```bash
-docker compose up -d
-```
+DB를 켜고 표를 만드는 방법과 지킬 것은 [prisma/README.md](prisma/README.md)에 있습니다.
 
 ## 확인
 PR을 올리기 전에 세 명령이 오류 없이 끝나는지 봅니다.

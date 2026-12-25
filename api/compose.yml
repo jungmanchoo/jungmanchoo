@@ -1,7 +1,8 @@
 # 내 컴퓨터에서만 쓰는 PostgreSQL. 배포에는 쓰지 않습니다.
 services:
   db:
-    image: postgres:18
+    # 공유 DB(deploy/db/run.sh)와 같은 이미지. 뜻으로 찾는 검색에 쓰는 pgvector가 들어 있습니다.
+    image: pgvector/pgvector:0.8.6-pg18
     environment:
       POSTGRES_USER: api
       POSTGRES_DB: api
