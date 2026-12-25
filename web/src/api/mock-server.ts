@@ -117,6 +117,7 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   if (short.length > 0) refuse(409, "OUT_OF_STOCK", "그사이 다 팔린 옷이 있어요.", { itemIds: short.map(({ id }) => id) });
   if (now.total !== body.expectedTotal) refuse(409, "PRICE_CHANGED", "그사이 금액이 바뀌었어요. 새 금액을 확인하고 다시 눌러 주세요.");
   const { mark, put, repairs } = useLife.getState();
+  mark("address", body.receiver.address);
   if (now.discount > 0) mark(`usedCoupon:${body.couponId}`, "yes");
   const shop = repairShops.find(({ id }) => id === body.repairShopId) ?? repairShops[0];
   const hemItems = now.items.filter(({ hemCutCm }) => hemCutCm > 0);

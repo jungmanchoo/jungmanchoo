@@ -41,7 +41,7 @@ export function GiftOpenPage() {
   const products = useProducts();
   const [opened, setOpened] = useState(false);
   // 아직 받지 않은 선물을 하나 골라 다 받을 때까지 그 선물만 보여 준다.
-  const [giftId] = useState(() => (gifts.find((item) => !item.size) ?? gifts[0])?.id);
+  const [giftId] = useState(() => (gifts.find((item) => !item.size) ?? gifts[0])?.id ?? "sample");
   const gift = gifts.find((item) => item.id === giftId) ?? { id: "sample", productId: "knit", from: "민준", to: "도하", message: "요즘 감기에 걸렸던데 이거 입고 따뜻하게 다녀!" };
   const known = friends.find(({ member }) => member.name === gift.to)?.member.info;
   const [sex, setSex] = useState<Sex>(known?.sex ?? "female");

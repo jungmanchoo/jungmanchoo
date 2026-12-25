@@ -44,7 +44,7 @@ export function CheckoutPage() {
     const [firstWrong] = Object.keys(checkReceiver(receiver));
     setTriedOnce(true);
     if (firstWrong) { document.getElementById(`receiver-${firstWrong}`)?.focus(); return; }
-    if (!isBusy) order.mutate({ ...request, receiver, payWay, expectedTotal: quote.total }, { onSuccess: ({ id }) => { mark("address", receiver.address); router.replace(`/orders/${id}`); } });
+    if (!isBusy) order.mutate({ ...request, receiver, payWay, expectedTotal: quote.total }, { onSuccess: ({ id }) => router.replace(`/orders/${id}`) });
   };
   return (
     <div className="wrap pt-10">
