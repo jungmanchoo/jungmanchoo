@@ -1,0 +1,174 @@
+import type { INestApplication } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { AppModule } from "../app.module.js";
+import { Db } from "../db.js";
+import type { Prisma } from "../generated/prisma/client.js";
+
+let app: INestApplication;
+let db: Db;
+let url: string;
+beforeAll(async () => {
+  app = await NestFactory.create(AppModule, { logger: false });
+  await app.listen(0, "127.0.0.1");
+  url = await app.getUrl();
+  db = app.get(Db);
+});
+afterAll(() => app?.close());
+
+async function ask(path: string, query: Record<string, string | string[]> = {}) {
+  const params = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => [value].flat().map((each) => [key, each])));
+  const response = await fetch(`${url}${path}?${params}`);
+  return { status: response.status, body: await response.json() };
+}
+const names = async (query: Record<string, string | string[]>) => (await ask("/products", query)).body.items.map(({ name }: { name: string }) => name);
+
+/** 테스트마다 다른 브랜드를 만들어서 서로의 옷이 섞이지 않게 한다. */
+async function shop(brand: string, products: Partial<Prisma.ProductUncheckedCreateInput>[]) {
+  const { id: brandId } = await db.brand.create({ data: { name: brand } });
+  const made = [];
+  for (const product of products) {
+    made.push(await db.product.create({ data: { brandId, name: "옷", kind: "top", price: 10000, salePrice: product.price ?? 10000, status: "selling", listedAt: new Date(), ...product } }));
+  }
+  return made;
+}
+
+/** 옷을 사고 후기를 남긴다. */
+async function buy(productId: string, quantity: number, { stars, canceled = false }: { stars?: number; canceled?: boolean } = {}) {
+  const { brandId } = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  const color = await db.productColor.upsert({ where: { productId_name: { productId, name: "검정" } }, update: {}, create: { productId, name: "검정", hex: "#000000", family: "black" } });
+  const size = await db.productSize.upsert({ where: { productId_label: { productId, label: "M" } }, update: {}, create: { productId, label: "M" } });
+  const variant = await db.productVariant.upsert({ where: { colorId_sizeId: { colorId: color.id, sizeId: size.id } }, update: {}, create: { productId, colorId: color.id, sizeId: size.id } });
+  const user = await db.user.create({ data: { name: "손님" } });
+  const order = await db.order.create({
+    data: { userId: user.id, idempotencyKey: "key", goods: 0, hems: 0, discount: 0, shipping: 0, total: 0, payWay: "card", receiverName: "", receiverPhone: "", address: "", canceledAt: canceled ? new Date() : null },
+  });
+  const shipment = await db.shipment.create({ data: { orderId: order.id, brandId } });
+  const item = await db.orderItem.create({ data: { shipmentId: shipment.id, productId, variantId: variant.id, name: "옷", colorName: "검정", colorHex: "#000000", sizeLabel: "M", quantity, price: 0 } });
+  if (stars) await db.review.create({ data: { orderItemId: item.id, userId: user.id, productId, stars, fit: "right", text: "좋아요" } });
+}
+
+test("상세는 모르는 치수를 null로, 추정한 치수의 이름을 estimated로 준다", async () => {
+  const [pants] = await shop("상세가게", [{
+    name: "슬랙스", kind: "pants", detail: "crease", price: 99000, salePrice: 69000, listedAt: new Date("2026-12-20T00:00:00Z"), reserveShipDate: new Date("2027-01-08"),
+    colors: { create: [{ name: "블랙", hex: "#000000", family: "black", sortOrder: 1 }, { name: "차콜", hex: "#6c6e74", family: "gray", sortOrder: 0 }] },
+    sizes: { create: [{ label: "L", sortOrder: 1 }, { label: "M", sortOrder: 0, measurements: { create: [{ part: "waist_flat", cm: 40 }, { part: "front_rise", cm: 28.5, isEstimated: true }] } }] },
+  }]);
+  const colors = await db.productColor.findMany({ where: { productId: pants.id }, orderBy: { sortOrder: "asc" } });
+  const sizes = await db.productSize.findMany({ where: { productId: pants.id }, orderBy: { sortOrder: "asc" } });
+  await db.productVariant.createMany({ data: [
+    { productId: pants.id, colorId: colors[1].id, sizeId: sizes[0].id, stock: 0 },
+    { productId: pants.id, colorId: colors[0].id, sizeId: sizes[1].id, stock: null },
+    { productId: pants.id, colorId: colors[0].id, sizeId: sizes[0].id, stock: 3 },
+  ] });
+  await db.productImage.createMany({ data: [{ productId: pants.id, kind: "back", url: "b.jpg", sortOrder: 1 }, { productId: pants.id, kind: "front", url: "a.jpg", sortOrder: 0 }] });
+
+  const unknown = { waistFlatCm: null, hipFlatCm: null, thighFlatCm: null, hemFlatCm: null, frontRiseCm: null, backRiseCm: null, inseamCm: null, lengthCm: null };
+  expect(await ask(`/products/${pants.id}`)).toEqual({
+    status: 200,
+    body: {
+      product: {
+        id: pants.id, brand: "상세가게", name: "슬랙스", kind: "pants", gender: null, price: 99000, salePrice: 69000, salePercent: 30, fabric: "", note: "", detail: "crease",
+        colors: [{ name: "차콜", hex: "#6c6e74" }, { name: "블랙", hex: "#000000" }],
+        sizes: [{ size: "M", kind: "pants", estimated: ["frontRiseCm"], ...unknown, waistFlatCm: 40, frontRiseCm: 28.5 }, { size: "L", kind: "pants", estimated: [], ...unknown }],
+        imageUrls: ["a.jpg", "b.jpg"], createdAt: "2026-12-20T00:00:00.000Z", reserveShipDate: "2027-01-08", soldCount: 0, reviewCount: 0, starAverage: null,
+      },
+      stock: [{ size: "M", colorName: "차콜", left: 3 }, { size: "M", colorName: "블랙", left: 0 }, { size: "L", colorName: "차콜", left: null }],
+      viewerCount: null,
+      similarBodies: null,
+    },
+  });
+});
+
+test("없는 옷과 아직 팔지 않는 옷은 상세가 404이고 목록에 나오지 않는다", async () => {
+  const [review, fix] = await shop("준비중", [{ status: "review", listedAt: null }, { status: "fix", listedAt: null }]);
+  for (const id of [review.id, fix.id, "00000000-0000-7000-8000-00000000ffff", "없는번호"]) {
+    expect(await ask(`/products/${id}`)).toEqual({ status: 404, body: { code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." } });
+  }
+  expect((await ask("/products", { brand: "준비중" })).body).toEqual({ items: [], nextCursor: null, total: 0 });
+});
+
+test("팔린 수는 취소한 주문을 빼고, 후기가 여러 개여도 부풀지 않는다", async () => {
+  const [shirt] = await shop("집계가게", [{}]);
+  await buy(shirt.id, 2, { stars: 5 });
+  await buy(shirt.id, 1, { stars: 4 });
+  await buy(shirt.id, 10, { canceled: true });
+  expect((await ask(`/products/${shirt.id}`)).body.product).toMatchObject({ soldCount: 3, reviewCount: 2, starAverage: 4.5 });
+});
+
+test("순서마다 맞게 줄을 세운다", async () => {
+  const day = (date: number) => new Date(Date.UTC(2026, 11, date));
+  const [a, b, c] = await shop("순서가게", [
+    { name: "가", price: 30000, listedAt: day(3) },
+    { name: "나", price: 20000, salePrice: 10000, listedAt: day(1) },
+    { name: "다", price: 50000, salePrice: 45000, listedAt: day(2) },
+  ]);
+  await buy(a.id, 1, { stars: 5 });
+  await buy(b.id, 5, { stars: 5 });
+  await buy(b.id, 1, { stars: 5 });
+  await buy(c.id, 3);
+  const order = async (sort?: string) => (await names({ brand: "순서가게", ...(sort && { sort }) })).join("");
+  expect(await order()).toBe("나다가");
+  expect(await order("sold")).toBe("나다가");
+  expect(await order("review")).toBe("나가다");
+  expect(await order("star")).toBe("나가다");
+  expect(await order("new")).toBe("가다나");
+  expect(await order("cheap")).toBe("나가다");
+  expect(await order("expensive")).toBe("다가나");
+  expect(await order("sale")).toBe("나다가");
+});
+
+test("조건으로 거른다", async () => {
+  await shop("조건가게", [
+    { name: "울 코트", kind: "outer", gender: "female", price: 90000, note: "100% 울", colors: { create: [{ name: "크림", hex: "#ffffee", family: "white" }] } },
+    { name: "데님", kind: "pants", gender: "male", price: 50000, salePrice: 40000, colors: { create: [{ name: "인디고", hex: "#223366", family: "navy" }, { name: "먹색", hex: "#111111", family: "black" }] } },
+    { name: "니트", kind: "top", gender: "unisex", price: 35000 },
+    { name: "티셔츠", kind: "top", price: 20000 },
+  ]);
+  const find = async (query: Record<string, string | string[]>) => (await names({ brand: "조건가게", sort: "expensive", ...query })).join();
+  expect(await find({ kind: "top" })).toBe("니트,티셔츠");
+  expect(await find({ gender: "female" })).toBe("울 코트,니트,티셔츠");
+  expect(await find({ gender: "unisex" })).toBe("니트");
+  expect(await find({ color: ["white", "black"] })).toBe("울 코트,데님");
+  expect(await find({ minPrice: "35000", maxPrice: "40000" })).toBe("데님,니트");
+  expect(await find({ onSale: "true" })).toBe("데님");
+  expect(await find({ q: "조건가게 겉옷  크림" })).toBe("울 코트");
+  expect(await find({ q: "니트 바지" })).toBe("");
+  // %와 _는 아무 글자가 아니라 그 글자다.
+  expect(await find({ q: "%" })).toBe("울 코트");
+  expect(await find({ q: "_" })).toBe("");
+  expect(await find({ q: "코트".normalize("NFD") })).toBe("울 코트");
+  expect(await find({ q: "'; DROP TABLE products; --" })).toBe("");
+});
+
+test("cursor로 끝까지 넘기면 값이 같은 옷도 빠지거나 겹치지 않는다", async () => {
+  const made = await shop("쪽가게", Array.from({ length: 7 }, (_, index) => ({ name: `${index}`, price: index < 5 ? 10000 : 20000 })));
+  const seen: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const { body }: { body: { items: { id: string }[]; nextCursor: string | null; total: number } } = await ask("/products", { brand: "쪽가게", sort: "cheap", limit: "3", ...(cursor && { cursor }) });
+    expect(body.total).toBe(seen.length === 0 ? 7 : 8);
+    seen.push(...body.items.map(({ id }) => id));
+    cursor = body.nextCursor;
+    // 넘기는 사이에 새 옷이 앞에 끼어들어도 뒤가 밀리지 않는다.
+    if (seen.length === 3) await db.product.create({ data: { brandId: made[0].brandId, name: "새 옷", kind: "top", price: 5000, salePrice: 5000, status: "selling", listedAt: new Date() } });
+  } while (cursor);
+  expect(seen).toHaveLength(7);
+  expect(new Set(seen)).toEqual(new Set(made.map(({ id }) => id)));
+});
+
+test("틀린 조건과 아직 만들지 않은 조건은 400을 답한다", async () => {
+  const { nextCursor } = (await ask("/products", { brand: "쪽가게", sort: "cheap", limit: "1" })).body;
+  const wrong: [Record<string, string>, string][] = [
+    [{ limit: "0" }, "limit: 1부터 50까지의 정수로 적어 주세요."],
+    [{ limit: "51" }, "limit: 1부터 50까지의 정수로 적어 주세요."],
+    [{ minPrice: "" }, "minPrice: 0부터 999999999까지의 정수로 적어 주세요."],
+    [{ q: "\u0000" }, "q: 쓸 수 없는 글자가 있어요."],
+    [{ cursor: "abc" }, "cursor: 같은 조건으로 받은 nextCursor를 그대로 보내 주세요."],
+    [{ cursor: nextCursor, sort: "new" }, "cursor: 같은 조건으로 받은 nextCursor를 그대로 보내 주세요."],
+    [{ fit: "only" }, "fit: 아직 만들지 않은 조건이에요."],
+    [{ sort: "fitting" }, "sort: 아직 만들지 않은 순서예요."],
+  ];
+  for (const [query, detail] of wrong) expect(await ask("/products", query)).toMatchObject({ status: 400, body: { code: "BAD_REQUEST", details: [detail] } });
+  for (const query of [{ kind: "hat" }, { color: "검정" }, { sort: "random" }]) expect((await ask("/products", query)).status).toBe(400);
+});

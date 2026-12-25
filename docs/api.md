@@ -159,13 +159,17 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - `alike`는 최근 본 옷과 비슷한 옷입니다. 로그인하지 않았거나 `personalized`가 꺼져 있으면 빈 배열입니다.
 - 입어 본 기록은 판매자의 "입어 본 기록" 화면에 씁니다. 판매자에게는 합친 수만 주고 손님의 치수는 주지 않습니다.
 - 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
+- 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
+- `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
+- `cursor`는 받을 때와 같은 `sort`로 보내야 합니다. 다르면 400입니다.
+- `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다.
 
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 
 ```
 q                    검색어
 kind                 top, outer, pants, skirt, dress
-gender               female, male, unisex. female과 male에는 unisex도 나옴
+gender               female, male, unisex. female과 male에는 unisex와 성별을 모르는 옷(null)도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
 color                ColorFamily. 여러 개면 하나라도 있는 옷
 minPrice, maxPrice   salePrice 기준
@@ -230,7 +234,7 @@ type Stock = { size: Size; colorName: string; left: number | null }; // 0은 품
 type ProductDetail = {
   product: Product;
   stock: Stock[];
-  viewerCount: number; // 지금 보는 사람
+  viewerCount: number | null; // 지금 보는 사람. 서버가 세기 전까지 null
   similarBodies: { total: number; size: Size; count: number } | null; // 비슷한 몸 total명 중 count명이 size를 삼
 };
 
