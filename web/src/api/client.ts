@@ -1,4 +1,4 @@
-import type { ApiErrorBody, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { useShop } from "@/features/shell/shop-store";
@@ -77,6 +77,7 @@ async function serverProducts({ fit: _fit, similarTo, boughtWith, sort, ...query
 export const api = {
   me: () => request<Me>("GET", "/me"),
   changeMe: (change: MeChange) => request<Me>("PATCH", "/me", change),
+  saveBody: (body: BodyProfileInput) => request<BodyProfile>("PUT", "/me/body", body),
   signup: (body: SignupInput) => request<Me>("POST", "/auth/signup", body),
   login: (body: LoginInput) => request<Me>("POST", "/auth/login", body),
   logout: () => request<void>("POST", "/auth/logout"),
