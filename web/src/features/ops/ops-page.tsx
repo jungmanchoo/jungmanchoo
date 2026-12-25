@@ -11,6 +11,7 @@ import type { Product } from "@/features/catalog/catalog-types";
 import type { EvidenceSide } from "@/features/seller/seller-types";
 import { Button, ButtonLink } from "@/features/shell/ui";
 import { Actions, Card, Done } from "./ops-parts";
+import { useOtherWork } from "./more-pages";
 import { ServerOps } from "./server-ops";
 
 type Tab = "shops" | "products" | "payouts";
@@ -51,11 +52,13 @@ function PracticeOps() {
     products: waiting.filter((listing) => listing.risk).length + (clean.length > 0 ? 1 : 0),
     payouts: paid ? 0 : 1,
   };
-  const total = left.shops + left.products + left.payouts;
+  const others = useOtherWork();
+  const total = left.shops + left.products + left.payouts + others.reduce((sum, { left }) => sum + left, 0);
 
   return (
     <div className="wrap max-w-5xl pt-10">
       <h1 className="title">{total > 0 ? `오늘 할 일 ${total}개` : "오늘 할 일을 다 했어요"}</h1>
+      {others.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{others.map(({ href, label, left }) => <ButtonLink key={href} href={href} tone="yellow">{label} {left}건 보기</ButtonLink>)}</div>}
       <div role="tablist" aria-label="할 일" className="mb-6 mt-5 flex flex-wrap gap-2 border-b-2 border-ink pb-4">
         {(Object.keys(tabNames) as Tab[]).map((key) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="min-h-11 rounded-lg border-2 border-ink px-4 font-bold aria-selected:bg-ink aria-selected:text-white">{tabNames[key]} {left[key] || "끝"}</button>)}
       </div>

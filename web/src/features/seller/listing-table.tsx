@@ -14,11 +14,13 @@ import { useWork } from "./work-store";
 
 const statusNames: Record<ListingStatus, string> = { selling: "판매 중", review: "확인 중", fix: "고칠 것" };
 
+/** 예시로 3D 변환에 실패한 옷. 사진을 다시 올리면 풀린다. */
+export const isModelFailed = (id: string, marks: Record<string, string>) => id === "own-3" && !marks[`model:${id}`];
 /** 옷 사진을 3D로 바꾸는 단계. 3D 담당의 서버가 붙으면 그 값을 쓴다. */
 function useModelStep({ id, status }: Listing) {
-  const redone = useLife((state) => state.marks[`model:${id}`]);
-  if (id === "own-3" && !redone) return "failed";
-  return redone || status === "review" ? "making" : "ready";
+  const marks = useLife((state) => state.marks);
+  if (isModelFailed(id, marks)) return "failed";
+  return marks[`model:${id}`] || status === "review" ? "making" : "ready";
 }
 const modelNames = { ready: "3D 준비됨", making: "3D 만드는 중", failed: "3D 실패" };
 function ModelStep({ listing }: { listing: Listing }) {

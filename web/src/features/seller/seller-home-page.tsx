@@ -11,7 +11,7 @@ import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink } from "@/features/shell/ui";
 import { shipKey, useLife } from "@/features/shell/life-store";
 import { useOwnOrders } from "./orders-page";
-import { PracticeListings } from "./listing-table";
+import { isModelFailed, PracticeListings } from "./listing-table";
 import { ServerSellerHome } from "./server-seller-home";
 import { PayoutDetail } from "./payout-detail";
 import { payoutAmount, sampleApplicants } from "./sample-seller-data";
@@ -28,10 +28,11 @@ const plain = (name: string) => name.replace(/\s/g, "").toLowerCase();
 const isTaken = (name: string) =>
   [...allProducts().map(({ brand }) => brand), ...useWork.getState().listings.map(({ shopName }) => shopName), ...sampleApplicants.map((applicant) => applicant.name)].some((other) => plain(other) === plain(name));
 
-function ShopForm() {
-  const { setShop } = useWork();
-  const [name, setName] = useState("");
-  const [added, setAdded] = useState<ShopDocument[]>([]);
+/** onDone은 확인을 기다리는 동안 신청을 고칠 때만 있다. */
+function ShopForm({ onDone }: { onDone?: () => void }) {
+  const { shop, setShop } = useWork();
+  const [name, setName] = useState(shop?.name ?? "");
+  const [added, setAdded] = useState<ShopDocument[]>(shop?.documents ?? []);
   const taken = name.trim() !== "" && isTaken(name);
   const left = (name.trim() && !taken ? 0 : 1) + documents.length - added.length;
   return (
@@ -52,7 +53,8 @@ function ShopForm() {
         })}
       </ul>
       <div className="mt-8 flex flex-wrap justify-end gap-3">
-        <Button disabled={left > 0} onClick={() => setShop({ name: name.trim(), documents: added, status: "review" })}>입점 신청하기</Button>
+        {onDone && <Button tone="line" onClick={onDone}>그만두기</Button>}
+        <Button disabled={left > 0} onClick={() => { setShop({ name: name.trim(), documents: added, status: "review" }); onDone?.(); }}>{onDone ? "고치기" : "입점 신청하기"}</Button>
       </div>
     </div>
   );
@@ -67,12 +69,15 @@ function PracticeHome() {
   const marks = useLife((state) => state.marks);
   const ordersToSend = useOwnOrders().filter(({ id, canceled }) => !canceled && Number(marks[shipKey(id, shop?.name ?? "")] || 0) < 2).length;
   const [openId, setOpenId] = useState<string | null>(null);
+  const [isFixing, setIsFixing] = useState(false);
   if (!shop) return <ShopForm />;
+  if (shop.status === "review" && isFixing) return <ShopForm onDone={() => setIsFixing(false)} />;
   if (shop.status === "review") {
     return (
       <div className="wrap max-w-3xl pt-14 text-center">
         <h1 className="title">{shop.name}의 신청을 확인하고 있어요</h1>
         <p className="mt-3 text-lg">승인되면 바로 옷을 올릴 수 있어요.</p>
+        <Button tone="line" className="mt-6" onClick={() => setIsFixing(true)}>신청한 내용 고치기</Button>
         <div className="mt-8 rounded-2xl bg-sunlight p-6"><p className="mb-4">운영자가 되어 직접 승인해 볼 수 있어요.</p><ButtonLink href="/ops">운영자 화면에서 승인하기</ButtonLink></div>
       </div>
     );
@@ -84,11 +89,12 @@ function PracticeHome() {
     const cell = stockCells(listing, orders, returns).reduce((least, next) => (next.left < least.left ? next : least));
     return cell.left <= LOW_STOCK ? [{ listing, cell }] : [];
   });
+  const failed = mine.filter(({ id }) => isModelFailed(id, marks));
   const askedReturns = returns.filter((item) => item.status === "asked" && mine.some((listing) => listing.id === item.line.productId));
   const openQuestions = questions.filter((item) => !item.answer && mine.some((listing) => listing.id === item.productId));
   const { sent, next } = splitPayout(ownPayout(shop, orders, listings, returns), paidOwn);
   const payout = next!;
-  const todoCount = (ordersToSend > 0 ? 1 : 0) + toFix.length + low.length + (askedReturns.length > 0 ? 1 : 0) + (openQuestions.length > 0 ? 1 : 0) + (batch.length > 0 ? 1 : 0);
+  const todoCount = (ordersToSend > 0 ? 1 : 0) + toFix.length + failed.length + low.length + (askedReturns.length > 0 ? 1 : 0) + (openQuestions.length > 0 ? 1 : 0) + (batch.length > 0 ? 1 : 0);
   const todo = "flex w-full items-center gap-4 rounded-xl border-2 border-ink bg-sunlight px-5 py-3 text-left hover:bg-sun";
   const showStock = (id: string) => {
     setOpenId(id);
@@ -115,6 +121,9 @@ function PracticeHome() {
           {openQuestions.length > 0 && (
             <li><Link href="/seller/questions" className={todo}><span className="flex-1"><b className="block text-lg">{openQuestions.length === 1 ? `손님 ${openQuestions[0].count}명이 같은 것을 물었어요` : `답할 질문 ${openQuestions.length}개가 있어요`}</b>{openQuestions[0].title} 한 번만 답하면 돼요.</span><ChevronRight /></Link></li>
           )}
+          {failed.map((listing) => (
+            <li key={`model-${listing.id}`}><button type="button" onClick={() => showStock(listing.id)} className={todo}><span className="flex-1"><b className="block text-lg">{listing.product.name}, 3D로 만들지 못했어요</b>뒷모습 사진만 다시 넣으면 돼요.</span><ChevronRight /></button></li>
+          ))}
           {low.map(({ listing, cell }) => (
             <li key={listing.id}><button type="button" onClick={() => showStock(listing.id)} className={todo}><span className="flex-1"><b className="block text-lg">{listing.product.name} {cell.size}, {cell.left === 0 ? "다 팔렸어요" : `${cell.left}벌 남았어요`}</b>재고를 채워 주세요.</span><ChevronRight /></button></li>
           ))}

@@ -15,19 +15,19 @@ import { LoginGate } from "./seller-gate";
 import { LOW_STOCK } from "./stock";
 import { useWork } from "./work-store";
 
-/** 입점 신청. 운영자가 고쳐 달라고 한 가게(shop)는 적었던 이름에서 시작한다. */
-function ShopForm({ shop }: { shop?: SellerShop }) {
+/** 입점 신청. 이미 신청한 가게(shop)는 적었던 이름에서 시작한다. onDone은 확인을 기다리는 동안 스스로 고칠 때만 있다. */
+function ShopForm({ shop, onDone }: { shop?: SellerShop; onDone?: () => void }) {
   const [name, setName] = useState(shop?.name ?? "");
   const apply = useApplyShop();
   return (
     <div className="wrap max-w-3xl pt-10">
-      <h1 className="title">{shop ? "고쳐서 다시 신청해 주세요" : "가게 이름을 적어 주세요"}</h1>
+      <h1 className="title">{onDone ? "신청한 내용을 고쳐 주세요" : shop ? "고쳐서 다시 신청해 주세요" : "가게 이름을 적어 주세요"}</h1>
       {shop?.requestNote && <p className="mt-3 text-lg">운영자가 이렇게 부탁했어요. <b>{shop.requestNote}</b></p>}
-      <form className="mt-7 grid gap-5" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !apply.isPending) apply.mutate({ name, isAgain: !!shop }); }}>
+      <form className="mt-7 grid gap-5" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !apply.isPending) apply.mutate({ name, isAgain: !!shop }, { onSuccess: onDone }); }}>
         <label htmlFor="shop-name" className="font-bold">가게 이름<input id="shop-name" value={name} maxLength={16} onChange={(event) => { setName(event.target.value); apply.reset(); }} aria-invalid={!!apply.error} className="field mt-2" /></label>
         {apply.error && <p role="alert" className="error">{apply.error.message}</p>}
         <NoRealInfo>실제 가게나 브랜드의 이름은</NoRealInfo>
-        <div className="flex justify-end"><Button type="submit" disabled={!name.trim() || apply.isPending}>{apply.isPending ? "신청하는 중" : "입점 신청하기"}</Button></div>
+        <div className="flex justify-end gap-2">{onDone && <Button tone="line" onClick={onDone}>그만두기</Button>}<Button type="submit" disabled={!name.trim() || apply.isPending}>{apply.isPending ? "신청하는 중" : onDone ? "고치기" : "입점 신청하기"}</Button></div>
       </form>
     </div>
   );
@@ -77,13 +77,14 @@ function Listings() {
 }
 
 function MyShop() {
+  const [isFixing, setIsFixing] = useState(false);
   const summary = useMe().data?.shop;
   const isStopped = !!summary && summary.status !== "approved";
   const { data: shop, error, refetch } = useSellerShop(isStopped);
   if (!summary) return <ShopForm />;
   if (summary.status === "approved") return <Listings />;
-  if (summary.status === "review") return <div className="wrap max-w-3xl pt-14 text-center"><h1 className="title">{summary.name}의 신청을 확인하고 있어요</h1><p className="mt-3 text-lg">승인되면 바로 옷을 올릴 수 있어요.</p></div>;
-  if (shop) return <ShopForm shop={shop} />;
+  if (summary.status === "review" && !isFixing) return <div className="wrap max-w-3xl pt-14 text-center"><h1 className="title">{summary.name}의 신청을 확인하고 있어요</h1><p className="mt-3 text-lg">승인되면 바로 옷을 올릴 수 있어요.</p><Button tone="line" className="mt-8" onClick={() => setIsFixing(true)}>신청한 내용 고치기</Button></div>;
+  if (shop) return <ShopForm shop={shop} onDone={summary.status === "review" ? () => setIsFixing(false) : undefined} />;
   return <div className="wrap max-w-3xl pt-10">{error ? <LoadFailed what="신청한 내용을" error={error} onRetry={() => void refetch()} /> : <BoxLoading />}</div>;
 }
 

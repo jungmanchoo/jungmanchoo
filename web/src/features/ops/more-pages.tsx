@@ -12,7 +12,7 @@ import { newShopName, newShopPeriods, newShopPlaces, useNewShop } from "@/featur
 import { useLife } from "@/features/shell/life-store";
 import { Bar, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { useMyName, useShop } from "@/features/shell/shop-store";
-import { Button, ButtonLink, Choices, Empty, Toggle } from "@/features/shell/ui";
+import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
 
 const undo = "min-h-11 underline underline-offset-4";
 const trades = [
@@ -21,9 +21,11 @@ const trades = [
   { id: "t3", title: "가게 주인이 자기 옷을 산 것 같아요", who: "솔기", sides: [["판매자의 받을 계좌", "끝자리 0417"], ["산 사람의 환불 계좌", "끝자리 0417"]] },
 ];
 
+const useTradesLeft = () => useLife((state) => trades.filter(({ id }) => !state.marks[`trade:${id}`]).length);
+
 export function OpsDealsPage() {
   const { marks, mark } = useLife();
-  const left = trades.filter(({ id }) => !marks[`trade:${id}`]).length;
+  const left = useTradesLeft();
   return (
     <Page title={left > 0 ? `이상 거래 ${left}건` : "이상 거래가 없어요"}>
       <ul className="grid gap-4">{trades.map(({ id, title, who, sides }) => { const done = marks[`trade:${id}`]; return (
@@ -36,8 +38,9 @@ export function OpsDealsPage() {
 
 const fakeReviews = [{ id: "r1", shop: "온결", text: "최고예요 강추 최고예요 강추", stars: 5, why: "구매 기록이 없는 계정 12개가 같은 후기를 남겼어요" }];
 
-export function ReportsPage() {
-  const { marks, mark, posts, reviews } = useLife();
+/** 신고된 후기와 룩로그, 아직 보지 않은 수 */
+function useReports() {
+  const { marks, posts, reviews } = useLife();
   const reported = Object.keys(marks).filter((key) => key.startsWith("reviewReport:") && marks[key]).flatMap((mark) => {
     const key = mark.slice("reviewReport:".length);
     const [productId, ...rest] = key.split(":");
@@ -49,6 +52,14 @@ export function ReportsPage() {
   });
   const reportedPosts = posts.filter((post) => marks[`report:${post.id}`]);
   const left = fakeReviews.filter(({ id }) => !marks[`fake:${id}`]).length + reported.filter(({ key }) => !marks[`judge:${key}`]).length + reportedPosts.filter(({ id }) => !marks[`judge:${id}`]).length;
+  return { reported, reportedPosts, left };
+}
+/** 할 일 화면에서 함께 세는, 다른 메뉴에 남은 일 */
+export const useOtherWork = () => [{ href: "/ops/deals", label: "이상 거래", left: useTradesLeft() }, { href: "/ops/reports", label: "신고", left: useReports().left }].filter(({ left }) => left > 0);
+
+export function ReportsPage() {
+  const { marks, mark } = useLife();
+  const { reported, reportedPosts, left } = useReports();
   const Judge = ({ mine, hideKey }: { mine: string; hideKey?: string }) => marks[mine]
     ? <p className="mt-3"><b>{marks[mine]}</b> <button type="button" className={undo} onClick={() => { mark(mine); if (hideKey) mark(hideKey); }}>되돌리기</button></p>
     : <div className="mt-4 flex flex-wrap justify-end gap-2"><Button tone="line" onClick={() => mark(mine, "그대로 뒀어요.")}>그대로 두기</Button><Button onClick={() => { mark(mine, "숨겼어요."); if (hideKey) mark(hideKey, "yes"); }}>숨기기</Button></div>;
@@ -65,7 +76,19 @@ export function ReportsPage() {
 
 const guests = [{ id: "g1", name: "하린", since: "11월", orders: 7, role: "손님" }, { id: "g2", name: "온결", since: "10월", orders: 132, role: "판매자" }, { id: "g3", name: "민재", since: "12월", orders: 2, role: "손님" }, { id: "g4", name: "느린재단", since: "11월", orders: 58, role: "판매자" }, { id: "g5", name: "수아", since: "12월", orders: 1, role: "손님" }];
 
+/** 바로 멈추지 않고 까닭을 적게 한다. 적은 까닭은 회원 목록에 남는다. */
+function StopSheet({ name, onStop, onClose }: { name: string; onStop: (why: string) => void; onClose: () => void }) {
+  const [why, setWhy] = useState("");
+  return (
+    <Sheet title={`${name} 님의 이용을 멈출까요?`} open onClose={onClose} action={<Button className="w-full" disabled={!why.trim()} onClick={() => onStop(why.trim())}>이용 멈추기</Button>}>
+      <p>다시 열 때까지 주문하거나 팔 수 없어요.</p>
+      <label htmlFor="stop-why" className="mt-4 block font-bold">멈추는 까닭<textarea id="stop-why" maxLength={100} value={why} onChange={(event) => setWhy(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
+    </Sheet>
+  );
+}
+
 export function MembersPage() {
+  const [stopping, setStopping] = useState<{ id: string; name: string } | null>(null);
   const myName = useMyName();
   const orders = useShop((state) => state.orders);
   const { marks, mark } = useLife();
@@ -75,7 +98,8 @@ export function MembersPage() {
   return (
     <Page title="회원">
       <div className="flex flex-wrap items-center gap-3"><input id="member-search" type="search" aria-label="이름으로 찾기" placeholder="이름으로 찾기" value={text} onChange={(event) => setText(event.target.value)} className="field !h-12 sm:!w-64" /><Choices hideLegend legend="역할" value={role} onChange={setRole} options={["모두", "손님", "판매자"].map((value) => ({ value, label: value }))} /></div>
-      <ul className="mt-5 border-t-2 border-ink">{rows.map((guest) => { const stopped = marks[`stop:${guest.id}`]; return <li key={guest.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-stone-200 py-3"><b className="w-24 text-lg">{guest.name}</b><Tag tone={guest.role === "판매자" ? "sun" : "line"}>{guest.role}</Tag><span className="flex-1 whitespace-nowrap">{guest.since} 가입, {guest.role === "판매자" ? "판" : "산"} 옷 {guest.orders}벌</span>{guest.role === "손님" && <span className="text-stone-600 max-sm:hidden">몸 치수는 볼 수 없음</span>}<button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={() => mark(`stop:${guest.id}`, stopped ? "" : "yes")}>{stopped ? "멈춘 계정, 다시 열기" : "이용 멈추기"}</button></li>; })}</ul>
+      <ul className="mt-5 border-t-2 border-ink">{rows.map((guest) => { const stopped = marks[`stop:${guest.id}`]; return <li key={guest.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-stone-200 py-3"><b className="w-24 text-lg">{guest.name}</b><Tag tone={guest.role === "판매자" ? "sun" : "line"}>{guest.role}</Tag><span className="flex-1 whitespace-nowrap">{guest.since} 가입, {guest.role === "판매자" ? "판" : "산"} 옷 {guest.orders}벌</span>{guest.role === "손님" && <span className="text-stone-600 max-sm:hidden">몸 치수는 볼 수 없음</span>}<button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={() => (stopped ? mark(`stop:${guest.id}`) : setStopping(guest))}>{stopped ? "멈춘 계정, 다시 열기" : "이용 멈추기"}</button>{stopped && stopped !== "yes" && <p className="w-full text-stone-600">멈춘 까닭: {stopped}</p>}</li>; })}</ul>
+      {stopping && <StopSheet name={stopping.name} onClose={() => setStopping(null)} onStop={(why) => { mark(`stop:${stopping.id}`, why); setStopping(null); }} />}
       {rows.length === 0 && <Empty title="찾는 회원이 없어요"><Button onClick={() => { setText(""); setRole("모두"); }}>모두 보기</Button></Empty>}
     </Page>
   );
