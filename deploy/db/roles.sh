@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DB 서버에서 데이터베이스와 계정을 만듭니다. 비밀번호는 화면에 보이지 않고 파일에만 남습니다.
-# 사용법: sudo db/roles.sh setup | sudo db/roles.sh add 이름... | sudo db/roles.sh remove 이름
+# 사용법: sudo db/roles.sh setup | sudo db/roles.sh clerk | sudo db/roles.sh add 이름... | sudo db/roles.sh remove 이름
 set -euo pipefail
 umask 077
 
@@ -15,7 +15,7 @@ sql() {
 exists() { [[ $(sql postgres <<< "SELECT count(*) FROM pg_roles WHERE rolname = '$1';") == 1 ]]; }
 
 check_name() {
-  if [[ ! $1 =~ ^[a-z][a-z0-9-]{1,30}$ || $1 =~ ^(postgres|public|none|team|api|backup|pg-.*)$ ]]; then
+  if [[ ! $1 =~ ^[a-z][a-z0-9-]{1,30}$ || $1 =~ ^(postgres|public|none|team|api|clerk|backup|pg-.*)$ ]]; then
     echo "쓸 수 없는 이름입니다: '$1'" >&2
     exit 2
   fi
@@ -55,6 +55,27 @@ SQL
     # 팀원이 행 단위 보안을 켜도 백업은 전부 읽는다.
     create_login backup 2 'GRANT pg_read_all_data TO backup; ALTER ROLE backup BYPASSRLS; GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
     ;;
+  clerk)
+    # 껄룩이 서버의 계정. team에 넣지 않고, 자기 schema에만 쓰고 쇼핑몰 표는 products만 읽게 한다.
+    [[ $(sql jungmanchoo <<< "SELECT to_regclass('public.products') IS NOT NULL;") == t ]] ||
+      { echo "쇼핑몰 표(products)가 없습니다. api/에서 pnpm db:deploy를 먼저 실행하세요." >&2; exit 1; }
+    # 서버가 접속을 10개까지 쓰고, 옷을 넣는 명령과 채점이 나머지를 쓴다.
+    create_login clerk 15 ''
+    [[ $(sql postgres <<< "SELECT pg_has_role('clerk', 'team', 'member');") == f ]] ||
+      { echo "clerk 계정이 team에 들어 있어 손님의 표까지 읽을 수 있습니다. 누가 만든 계정인지 확인하고 team에서 뺀 뒤 다시 실행하세요." >&2; exit 1; }
+    # 백업을 복원하면 주인과 권한이 사라진다. 다시 실행하면 모두 맞춘다.
+    sql jungmanchoo <<'SQL'
+SET client_min_messages = warning;
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS clerk;
+ALTER SCHEMA clerk OWNER TO clerk;
+ALTER TABLE IF EXISTS clerk.search_products OWNER TO clerk;
+GRANT CONNECT ON DATABASE jungmanchoo TO clerk;
+ALTER ROLE clerk SET search_path = clerk, public;
+GRANT SELECT ON public.products TO clerk;
+COMMIT;
+SQL
+    ;;
   add)
     shift
     [[ $# -gt 0 ]] || { echo "이름을 적어 주세요." >&2; exit 2; }
@@ -80,5 +101,5 @@ SQL
     sed -i "/^$2 /d" "$PASSWORDS"
     echo "지웠습니다: $2"
     ;;
-  *) echo "사용법: $0 setup | $0 add 이름... | $0 remove 이름" >&2; exit 2 ;;
+  *) echo "사용법: $0 setup | $0 clerk | $0 add 이름... | $0 remove 이름" >&2; exit 2 ;;
 esac

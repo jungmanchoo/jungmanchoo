@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# develop의 새 이미지를 받아 web과 api를 바꿔 켜고, 안 켜지면 이전 이미지로 되돌립니다.
+# develop의 새 이미지를 받아 web, api, clerk를 바꿔 켜고, 안 켜지면 이전 이미지로 되돌립니다.
 # 사용법: deploy.sh | deploy.sh rollback web | deploy.sh retry web | deploy.sh restart web
 set -euo pipefail
 
 IMAGE_PREFIX=${IMAGE_PREFIX:-ghcr.io/jungmanchoo/jungmanchoo}
 STATE_DIR=${STATE_DIR:-/srv/jungmanchoo/state}
-SERVICES=${SERVICES:-web api}
+# clerk가 늦게 켜져도 web과 api가 기다리지 않게 clerk를 마지막에 둔다.
+SERVICES=${SERVICES:-web api clerk}
 COMPOSE_FILE=${COMPOSE_FILE:-$(dirname "$(readlink -f "$0")")/compose.yml}
 COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-jungmanchoo}
 export COMPOSE_FILE COMPOSE_PROJECT_NAME
@@ -18,7 +19,7 @@ value() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
 save() { printf '%s\n' "$2" > "$STATE_DIR/$1.tmp" && mv "$STATE_DIR/$1.tmp" "$STATE_DIR/$1"; }
 mark_failed() { printf '%s\n' "$2" >> "$STATE_DIR/$1.failed"; }
 
-compose() { WEB_IMAGE=$(value web.current) API_IMAGE=$(value api.current) docker compose "$@"; }
+compose() { WEB_IMAGE=$(value web.current) API_IMAGE=$(value api.current) CLERK_IMAGE=$(value clerk.current) docker compose "$@"; }
 running() { docker inspect -f '{{if .State.Running}}{{.Config.Image}}{{end}}' "$COMPOSE_PROJECT_NAME-$1-1" 2>/dev/null || true; }
 
 # 바꿀 것이 없을 때도, 켜져 있기만 하고 정상이 아니면 실패로 끝내 로그에 남긴다.
@@ -31,7 +32,7 @@ still_healthy() {
 ready() {
   save "$1.check" ok || { echo "$1: $STATE_DIR 에 쓸 수 없습니다."; return 1; }
   rm -f "$STATE_DIR/$1.check"
-  compose config -q 2>/dev/null || { echo "$1: compose.yml이나 api.env가 잘못됐습니다."; return 1; }
+  compose config -q 2>/dev/null || { echo "$1: compose.yml, api.env, clerk.env 가운데 잘못된 파일이 있습니다."; return 1; }
 }
 
 switch_to() { save "$1.current" "$2" && compose up -d --no-deps --wait --wait-timeout 90 "$1"; }
@@ -122,8 +123,8 @@ rollback() {
 }
 
 command=${1:-run}
-if [[ $command != run && " web api " != *" ${2:-} "* ]] || [[ ! $command =~ ^(run|rollback|retry|restart)$ ]]; then
-  echo "사용법: $0 | $0 rollback web|api | $0 retry web|api | $0 restart web|api" >&2
+if [[ $command != run && " web api clerk " != *" ${2:-} "* ]] || [[ ! $command =~ ^(run|rollback|retry|restart)$ ]]; then
+  echo "사용법: $0 | $0 rollback web|api|clerk | $0 retry web|api|clerk | $0 restart web|api|clerk" >&2
   exit 2
 fi
 
