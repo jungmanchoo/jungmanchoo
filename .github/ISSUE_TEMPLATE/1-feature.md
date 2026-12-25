@@ -2,7 +2,7 @@
 name: 기능 추가
 about: 새로 만들거나 바꿀 일
 title: "[기능] "
-labels: enhancement
+labels: feat
 ---
 
 ## 만들 것
@@ -15,4 +15,4 @@ labels: enhancement
 
 ## 이번에 하지 않을 것
 
-<!-- 오른쪽에서 맡을 사람(Assignees)과 부분 라벨(화면, 껄룩이, 3D 등)을 고릅니다. -->
+<!-- 오른쪽에서 맡을 사람(Assignees)과 라벨을 고릅니다. 부분(화면, 껄룩이, 3D 등), 순서(P0 긴급, P1 필수, P2 여유), 범위(MVP, 챌린지)입니다. -->
