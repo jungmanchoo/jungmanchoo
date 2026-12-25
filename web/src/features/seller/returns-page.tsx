@@ -11,7 +11,7 @@ import { say, subject, topic } from "@/features/fit/fit-words";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
-import { ApprovedGate, SellerGate } from "./seller-gate";
+import { OwnerGate, SellerGate } from "./seller-gate";
 import { reasonOf } from "./seller-types";
 import { useWork } from "./work-store";
 
@@ -101,4 +101,4 @@ function ServerReturns() {
     </ReturnList>
   );
 }
-export const ReturnsPage = () => SERVER ? <ApprovedGate><ServerReturns /></ApprovedGate> : <SellerGate><PracticeReturns /></SellerGate>;
+export const ReturnsPage = () => SERVER ? <OwnerGate><ServerReturns /></OwnerGate> : <SellerGate><PracticeReturns /></SellerGate>;
