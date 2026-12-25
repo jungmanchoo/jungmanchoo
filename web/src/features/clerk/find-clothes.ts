@@ -42,8 +42,11 @@ const isKind = (product: Product, { kind, detail }: Wish) => (!kind || product.s
 export function readTaste(text: string): NewMemory | null {
   // "이 바지 별로예요"는 취향이 아니라 보고 있는 옷 이야기다.
   if (/추천|찾아|골라|보여|있어|있나|말고|\?|(^|\s)(이|그) |이거|이건/.test(text)) return null;
-  const dislikes = /안 ?(입어(?! ?[봐봤보])|입는|입습|좋아)|싫어(?!하는)|못 ?입어|별로/.test(text);
-  const likes = /(?<!안 ?)좋아하|(?<!안 ?)좋아(해|합)|자주 입어|즐겨 입어/.test(text);
+  // "싫어하지 않아요"는 좋아한다는 말도 아니다.
+  if (/싫어하(지|진|질|지는|지도) ?않|싫(지|진|지는) ?않|안 ?싫어/.test(text)) return null;
+  // "작아서 못 입어요"나 "별로 안 비싸네요"는 취향이 아니라서, 싫다는 뜻이 분명한 말만 받는다. 잘못 들으면 원하는 옷이 뒤로 밀린다.
+  const dislikes = /안 ?(입어(?!도| ?[봐봤보])|입는|입습|좋아)|(입|좋아하)(지|진|질|지는|지도) ?않|싫어(?!하는(?!데))|별로(예요|에요|이에요|야|다|네요|입니다)?[\s.!~ㅠㅜ]*$/.test(text);
+  const likes = /(?<!안 ?)좋아하(?!(지|진|질|지는|지도) ?않)|(?<!안 ?)좋아(해|합)|자주 입어|즐겨 입어/.test(text);
   // 좋은 것과 싫은 것, 두 가지 종류를 한꺼번에 말하면 낱말 규칙으로는 짝을 못 맞춘다.
   if (dislikes === likes || new Set(kinds.filter(({ words }) => words.test(text)).map(({ kind }) => kind)).size > 1) return null;
   const kind = kinds.find(({ words }) => words.test(text));

@@ -66,7 +66,7 @@ function wishAbout(text: string, product: Product): Wish {
 }
 
 export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
-  const { member } = useShop.getState();
+  const { member, account, personalized, memories: saved } = useShop.getState();
   const product = page.productId ? findProduct(page.productId) : undefined;
   await pause(350);
 
@@ -85,7 +85,8 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
     yield { type: "offer", offers: [{ kind: "remember", label: "기억해 줘", memory: taste }] };
     return;
   }
-  const memories = [...heard, ...useShop.getState().memories];
+  // 저장한 취향은 로그인했고 맞춤 추천을 켠 손님에게만 쓴다. 방금 들은 말은 누구에게나 지킨다.
+  const memories = [...heard, ...((account || member) && personalized ? saved : [])];
 
   if (product && /비슷한/.test(text)) {
     const kind = product.sizes[0].kind;
