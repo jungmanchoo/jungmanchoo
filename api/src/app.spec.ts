@@ -65,8 +65,10 @@ test("없는 주소, 깨진 JSON, 너무 큰 본문도 같은 모양으로 답�
 });
 
 test("설정이 비어 있으면 기본값을 쓰고, 틀리면 서버를 켜지 않는다", () => {
-  expect(readEnv({})).toEqual({ port: 4000, webOrigin: "http://localhost:3000" });
-  expect(readEnv({ PORT: "8080", WEB_ORIGIN: "https://example.com" })).toEqual({ port: 8080, webOrigin: "https://example.com" });
-  for (const PORT of ["abc", "0", "-1", "70000", "80.5"]) expect(() => readEnv({ PORT })).toThrow("PORT");
-  for (const WEB_ORIGIN of ["localhost:3000", "http://localhost:3000/", "*"]) expect(() => readEnv({ WEB_ORIGIN })).toThrow("WEB_ORIGIN");
+  const DATABASE_URL = "postgresql://api@localhost/api";
+  expect(readEnv({ DATABASE_URL })).toEqual({ port: 4000, webOrigin: "http://localhost:3000", databaseUrl: DATABASE_URL });
+  expect(readEnv({ DATABASE_URL, PORT: "8080", WEB_ORIGIN: "https://example.com" })).toEqual({ port: 8080, webOrigin: "https://example.com", databaseUrl: DATABASE_URL });
+  for (const PORT of ["abc", "0", "-1", "70000", "80.5"]) expect(() => readEnv({ DATABASE_URL, PORT })).toThrow("PORT");
+  for (const WEB_ORIGIN of ["localhost:3000", "http://localhost:3000/", "*"]) expect(() => readEnv({ DATABASE_URL, WEB_ORIGIN })).toThrow("WEB_ORIGIN");
+  for (const url of [undefined, "", "mysql://api:secret@localhost/api"]) expect(() => readEnv({ DATABASE_URL: url })).toThrow(/^DATABASE_URL이 없거나(?!.*secret)/);
 });

@@ -1,10 +1,26 @@
-import { Module } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
+import { type MiddlewareConsumer, Module, type NestModule, StandardSchemaValidationPipe } from "@nestjs/common";
+import { APP_FILTER, APP_PIPE } from "@nestjs/core";
+import { AuthController } from "./auth/auth.controller.js";
+import { Sessions } from "./auth/sessions.js";
+import { Db } from "./db.js";
+import { Env, readEnv } from "./env.js";
 import { ErrorFilter } from "./error.filter.js";
 import { HealthController } from "./health.controller.js";
+import { jsonOnly } from "./json-only.js";
+import { MeController } from "./me/me.controller.js";
 
 @Module({
-  controllers: [HealthController],
-  providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
+  controllers: [HealthController, AuthController, MeController],
+  providers: [
+    { provide: APP_FILTER, useClass: ErrorFilter },
+    { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
+    { provide: Env, useFactory: () => readEnv(process.env) },
+    Db,
+    Sessions,
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(jsonOnly).forRoutes("{*path}");
+  }
+}

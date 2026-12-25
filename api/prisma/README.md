@@ -77,7 +77,7 @@ DATABASE_URL='공유받은 주소' pnpm db:deploy
 `db:change`와 `db:setup`의 연습 값 넣기는 공유 DB 주소로 실행하면 멈추게 해 두었습니다. 직접 접속해서 쓴 SQL은 막지 못합니다.
 
 ## 표
-화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `wishes`와 `product_views`는 그림에서 뺐습니다.
+화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `wishes`, `product_views`는 그림에서 뺐습니다.
 
 ```mermaid
 flowchart LR
@@ -132,6 +132,7 @@ users-->uc
 | 표 | 한 줄이 뜻하는 것 |
 |---|---|
 | `users` | 회원 한 명 |
+| `sessions` | 로그인 한 번. 로그아웃하면 지웁니다 |
 | `body_profiles` | 회원이 적은 키, 몸무게, 나이, 좋아하는 핏 |
 | `body_measurements` | 몸 치수 하나. 줄자(`tape`), 사진(`photo`), 짐작(`estimated`)을 따로 적습니다 |
 | `brands` | 브랜드 하나 |
@@ -157,7 +158,6 @@ users-->uc
 - 후기의 상품이 주문한 상품과 같습니다.
 
 ## 아직 없는 표
-- 이메일과 비밀번호: 로그인 방식을 정한 뒤에 더합니다.
 - 로그인하지 않은 손님의 장바구니: 장바구니 API를 만들 때 정합니다. 지금 `cart_items`에는 회원의 것만 넣습니다. 주문은 로그인해야 할 수 있습니다.
 - 옷 3D 파일과 만드는 상태: 3D 담당이 정해지면 더합니다.
 - 껄룩이 대화와 뜻으로 찾는 검색 값: AI 서버에서 정합니다.

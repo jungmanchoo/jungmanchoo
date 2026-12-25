@@ -2,10 +2,14 @@
 -- 번호를 외우기 쉽게 끝자리만 다르게 적었습니다. 실제 번호는 DB가 만듭니다.
 BEGIN;
 
-INSERT INTO users (id, name, taste) VALUES
-  ('00000000-0000-7000-8000-000000000001', '민준', 'neat'),
-  ('00000000-0000-7000-8000-000000000002', '하린', NULL)
-ON CONFLICT DO NOTHING;
+-- 두 사람 모두 비밀번호는 local-only입니다. 아래 긴 값은 그 비밀번호를 바꾼 값입니다.
+INSERT INTO users (id, name, taste, email, password_hash)
+SELECT v.id::uuid, v.name, v.taste::taste, v.email, 'scrypt:00112233445566778899aabbccddeeff:e1be43ddd9f51794dd06990109069acc2aa5323f5a9f709687616d07d281a1b6'
+FROM (VALUES
+  ('00000000-0000-7000-8000-000000000001', '민준', 'neat', 'minjun@example.com'),
+  ('00000000-0000-7000-8000-000000000002', '하린', NULL, 'harin@example.com')
+) AS v (id, name, taste, email)
+ON CONFLICT (id) DO UPDATE SET email = excluded.email, password_hash = excluded.password_hash;
 
 -- 민준은 체형을 넣었고, 하린은 건너뛰었습니다. 민준의 허리만 줄자로 쟀습니다.
 INSERT INTO body_profiles (user_id, sex, height_cm, weight_kg, age, preference) VALUES

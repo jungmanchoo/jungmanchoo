@@ -2,21 +2,31 @@
 // 이름은 여기서 camelCase, DB 안에서 snake_case로 씁니다. 번호는 UUID, 돈은 원 단위 정수, 길이는 cm, 시간은 UTC입니다.
 // 값의 범위(재고는 0 이상 등)는 Prisma로 적을 수 없어 migrations 폴더의 SQL에 있습니다.
 
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
 datasource db {
   provider = "postgresql"
 }
 
 // ---------- 회원과 체형 ----------
 
-/// 회원. 이메일과 로그인 칸은 로그인 방식을 정한 뒤에 더합니다.
 model User {
   id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 소문자로 바꿔서 넣습니다. 로그인하지 않는 연습용 회원은 비웁니다.
+  email        String?  @unique
+  /// 비밀번호를 되돌릴 수 없게 바꾼 값(scrypt). 비밀번호 자체는 저장하지 않습니다.
+  passwordHash String?  @map("password_hash")
   name         String
   taste        Taste?
   /// false면 추천에 체형 치수를 쓰지 않습니다.
   personalized Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  sessions     Session[]
   bodyProfile  BodyProfile?
   measurements BodyMeasurement[]
   cartItems    CartItem[]
@@ -27,6 +37,20 @@ model User {
   reviews      Review[]
 
   @@map("users")
+}
+
+/// 로그인 한 번. 로그아웃하면 줄을 지웁니다.
+model Session {
+  /// 쿠키에 든 값의 SHA-256. DB가 새어 나가도 이 값으로는 로그인할 수 없습니다.
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
 }
 
 /// 손님이 직접 적은 기본 정보. 체형 입력을 건너뛴 회원은 줄이 없습니다.
