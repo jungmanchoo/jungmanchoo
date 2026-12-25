@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import type { CookieOptions, Request, Response } from "express";
 import { cookieOptions, hashToken, newToken, readCookie } from "../auth/cookie.js";
 import { Sessions } from "../auth/sessions.js";
@@ -13,6 +13,7 @@ const LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 @Injectable()
 export class Guests {
   private readonly cookie: CookieOptions;
+  private readonly logger = new Logger(Guests.name);
 
   constructor(
     private readonly db: Db,
@@ -45,7 +46,10 @@ export class Guests {
       return add(tx, { guestId: guest.id });
     });
     response.cookie(COOKIE, token, { ...this.cookie, maxAge: LIFETIME_MS });
-    if (!known) await this.db.guest.deleteMany({ where: { expiresAt: { lte: new Date(now) } } });
+    if (!known) {
+      // 옷은 이미 담겼으므로, 지우지 못해도 적어만 두고 담은 결과를 답한다. 다음 새 손님이 담을 때 다시 지운다.
+      await this.db.guest.deleteMany({ where: { expiresAt: { lte: new Date(now) } } }).catch((error: unknown) => this.logger.error("기간이 지난 손님을 지우지 못했습니다.", error instanceof Error ? error.stack : error));
+    }
     return added;
   }
 

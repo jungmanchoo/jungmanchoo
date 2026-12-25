@@ -67,6 +67,23 @@ test("결제하기를 두 번 눌러 같은 키가 와도 주문은 하나다", 
   expect(await order(cookie, 10000)).toMatchObject({ status: 400, body: { code: "EMPTY_CART" } });
 });
 
+test("주문하면 산 옷마다 기록이 한 줄 남고, 거절하거나 다시 보낸 주문은 더 남기지 않는다", async () => {
+  const [shirt] = await app.shop("산기록가게", [{}]);
+  const [pants] = await app.shop("산기록바지", [{ kind: "pants" }]);
+  for (const { id } of [shirt, pants]) await app.stock(id, 5);
+  const { id: userId, cookie } = await join(app);
+  for (const { id } of [shirt, shirt, pants]) await add(cookie, id);
+  const actions = () => app.db.productAction.findMany({ where: { userId, action: "buy" }, select: { productId: true, orderItemId: true } });
+  expect((await order(cookie, 1)).status).toBe(409);
+  expect(await actions()).toEqual([]);
+  const made = await order(cookie, 30000, {}, "bought-once");
+  await order(cookie, 30000, {}, "bought-once");
+  const bought = made.body.items.map(({ id, productId }: { id: string; productId: string }) => ({ productId, orderItemId: id }));
+  expect(bought).toHaveLength(2);
+  expect(await actions()).toEqual(expect.arrayContaining(bought));
+  expect(await actions()).toHaveLength(2);
+});
+
 test("마지막 두 벌을 여러 명이 동시에 주문해도 두 명만 산다", async () => {
   const [shirt] = await app.shop("마지막가게", [{}]);
   await app.stock(shirt.id, 2);

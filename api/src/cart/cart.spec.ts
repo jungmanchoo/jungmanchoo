@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { join, startApp, type TestApp } from "../testing.js";
 
 let app: TestApp;
@@ -22,6 +22,19 @@ test("같은 옷을 또 담으면 수량이 늘고, 수선 길이가 다르면 �
   await add(cookie, pants.id, { hemCutCm: 4 });
   const { items } = (await app.ask("GET", "/cart", { cookie })).body;
   expect(items.map(({ hemCutCm, quantity }: { hemCutCm: number; quantity: number }) => [hemCutCm, quantity])).toEqual([[0, 4], [4, 1]]);
+});
+
+test("로그인한 손님이 담을 때마다 기록이 한 줄 남고, 담지 못하거나 로그인하지 않았으면 남지 않는다", async () => {
+  const [shirt, soldOut] = await app.shop("담은기록가게", [{}, {}]);
+  await app.stock(shirt.id, 5);
+  await app.stock(soldOut.id, 0);
+  const { id: userId, cookie } = await join(app);
+  await add(cookie, shirt.id);
+  await add(cookie, shirt.id);
+  expect((await add(cookie, soldOut.id)).status).toBe(409);
+  expect((await add("", shirt.id)).status).toBe(201);
+  const actions = await app.db.productAction.findMany({ where: { productId: { in: [shirt.id, soldOut.id] } } });
+  expect(actions).toMatchObject(Array(2).fill({ userId, productId: shirt.id, action: "cart", orderItemId: null }));
 });
 
 test("담을 수 없는 옷은 까닭을 답하고 장바구니를 그대로 둔다", async () => {
@@ -173,4 +186,15 @@ test("30일이 지난 손님은 잊고, 새 손님이 담을 때 지운다", asy
   expect(again.cookie).not.toBe(cookie);
   expect(again.body.items).toMatchObject([{ quantity: 1 }]);
   expect(await app.db.cartItem.count({ where: { id: body.items[0].id } })).toBe(0);
+});
+
+test("오래된 손님을 지우지 못해도 담은 옷을 답한다", async () => {
+  const [shirt] = await app.shop("못지운가게", [{}]);
+  await app.stock(shirt.id, 5);
+  const broken = vi.spyOn(app.db.guest, "deleteMany").mockRejectedValue(new Error("시험으로 낸 오류"));
+  const added = await add("", shirt.id);
+  expect(broken).toHaveBeenCalledOnce();
+  broken.mockRestore();
+  expect(added).toMatchObject({ status: 201, body: { total: 1 } });
+  expect((await cartOf(added.cookie)).total).toBe(1);
 });
