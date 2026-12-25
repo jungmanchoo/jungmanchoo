@@ -19,7 +19,7 @@
 | 핏이 먼저, "찜"으로 통일, 이름에 AI를 붙이지 않기 | 회의록 [#21](https://github.com/jungmanchoo/jungmanchoo/discussions/21), [#27](https://github.com/jungmanchoo/jungmanchoo/discussions/27) |
 | 사이즈는 하나, 애매할 때만 두 개. 얼굴과 개인 정보 보호 | 회의록 [#29](https://github.com/jungmanchoo/jungmanchoo/discussions/29) |
 | 금액과 주문, 단면과 둘레, 껄룩이는 제안만 | `web/src/api/contract.ts`, `web/src/features/fit/`, `web/src/features/clerk/agent-contract.ts` (`e10f6fc`) |
-| 모르는 값은 `null` | PR #37, #38의 초안 |
+| API와 DB, 모르는 값은 `null` | `docs/api.md`, `api/prisma/README.md` (`fb15244`) |
 
 문서의 구성과 `P1`, `P2`, `nit`, `q` 표시는 [dae-pa](https://github.com/jungwoo9454/dae-pa)의 문서를 참고했습니다.
 

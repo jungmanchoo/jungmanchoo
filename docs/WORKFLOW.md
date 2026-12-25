@@ -13,6 +13,8 @@
 | AI와 코드가 지킬 규칙, 용어 | [`AGENTS.md`](../AGENTS.md) | 최신 |
 | 화면을 켜고 확인하는 방법 | [`web/README.md`](../web/README.md) | 연습 서버 설명이 빠짐 |
 | 쇼핑몰 서버를 켜고 확인하는 방법 | [`api/README.md`](../api/README.md) | 최신 |
+| 화면과 서버가 주고받는 주소와 값 | [`api.md`](api.md) | 초안. 체형 분석 칸이 비어 있음 |
+| DB 표와 바꾸는 순서 | [`api/prisma/README.md`](../api/prisma/README.md) | 초안 |
 | 회의에서 정한 것 | [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/categories/회의록) | 회의마다 추가 |
 
 문서를 더하거나 이름을 바꾸거나 없애면 같은 커밋에서 이 표를 고칩니다. 상태에는 초안, 최신, 오래됨이나 빠진 것을 적습니다.
@@ -26,7 +28,7 @@
 | 3D | 은기, 동환 |
 | 체형 분석 | 무헌 |
 
-역할은 12월 24일 [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/27), 쇼핑몰 서버는 [PR #37](https://github.com/jungmanchoo/jungmanchoo/pull/37)의 담당 표를 따랐습니다. 남의 부분을 고쳐야 하면 맡은 사람에게 먼저 묻습니다.
+역할은 12월 24일 [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/27), 쇼핑몰 서버는 [`api.md`](api.md)의 담당 표를 따랐습니다. 남의 부분을 고쳐야 하면 맡은 사람에게 먼저 묻습니다.
 
 ## 작업 하나를 하는 순서
 
