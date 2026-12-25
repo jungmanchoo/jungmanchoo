@@ -1,0 +1,902 @@
+# 떼껄룩 API 명세
+
+화면과 서버가 주고받는 주소와 값입니다. 코드와 이 문서가 다르면 먼저 물어보고, 값을 바꿀 때는 이 문서도 같은 PR에서 고칩니다.
+
+- 주소 앞의 `*`는 `develop`의 화면이 이미 부르는 주소입니다. 나머지는 화면을 보고 새로 정한 초안입니다.
+- 체형 분석과 3D는 담당자가 채울 칸으로 비워 두었습니다. [11번](#11-체형-분석-무헌-님이-채울-칸), [12번](#12-3d-은기-님-동환-님이-채울-칸)
+- 아직 안 정한 것은 [14번](#14-아직-안-정한-것), 지금 화면 코드에서 바꿔야 하는 것은 [15번](#15-화면-코드에서-바꿀-것)에 모았습니다.
+
+| 번호 | 내용 | 서버 담당 |
+|---|---|---|
+| 1 | 공통 약속 | |
+| 2~9 | 회원, 상품, 장바구니와 주문, 반품과 후기, 옷장, 함께 쓰기, 판매자, 운영자 | 소망 |
+| 10 | 껄룩이 | 준호 |
+| 11 | 체형 분석 | 무헌 |
+| 12 | 3D | 은기, 동환 |
+| 13 | 파일 올리기 | 소망 |
+
+## 1. 공통 약속
+
+- 내 컴퓨터에서는 `http://localhost:4000`, 배포한 서버에서는 화면 주소 뒤에 `/api`를 붙입니다.
+- 번호는 UUID, 돈은 원 단위 정수, 길이는 cm입니다. 시각은 UTC(`2026-12-25T03:00:00.000Z`), 날짜만 있으면 `2027-01-08`입니다.
+- 모르는 값은 `null`입니다. 0이나 빈 글자로 채우지 않습니다.
+- 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다.
+- 영어로 정한 값(`paid`, `snug` 등)은 화면에서 한국어로 바꿔 보여 줍니다.
+
+목록은 모두 이 모양입니다. `limit`은 안 보내면 12, 최대 50입니다. 다음 쪽은 받은 `nextCursor`를 `cursor`에 그대로 넣어 부릅니다. `null`이면 끝입니다.
+
+```ts
+type Page<T> = { items: T[]; nextCursor: string | null; total: number };
+type ApiError = { code: string; message: string; details?: unknown };
+```
+
+`message`는 손님에게 그대로 보여 줄 수 있는 말로 적습니다. 어디서나 나올 수 있는 오류는 아래와 같고, 나머지는 각 주소에 적었습니다.
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `BAD_REQUEST` | 값이 틀림. `details`에 틀린 칸 |
+| 401 | `UNAUTHENTICATED` | 로그인 안 함 |
+| 403 | `FORBIDDEN` | 내 것이 아니거나 권한이 없음 |
+| 404 | `NOT_FOUND` | 없는 주소나 번호 |
+| 500 | `INTERNAL_SERVER_ERROR` | 서버 문제 |
+
+NestJS의 기본 401은 `UNAUTHORIZED`로 나갑니다. 서버에서 `UNAUTHENTICATED`를 직접 적어야 합니다.
+
+## 2. 회원
+
+```
+POST  /auth/signup     { email, password, name, taste }  가입하고 바로 로그인 (201, Me)
+POST  /auth/login      { email, password }               Me
+POST  /auth/logout                                       204
+GET   /me                                                Me
+PATCH /me              { name?, taste?, personalized? }  Me
+PUT   /me/body         BodyProfileInput                  BodyProfile
+GET   /me/settings                                       Settings
+PATCH /me/settings     Settings에서 바꿀 칸만              Settings
+```
+
+- 가입: 이미 있는 이메일이면 409 `EMAIL_TAKEN`
+- 로그인: 이메일이나 비밀번호가 틀리면 401 `WRONG_LOGIN`. 어느 쪽이 틀렸는지는 알려 주지 않습니다.
+- 체형은 가입한 뒤 `PUT /me/body`로 따로 보냅니다. 건너뛰면 `bodyProfile`이 `null`입니다.
+- 서버는 `body`에서 `measuredParts`에 있는 부위만 직접 잰 값으로 저장합니다. 나머지 부위의 숫자는 쓰지 않습니다. 화면이 받은 값을 그대로 다시 보내도 사진으로 잰 값이 바뀌지 않습니다.
+- `measuredParts`에서 빠진 부위는 직접 잰 값을 지웁니다.
+- 답의 `body`는 부위마다 직접 잰 값, 사진으로 잰 값, 키와 몸무게로 짐작한 값 순서로 먼저 있는 것을 줍니다. 짐작한 값은 서버가 계산합니다.
+- `personalized`가 `false`면 추천에 치수를 쓰지 않습니다.
+
+```ts
+type Me = {
+  id: string;
+  name: string;
+  role: "member" | "operator";
+  shop: { id: string; name: string; status: ShopStatus } | null; // 입점 신청을 안 했으면 null
+  taste: "neat" | "easy" | "bold" | null;
+  personalized: boolean;
+  bodyProfile: BodyProfile | null;
+};
+
+type Body = {
+  heightCm: number;
+  shoulderCm: number;
+  chestGirthCm: number;
+  waistGirthCm: number;
+  hipGirthCm: number;
+  inseamCm: number;
+};
+type BodyPart = Exclude<keyof Body, "heightCm">;
+type BodyProfileInput = {
+  info: { sex: "female" | "male"; heightCm: number; weightKg: number; age: number };
+  body: Body;
+  measuredParts: BodyPart[]; // 직접 잰 부위
+  preference: "snug" | "relaxed" | "oversized";
+};
+type BodyProfile = BodyProfileInput & {
+  photoParts: BodyPart[]; // body의 값이 사진으로 잰 값인 부위. measuredParts에도 여기에도 없으면 짐작한 값
+  updatedAt: string;
+};
+
+type Settings = {
+  payWay: PayWay;
+  receiver: Receiver | null; // 저장해 둔 배송지
+  shareMannequin: boolean;   // 친구에게 내 마네킹 보여 주기
+  alertTime: "noon" | "evening" | "both";
+  alertKinds: GarmentKind[];         // 새 옷 알림을 켠 종류
+  declinedAlertKinds: GarmentKind[]; // "다음에"를 누른 종류. 다시 묻지 않음
+};
+```
+
+### 찜과 알림
+
+모두 로그인이 필요합니다. `PUT`과 `DELETE`는 두 번 보내도 결과가 같습니다.
+
+```
+GET    /me/wishes                    Page<Product>
+PUT    /me/wishes/:productId         204
+DELETE /me/wishes/:productId         204
+PUT    /me/brands/:brandName         브랜드 찜 (204)
+DELETE /me/brands/:brandName         204
+GET    /me/alerts                    Page<Alert>
+PUT    /me/alerts/:id/read           204
+GET    /me/restocks                  Page<Restock>   재입고를 기다리는 옷
+POST   /me/restocks                  { productId, size, colorName }  Restock (201)
+DELETE /me/restocks/:id              204
+```
+
+```ts
+type Alert = {
+  id: string;
+  kind: "matches" | "newFit" | "priceDown" | "restock"; // 가진 옷과 어울림, 맞는 새 옷, 할인, 재입고
+  title: string;
+  product: Product;
+  createdAt: string;
+  readAt: string | null;
+};
+type Restock = { id: string; product: Product; size: Size; colorName: string };
+```
+
+## 3. 상품
+
+로그인하지 않아도 볼 수 있습니다.
+
+```
+* GET  /products                   Page<Product>
+* GET  /products/:id               ProductDetail
+* GET  /products/suggestions?q=    { brands: string[], names: string[] }
+* GET  /products/recent            { seen: Product[], alike: Product[] }
+* POST /products/:id/views         본 기록 (204)
+  POST /products/:id/tries         { size, colorName, hemCutCm }  입어 본 기록 (204)
+  GET  /products/:id/reviews       Page<Review>       ?nearMe=true면 나와 키가 비슷한 사람만
+  GET  /products/:id/questions     Page<Question>     판매자가 답한 것만
+  POST /products/by-photo          { imageUrl, slot }  Page<Product>  사진과 비슷한 옷
+* GET  /brands                     Page<Brand>
+  GET  /brands/:name               Brand
+```
+
+- 없는 상품이면 404 `PRODUCT_NOT_FOUND`, 없는 브랜드면 404 `BRAND_NOT_FOUND`
+- `alike`는 최근 본 옷과 비슷한 옷입니다. 로그인하지 않았거나 `personalized`가 꺼져 있으면 빈 배열입니다.
+- 입어 본 기록은 판매자의 "입어 본 기록" 화면에 씁니다. 판매자에게는 합친 수만 주고 손님의 치수는 주지 않습니다.
+- 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
+
+`GET /products` 조건입니다. 전부 생략할 수 있습니다.
+
+```
+q                    검색어
+kind                 top, outer, pants, skirt, dress
+brand                브랜드 이름. 여러 개면 brand=가&brand=나
+color                ColorFamily. 여러 개면 하나라도 있는 옷
+minPrice, maxPrice   salePrice 기준
+onSale               true면 할인하는 옷만
+fit                  only = 내 몸에 맞는 옷만, first = 맞는 옷 먼저
+sort                 popular(기본), fitting, sold, review, star, new, cheap, expensive, sale
+similarTo            이 상품과 비슷한 옷
+boughtWith           또래가 이 상품과 같이 많이 산 옷
+limit, cursor
+```
+
+```ts
+type GarmentKind = "top" | "outer" | "pants" | "skirt" | "dress";
+type Slot = "top" | "bottom" | "outer";
+type ColorFamily = "black" | "gray" | "white" | "beige" | "brown" | "red" | "pink" | "khaki" | "blue" | "navy" | "yellow" | "green" | "purple";
+
+// 판매자가 쓴 이름 그대로. "M", "30", "95", "FREE"
+type Size = string;
+
+// Flat은 옷을 펴 놓고 잰 단면. 몸 둘레와 비교할 때는 2를 곱한다.
+// 모르는 치수는 null. 추정한 치수의 이름은 estimated에 적는다.
+type Cm = number | null;
+type Upper = { shoulderCm: Cm; chestFlatCm: Cm; sleeveCm: Cm; lengthCm: Cm };
+type Garment = { size: Size; estimated: string[] } & (
+  | ({ kind: "top" | "outer" } & Upper)
+  | ({ kind: "dress"; hemFlatCm: Cm } & Upper)
+  | { kind: "skirt"; waistFlatCm: Cm; hipFlatCm: Cm; hemFlatCm: Cm; lengthCm: Cm }
+  | {
+      kind: "pants";
+      waistFlatCm: Cm; hipFlatCm: Cm; thighFlatCm: Cm; hemFlatCm: Cm;
+      frontRiseCm: Cm; backRiseCm: Cm; // 앞밑위, 뒷밑위
+      inseamCm: Cm;                    // 안쪽 기장
+      lengthCm: Cm;                    // 총장
+    }
+);
+
+type ProductColor = { name: string; hex: string }; // 한 상품 안에서 색 이름은 겹치지 않음
+type Product = {
+  id: string;
+  brand: string;
+  name: string;
+  kind: GarmentKind;
+  price: number;       // 할인 전 가격
+  salePrice: number;   // 지금 파는 값. 할인이 없으면 price와 같음
+  salePercent: number; // 보여 주기용 정수. 할인이 없으면 0
+  fabric: string;
+  note: string;        // 한 줄 소개
+  colors: ProductColor[];
+  sizes: Garment[];    // 작은 사이즈부터
+  imageUrls: string[]; // 첫 번째가 대표 사진
+  detail: "plain" | "knit" | "shirt" | "jacket" | "coat" | "crease" | "pleats" | "denim"; // 그림 마네킹의 옷 무늬
+  createdAt: string;
+  soldCount: number;
+  reviewCount: number;
+  starAverage: number | null;     // 후기가 없으면 null
+  reserveShipDate: string | null; // 예약 판매면 보내는 날
+};
+
+type Stock = { size: Size; colorName: string; left: number | null }; // 0은 품절, null은 재고를 모름
+type ProductDetail = {
+  product: Product;
+  stock: Stock[];
+  viewerCount: number; // 지금 보는 사람
+  similarBodies: { total: number; size: Size; count: number } | null; // 비슷한 몸 total명 중 count명이 size를 삼
+};
+
+type Brand = {
+  id: string;
+  name: string;
+  intro: string;
+  bannerUrl: string | null;
+  moods: string[];
+  followerCount: number;
+  following: boolean;
+  record: {
+    sizeMatchPercent: number; sizeReturnPercent: number; monthlyFittings: number;
+    rebuyPercent: number; nextDayPercent: number; answerHours: number;
+  } | null; // 최근 석 달 거래로 센 값. 거래가 없으면 null
+  openedAt: string;
+};
+```
+
+가격은 `salePrice`를 씁니다. `salePercent`로 다시 계산하지 않습니다. 99,000원에서 69,000원이 된 옷은 30%로 계산하면 69,300원이 되기 때문입니다.
+
+## 4. 장바구니와 주문
+
+```
+* GET    /cart                                              Page<CartItem>
+* POST   /cart/items       { productId, size, colorName, hemCutCm }   Page<CartItem> (201)
+* PATCH  /cart/items/:id   { quantity?, checked?, hemCutCm? }         Page<CartItem>
+* DELETE /cart/items/:id                                    Page<CartItem>
+* POST   /orders/quote     { couponId, repairShopId }       Quote
+* POST   /orders           OrderRequest                     Order (201)
+  GET    /orders                                            Page<Order>   내 주문, 최근 것부터
+* GET    /orders/:id                                        Order
+  POST   /orders/:id/cancel                                 Order
+  POST   /shipments/:id/received                            Order   "잘 받았어요"
+  GET    /repair-shops                                      Page<RepairShop>
+  GET    /me/coupons                                        Page<Coupon>
+  POST   /me/coupons/:id/claim                              Coupon  브랜드 쿠폰 받기
+```
+
+장바구니는 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
+
+- 담을 때 품절이면 409 `OUT_OF_STOCK`
+- 같은 상품, 사이즈, 색, 수선 길이를 또 담으면 줄을 늘리지 않고 `quantity`를 1 올립니다.
+- 금액은 서버가 계산합니다. 화면은 받은 값을 보여 주기만 합니다.
+
+`POST /orders`에는 `Idempotency-Key` 헤더를 붙입니다. 같은 키가 또 오면 새로 만들지 않고 처음 주문을 돌려줍니다. 거절된 키는 저장하지 않습니다.
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `EMPTY_CART` | 체크한 옷이 없음 |
+| 404 | `ORDER_NOT_FOUND` | 없는 주문이거나 남의 주문 |
+| 409 | `OUT_OF_STOCK` | `details`에 `{ itemIds: string[] }` |
+| 409 | `PRICE_CHANGED` | `expectedTotal`이 서버 계산과 다름 |
+| 409 | `ALREADY_PREPARING` | 판매자가 준비를 시작해서 취소할 수 없음 |
+
+```ts
+type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number }; // 안 줄이면 0
+type CartItem = {
+  id: string;
+  product: Product;
+  size: Size;
+  colorName: string;
+  hemCutCm: number;
+  quantity: number;
+  checked: boolean; // 이번에 주문할 옷인지
+  left: number | null;
+};
+
+type RepairShop = { id: string; name: string; stars: number; days: number; extra: number }; // extra는 더 내는 돈
+type Coupon = {
+  id: string;
+  name: string;
+  minus: number;
+  over: number;    // 이 금액부터 쓸 수 있음
+  usable: boolean; // 지금 주문에 쓸 수 있는지. GET /me/coupons에서는 state가 available이면 true
+  state: "claimable" | "available" | "used";
+};
+type QuoteRequest = { couponId: string | null; repairShopId: string | null }; // 수선할 옷이 없으면 null
+type Quote = {
+  items: CartItem[]; // checked인 옷만
+  goods: number; hems: number; discount: number; shipping: number;
+  total: number;     // goods + hems + shipping - discount
+  coupons: Coupon[];
+};
+
+type PayWay = "card" | "bank" | "easy";
+type Receiver = { name: string; phone: string; address: string; addressDetail: string; memo: string };
+type OrderRequest = QuoteRequest & { receiver: Receiver; payWay: PayWay; expectedTotal: number }; // 손님이 화면에서 본 금액
+
+type OrderItem = {
+  id: string;
+  productId: string;
+  name: string;  // name, color, price는 주문한 때의 값
+  color: ProductColor;
+  size: Size;
+  hemCutCm: number;
+  quantity: number;
+  price: number; // 한 벌 값
+  product: Product;
+  reviewed: boolean;
+};
+type Shipment = {
+  id: string;
+  brand: string;
+  itemIds: string[];
+  status: "paid" | "preparing" | "shipped" | "delivered";
+  carrier: string | null;
+  trackingNumber: string | null;
+};
+type Order = {
+  id: string;
+  orderedAt: string;
+  canceledAt: string | null;
+  items: OrderItem[];
+  shipments: Shipment[];
+  receiver: Receiver | null;
+  goods: number; hems: number; discount: number; shipping: number; total: number;
+  payWay: PayWay;
+};
+```
+
+배송 상태는 주문이 아니라 `Shipment`에 있습니다. 한 번에 두 브랜드의 옷을 사면 두 판매자가 따로 보내기 때문입니다.
+
+결제를 토스페이먼츠로 붙이면 주문이 두 단계가 됩니다. `POST /orders`가 결제 전 주문을 만들고, 손님이 결제창을 마친 뒤 서버가 토스에 승인을 요청합니다. 결제 방식을 정하면 이 부분을 고칩니다.
+
+## 5. 반품, 후기, 질문
+
+로그인이 필요합니다.
+
+```
+GET    /returns                                                     Page<ReturnRequest>
+POST   /returns                { orderItemId, misfit, triedFit }    ReturnRequest (201)
+PATCH  /returns/:id            { answer }   판매자의 질문에 답하기       ReturnRequest
+DELETE /returns/:id            신청 취소 (204)
+
+GET    /me/reviews             Page<Review>
+POST   /reviews                { orderItemId, stars, fit, text }    Review (201)
+DELETE /reviews/:id            204
+POST   /reviews/:id/report     204
+
+GET    /me/questions           Page<Question>
+POST   /questions              { productId, topic, title, question }  Question (201)
+```
+
+- 수선한 옷은 반품할 수 없습니다. 409 `NOT_RETURNABLE`
+- 이미 신청한 옷이면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`
+- 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
+- 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
+
+```ts
+type ReturnRequest = {
+  id: string;
+  item: OrderItem;
+  buyerName: string;
+  misfit: string | null;   // 안 맞은 곳("허리", "길이"). 마음이 바뀐 반품이면 null
+  triedFit: string | null; // 입어 봤을 때 그곳의 결과("4cm 김")
+  status: "asked" | "question" | "accepted";
+  question: string | null;
+  answer: string | null;
+  createdAt: string;
+};
+
+type Review = {
+  id: string;
+  product: { id: string; name: string };
+  name: string;
+  heightCm: number | null; // 체형을 안 넣은 손님이면 null
+  size: Size;
+  stars: number;           // 1에서 5
+  fit: "small" | "right" | "large";
+  text: string;
+  answer: string | null;   // 판매자 답글
+  mine: boolean;
+  createdAt: string;
+};
+
+type Question = {
+  id: string;
+  product: { id: string; name: string };
+  topic: string;     // 묶는 기준("wash")
+  title: string;     // "세탁은 어떻게 하나요?"
+  phrases: string[]; // 손님이 쓴 말. 최근 4개
+  count: number;     // 물어본 손님 수
+  mine: boolean;
+  answer: string | null;
+};
+```
+
+## 6. 옷장과 수선
+
+로그인이 필요합니다.
+
+```
+GET    /closet            Page<ClosetItem>
+POST   /closet            { productId, size, colorName } 또는 { name, imageUrl }   ClosetItem (201)
+POST   /closet/match      { imageUrl }   { product: Product | null }   사진이 우리 상품인지 찾기
+GET    /looks             Page<Look>
+POST   /looks             { name, outfit: OutfitInput }   Look (201)
+
+GET    /repairs           Page<Repair>
+GET    /repairs/options   RepairOptions
+POST   /repairs           RepairRequest   Repair (201)
+```
+
+주문하면 서버가 옷장에 옷을 넣고, 주문을 취소하면 뺍니다. 금액은 서버가 `RepairOptions`로 다시 계산합니다. `expectedTotal`과 다르면 409 `PRICE_CHANGED`입니다.
+
+```ts
+type OutfitInput = { [slot in Slot]?: NewCartItem };
+type Outfit = { [slot in Slot]?: NewCartItem & { product: Product } };
+type ClosetItem =
+  | { id: string; kind: "product"; product: Product; size: Size; colorName: string; hemCutCm: number; orderItemId: string | null }
+  | { id: string; kind: "photo"; name: string; imageUrl: string };
+type Look = { id: string; name: string; outfit: Outfit };
+
+type PriceOption = { id: string; name: string; price: number };
+type RepairOptions = {
+  fix: { upper: PriceOption[]; bottom: PriceOption[] };
+  make: { basePrice: number; fabrics: PriceOption[]; colors: ProductColor[] };
+};
+type RepairRequest = { repairShopId: string; expectedTotal: number } & (
+  | { kind: "fix"; closetItemId: string; workIds: string[] }
+  | { kind: "make"; fabricId: string; colorName: string; width: "slim" | "straight" | "wide"; lengthCm: number } // 발목이 0, 짧으면 음수
+);
+type Repair = { id: string; title: string; detail: string; repairShopName: string; price: number; createdAt: string };
+```
+
+## 7. 함께 쓰기
+
+### 친구
+
+로그인이 필요합니다.
+
+```
+GET  /friends                      Page<Friend>
+POST /friends/invites              { url }   초대 링크 만들기 (201)
+POST /friends/invites/:token       친구 되기 (204)
+POST /friends/:id/share-request    마네킹을 보여 달라고 부탁하기 (204)
+```
+
+```ts
+type Friend = {
+  id: string;
+  name: string;
+  relation: string;   // "친구", "가족"
+  body: Body | null;  // 친구가 보여 주지 않으면 null
+  preference: BodyProfileInput["preference"] | null;
+  asked: boolean;     // 이미 부탁했는지
+};
+```
+
+### 룩로그
+
+보는 것은 누구나, 쓰는 것은 로그인한 사람만 합니다.
+
+```
+GET    /posts                   Page<Post>   ?short=true, ?nearMe=true, ?wanted=true, ?mine=true, ?productId=
+GET    /posts/:id               Post
+POST   /posts                   { text, outfit: OutfitInput, isShort, paper, view }   Post (201)
+PUT    /posts/:id/want          좋아요 (204)
+DELETE /posts/:id/want          204
+GET    /posts/:id/comments      Page<Comment>
+POST   /posts/:id/comments      { text }   Comment (201)
+POST   /posts/:id/report        204
+```
+
+```ts
+type Post = {
+  id: string;
+  author: string;
+  heightCm: number;
+  body: Body;       // 마네킹을 그릴 때 씀
+  text: string;
+  outfit: Outfit;
+  bought: boolean;  // 산 옷이 하나라도 있으면 true
+  wants: number;
+  wanted: boolean;
+  isShort: boolean;
+  paper: "magazine" | "polaroid" | "note" | "stamp" | "news";
+  view: "mannequin" | "ar";
+  mine: boolean;
+  createdAt: string;
+};
+type Comment = { id: string; name: string; text: string; createdAt: string };
+```
+
+### 선물
+
+받는 사람은 로그인하지 않아도 됩니다. 링크의 `token`을 아는 사람만 열 수 있습니다.
+
+```
+POST /gifts                   { productId, friendId, message, payWay, expectedTotal }   SentGift (201)
+GET  /me/gifts                Page<SentGift>
+GET  /gifts/:token            ReceivedGift
+POST /gifts/:token/accept     { productId, size, colorName, receiver }   ReceivedGift
+```
+
+- `POST /gifts`에도 `Idempotency-Key`를 붙입니다. 링크로 보내면 `friendId`는 `null`입니다.
+- 받는 사람이 넣은 키와 몸무게는 서버로 보내지 않습니다. 화면이 `choices`에서 맞는 옷을 고릅니다.
+- 이미 받은 선물이면 409 `ALREADY_ACCEPTED`
+
+```ts
+type SentGift = { id: string; url: string; toName: string | null; message: string; product: Product; receivedProduct: Product | null; createdAt: string };
+type ReceivedGift = {
+  fromName: string;
+  toName: string | null;
+  message: string;
+  product: Product;
+  choices: Product[]; // 대신 고를 수 있는 옷. 같은 종류이고 값이 같거나 싼 옷
+  accepted: { product: Product; size: Size; colorName: string } | null;
+};
+```
+
+### 또껄룩 (중고)
+
+```
+GET    /used               Page<UsedItem>   ?fit=only면 내 몸에 맞는 옷만
+POST   /used               { closetItemId, price, note }   UsedItem (201)
+DELETE /used/:id           그만 팔기 (204)
+POST   /used/:id/buy       { receiver, payWay, expectedTotal }   UsedItem
+```
+
+그사이 팔렸으면 409 `ALREADY_SOLD`입니다. `POST /used/:id/buy`에도 `Idempotency-Key`를 붙입니다.
+
+```ts
+type UsedItem = {
+  id: string;
+  product: Product;
+  size: Size;
+  colorName: string;
+  hemCutCm: number;
+  sellerName: string;
+  price: number;
+  note: string;
+  mine: boolean;
+  sold: boolean;
+};
+```
+
+## 8. 판매자
+
+로그인이 필요합니다. 입점 신청 말고는 가게가 승인되어야 하고, 아니면 403 `SHOP_NOT_APPROVED`입니다. 판매자는 자기 가게의 값만 봅니다.
+
+### 가게
+
+```
+GET   /seller/shop            Shop         신청한 적이 없으면 404 SHOP_NOT_FOUND
+POST  /seller/shop            ShopInput    입점 신청. Shop (201), 이름이 겹치면 409 SHOP_NAME_TAKEN
+PUT   /seller/shop            ShopInput    서류를 고쳐서 다시 신청. Shop
+PATCH /seller/shop/page       { intro?, bannerUrl? }   브랜드 페이지 꾸미기. Shop
+GET   /seller/home            SellerHome   첫 화면의 할 일
+GET   /seller/payout?month=2026-12         Payout
+GET   /seller/partners        Partners
+PATCH /seller/partners        { carrierId?, repairShopIds? }   Partners
+POST  /seller/partners/storage-request     창고 상담 신청 (204)
+```
+
+```ts
+type ShopStatus = "review" | "needsInfo" | "approved";
+type ShopInput = {
+  name: string;
+  businessNumber: string;
+  businessFileUrl: string;
+  account: { bank: string; number: string; holder: string };
+  returnAddress: string;
+};
+type Shop = ShopInput & {
+  id: string;
+  status: ShopStatus;
+  requestNote: string | null; // 운영자가 고쳐 달라고 적은 말
+  intro: string;
+  bannerUrl: string | null;
+};
+type SellerHome = {
+  toFix: Listing[];
+  ordersToSend: number;
+  returnsAsked: number;
+  questionsOpen: number;
+  lowStock: { product: Product; size: Size; colorName: string; left: number }[];
+  modelFailed: Listing[];
+  drafts: number; // 올리다 만 옷
+};
+type Payout = {
+  shopName: string;
+  month: string;     // "2026-12"
+  sales: number;
+  returned: number;
+  held: number;      // 처리 중인 반품이라 다음 달로 미룬 돈
+  feePercent: number;
+  amount: number;    // 보낼 돈
+  confirmedAt: string | null;
+};
+type Partners = {
+  carriers: { id: string; name: string; days: string; price: number }[];
+  carrierId: string;
+  repairShops: (RepairShop & { on: boolean })[];
+  storageRequested: boolean;
+};
+```
+
+### 상품 올리기
+
+```
+GET   /seller/products                 Page<Listing>   ?status=, ?q=
+POST  /seller/products                 { items: ListingInput[] }   { items: Listing[] } (201)
+PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
+PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
+PUT   /seller/products/sale            { productIds, salePercent }   0이면 할인 끝 (204)
+PUT   /seller/products/reserve         { productIds, shipDate }      null이면 예약 끝 (204)
+
+GET    /seller/drafts                  Page<Draft>
+PUT    /seller/drafts/:id              Draft에서 id를 뺀 값   Draft
+DELETE /seller/drafts/:id              204
+POST   /seller/drafts/read             { fileUrls: string[], text: string | null }   Job (202)
+POST   /seller/imports                 { address }   SiteImport (201)
+POST   /seller/imports/:id/verify      확인 코드 검사 후 읽기 시작. Job (202)
+GET    /seller/jobs/:id                Job
+```
+
+- 한 벌을 올릴 때도 `items`에 하나만 넣어 보냅니다.
+- 판매자가 할인율을 정하면 서버가 `salePrice`를 계산합니다(10원 단위 반올림).
+- 올리면 상태가 `review`이고, 운영자가 확인하면 `selling`이 됩니다.
+- 자료를 읽는 일은 오래 걸리므로 `Job`을 먼저 주고, 화면이 2초마다 `GET /seller/jobs/:id`로 확인합니다. 읽은 옷은 `drafts`에 들어갑니다.
+- 사이트에 확인 코드가 없으면 409 `CODE_NOT_FOUND`, 사이트를 못 열면 409 `SITE_UNREACHABLE`
+- 가격은 AI가 정하지 않습니다. 자료에 없으면 `null`로 둡니다.
+
+```ts
+type ListingInput = {
+  name: string;
+  kind: GarmentKind;
+  price: number;
+  fabric: string;
+  note: string;
+  detail: Product["detail"];
+  colors: ProductColor[];
+  sizes: Garment[];
+  stock: { size: Size; colorName: string; left: number }[];
+  imageUrls: string[];
+  confirmed: string[]; // 이상해 보이지만 판매자가 맞다고 한 칸. "L.waistFlatCm"
+};
+type Listing = {
+  id: string;
+  shopName: string;
+  product: Product;
+  stock: Stock[];
+  status: "review" | "fix" | "selling";
+  risk: string | null; // 운영자가 먼저 봐야 하는 이유
+  evidence: { left: Evidence; right: Evidence } | null;
+  model: ModelState;   // 12번
+};
+type Evidence = { label: string; value: string; imageUrl: string | null };
+
+// 아직 다 못 채운 옷. 비어 있는 칸은 null
+type Draft = { id: string; ask: "size" | "fabric" | "photos" | "price" | null } & { [key in keyof ListingInput]: ListingInput[key] | null };
+type Job = { id: string; status: "working" | "done" | "failed"; draftIds: string[]; error: ApiError | null };
+type SiteImport = { id: string; address: string; code: string }; // code는 사이트의 <head>에 넣을 한 줄
+```
+
+### 주문, 반품, 질문, 후기
+
+```
+GET   /seller/shipments                    Page<SellerShipment>   ?tab=new, sent, canceled
+POST  /seller/shipments/:id/prepare        준비 시작. SellerShipment
+POST  /seller/shipments/:id/send           택배사에 보내기. SellerShipment
+GET   /seller/returns                      Page<ReturnRequest>
+PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
+GET   /seller/questions                    Page<Question>
+PUT   /seller/questions/:id/answer         { answer }   Question
+GET   /seller/reviews                      Page<Review>   ?tab=open, low, all
+PUT   /seller/reviews/:id/answer           { answer }   Review
+GET   /seller/products/:id/insights        Insights
+GET   /seller/coupons                      Page<Coupon>
+POST  /seller/coupons                      { minus }   Coupon (201)
+DELETE /seller/coupons/:id                 그만 주기 (204)
+```
+
+- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. `asked`로 보내면 되돌리기입니다.
+- 손님이 취소한 주문을 준비하거나 보내면 409 `ORDER_CANCELED`
+
+```ts
+type SellerShipment = Shipment & { orderId: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[] };
+type Insights = {
+  viewed: number; tried: number; carted: number; bought: number; // 사람 수
+  sizes: { size: Size; count: number }[];
+  reasons: { label: string; count: number }[]; // 입어 보고 안 산 이유
+  similarPrice: { low: number; high: number };
+};
+```
+
+`tried`가 30명보다 적으면 화면은 사이즈별 수를 보여 주지 않습니다.
+
+## 9. 운영자
+
+`role`이 `operator`인 사람만 부를 수 있습니다. 아니면 403 `FORBIDDEN`입니다.
+
+```
+GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
+GET   /ops/shops?status=review     Page<Shop>
+PATCH /ops/shops/:id               { status, requestNote? }   Shop
+GET   /ops/products?status=review  Page<Listing>
+PATCH /ops/products                { ids, status }   { items: Listing[] }
+GET   /ops/payouts?month=2026-12   Page<Payout>
+PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
+GET   /ops/trades                  Page<Trade>       이상 거래
+PATCH /ops/trades/:id              { decision }   Trade
+GET   /ops/reports                 Page<Report>      신고
+PATCH /ops/reports/:id             { decision }   Report
+GET   /ops/members                 Page<Member>      ?q=, ?role=buyer, seller
+PATCH /ops/members/:id             { stopped }   Member
+GET   /ops/fit-coverage            { items: { label, percent }[] }   체형별 맞는 옷 비율
+GET   /ops/coupons                 Page<Coupon>
+PUT   /ops/new-shops/:shopId       { place, days }   새 가게 노출 (204)
+DELETE /ops/new-shops/:shopId      204
+GET   /new-shops                   Page<NewShop>     홈에서 씀. 로그인 필요 없음
+```
+
+`decision`을 `null`로 보내면 되돌리기입니다. 상품과 입점은 `status`를 `review`로 보내면 됩니다.
+
+```ts
+type Trade = { id: string; title: string; who: string; sides: { label: string; value: string }[]; decision: "hold" | "ok" | null };
+type Report = {
+  id: string;
+  reason: string;
+  target: { kind: "review"; review: Review } | { kind: "post"; post: Post };
+  decision: "keep" | "hide" | null;
+};
+type Member = { id: string; name: string; isSeller: boolean; joinedAt: string; orderCount: number; stopped: boolean };
+type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7 | 14 | 30 };
+```
+
+## 10. 껄룩이
+
+```
+* POST /clerk/messages     ClerkRequest   답은 SSE(text/event-stream)
+```
+
+화면 코드의 원본은 `web/src/features/clerk/agent-contract.ts`입니다.
+
+- 껄룩이 서버는 받은 쿠키를 `GET /me`에 넘겨 손님과 치수를 알아냅니다.
+- 마지막에 `done`이나 `error`를 꼭 보냅니다.
+- 화면은 20초 동안 아무 이벤트도 못 받으면 연결을 끊습니다. 오래 걸리면 10초쯤마다 `working`을 보냅니다.
+- 답하는 중에 손님이 새로 말하면 화면이 앞 연결을 끊습니다.
+- 담기와 판매자에게 묻기는 껄룩이 서버가 직접 하지 않습니다. `offer`로 버튼을 보내고, 손님이 누르면 화면이 쇼핑몰 서버를 부릅니다.
+
+```ts
+type ClerkRequest = {
+  conversationId: string;
+  text: string;
+  imageUrls: string[]; // 사진 올리는 화면이 생길 때까지는 늘 []
+  page: {
+    path: string;
+    productId?: string; // productId, size, colorName은 상품 화면에서만 옴
+    size?: Size;
+    colorName?: string;
+    visibleProductIds: string[]; // 화면에 보이는 상품, 위에서부터
+  };
+};
+
+type ClerkEvent =
+  | { type: "working"; text: string }
+  | { type: "say"; text: string; basis?: { label: string; value: string } }
+  | { type: "products"; productIds: string[] }
+  | { type: "go"; path: string }
+  | { type: "point"; target: { kind: "product"; productId: string } | { kind: "size"; size: Size } | { kind: "sizeTable" } }
+  | { type: "offer"; offers: ClerkOffer[] }
+  | { type: "done" }
+  | { type: "error"; code: string; message: string }; // 손님에게는 안 보임
+
+type ClerkOffer = { label: string } & (
+  | { kind: "addToCart"; item: NewCartItem }
+  | { kind: "wear"; item: NewCartItem }
+  | { kind: "askSeller"; productId: string; topic: string; title: string; question: string }
+  | { kind: "open"; path: string }
+  | { kind: "say" } // 누르면 label이 손님 말로 전송됨
+);
+```
+
+```
+data: {"type":"working","text":"사이즈를 재 보고 있어요"}
+
+data: {"type":"say","text":"S가 맞아요."}
+
+data: {"type":"done"}
+
+```
+
+## 11. 체형 분석 (무헌 님이 채울 칸)
+
+화면은 손님의 앞모습과 옆모습 사진 두 장을 받습니다. 결과로는 2번의 `Body` 여섯 값이 필요합니다. 나머지는 아직 받지 못했습니다.
+
+| 채울 것 | 답 |
+|---|---|
+| 주소와 메서드 | |
+| 사진 말고 더 필요한 값(키, 몸무게, 성별, 나이) | |
+| 여섯 값을 다 줄 수 있는지. 못 주는 값은 무엇인지 | |
+| 한 번에 몇 초 걸리는지. 오래 걸리면 `Job`처럼 나눠야 함 | |
+| 값마다 얼마나 믿을 수 있는지도 주는지 | |
+| 사진이 잘못됐을 때의 오류 종류(몸이 잘림, 사람이 없음 등) | |
+| 사진을 언제 지우는지 | |
+| 치수를 DB에 직접 쓰는지, 쇼핑몰 서버에 넘기는지 | |
+
+사진으로 잰 값은 직접 잰 값과 따로 저장하고, 2번의 `photoParts`로 알려 줍니다. `measuredParts`에는 넣지 않습니다.
+
+## 12. 3D (은기 님, 동환 님이 채울 칸)
+
+판매자 화면에는 만드는 중, 준비됨, 실패와 실패한 이유가 필요합니다. 손님 화면에는 옷 파일의 주소가 필요합니다.
+
+```ts
+type ModelState = {
+  status: "making" | "ready" | "failed";
+  reason: string | null; // 실패한 이유. "뒷모습 사진이 흐려요"
+};
+```
+
+| 채울 것 | 답 |
+|---|---|
+| 옷 만들기를 부탁하는 주소와 메서드 | |
+| 꼭 필요한 값(사진, 치수, 원단) | |
+| 다 됐을 때 알려 주는 방법 | |
+| 결과 파일의 형식과 나누는 단위(상품마다, 사이즈마다, 색마다) | |
+| 실패하는 경우의 종류 | |
+| 화면이 옷을 입히려면 `Body` 말고 더 필요한 값 | |
+| 핏 결과(여유, 압력)를 주는지, 어떤 모양인지 | |
+| 이 표의 담당 | |
+
+## 13. 파일 올리기
+
+```
+POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (201)
+```
+
+화면은 받은 `uploadUrl`에 파일을 `PUT`으로 올리고, 다른 주소에는 `fileUrl`을 보냅니다. 파일이 쇼핑몰 서버를 거치지 않습니다.
+
+- `purpose`: `product`, `banner`, `document`, `closet`, `clerk`, `body`
+- `document`와 `body`는 본인과 필요한 서버만 볼 수 있어야 합니다.
+- 너무 크면 413 `PAYLOAD_TOO_LARGE`, 받지 않는 형식이면 400 `BAD_REQUEST`
+
+## 14. 아직 안 정한 것
+
+지금 명세는 "우선 이렇게" 칸대로 적었습니다.
+
+| 정할 것 | 우선 이렇게 | 같이 정할 사람 |
+|---|---|---|
+| 로그인하지 않은 손님의 장바구니 | 서버가 쿠키로 기억하고, 로그인하면 합침 | 소망 |
+| 로그인하지 않고 주문하기 | 안 됨. 401 | 소망 |
+| 간편 로그인 | 주소를 적지 않음 | 소망 |
+| 결제 방식 | 화면의 "결제하기"를 누르면 바로 결제된 것으로 봄 | 팀 |
+| 껄룩이 서버의 주소 | 화면이 쇼핑몰 서버와 같은 주소로 부름. `/clerk`만 준호 님 서버로 보내는 설정이 필요 | 준호 |
+| 룩로그와 친구에게 나가는 몸 치수 | `Body`를 그대로 줌. 화면에 안 보여도 응답에는 남의 둘레가 들어 있음 | 팀 |
+| 사진 저장하는 곳 | S3와 R2 모두 13번 방식으로 됨 | 팀 |
+| 사진으로 찾기, 사진 속 옷 알아보기 | 쇼핑몰 서버가 받음. 사진을 읽는 AI는 준호 님 코드를 쓸지 정해야 함 | 준호 |
+| 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
+| 반품 거절, 교환 | 화면에 없어서 적지 않음 | 팀 |
+| 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |
+| 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
+| 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
+| 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 급상승 검색어 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
+| 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
+
+입고 있는 옷, 최근 검색어, 옷장의 배경과 조명은 서버에 저장하지 않고 브라우저에만 둡니다.
+
+## 15. 화면 코드에서 바꿀 것
+
+서버를 붙일 때 `web/`에서 같이 고칩니다.
+
+- `GET /cart`와 `GET /brands`가 배열을 그대로 받고 있습니다. `Page` 모양으로 바꿉니다.
+- `Size`가 XS에서 XL까지만 됩니다. 모아 둔 옷에는 `95`, `FREE`, `XL(34)` 같은 사이즈가 있어서 글자로 바꿉니다.
+- `GarmentKind`에 `dress`, `ColorFamily`에 `yellow`, `green`, `purple`을 더합니다.
+- 옷의 치수가 `null`일 수 있습니다. 핏을 계산할 수 없는 사이즈의 문구가 필요합니다.
+- 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
+- 할인된 가격을 화면이 `salePercent`로 계산합니다. 서버가 준 `salePrice`를 씁니다.
+- `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
+- 가입 화면에 이메일과 비밀번호 칸이 없습니다.
+- 주문의 배송 상태가 주문마다 하나입니다. `shipments`로 나눠 보여 줍니다.
+- 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
+- 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
+- 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다.
