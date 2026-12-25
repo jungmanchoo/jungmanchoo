@@ -85,6 +85,8 @@ DATABASE_URL='공유받은 주소' pnpm db:deploy
 UPDATE users SET role = 'operator' WHERE email = 'operator@example.com';
 ```
 
+가게는 표를 따로 두지 않고 `brands`에 적습니다. 주인은 `owner_id`이고, 크롤링한 옷의 브랜드처럼 주인이 없으면 비어 있습니다.
+
 ## 표
 화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`는 그림에서 뺐습니다.
 
@@ -152,7 +154,7 @@ users-->mem
 | `sessions` | 로그인 한 번. 로그아웃하면 지웁니다 |
 | `body_profiles` | 회원이 적은 키, 몸무게, 나이, 좋아하는 핏 |
 | `body_measurements` | 몸 치수 하나. 줄자(`tape`), 사진(`photo`), 짐작(`estimated`)을 따로 적습니다 |
-| `brands` | 브랜드이면서 판매자의 가게 하나. 크롤링한 옷의 브랜드는 주인(`owner_id`)이 없습니다 |
+| `brands` | 브랜드 하나 |
 | `products` | 옷 한 가지. 가격은 여기 있습니다 |
 | `product_colors`, `product_sizes` | 그 옷의 색 하나, 사이즈 하나 |
 | `garment_measurements` | 한 사이즈의 치수 하나. 모르는 치수는 줄이 없습니다 |
