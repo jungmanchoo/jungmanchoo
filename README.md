@@ -10,11 +10,11 @@
 | [`web/`](web/README.md) | 화면 | Next.js, TypeScript, Tailwind | 만드는 중 |
 | [`api/`](api/README.md) | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | 뼈대만 있음 |
 | [`clerk/`](clerk/README.md) | 껄룩이(AI 점원) 서버 | NestJS, TypeScript, PostgreSQL(pgvector) | 만드는 중 |
-| `body-3d/` | 체형 분석과 3D 변환 | Python, FastAPI | 아직 없음 |
+| [`body-3d/`](body-3d/README.md) | 체형 분석과 3D 변환 | Python, FastAPI | 체형 분석만 있음 |
 | [`deploy/`](deploy/README.md) | 팀 서버 배포와 DB 백업 | Docker, Bash, systemd | 준비하는 중 |
 
 ## 실행
-화면은 Node.js 22 이상과 pnpm이 필요하고, 아래처럼 켭니다. 서버에 필요한 버전과 실행 방법은 [`api/README.md`](api/README.md)와 [`clerk/README.md`](clerk/README.md)에 있습니다.
+화면은 Node.js 22 이상과 pnpm이 필요하고, 아래처럼 켭니다. 서버에 필요한 버전과 실행 방법은 [`api/README.md`](api/README.md), [`clerk/README.md`](clerk/README.md), [`body-3d/README.md`](body-3d/README.md)에 있습니다.
 
 ```bash
 cd web
@@ -25,4 +25,4 @@ pnpm dev
 브라우저에서 http://localhost:3000 을 엽니다. 확인 명령은 각 폴더의 README에 있습니다.
 
 ## 협업
-브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다. PR을 올리면 GitHub Actions가 `web/`, `api/`, `clerk/`의 typecheck와 build, `api/`와 `clerk/`의 test를 확인합니다. `web/`에는 아직 테스트가 없습니다.
+브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다. PR을 올리면 GitHub Actions가 `web/`, `api/`, `clerk/`의 typecheck와 build, `api/`, `clerk/`, `body-3d/`의 test를 확인합니다. `web/`에는 아직 테스트가 없습니다.
