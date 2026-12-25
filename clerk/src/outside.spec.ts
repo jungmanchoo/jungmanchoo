@@ -125,3 +125,8 @@ test("숫자 1,024개를 달라고 하고, Qwen3 임베딩에 손님의 말을 �
   expect(sent.map(({ dimensions }) => dimensions)).toEqual([1024, 1024, 1024]);
   expect(sent.map(({ input }) => input[0])).toEqual(["검정 슬랙스", expect.stringMatching(/^Instruct: .+\nQuery: 면접 바지$/), "면접 바지"]);
 });
+
+test("옷을 넣을 때는 AI가 5초 넘게 걸려도 기다린다", async () => {
+  const baseUrl = await serve((request, response) => { setTimeout(() => json(200, { data: [{ index: 0, embedding: new Array(1024).fill(0) }] })(request, response), 5_500); });
+  expect(await makeEmbed({ baseUrl, apiKey: "k", model: "m" })(["검정 슬랙스"])).toHaveLength(1);
+}, 15_000);

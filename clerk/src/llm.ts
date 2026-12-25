@@ -19,6 +19,8 @@ export type Embed = (texts: string[], signal?: AbortSignal, isQuery?: boolean) =
 
 const CHAT_WAIT_MS = 30_000;
 const EMBED_WAIT_MS = 5_000;
+/** 옷을 넣을 때는 여러 벌을 한꺼번에 바꾸고, 기다리는 손님이 없다. */
+const LOAD_WAIT_MS = 60_000;
 /** DB의 meaning 칸 크기와 같아야 한다. */
 export const MEANING_SIZE = 1024;
 /** Qwen3 임베딩은 손님의 말에 이 지시문을 붙여야 제대로 찾는다. 옷의 설명에는 붙이지 않는다. */
@@ -47,11 +49,11 @@ export function makeChat({ baseUrl, apiKey, model, visionModel, extraBody }: Cha
 }
 
 export function makeEmbed({ baseUrl, apiKey, model }: EmbedSettings): Embed {
-  const client = new OpenAI({ baseURL: baseUrl, apiKey, timeout: EMBED_WAIT_MS, maxRetries: 1 });
+  const client = new OpenAI({ baseURL: baseUrl, apiKey, maxRetries: 1 });
   const instruction = /qwen3-embedding/i.test(model) ? QWEN_QUERY : "";
   return async (texts, signal, isQuery) => {
     const input = isQuery ? texts.map((text) => instruction + text) : texts;
-    const { data } = await client.embeddings.create({ model, input, encoding_format: "float", dimensions: MEANING_SIZE }, { signal });
+    const { data } = await client.embeddings.create({ model, input, encoding_format: "float", dimensions: MEANING_SIZE }, { signal, timeout: isQuery ? EMBED_WAIT_MS : LOAD_WAIT_MS });
     const meanings = [...data].sort((a, b) => a.index - b.index).map(({ embedding }) => embedding);
     if (meanings.length !== texts.length || meanings.some((one) => one.length !== MEANING_SIZE || !one.every(Number.isFinite))) {
       throw new Error(`${model}의 답이 숫자 ${MEANING_SIZE}개씩 ${texts.length}줄이 아님`);
