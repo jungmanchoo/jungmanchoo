@@ -1,6 +1,10 @@
 import type { Connection } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
-import type { GarmentGender, GarmentKind, GarmentPart } from "../generated/prisma/enums.js";
+import type { GarmentGender, GarmentKind, GarmentPart, ProductStatus, ShopStatus } from "../generated/prisma/enums.js";
+
+/** 손님이 볼 수 있고 살 수 있는 옷. 가게의 입점 승인을 되돌리면 그 가게의 옷도 멈춘다. */
+export const onSale = { status: "selling", brand: { status: "approved" } } as const;
+export const isOnSale = ({ status, brand }: { status: ProductStatus; brand: { status: ShopStatus } }) => status === onSale.status && brand.status === onSale.brand.status;
 
 /** 한 사이즈의 치수. 어느 칸이 있는지는 partsOf에 있다. */
 export type Garment = { size: string; estimated: string[]; kind: GarmentKind } & Record<string, unknown>;

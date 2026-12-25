@@ -18,6 +18,8 @@ const nameTaken = () => new HttpException({ code: "SHOP_NAME_TAKEN", message: "�
 
 /** 손님이 헷갈리지 않게, 띄어쓰기나 대소문자만 다른 이름도 겹친 것으로 본다. */
 export async function checkName(tx: Connection, name: string, ownerId: string) {
+  // 비슷한 이름을 동시에 보내면 한 사람씩 확인한다. DB의 규칙은 글자가 똑같은 이름만 막는다.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(lower(replace(${name}, ' ', '')), 0))`;
   const [same] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM brands WHERE lower(replace(name, ' ', '')) = lower(replace(${name}, ' ', '')) AND owner_id IS DISTINCT FROM ${ownerId}::uuid LIMIT 1`;
   if (same) throw nameTaken();
