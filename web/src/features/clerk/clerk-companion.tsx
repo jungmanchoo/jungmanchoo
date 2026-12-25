@@ -308,7 +308,16 @@ export function ClerkCompanion() {
       });
     }
     if (offer.kind === "wear") {
+      listening.current?.abort();
+      const mine = new AbortController();
+      listening.current = mine;
+      set({ working: "옷을 가져오고 있어요" });
       await loadProducts([offer.item.productId]);
+      // 기다리는 동안 손님이 새로 말했거나 다른 화면으로 갔으면 옷장으로 데려가지 않는다.
+      if (mine.signal.aborted) return;
+      listening.current = null;
+      set({ working: "" });
+      if (pathNow.current !== path) return;
       const product = findProduct(offer.item.productId);
       if (!product) return add({ from: "clerk", text: "옷을 불러오지 못했어요. 다시 눌러 주시겠어요?", offers: [offer] });
       useShop.getState().wear(slotOf(product.kind), offer.item);

@@ -1,6 +1,6 @@
 # 쇼핑몰 서버 (api)
 
-떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃, 내 정보(`/me`), 사진으로 체형 재기(`/me/body/photos`), 상품 목록과 상세(`/products`), 찜(`/me/wishes`), 장바구니(`/cart`), 주문(`/orders`, `/repair-shops`), 입점 신청과 옷 올리기(`/seller/shop`, `/seller/products`), 운영자 확인(`/ops/shops`, `/ops/products`)이 됩니다. 장바구니는 로그인하지 않아도 쓰고, 로그인하면 회원의 장바구니에 합칩니다. 주문하면 결제 없이 바로 결제된 것으로 봅니다. 받는 사람의 정보를 암호화하기 전이므로 실제 이름, 전화번호, 주소로 주문하지 않습니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
+떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃, 내 정보(`/me`), 사진으로 체형 재기(`/me/body/photos`), 상품 목록과 상세(`/products`), 찜(`/me/wishes`), 장바구니(`/cart`), 주문(`/orders`, `/repair-shops`), 반품 신청(`/returns`), 입점 신청과 옷 올리기(`/seller/shop`, `/seller/products`), 운영자 확인(`/ops/shops`, `/ops/products`)이 됩니다. 장바구니는 로그인하지 않아도 쓰고, 로그인하면 회원의 장바구니에 합칩니다. 주문하면 결제 없이 바로 결제된 것으로 봅니다. 받는 사람의 정보를 암호화하기 전이므로 실제 이름, 전화번호, 주소로 주문하지 않습니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
 
 ## 실행
 Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm이 필요합니다. 아래 명령은 `api/` 폴더에서 실행합니다.

@@ -66,7 +66,7 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - 서버는 `body`에서 `measuredParts`에 있는 부위만 직접 잰 값으로 저장합니다. 나머지 부위의 숫자는 쓰지 않습니다. 화면이 받은 값을 그대로 다시 보내도 사진으로 잰 값이 바뀌지 않습니다.
 - `measuredParts`에서 빠진 부위는 직접 잰 값을 지웁니다.
 - 답의 `body`는 부위마다 직접 잰 값, 사진으로 잰 값, 키와 몸무게로 짐작한 값 순서로 먼저 있는 것을 줍니다. 짐작한 값은 서버가 계산합니다. 화면의 `estimateBody`와 같은 식입니다.
-- 키는 130~210cm, 몸무게는 30~180kg, 나이는 14~100세(정수)만 받습니다. 직접 잰 치수는 0보다 크고 300보다 작아야 합니다. `body.heightCm`은 쓰지 않고 `info.heightCm`을 저장합니다.
+- 키는 130~210cm, 몸무게는 30~180kg, 나이는 14~100세(정수)만 받습니다. 직접 잰 치수는 15~250cm만 받습니다. `body.heightCm`은 쓰지 않고 `info.heightCm`을 저장합니다.
 - `personalized`가 `false`면 추천에 치수를 쓰지 않습니다.
 - `POST /me/body/photos`는 저장된 `info`와 사진 두 장을 11번의 체형 분석 서버로 보내고, `photoParts`에 있는 부위만 `photo`로 저장합니다. 직접 잰 값(`measuredParts`)과 짐작한 값은 그대로 두고, `photoParts`에 없는 부위의 옛 `photo` 줄도 그대로 둡니다. 답은 200이고 `BodyProfile`입니다.
 - 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
@@ -207,6 +207,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
 - `cursor`는 받을 때와 같은 `sort`로 보내야 합니다. 다르면 400입니다.
+- `sort=popular`는 팔린 수가 많은 옷이 먼저 나옵니다. 팔린 수가 같은 옷은 올린 때와 상관없이 섞어서, 신상품과 같은 순서로 나오지 않게 합니다. 섞은 순서는 늘 같습니다.
 - `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다.
 
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
@@ -428,7 +429,7 @@ type Order = {
 
 ```
 GET    /returns                                                     Page<ReturnRequest>
-POST   /returns                { orderItemId, quantity, misfit, triedFit }    ReturnRequest (201)
+POST   /returns                { orderItemId, quantity, reason, misfit, triedFit }    ReturnRequest (201)
 PATCH  /returns/:id            { answer }   판매자의 질문에 답하기       ReturnRequest
 DELETE /returns/:id            신청 취소 (204)
 
@@ -441,7 +442,10 @@ GET    /me/questions           Page<Question>
 POST   /questions              { productId, topic, title, question }  Question (201)
 ```
 
-- 수선한 옷은 반품할 수 없습니다. 409 `NOT_RETURNABLE`
+- 교환은 만들지 않습니다. 반품하고 다시 주문합니다(2026-12-26 소망).
+- 판매자가 옷을 보낸 뒤(`shipped`, `delivered`)에 신청합니다. 보내기 전이거나, 취소한 주문이거나, 수선한 옷이면 409 `NOT_RETURNABLE`. 준비를 시작하기 전에는 주문을 취소합니다.
+- 산 옷이 아니면 404 `ORDER_ITEM_NOT_FOUND`, 없는 신청이면 404 `RETURN_NOT_FOUND`, 판매자가 묻지 않았는데 답하면 409 `NOT_ASKED`
+- `misfit`은 `reason`이 `misfit`일 때만, `triedFit`은 `misfit`이 있을 때만 보냅니다.
 - 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`
 - 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
@@ -452,7 +456,8 @@ type ReturnRequest = {
   item: OrderItem;
   quantity: number;        // 반품하는 벌 수. 산 수보다 적을 수 있음
   buyerName: string;
-  misfit: string | null;   // 안 맞은 곳("허리", "길이"). 마음이 바뀐 반품이면 null
+  reason: "misfit" | "changed" | "defect" | "wrong"; // 사이즈가 안 맞음, 마음이 바뀜, 불량, 다른 옷이 옴
+  misfit: string | null;   // 안 맞은 곳("허리", "길이"). 고르지 않았거나 다른 까닭이면 null
   triedFit: string | null; // 입어 봤을 때 그곳의 결과("4cm 김")
   status: "asked" | "question" | "accepted";
   question: string | null;
@@ -1106,7 +1111,9 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 파일의 최대 크기와 받는 형식 | `clerk`만 정함. 나머지도 정하면 13번에 `purpose`마다 적음 | 팀 |
 | 사진으로 찾기, 사진 속 옷 알아보기 | 쇼핑몰 서버가 받음. 사진을 읽는 AI는 준호 님 코드를 쓸지 정해야 함 | 준호 |
 | 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
-| 반품 거절, 교환 | 화면에 없어서 적지 않음 | 팀 |
+| 반품 거절 | 화면에 없어서 적지 않음 | 팀 |
+| 반품을 신청할 수 있는 기간, 돌려보내는 배송비를 누가 내는지 | 막지 않고 적지 않음 | 팀 |
+| 수선한 옷이 불량이거나 다른 옷이 왔을 때 | 다른 수선한 옷처럼 반품을 받지 않음 | 팀 |
 | 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |
 | 수수료를 쿠폰 할인 전 값으로 셀지, 뒤 값으로 셀지 | 적지 않음 | 소망 |
 | 쿠폰을 쓴 주문에서 일부만 반품할 때 돌려주는 돈 | 할인을 옷값에 비례해서 나눈 뒤 돌려줌 | 소망 |

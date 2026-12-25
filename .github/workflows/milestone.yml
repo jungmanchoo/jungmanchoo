@@ -1,0 +1,39 @@
+name: 마일스톤
+
+# 마일스톤이 비어 있는 새 이슈에 지금 진행 중인 릴리스를 붙입니다.
+# 보드가 마일스톤으로 걸러 보여 주기 때문에, 마일스톤이 없는 이슈는 보드에서 사라집니다.
+# 진행 중인 릴리스는 열려 있는 마일스톤 가운데 마감일이 가장 이른 것입니다.
+# 릴리스가 끝나면 그 마일스톤을 닫고, 다음 릴리스 마일스톤을 마감일과 함께 만듭니다.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  milestone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          CURRENT: ${{ github.event.issue.milestone.number }}
+        run: |
+          if [[ -n $CURRENT ]]; then
+            echo "이미 마일스톤이 있습니다."
+            exit 0
+          fi
+
+          # 마감일이 없는 마일스톤은 고르지 않습니다.
+          number=$(gh api "repos/$REPO/milestones?state=open&sort=due_on&direction=asc&per_page=100" \
+            --jq '[.[] | select(.due_on != null)] | first | .number // empty')
+          if [[ -z $number ]]; then
+            echo "마감일이 있는 열린 마일스톤이 없어 붙이지 않았습니다."
+            exit 0
+          fi
+
+          gh api -X PATCH "repos/$REPO/issues/$NUMBER" -F milestone="$number" --jq '.milestone.title'

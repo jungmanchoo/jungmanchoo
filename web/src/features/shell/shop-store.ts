@@ -48,7 +48,6 @@ type ShopState = {
   join: (member: Member) => void;
   signUp: (name: string) => void;
   signOut: () => void;
-  setPreference: (preference: FitPreference) => void;
   remember: (memory: NewMemory) => Memory;
   forget: (id: string) => void;
   wish: (productId: string, on: boolean) => void;
@@ -83,7 +82,6 @@ export const useShop = create<ShopState>()(
       join: (member) => set({ member, account: member.name }),
       signUp: (account) => set({ account, member: null }),
       signOut: () => set({ account: null, member: null, returnTo: null }),
-      setPreference: (preference) => set((state) => (state.member ? { member: { ...state.member, preference } } : {})),
       remember: (memory) => {
         const same = get().memories.find(({ text, likes }) => text === memory.text && likes === memory.likes);
         const saved = same ?? { ...memory, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
