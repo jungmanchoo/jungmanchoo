@@ -59,6 +59,7 @@ pnpm build
 
 ```bash
 pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁니다
+pnpm score speed                  # 속도만 잽니다. 고치기 전과 뒤를 번갈아 견줄 때 씁니다
 ```
 
 끝낼 때 0은 모두 통과, 1은 기준 미달, 2는 재지 못한 것이 있다는 뜻입니다.
