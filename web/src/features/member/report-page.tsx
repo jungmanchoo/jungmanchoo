@@ -19,7 +19,7 @@ const parts: { key: BodyPart; label: string }[] = [{ key: "shoulderCm", label: "
 
 /** 몸의 비율로 잘 어울리는 점만 말한다. 부족하다는 말은 하지 않는다. */
 const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }: Body) => [
-  shoulderCm * 2 > hipGirthCm * 0.9 ? "어깨선이 곧아서 재킷 모양이 잘 살아요." : "어깨선이 부드러워서 니트가 자연스럽게 떨어져요.",
+  shoulderCm * 2 > hipGirthCm * 0.8 ? "어깨선이 곧아서 재킷 모양이 잘 살아요." : "어깨선이 부드러워서 니트가 자연스럽게 떨어져요.",
   hipGirthCm - waistGirthCm > 20 ? "허리선이 또렷해서 허리에 맞춘 옷이 돋보여요." : "선이 곧아서 일자로 떨어지는 옷이 깔끔해요.",
   inseamCm / heightCm > 0.44 ? "다리 선이 길어서 와이드 바지도 멋지게 어울려요." : "발목이 보이는 길이가 산뜻해요.",
 ];
@@ -58,7 +58,7 @@ function Report({ member: saved }: { member: Member }) {
           {saveBody.error && <p role="alert" className="error mb-3">저장하지 못했어요. {saveBody.error.message}</p>}
           <dl className="divide-y divide-stone-200 border-y border-stone-200">
             <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>
-            {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
+            {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
           </dl>
         </div>
       </div>
