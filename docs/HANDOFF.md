@@ -9,7 +9,7 @@
 ## 폴더별 상태
 | 폴더 | 지금 | 자세히 |
 |---|---|---|
-| `web/` 화면 | 손님, 판매자, 운영자 화면이 있고, 연습 서버로 움직임 | [`web/HANDOFF.md`](../web/HANDOFF.md) |
+| `web/` 화면 | 손님, 판매자, 운영자 화면이 있음. 배포한 화면은 쇼핑몰 서버를 부르고, 내 컴퓨터에서는 주소를 적지 않으면 연습 서버로 움직임 | [`web/HANDOFF.md`](../web/HANDOFF.md) |
 | `api/` 쇼핑몰 서버 | DB에 연결됐고 가입, 로그인, 내 정보가 됨. 상품과 주문 주소는 아직 없음 | [`api/HANDOFF.md`](../api/HANDOFF.md) |
 | `clerk/` 껄룩이 서버 | 켜서 말을 걸면 답함. 화면, 쇼핑몰 서버와는 아직 잇지 않음 | [`clerk/HANDOFF.md`](../clerk/HANDOFF.md) |
 | `deploy/` 배포 | `develop`에 합치면 `web`과 `api`가 팀 서버에 자동으로 올라감. 공유 DB에 옷 149벌이 있고 화면은 `/api`로 쇼핑몰 서버를 부름 | [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) |
