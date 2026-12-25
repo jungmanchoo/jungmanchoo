@@ -167,12 +167,18 @@ test("담기와 로그인이 겹쳐도 오류가 없고 담은 옷을 잃지 않
     adding.push(add(cookie, shirt.id));
     await new Promise((resolve) => setTimeout(resolve, 3));
   }
-  const statuses = (await Promise.all(adding)).map(({ status }) => status);
+  // 로그인이 손님을 지운 뒤에 담는 것도 늘 한 번은 있게 한다.
+  await login;
+  adding.push(add(cookie, shirt.id));
+  const added = await Promise.all(adding);
+  const statuses = added.map(({ status }) => status);
   expect((await login).status).toBe(200);
   expect(new Set(statuses)).toEqual(new Set([201]));
-  // 옮긴 뒤에 담긴 옷은 손님의 장바구니에 남고, 다음 로그인 때 합쳐진다.
+  // 옮긴 뒤에 담긴 옷은 손님의 장바구니에 남고, 다음 로그인 때 합쳐진다. 로그인이 손님을 지운 뒤였으면 새 손님이 되어 새 쿠키를 받는다.
+  const guests = [...new Set([cookie, ...added.map((each) => each.cookie)])];
   const count = async (who: string) => (await cartOf(who)).items.reduce((sum: number, { quantity }: { quantity: number }) => sum + quantity, 0);
-  expect((await count(member)) + (await count(cookie))).toBe(statuses.length + 1);
+  const counts = await Promise.all([member, ...guests].map(count));
+  expect(counts.reduce((sum, each) => sum + each, 0)).toBe(statuses.length + 1);
 });
 
 test("30일이 지난 손님은 잊고, 새 손님이 담을 때 지운다", async () => {

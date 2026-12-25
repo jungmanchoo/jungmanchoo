@@ -144,7 +144,7 @@ users-->mem
 | `users` | 회원 한 명 |
 | `sessions` | 로그인 한 번. 로그아웃하면 지웁니다 |
 | `body_profiles` | 회원이 적은 키, 몸무게, 나이, 좋아하는 핏 |
-| `body_measurements` | 몸 치수 하나. 줄자(`tape`), 사진(`photo`), 짐작(`estimated`)을 따로 적습니다 |
+| `body_measurements` | 몸 치수 하나. 줄자(`tape`)와 사진(`photo`)을 따로 적습니다. 짐작한 값은 서버가 줄 때마다 계산해서 저장하지 않습니다 |
 | `brands` | 브랜드 하나 |
 | `products` | 옷 한 가지. 가격은 여기 있습니다 |
 | `product_colors`, `product_sizes` | 그 옷의 색 하나, 사이즈 하나 |

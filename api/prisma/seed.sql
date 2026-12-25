@@ -16,12 +16,7 @@ INSERT INTO body_profiles (user_id, sex, height_cm, weight_kg, age, preference) 
   ('00000000-0000-7000-8000-000000000001', 'male', 176, 70, 27, 'snug')
 ON CONFLICT DO NOTHING;
 INSERT INTO body_measurements (user_id, part, source, cm) VALUES
-  ('00000000-0000-7000-8000-000000000001', 'shoulder', 'estimated', 45),
-  ('00000000-0000-7000-8000-000000000001', 'chest_girth', 'estimated', 96),
-  ('00000000-0000-7000-8000-000000000001', 'waist_girth', 'estimated', 78),
-  ('00000000-0000-7000-8000-000000000001', 'waist_girth', 'tape', 80),
-  ('00000000-0000-7000-8000-000000000001', 'hip_girth', 'estimated', 97),
-  ('00000000-0000-7000-8000-000000000001', 'inseam', 'estimated', 79)
+  ('00000000-0000-7000-8000-000000000001', 'waist_girth', 'tape', 80)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO brands (id, name) VALUES

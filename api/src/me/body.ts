@@ -23,8 +23,9 @@ export const bodySchema = z.object({
   preference: z.enum(FitPreference, "preference는 snug, relaxed, oversized 중 하나예요."),
 }).superRefine(({ body, measuredParts }, context) => {
   // 직접 재지 않은 부위의 숫자는 쓰지 않으므로 범위를 보지 않는다.
+  // 껄룩이 서버(clerk/src/shopper.ts)는 이 범위를 벗어난 치수를 읽지 못한다.
   for (const part of new Set(measuredParts)) {
-    if (body[part] <= 0 || body[part] >= 300) context.addIssue({ code: "custom", path: ["body", part], message: "0보다 크고 300보다 작게 적어 주세요." });
+    if (body[part] < 15 || body[part] > 250) context.addIssue({ code: "custom", path: ["body", part], message: "15부터 250까지예요." });
   }
 });
 export type BodyProfileInput = z.infer<typeof bodySchema>;
@@ -46,22 +47,17 @@ function estimate({ sex, heightCm, weightKg, age }: BodyProfileInput["info"]): R
   };
 }
 
-/** 직접 잰 값과 짐작한 값을 새로 적는다. 사진으로 잰 값은 건드리지 않는다. 한 손님의 저장이 겹치지 않게 changeAlone 안에서 부른다. */
+/** 직접 잰 값을 새로 적는다. 사진으로 잰 값은 건드리지 않는다. 짐작한 값은 식을 고치면 바로 바뀌도록 저장하지 않고 줄 때마다 계산한다. 한 손님의 저장이 겹치지 않게 changeAlone 안에서 부른다. */
 export async function saveBody(tx: Connection, userId: string, { info, body, measuredParts, preference }: BodyProfileInput) {
   const profile = { ...info, preference };
   await tx.bodyProfile.upsert({ where: { userId }, create: { userId, ...profile }, update: profile });
 
-  const guessed = estimate(info);
-  const next = [
-    ...[...new Set(measuredParts)].map((part) => ({ userId, part: partNames[part], source: "tape" as const, cm: body[part] })),
-    ...parts.map((part) => ({ userId, part: partNames[part], source: "estimated" as const, cm: guessed[part] })),
-  ];
+  const next = [...new Set(measuredParts)].map((part) => ({ userId, part: partNames[part], source: "tape" as const, cm: body[part] }));
   // 값이 그대로인 줄은 남겨서 잰 때(measured_at)를 지킨다.
-  const saved = await tx.bodyMeasurement.findMany({ where: { userId, source: { not: "photo" } } });
-  const same = (a: { part: string; source: string; cm: number }, b: typeof a) => a.part === b.part && a.source === b.source && a.cm === b.cm;
-  for (const { part, source } of saved.filter((old) => !next.some((line) => same(old, line)))) {
-    await tx.bodyMeasurement.delete({ where: { userId_part_source: { userId, part, source } } });
-  }
+  const saved = await tx.bodyMeasurement.findMany({ where: { userId, source: "tape" } });
+  const same = (a: { part: string; cm: number }, b: typeof a) => a.part === b.part && a.cm === b.cm;
+  const gone = saved.filter((old) => !next.some((line) => same(old, line))).map(({ part }) => part);
+  await tx.bodyMeasurement.deleteMany({ where: { userId, source: "tape", part: { in: gone } } });
   await tx.bodyMeasurement.createMany({ data: next.filter((line) => !saved.some((old) => same(old, line))) });
 }
 
@@ -70,7 +66,7 @@ export function toBodyProfile({ sex, heightCm, weightKg, age, preference, update
   const info = { sex, heightCm, weightKg, age };
   const find = (part: BodyPart, source: BodyMeasurement["source"]) => measurements.find((line) => line.part === partNames[part] && line.source === source)?.cm;
   const guessed = estimate(info);
-  const body = Object.fromEntries(parts.map((part) => [part, find(part, "tape") ?? find(part, "photo") ?? find(part, "estimated") ?? guessed[part]])) as Record<BodyPart, number>;
+  const body = Object.fromEntries(parts.map((part) => [part, find(part, "tape") ?? find(part, "photo") ?? guessed[part]])) as Record<BodyPart, number>;
   const measuredParts = parts.filter((part) => find(part, "tape") !== undefined);
   return {
     info, body: { heightCm, ...body }, measuredParts, preference,
