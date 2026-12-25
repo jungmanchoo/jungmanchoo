@@ -38,16 +38,23 @@ const fakeReviews = [{ id: "r1", shop: "온결", text: "최고예요 강추 최�
 
 export function ReportsPage() {
   const { marks, mark, posts, reviews } = useLife();
-  const reported = Object.keys(marks).filter((key) => key.startsWith("reviewReport:") && marks[key]).map((key) => key.slice("reviewReport:".length));
+  const reported = Object.keys(marks).filter((key) => key.startsWith("reviewReport:") && marks[key]).flatMap((mark) => {
+    const key = mark.slice("reviewReport:".length);
+    const [productId, name] = key.split(":");
+    const product = findProduct(productId);
+    // 쓴 사람이 지운 후기는 볼 것이 없으므로 건수에서도 뺀다.
+    const review = [...reviews.filter((item) => item.productId === productId), ...(product?.reviews ?? [])].find((item) => item.name === name);
+    return review ? [{ key, name, product, review }] : [];
+  });
   const reportedPosts = posts.filter((post) => marks[`report:${post.id}`]);
-  const left = fakeReviews.filter(({ id }) => !marks[`fake:${id}`]).length + reported.filter((key) => !marks[`judge:${key}`]).length + reportedPosts.filter(({ id }) => !marks[`judge:${id}`]).length;
+  const left = fakeReviews.filter(({ id }) => !marks[`fake:${id}`]).length + reported.filter(({ key }) => !marks[`judge:${key}`]).length + reportedPosts.filter(({ id }) => !marks[`judge:${id}`]).length;
   const Judge = ({ mine, hideKey }: { mine: string; hideKey?: string }) => marks[mine]
     ? <p className="mt-3"><b>{marks[mine]}</b> <button type="button" className={undo} onClick={() => { mark(mine); if (hideKey) mark(hideKey); }}>되돌리기</button></p>
     : <div className="mt-4 flex flex-wrap justify-end gap-2"><Button tone="line" onClick={() => mark(mine, "그대로 뒀어요.")}>그대로 두기</Button><Button onClick={() => { mark(mine, "숨겼어요."); if (hideKey) mark(hideKey, "yes"); }}>숨기기</Button></div>;
   return (
     <Page title={left > 0 ? `신고 접수 ${left}건` : "접수된 신고가 없어요"}>
       <ul className="grid gap-4">
-        {reported.map((key) => { const [productId, name] = key.split(":"); const product = findProduct(productId); const review = [...reviews.filter((item) => item.productId === productId), ...(product?.reviews ?? [])].find((item) => item.name === name); return review && <li key={key} className="rounded-2xl border-2 border-ink p-5"><h2 className="text-xl font-black">{product?.name} 후기를 신고했어요</h2><div className="mt-2 flex items-center gap-3"><Stars value={review.stars} />{name} 님</div><p className="mt-1 text-lg">{review.text}</p><Judge mine={`judge:${key}`} hideKey={`hide:${key}`} /></li>; })}
+        {reported.map(({ key, name, product, review }) => <li key={key} className="rounded-2xl border-2 border-ink p-5"><h2 className="text-xl font-black">{product?.name} 후기를 신고했어요</h2><div className="mt-2 flex items-center gap-3"><Stars value={review.stars} />{name} 님</div><p className="mt-1 text-lg">{review.text}</p><Judge mine={`judge:${key}`} hideKey={`hide:${key}`} /></li>)}
         {reportedPosts.map((post) => <li key={post.id} className="flex gap-5 rounded-2xl border-2 border-ink p-5"><Worn body={post.body} outfit={post.outfit} label={post.text} className="h-40 w-24 shrink-0" /><div className="flex-1"><h2 className="text-xl font-black">{post.author} 님의 룩로그를 신고했어요</h2><p className="mt-1 text-lg">{post.text}</p><BoughtInk bought={post.bought} /><Judge mine={`judge:${post.id}`} hideKey={`hide:${post.id}`} /></div></li>)}
         {fakeReviews.map(({ id, shop, text, stars, why }) => <li key={id} className={`rounded-2xl border-2 p-5 ${marks[`fake:${id}`] ? "border-stone-300" : "border-ink bg-sunlight"}`}><h2 className="text-xl font-black">{why}</h2><div className="mt-2 flex items-center gap-3"><Stars value={stars} />{shop}</div><p className="mt-1 text-lg">{text}</p><Judge mine={`fake:${id}`} /></li>)}
       </ul>
