@@ -44,13 +44,13 @@ const withoutThis = (text: string) => text.replace(/(^|\s)(이 \S+|이거\S*|이
 /** 상품 화면에서는 다른 옷을 찾는 말인지, 보고 있는 옷을 묻는 말인지 가린다. */
 function wantsOtherClothes(text: string) {
   const isNamed = namesClothes(withoutThis(text));
-  const asksOption = /사이즈|(^|\s|다른)(색|컬러)/.test(text);
+  const asksOption = /사이즈|(^|\s|다른|무슨|어떤)(색|컬러)/.test(text);
   if (/사이즈\S? ?(좀 )?(추천|찾|골라|보여)/.test(text) || (!isNamed && asksOption)) return false;
-  if (/추천|찾|골라|더 ?싼|저렴|말고|(다른|어울리는) ?(거|걸|것|상품)/.test(text)) return true;
+  if (/추천|찾|골라|더 ?싼|저렴|말고|(다른|어울리는) ?(거|걸|것|상품)(?!까| ?같)/.test(text)) return true;
   if (!isNamed) return false;
   if (/보여|다른|어울리는/.test(text)) return true;
   // "바지 뭐 있어요?"는 찾는 말이고, "바지 밑단 줄일 수 있어요?"나 "니트 색 뭐 있어요?"는 묻는 말이다.
-  return /있(어|을|나)/.test(text) && !asksOption && !/(수|들어) ?있|스판/.test(text);
+  return /있(어|을|나)/.test(text) && !asksOption && !/(수|들어|스판|주머니|안감|지퍼|기모|단추)[이가도은는]? ?있(어|을|나)/.test(text);
 }
 
 /** 상품 화면에서 찾는 조건. "이 바지 말고 다른 거"처럼 대신할 옷을 찾으면 보고 있는 옷과 같은 종류에서 새로 찾는다. */

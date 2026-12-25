@@ -43,7 +43,7 @@ export function readWish(text: string, before: Wish, shown: Product[]): Wish {
   const plain = text.match(/(\d{1,3},?\d{3})\s*원/);
   if (tenThousands) next.maxPrice = Number(tenThousands[1]) * 10000 + Number(tenThousands[2] ?? 0) * 1000;
   else if (plain) next.maxPrice = Number(plain[1].replace(",", ""));
-  else if (/더 싼|더 저렴|싼 거|싼 걸/.test(text) && shown.length > 0) next.maxPrice = Math.min(...shown.map(salePrice)) - 1000;
+  else if (/더 싼|더 저렴|저렴한(?!가)|싼 거|싼 걸/.test(text) && shown.length > 0) next.maxPrice = Math.min(...shown.map(salePrice)) - 1000;
   const color = colors.find(({ words }) => words.test(text));
   if (color) next.color = color.label;
   const mood = moods.map(({ words, style }) => ({ found: text.match(words)?.[0], style })).find(({ found }) => found);
