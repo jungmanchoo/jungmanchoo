@@ -144,6 +144,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 * GET  /products/recent            { seen: Product[], alike: Product[] }
 * POST /products/:id/views         본 기록 (204)
   POST /products/:id/tries         { size, colorName, hemCutCm }  입어 본 기록 (204)
+  GET  /products/:id/model         ?size=&colorName=   ProductModel   비슷한 체형에 입힌 3D. 12번
   GET  /products/:id/reviews       Page<Review>       ?nearMe=true면 나와 키가 비슷한 사람만
   GET  /products/:id/questions     Page<Question>     판매자가 답한 것만
   POST /products/by-photo          { imageUrl, slot }  Page<Product>  사진과 비슷한 옷
@@ -826,7 +827,7 @@ data: {"type":"done"}
 | 사진 말고 더 필요한 값(키, 몸무게, 성별, 나이) | |
 | 여섯 값을 다 줄 수 있는지. 못 주는 값은 무엇인지 | |
 | 한 번에 몇 초 걸리는지. 오래 걸리면 `Job`처럼 나눠야 함 | |
-| 손님 체형의 3D 파일(GLB)도 만들어 주는지. 12번에서 옷을 입힐 때 필요함 | |
+| 손님 체형의 3D 파일(GLB)도 만들어 주는지. 30일 발표에는 미리 정한 체형 10개만 쓰므로 그 뒤에 필요함 | |
 | 값마다 얼마나 믿을 수 있는지도 주는지 | |
 | 사진이 잘못됐을 때의 오류 종류(몸이 잘림, 사람이 없음 등) | |
 | 사진을 언제 지우는지 | |
@@ -844,6 +845,30 @@ type ModelState = {
   reason: string | null; // 실패한 이유. "뒷모습 사진이 흐려요"
 };
 ```
+
+### 손님에게 보여 주는 3D
+
+12월 30일 발표에서는 체형 10개(남자 5, 여자 5)로 옷을 미리 만들어 두고, 손님과 가까운 체형에 입힌 것을 보여 줍니다. 체형 10개는 은기 님과 무헌 님이 정합니다. 하나를 만드는 데 1분쯤 걸리고, 하나는 옷 한 벌, 사이즈 하나, 체형 하나입니다.
+
+`GET /products/:id/model`의 답입니다. 이 주소와 모양은 초안입니다.
+
+```ts
+type ProductModel = ModelState & {
+  presetBody: Body;          // 옷을 입힌 체형의 치수. 손님의 치수가 아님
+  files: {
+    bodyUrl: string;         // 그 체형의 GLB
+    garmentUrl: string;      // 옷의 GLB
+    pressureUrl: string | null; // 압력 값(.bin). 바지와 원피스만 있음
+  } | null;                  // ready가 아니면 null
+};
+```
+
+- 가까운 체형은 서버가 손님의 `bodyProfile`로 고릅니다. 로그인하지 않았으면 401, 체형을 넣지 않았으면 409 `BODY_REQUIRED`입니다.
+- 화면에는 "비슷한 체형"에 입힌 모습이라고 적습니다.
+- 허리가 몇 cm 남는지 같은 숫자는 `presetBody`가 아니라 손님의 치수로 계산합니다.
+- 압력은 `presetBody`에서 계산한 값입니다. 손님의 값처럼 보여 주지 않습니다.
+
+### 3D 서버
 
 | 채울 것 | 답 |
 |---|---|
@@ -887,7 +912,8 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |
 | 옷의 성별과 무게 | 3D를 만들 때 성별은 꼭, 무게는 있으면 씀(12번). 지금은 판매자 화면과 `ListingInput`에 둘 다 없음 | 은기, 소망 |
 | 어느 사진이 앞면이고 뒷면인지 | 3D는 옷만 나온 앞면 사진이 꼭 필요함(12번). `imageUrls`는 주소만 있어서 구분할 수 없음 | 은기, 소망 |
-| 손님이 볼 3D 파일을 언제 만들고 어느 주소로 주는지 | 적지 않음. 파일이 체형마다 하나라서(12번), 판매자가 옷을 올릴 때 한 번 만드는 것으로는 부족할 수 있음 | 은기, 무헌, 소망 |
+| 가까운 체형을 고르는 기준 | 적지 않음. 어느 치수를 얼마나 중요하게 볼지 정해야 함 | 은기, 무헌 |
+| 손님 몸에 맞춰 3D를 새로 만드는 시기 | 30일 발표 뒤. 그때까지는 미리 만든 체형 10개 | 은기, 소망 |
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 급상승 검색어 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
@@ -904,6 +930,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - `GarmentKind`에 `dress`, `ColorFamily`에 `yellow`, `green`, `purple`을 더합니다.
 - 옷의 치수가 `null`일 수 있습니다. 핏을 계산할 수 없는 사이즈의 문구가 필요합니다.
 - 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
+- 3D로 입혀 볼 때 "비슷한 체형에 입힌 모습"이라고 적습니다. 남는 cm는 손님의 치수로 계산한 값을 그대로 씁니다.
 - 할인된 가격을 화면이 `salePercent`로 계산합니다. 서버가 준 `salePrice`를 씁니다.
 - `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
 - 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
