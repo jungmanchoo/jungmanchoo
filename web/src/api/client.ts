@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnView, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { useShop } from "@/features/shell/shop-store";
@@ -95,6 +95,10 @@ export const api = {
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
   orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
   cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+  returns: () => request<Page<ReturnView>>("GET", "/returns"),
+  askReturn: (body: NewReturn) => request<ReturnView>("POST", "/returns", body),
+  answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
+  cancelReturn: (id: string) => request<void>("DELETE", `/returns/${id}`),
 
   /* 판매자와 운영자. 연습 모드의 화면은 부르지 않고 work-store.ts를 쓴다. */
   shop: () => request<SellerShop>("GET", "/seller/shop"),
