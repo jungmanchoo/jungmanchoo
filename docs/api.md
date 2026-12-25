@@ -645,9 +645,9 @@ type UsedItem = {
 ### 가게
 
 ```
-GET   /seller/shop            Shop         신청한 적이 없으면 404 SHOP_NOT_FOUND
-POST  /seller/shop            ShopInput    입점 신청. Shop (201), 이름이 겹치면 409 SHOP_NAME_TAKEN
-PUT   /seller/shop            ShopInput    서류를 고쳐서 다시 신청. Shop
+* GET   /seller/shop            Shop         신청한 적이 없으면 404 SHOP_NOT_FOUND
+* POST  /seller/shop            ShopInput    입점 신청. Shop (201), 이름이 겹치면 409 SHOP_NAME_TAKEN
+* PUT   /seller/shop            ShopInput    서류를 고쳐서 다시 신청. Shop
 PATCH /seller/shop/page       { intro?, bannerUrl? }   브랜드 페이지 꾸미기. Shop
 GET   /seller/home            SellerHome   첫 화면의 할 일
 GET   /seller/payout?month=2026-12         Payout
@@ -711,10 +711,10 @@ type Partners = {
 ### 상품 올리기
 
 ```
-GET   /seller/products                 Page<Listing>   ?status=, ?q=
-POST  /seller/products                 { items: ListingInput[] }   Page<Listing> (201)
-PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
-PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
+* GET   /seller/products                 Page<Listing>   ?status=, ?q=
+* POST  /seller/products                 { items: ListingInput[] }   Page<Listing> (201)
+* PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
+* PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
 PUT   /seller/products/sale            { productIds, salePercent }   0이면 할인 끝 (204)
 PUT   /seller/products/reserve         { productIds, shipDate }      null이면 예약 끝 (204)
 
@@ -819,10 +819,10 @@ type Insights = {
 
 ```
 GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
-GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
-PATCH /ops/shops/:id               { status, requestNote? }   Shop
-GET   /ops/products?status=review  Page<Listing>
-PATCH /ops/products                { ids, status }   Page<Listing>
+* GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
+* PATCH /ops/shops/:id               { status, requestNote? }   Shop
+* GET   /ops/products?status=review  Page<Listing>
+* PATCH /ops/products                { ids, status }   Page<Listing>
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래
@@ -1135,6 +1135,4 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
-- 판매자가 옷을 올릴 때 누가 입는 옷인지 묻지 않습니다. `gender`를 고르는 칸을 만듭니다. 껄룩이가 옷을 찾을 때와 3D를 만들 때 씁니다.
 - 정산 화면에 쿠폰으로 깎아 준 돈이 없습니다. `coupons`를 보여 줍니다.
-- 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다. 치마 밑단도 묻지 않고 엉덩이 단면에 1.35를 곱해 채웁니다. 판매자에게 묻는 칸을 만들고, 답이 없으면 지어낸 값 대신 `null`을 보냅니다.

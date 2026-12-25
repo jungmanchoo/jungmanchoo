@@ -99,13 +99,21 @@ export type Me = {
   id: string;
   name: string;
   role: "member" | "operator";
-  shop: { id: string; name: string; status: "review" | "needsInfo" | "approved" } | null;
+  shop: { id: string; name: string; status: ShopStatus } | null;
   taste: "neat" | "easy" | "bold" | null;
   /** 내 몸에 맞는 옷 추천받기. 꺼져 있으면 추천에 치수를 쓰지 않는다. */
   personalized: boolean;
   /** 체형을 건너뛴 손님은 null */
   bodyProfile: BodyProfile | null;
 };
+export type ShopStatus = "review" | "needsInfo" | "approved";
+/** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말 */
+export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
+/** POST /seller/products에 { items }로, PUT /seller/products/:id에 그대로 보낸다. */
+export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & { gender: NonNullable<Product["gender"]>; stock: (Stock & { left: number })[] };
+export type ListingStatus = "review" | "fix" | "selling";
+/** 판매자와 운영자가 보는 옷. risk, evidence, model은 서버가 아직 채우지 않아 적지 않았다. */
+export type ServerListing = { id: string; shopName: string; product: Product; stock: Stock[]; status: ListingStatus };
 /** PATCH /me. 답은 Me */
 export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;
 

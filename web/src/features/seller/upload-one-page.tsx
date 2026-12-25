@@ -2,13 +2,16 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { ApiError } from "@/api/client";
+import { useSaveListing } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
-import type { Size } from "@/features/catalog/catalog-types";
+import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
-import { Button, ButtonLink } from "@/features/shell/ui";
-import { countLeft, findBlankRows, findOddValues, measures, priceOf, toProduct } from "./draft-rules";
-import { findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
-import { SellerGate } from "./seller-gate";
+import { Button, ButtonLink, Choices } from "@/features/shell/ui";
+import { countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, measures, priceOf, toInput, toProduct } from "./draft-rules";
+import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
+import { ApprovedGate, SellerGate } from "./seller-gate";
 import type { Draft } from "./seller-types";
 import { useWork } from "./work-store";
 
@@ -29,13 +32,16 @@ const materialViews: Record<MaterialKey, ReactNode> = {
 function Bring({ onRead }: { onRead: (draft: Draft) => void }) {
   const router = useRouter();
   const [chosen, setChosen] = useState<MaterialKey[]>([]);
+  const [isWriting, setIsWriting] = useState(false);
+  if (isWriting) return <WriteStart onBack={() => setIsWriting(false)} onStart={onRead} />;
   return (
     <div className="wrap max-w-5xl pt-10">
-      <h1 className="title">가진 자료를 그대로 넣어 주세요</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">가진 자료를 그대로 넣어 주세요</h1><Button tone="line" onClick={() => setIsWriting(true)}>직접 적기</Button></div>
       <p className="mt-3 text-[17px]">어느 자료가 사진이고 사이즈표인지는 AI가 나눠요. 편한 방법 하나만 골라도 돼요.</p>
+      {SERVER && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3 font-bold">자료 읽기는 아직 예시 바지로만 돼요. 내 옷은 직접 적어 주세요.</p>}
       <div className="mt-7 grid gap-3 md:grid-cols-3">
         {(Object.keys(materials) as MaterialKey[]).map((key) => (
-          <button key={key} type="button" aria-pressed={chosen.includes(key)} onClick={() => key === "link" ? router.push("/seller/import") : setChosen(chosen.includes(key) ? chosen.filter((item) => item !== key) : [...chosen, key])}
+          <button key={key} type="button" aria-pressed={chosen.includes(key)} onClick={() => key === "link" && !SERVER ? router.push("/seller/import") : setChosen(chosen.includes(key) ? chosen.filter((item) => item !== key) : [...chosen, key])}
             className="rounded-2xl border-2 border-stone-300 p-5 text-left hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun"><b className="block text-xl">{materials[key].title}</b>{materials[key].text}</button>
         ))}
       </div>
@@ -47,6 +53,35 @@ function Bring({ onRead }: { onRead: (draft: Draft) => void }) {
           {chosen.length > 0 && findable.map((name) => <li key={name} className={`rounded-full border-2 px-3.5 py-0.5 font-bold ${isFound(chosen, name) ? "border-ink bg-ink text-white" : "border-stone-300 text-stone-600"}`}>{name} {isFound(chosen, name) ? "찾음" : "없음"}</li>)}
         </ul>
         <Button disabled={chosen.length === 0} onClick={() => { onRead(readMaterials(chosen)); window.scrollTo(0, 0); }}>AI가 채운 내용 보기</Button>
+      </div>
+    </div>
+  );
+}
+
+const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
+const kindOptions = (Object.keys(kindNames) as GarmentKind[]).map((value) => ({ value, label: kindNames[value] }));
+
+/** 자료 없이 적을 때 먼저 고르는 것. 나머지는 자료를 읽었을 때와 같은 화면에서 묻는다. */
+function WriteStart({ onBack, onStart }: { onBack: () => void; onStart: (draft: Draft) => void }) {
+  const [kind, setKind] = useState<GarmentKind | null>(null);
+  const [colors, setColors] = useState<string[]>([]);
+  const [sizes, setSizes] = useState<Size[]>([]);
+  const flip = (list: string[], item: string) => (list.includes(item) ? list.filter((each) => each !== item) : [...list, item]);
+  const chip = "min-h-11 min-w-12 rounded-xl border-2 border-stone-300 bg-white px-4 font-medium hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-white";
+  return (
+    <div className="wrap max-w-3xl pt-10">
+      <h1 className="title">어떤 옷인가요?</h1>
+      <button type="button" onClick={onBack} className="mt-1 min-h-11 font-bold underline underline-offset-4">자료로 올리기</button>
+      <div className="mt-5 grid gap-7">
+        <Choices legend="종류" options={kindOptions} value={kind} onChange={setKind} />
+        <fieldset><legend className="mb-2 font-bold">색</legend><div className="flex flex-wrap gap-2">{colorNames.map((name) => <button key={name} type="button" aria-pressed={colors.includes(name)} onClick={() => setColors(flip(colors, name))} className={`${chip} inline-flex items-center gap-2`}><span aria-hidden className="size-5 rounded-full border border-stone-400" style={{ background: color(name).hex }} />{name}</button>)}</div></fieldset>
+        <fieldset><legend className="mb-2 font-bold">사이즈</legend><div className="flex flex-wrap gap-2">{sizeOrder.map((size) => <button key={size} type="button" aria-pressed={sizes.includes(size)} onClick={() => setSizes(flip(sizes, size))} className={chip}>{size}</button>)}</div></fieldset>
+      </div>
+      <div className="mt-8 flex justify-end">
+        <Button disabled={!kind || colors.length === 0 || sizes.length === 0} onClick={() => {
+          onStart({ id: crypto.randomUUID(), isWritten: true, name: "", kind: kind!, detail: kind === "outer" ? "jacket" : "plain", price: "", fabric: "", note: "", confirmed: [], colors: colors.map(color), rows: sizeOrder.filter((size) => sizes.includes(size)).map((size) => ({ size, values: {}, stock: colors.map(() => "") })) });
+          window.scrollTo(0, 0);
+        }}>다음</Button>
       </div>
     </div>
   );
@@ -86,12 +121,15 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
       </div>
       {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size}는 뺐어요.`)}>{blank.size} 빼기</Button>}
       <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, (row) => ({
-        ...row, values: Object.fromEntries(measures[draft.kind].map(({ key }) => [key, value(key, row.values[key] ?? "")])), stock: row.stock.map((old, index) => value(`stock${index}`, old)),
+        ...row, values: { ...row.values, ...Object.fromEntries(measures[draft.kind].map(({ key }) => [key, value(key, row.values[key] ?? "")])) }, stock: row.stock.map((old, index) => value(`stock${index}`, old)),
       })), `${blank.size} 치수와 재고를 적었어요.`)}>{blank.size} 저장하기</Button>
     </>);
   }
   if (!draft.fabric) {
     return box("무슨 옷감인가요?", "넣은 자료에 옷감이 없었어요.", fabrics.map((fabric) => <Button key={fabric} tone="line" onClick={() => onAnswer({ ...draft, fabric }, `옷감은 ${fabric}, 이렇게 적었어요.`)}>{fabric}</Button>));
+  }
+  if (!draft.gender) {
+    return box("누가 입는 옷인가요?", "", (["female", "male", "unisex"] as const).map((gender) => <Button key={gender} tone="line" onClick={() => onAnswer({ ...draft, gender }, gender === "unisex" ? "모두 입는 옷으로 적었어요." : `${genderNames[gender]}이 입는 옷으로 적었어요.`)}>{genderNames[gender]}</Button>));
   }
   const isPrice = !priceOf(draft);
   const ready = isPrice ? amount > 0 : text.trim() !== "";
@@ -110,7 +148,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
   ));
 }
 
-function Check({ draft, request, isFix, onChange, onBack, onDone }: { draft: Draft; request: string | null; isFix: boolean; onChange: (draft: Draft) => void; onBack: () => void; onDone: () => void }) {
+function Check({ draft, request, isFix, isSending = false, failure, onChange, onBack, onDone }: { draft: Draft; request: string | null; isFix: boolean; isSending?: boolean; failure?: ReactNode; onChange: (draft: Draft) => void; onBack: () => void; onDone: () => void }) {
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const left = countLeft(draft);
@@ -132,12 +170,13 @@ function Check({ draft, request, isFix, onChange, onBack, onDone }: { draft: Dra
           {left > 0 && <Question key={`${answers.length}-${left}`} draft={draft} onAnswer={(next, text) => { setAnswers([...answers, { text, before: draft }]); onChange(next); }} />}
           <section className="rounded-xl border-2 border-stone-300">
             <div className="flex items-center justify-between gap-4 p-5">
-              <div><h2 className="text-lg font-black">{isFix ? "적은 내용" : "AI가 채운 내용"}</h2><p className="text-stone-700">{summaryOf(draft)}</p></div>
+              <div><h2 className="text-lg font-black">{isFix || draft.isWritten ? "적은 내용" : "AI가 채운 내용"}</h2><p className="text-stone-700">{summaryOf(draft)}</p></div>
               <Button tone="line" aria-expanded={isOpen} className="shrink-0" onClick={() => setIsOpen(!isOpen)}>{isOpen ? "접기" : "모두 보기"}</Button>
             </div>
             {isOpen && <DraftFields draft={draft} onChange={(next) => { setAnswers([]); onChange(next); }} />}
           </section>
-          <div className="flex justify-end"><Button disabled={left > 0} onClick={onDone}>{isFix ? "고친 옷 다시 보내기" : "올리기"}</Button></div>
+          {failure}
+          <div className="flex justify-end"><Button disabled={left > 0 || isSending} onClick={onDone}>{isSending ? "보내는 중" : isFix ? "고친 옷 다시 보내기" : "올리기"}</Button></div>
         </div>
       </div>
     </div>
@@ -153,11 +192,13 @@ function summaryOf(draft: Draft): string {
 /** 채워진 값을 모두 펼쳐 보고 고치는 곳 */
 function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
   const odd = findOddValues(draft);
-  const columns = measures[draft.kind];
+  const needed = measures[draft.kind];
+  const extra = extraMeasures[draft.kind];
   const nextSize = sizeOrder.find((size) => !draft.rows.some((row) => row.size === size));
   const setValue = (size: Size, key: string, value: string) =>
     onChange({ ...draft, confirmed: draft.confirmed.filter((item) => item !== `${size}.${key}`), rows: draft.rows.map((row) => (row.size === size ? { ...row, values: { ...row.values, [key]: value } } : row)) });
   const cell = (isBad: boolean) => `h-11 w-full min-w-15 rounded-lg border-2 text-center font-medium ${isBad ? "border-alert bg-[#fdecea]" : "border-stone-400"}`;
+  const valueCell = (row: Draft["rows"][number]) => ({ key, label }: { key: string; label: string }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell(odd.some((item) => item.size === row.size && item.key === key) || (needed.some((item) => item.key === key) && !(Number(row.values[key]) > 0)))} /></td>;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t-2 border-stone-300 p-5">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -169,24 +210,52 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
         <div className="flex items-center justify-between"><h3 className="text-lg font-black">사이즈와 재고</h3>{nextSize && <Button tone="line" onClick={() => onChange({ ...draft, rows: [...draft.rows, { size: nextSize, values: {}, stock: draft.colors.map(() => "") }].sort((a, b) => sizeOrder.indexOf(a.size) - sizeOrder.indexOf(b.size)) })}>{nextSize} 추가</Button>}</div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[430px]">
-            <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{columns.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{label}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}</tr></thead>
+            <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{needed.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{label}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}{extra.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1 text-stone-600">{label}(cm)</th>)}</tr></thead>
             <tbody>
               {draft.rows.map((row) => (
                 <tr key={row.size}><th scope="row" className="pr-2 text-left font-black">{row.size}</th>
-                  {columns.map(({ key, label }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell(odd.some((item) => item.size === row.size && item.key === key) || !(Number(row.values[key]) > 0))} /></td>)}
+                  {needed.map(valueCell(row))}
                   {row.stock.map((count, index) => <td key={index} className="p-1"><input id={`s-${row.size}-${index}`} aria-label={`${row.size} ${draft.colors[index].name} 재고`} inputMode="numeric" value={count} onChange={(event) => onChange({ ...draft, rows: draft.rows.map((item) => (item === row ? { ...row, stock: row.stock.map((old, i) => (i === index ? event.target.value.replace(/\D/g, "") : old)) } : item)) })} className={cell(count.trim() === "")} /></td>)}
+                  {extra.map(valueCell(row))}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {extra.length > 0 && <p className="mt-2 text-stone-700">{extra.map(({ label }) => label).join(", ")}은 몰라도 돼요.{draft.kind === "pants" && " 안쪽 기장을 적으면 손님이 줄일 길이까지 알 수 있어요."}</p>}
       </div>
+      <Choices legend="누가 입나요?" options={(["female", "male", "unisex"] as const).map((value) => ({ value, label: genderNames[value] }))} value={draft.gender ?? null} onChange={(gender) => onChange({ ...draft, gender })} />
       <label htmlFor="draft-note" className="font-bold">상품 설명<textarea id="draft-note" value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} className="field mt-1 !h-28 py-3" /></label>
     </div>
   );
 }
 
-export function UploadOnePage() {
+/** 서버에 올리는 화면. 묻는 내용은 연습 모드와 같다. */
+function ServerUpload() {
+  const { editing, setEditing } = useWork();
+  const save = useSaveListing();
+  const [sentName, setSentName] = useState<string | null>(null);
+  if (sentName) {
+    return (
+      <div className="wrap max-w-3xl pt-14 text-center">
+        <h1 className="title">{sentName}, 올렸어요</h1><p className="mt-3 text-lg">운영자가 확인하면 손님에게 보여요.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3"><ButtonLink href="/seller">내 옷 보기</ButtonLink><Button tone="line" onClick={() => setSentName(null)}>한 벌 더 올리기</Button></div>
+      </div>
+    );
+  }
+  if (!editing) return <Bring onRead={(draft) => { save.reset(); setEditing(draft); }} />;
+  const isFix = !!editing.savedId;
+  const details = save.error instanceof ApiError && Array.isArray(save.error.body.details) ? save.error.body.details.map(String) : [];
+  return (
+    <Check draft={editing} request={null} isFix={isFix} isSending={save.isPending} onChange={setEditing} onBack={() => { setEditing(null); if (isFix) window.history.back(); }}
+      failure={save.error && <div role="alert" className="rounded-xl border-2 border-alert px-4 py-3"><b>올리지 못했어요. {save.error.message}</b>{details.map((line) => <p key={line}>{line}</p>)}</div>}
+      onDone={() => save.mutate({ id: editing.savedId, input: toInput(editing) }, { onSuccess: () => { setSentName(editing.name); setEditing(null); window.scrollTo(0, 0); } })} />
+  );
+}
+
+export const UploadOnePage = () => (SERVER ? <ApprovedGate><ServerUpload /></ApprovedGate> : <PracticeUpload />);
+
+function PracticeUpload() {
   const { editing, setEditing, submit, listings } = useWork();
   const [sentName, setSentName] = useState<string | null>(null);
   const original = listings.find((listing) => listing.id === editing?.id);

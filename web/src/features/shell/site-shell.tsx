@@ -3,7 +3,8 @@ import { Bell, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
-import { useCart } from "@/api/queries";
+import { useCart, useMe } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { ClerkCompanion } from "@/features/clerk/clerk-companion";
 import { SearchBox } from "@/features/find/search-box";
 import { useWork } from "@/features/seller/work-store";
@@ -30,11 +31,18 @@ const workMenus = {
   ops: [["/ops", "할 일"], ["/ops/deals", "이상 거래"], ["/ops/reports", "신고"], ["/ops/members", "회원"], ["/ops/events", "쿠폰과 새 가게"]],
 };
 
+/** 쇼핑몰 서버에 이은 일하는 화면 */
+const connected = ["/seller", "/seller/new", "/ops"];
+
 function WorkHeader({ isSeller, path }: { isSeller: boolean; path: string }) {
-  const shop = useWork((state) => state.shop);
+  const sampleShop = useWork((state) => state.shop);
+  const isExample = !!SERVER && !connected.includes(path);
+  const myShop = useMe().data?.shop;
+  const shop = SERVER && !isExample ? myShop : sampleShop;
   return (
     <header className="bg-ink text-white"><div className="wrap flex min-h-16 flex-wrap items-center gap-x-4 py-2"><Logo href={isSeller ? "/seller" : "/ops"} /><b className="text-lg">{isSeller ? "판매자 센터" : "운영자 센터"}</b>{isSeller && shop && <Link href="/seller" className="ml-auto inline-flex min-h-11 items-center">{shop.name}</Link>}</div>
       <nav aria-label="일하는 메뉴" className="border-b-2 border-ink bg-white text-ink"><ul className="wrap no-bar flex gap-1 overflow-x-auto">{workMenus[isSeller ? "seller" : "ops"].map(([href, label]) => <li key={href}><Link href={href} aria-current={path === href ? "page" : undefined} className="press flex h-13 items-center whitespace-nowrap border-b-3 border-transparent px-3 font-bold text-stone-600 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">{label}</Link></li>)}</ul></nav>
+      {isExample && <p className="border-b-2 border-ink bg-sunlight py-2.5 text-ink"><span className="wrap block font-bold">이 화면은 아직 예시예요. 고친 것은 이 브라우저에만 남아요.</span></p>}
     </header>
   );
 }

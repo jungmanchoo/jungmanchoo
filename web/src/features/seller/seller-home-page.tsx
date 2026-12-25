@@ -3,6 +3,7 @@ import { ChevronRight, Globe, Images, Shirt } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { allProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
@@ -10,7 +11,8 @@ import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink } from "@/features/shell/ui";
 import { shipKey, useLife } from "@/features/shell/life-store";
 import { useOwnOrders } from "./orders-page";
-import { ListingTable } from "./listing-table";
+import { PracticeListings } from "./listing-table";
+import { ServerSellerHome } from "./server-seller-home";
 import { PayoutDetail } from "./payout-detail";
 import { payoutAmount, sampleApplicants } from "./sample-seller-data";
 import type { ShopDocument } from "./seller-types";
@@ -56,7 +58,9 @@ function ShopForm() {
   );
 }
 
-export function SellerHomePage() {
+export const SellerHomePage = () => (SERVER ? <ServerSellerHome /> : <PracticeHome />);
+
+function PracticeHome() {
   const router = useRouter();
   const { shop, listings, batch, paidOwn, returns, questions, setEditing } = useWork();
   const orders = useShop((state) => state.orders);
@@ -124,7 +128,7 @@ export function SellerHomePage() {
         <Link href="/seller/many" className="flex min-h-36 flex-col items-start justify-between rounded-2xl border-2 border-ink p-6 hover:bg-stone-100"><Images size={34} /><b className="text-2xl">여러 벌 한 번에 올리기</b></Link>
         <Link href="/seller/import" className="flex min-h-36 flex-col items-start justify-between rounded-2xl border-2 border-ink p-6 hover:bg-stone-100"><Globe size={34} /><b className="text-2xl">내 사이트에서 가져오기</b></Link>
       </div>
-      {mine.length > 0 && <ListingTable listings={mine} openId={openId} onOpen={setOpenId} />}
+      {mine.length > 0 && <PracticeListings listings={mine} openId={openId} onOpen={setOpenId} />}
       {sent && sent.sales > 0 && (
         <section className="mt-12 rounded-2xl border-2 border-stone-300 p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3"><h2 className="text-2xl font-black">이번 달에 받은 돈</h2><strong className="text-3xl font-black">{won(payoutAmount(sent))}</strong></div>

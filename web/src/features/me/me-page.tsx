@@ -1,10 +1,10 @@
 "use client";
-import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Recycle, Ruler, Scissors, Shirt, Sparkles, Star, Ticket, Users } from "lucide-react";
+import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Recycle, Ruler, Scissors, Shirt, Sparkles, Star, Store, Ticket, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { OrderItem, Shipment } from "@/api/contract";
-import { useCancelOrder, useForget, useLogout, useMemories, useOrders, useReceived } from "@/api/queries";
+import { useCancelOrder, useForget, useLogout, useMe, useMemories, useOrders, useReceived } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
@@ -30,6 +30,7 @@ function Hub({ member }: { member: Member }) {
   const set = useShop((state) => state.set);
   const orders = useOrders().data;
   const logout = useLogout();
+  const me = useMe().data;
   // 로그아웃하면 이 화면이 바로 사라져서 mutate의 onSuccess는 불리지 않는다. 실패하면 아래에 logout.error를 보여 준다.
   const leave = async () => { try { await logout.mutateAsync(); } catch { return; } router.push("/"); };
   const hasBody = useShop((state) => !!state.member);
@@ -46,7 +47,7 @@ function Hub({ member }: { member: Member }) {
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
         <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
-        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림")]}</Part></div>
+        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
       </div>
     </Page>
   );

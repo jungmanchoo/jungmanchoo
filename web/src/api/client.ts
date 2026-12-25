@@ -1,4 +1,4 @@
-import type { ApiErrorBody, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { useShop } from "@/features/shell/shop-store";
@@ -55,11 +55,11 @@ const inCart = (reply: Promise<Page<CartItem>>) => keeping(reply, ({ items }) =>
 const inOrder = (reply: Promise<OrderView>) => keeping(reply, ({ items }) => items.map(({ product }) => product));
 
 /** 나누어 주는 목록을 끝까지 받는다. */
-async function everyItem<T>(path: string): Promise<T[]> {
+async function everyItem<T>(path: string, query: Record<string, unknown> = {}): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
   do {
-    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ limit: 50, cursor: cursor ?? undefined })}`);
+    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ ...query, limit: 50, cursor: cursor ?? undefined })}`);
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
@@ -94,6 +94,18 @@ export const api = {
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
   orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
   cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+
+  /* 판매자와 운영자. 연습 모드의 화면은 부르지 않고 work-store.ts를 쓴다. */
+  shop: () => request<SellerShop>("GET", "/seller/shop"),
+  /** isAgain은 고쳐서 다시 신청하는 것 */
+  applyShop: ({ name, isAgain }: { name: string; isAgain: boolean }) => request<SellerShop>(isAgain ? "PUT" : "POST", "/seller/shop", { name }),
+  myListings: () => everyItem<ServerListing>("/seller/products"),
+  saveListing: async ({ id, input }: { id?: string; input: ListingInput }) => id ? request<ServerListing>("PUT", `/seller/products/${id}`, input) : (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0],
+  changeStock: ({ id, ...stock }: Stock & { id: string }) => request<ServerListing>("PATCH", `/seller/products/${id}/stock`, stock),
+  waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
+  decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
+  waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
+  decideListings: (body: { ids: string[]; status: ListingStatus }) => request<Page<ServerListing>>("PATCH", "/ops/products", body),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),

@@ -36,7 +36,7 @@ export function LoginPage() {
         <div className="field flex items-center text-stone-500">이메일</div><div className="field flex items-center text-stone-500">비밀번호</div>
         <Button onClick={enter}>로그인</Button><Button tone="yellow" onClick={enter}>간편 로그인</Button>
       </div>}
-      <div className="mt-4 flex justify-center gap-6"><Link href="/join" className="press inline-flex min-h-11 items-center font-bold underline underline-offset-4">회원가입</Link><button type="button" onClick={enterShop} className="min-h-11 underline underline-offset-4">판매자로 로그인</button></div>
+      <div className="mt-4 flex justify-center gap-6"><Link href="/join" className="press inline-flex min-h-11 items-center font-bold underline underline-offset-4">회원가입</Link>{!SERVER && <button type="button" onClick={enterShop} className="min-h-11 underline underline-offset-4">판매자로 로그인</button>}</div>
     </div>
   );
 }

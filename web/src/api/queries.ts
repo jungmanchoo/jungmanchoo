@@ -6,7 +6,7 @@ import { useLife } from "@/features/shell/life-store";
 import { useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ApiError, api } from "./client";
-import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, SignupInput } from "./contract";
+import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, ServerListing, SignupInput } from "./contract";
 import { SERVER } from "./server";
 import { enter, leave } from "./session";
 
@@ -174,3 +174,31 @@ export function useForget() {
   const client = useQueryClient();
   return useMutation({ mutationFn: api.forget, onSuccess: () => client.invalidateQueries({ queryKey: memoriesKey }) });
 }
+
+/* 판매자와 운영자. 서버에 연결했을 때만 쓴다. 두 사람이 서로의 일을 기다리므로 볼 때마다 새로 받는다. */
+const live = { staleTime: 0, enabled: !!SERVER };
+/** 내 역할과 가게 */
+export function useMe() {
+  const isLoggedIn = useShop((state) => !!state.account);
+  return useQuery({ queryKey: ["me"], queryFn: api.me, ...live, enabled: !!SERVER && isLoggedIn });
+}
+export const useSellerShop = (enabled: boolean) => useQuery({ queryKey: ["seller", "shop"], queryFn: api.shop, ...live, enabled });
+const myListingsKey = ["seller", "listings"];
+export const useMyListings = () => useQuery({ queryKey: myListingsKey, queryFn: api.myListings, ...live });
+export const useWaitingShops = () => useQuery({ queryKey: ["ops", "shops"], queryFn: api.waitingShops, ...live });
+export const useWaitingListings = () => useQuery({ queryKey: ["ops", "listings"], queryFn: api.waitingListings, ...live });
+
+/** 판매자나 운영자가 바꾸면 손님 화면까지 새로 받는다. */
+function useWorkChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>, onSuccess?: (output: Output, client: QueryClient) => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn, onSuccess: (output) => onSuccess?.(output, client),
+    // 새로 받기를 기다리지 않는다. 기다리면 처리한 줄이 먼저 사라져서 누른 화면이 결과를 받지 못한다.
+    onSettled: () => { for (const name of ["me", "seller", "ops", "products", "product", "cart"]) void client.invalidateQueries({ queryKey: [name] }); },
+  });
+}
+export const useApplyShop = () => useWorkChange(api.applyShop);
+export const useSaveListing = () => useWorkChange(api.saveListing);
+export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
+export const useDecideShop = () => useWorkChange(api.decideShop);
+export const useDecideListings = () => useWorkChange(api.decideListings);

@@ -1,0 +1,87 @@
+"use client";
+import { useState } from "react";
+import type { SellerShop, ServerListing } from "@/api/contract";
+import { useDecideListings, useDecideShop, useMe, useWaitingListings, useWaitingShops } from "@/api/queries";
+import { ProductPicture } from "@/features/catalog/product-card";
+import { won } from "@/features/catalog/sample-products";
+import { LoginGate } from "@/features/seller/seller-gate";
+import { BoxLoading, LoadFailed } from "@/features/shell/loading";
+import { Button, ButtonLink, Empty } from "@/features/shell/ui";
+import { Actions, Card, Done } from "./ops-parts";
+
+/** 서버가 한 번에 받는 수 */
+const MAX_AT_ONCE = 50;
+
+function ShopCard({ shop, onDecided }: { shop: SellerShop; onDecided: (shop: SellerShop) => void }) {
+  const decide = useDecideShop();
+  const [note, setNote] = useState<string | null>(null);
+  const send = (body: Pick<SellerShop, "status"> & { requestNote?: string }) => decide.mutate({ id: shop.id, ...body }, { onSuccess: onDecided });
+  return (
+    <Card done={shop.status !== "review"}>
+      <h2 className="text-xl font-black">{shop.name}</h2>
+      {shop.status !== "review" ? <Done text={shop.status === "approved" ? "입점을 승인했어요." : "고쳐 달라고 보냈어요."} onUndo={() => { setNote(null); send({ status: "review" }); }} />
+        : note === null ? <Actions><Button tone="line" onClick={() => setNote("")}>고쳐 달라고 하기</Button><Button disabled={decide.isPending} onClick={() => send({ status: "approved" })}>입점 승인하기</Button></Actions>
+        : <form className="mt-3" onSubmit={(event) => { event.preventDefault(); if (note.trim()) send({ status: "needsInfo", requestNote: note }); }}>
+            <label htmlFor={`note-${shop.id}`} className="font-bold">무엇을 고칠까요?<input id={`note-${shop.id}`} value={note} maxLength={100} onChange={(event) => setNote(event.target.value)} className="field mt-1" /></label>
+            <Actions><Button tone="line" onClick={() => setNote(null)}>그만두기</Button><Button type="submit" disabled={!note.trim() || decide.isPending}>보내기</Button></Actions>
+          </form>}
+      {decide.error && <p role="alert" className="error">{decide.error.message}</p>}
+    </Card>
+  );
+}
+
+type Tab = "shops" | "products";
+const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인" };
+
+function Todo() {
+  const [shops, listings] = [useWaitingShops(), useWaitingListings()];
+  const decide = useDecideListings();
+  const [tab, setTab] = useState<Tab>("shops");
+  // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다.
+  const [decidedShops, setDecidedShops] = useState<SellerShop[]>([]);
+  const [started, setStarted] = useState<ServerListing[]>([]);
+  const failed = shops.error ? shops : listings.error ? listings : null;
+  if (!shops.data || !listings.data) return failed ? <LoadFailed what="할 일을" error={failed.error} onRetry={() => { void shops.refetch(); void listings.refetch(); }} /> : <BoxLoading />;
+
+  const shownShops = [...decidedShops, ...shops.data.filter(({ id }) => !decidedShops.some((shop) => shop.id === id))];
+  const waiting = listings.data.filter(({ id }) => !started.some((listing) => listing.id === id));
+  const next = waiting.slice(0, MAX_AT_ONCE);
+  const left: Record<Tab, number> = { shops: shownShops.filter(({ status }) => status === "review").length, products: waiting.length };
+  const total = left.shops + (left.products > 0 ? 1 : 0);
+  return (
+    <>
+      <h1 className="title">{total > 0 ? `오늘 할 일 ${total}개` : "오늘 할 일을 다 했어요"}</h1>
+      <div role="tablist" aria-label="할 일" className="mb-6 mt-5 flex flex-wrap gap-2 border-b-2 border-ink pb-4">
+        {(Object.keys(tabNames) as Tab[]).map((key) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="min-h-11 rounded-lg border-2 border-ink px-4 font-bold aria-selected:bg-ink aria-selected:text-white">{tabNames[key]} {left[key] || "끝"}</button>)}
+      </div>
+      {tab === "shops" ? (
+        <ul className="grid gap-4">
+          {shownShops.map((shop) => <ShopCard key={shop.id} shop={shop} onDecided={(changed) => setDecidedShops((old) => [changed, ...old.filter(({ id }) => id !== changed.id)])} />)}
+          {shownShops.length === 0 && <li className="py-10 text-center text-lg">확인할 가게가 없어요.</li>}
+        </ul>
+      ) : (
+        <ul className="grid gap-4">
+          {next.length > 0 && (
+            <Card>
+              <h2 className="text-xl font-black">확인할 상품 {waiting.length}벌</h2>
+              <ul className="my-4 grid gap-3">{next.map(({ id, shopName, product }) => (
+                <li key={id} className="flex items-center gap-4"><span className="h-24 w-20 shrink-0 rounded-lg bg-[#f1efec] p-2"><ProductPicture product={product} className="size-full" /></span><span className="min-w-0"><b className="block text-lg">{product.name}</b>{shopName}, {won(product.price)}<span className="block text-stone-700">{product.fabric}, {product.colors.map(({ name }) => name).join(", ")}, {product.sizes.map(({ size }) => size).join(", ")}</span></span></li>
+              ))}</ul>
+              <Actions><Button disabled={decide.isPending} onClick={() => decide.mutate({ ids: next.map(({ id }) => id), status: "selling" }, { onSuccess: ({ items }) => setStarted([...items, ...started]) })}>{next.length}벌 판매 시작</Button></Actions>
+            </Card>
+          )}
+          {started.length > 0 && <Card done><Done text={`${started.length}벌이 판매를 시작했어요.`} onUndo={() => decide.mutate({ ids: started.slice(0, MAX_AT_ONCE).map(({ id }) => id), status: "review" }, { onSuccess: () => setStarted(started.slice(MAX_AT_ONCE)) })} /><ButtonLink href="/" tone="yellow" className="mt-2">손님 홈에서 보기</ButtonLink></Card>}
+          {decide.error && <li role="alert" className="error">{decide.error.message}</li>}
+          {next.length + started.length === 0 && <li className="py-10 text-center text-lg">확인할 상품이 없어요.</li>}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function OperatorOnly() {
+  const isOperator = useMe().data?.role === "operator";
+  return <div className="wrap max-w-5xl pt-10">{isOperator ? <Todo /> : <Empty title="운영자만 볼 수 있어요"><ButtonLink href="/">홈으로</ButtonLink></Empty>}</div>;
+}
+/** 쇼핑몰 서버에 이은 운영자의 첫 화면. 정산은 서버에 없어서 보여 주지 않는다. */
+export const ServerOps = () => <LoginGate path="/ops"><OperatorOnly /></LoginGate>;

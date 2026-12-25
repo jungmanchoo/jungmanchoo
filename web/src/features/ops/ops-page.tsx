@@ -1,5 +1,6 @@
 "use client";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
+import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { won } from "@/features/catalog/sample-products";
 import { PayoutDetail } from "@/features/seller/payout-detail";
@@ -9,21 +10,22 @@ import { useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
 import type { EvidenceSide } from "@/features/seller/seller-types";
 import { Button, ButtonLink } from "@/features/shell/ui";
+import { Actions, Card, Done } from "./ops-parts";
+import { ServerOps } from "./server-ops";
 
 type Tab = "shops" | "products" | "payouts";
 const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", payouts: "정산" };
 
-const Card = ({ urgent, done, children }: { urgent?: boolean; done?: boolean; children: ReactNode }) => <li className={`rounded-xl border-2 p-5 ${done ? "border-stone-300" : urgent ? "border-ink bg-sunlight" : "border-ink"}`}>{children}</li>;
-const Actions = ({ children }: { children: ReactNode }) => <div className="mt-4 flex flex-wrap justify-end gap-2">{children}</div>;
 const Side = ({ side, isRight, product }: { side: EvidenceSide; isRight?: boolean; product: Product }) => (
   <div className={`rounded-lg border-2 bg-white px-4 py-3 ${isRight ? "border-alert" : "border-stone-300"}`}>
     {side.hasPicture && <ProductPicture product={product} className="mb-2 h-32 w-full" />}
     <p className="text-[15px] text-stone-600">{side.label}</p><b className="text-lg">{side.value}</b>
   </div>
 );
-const Done = ({ text, onUndo }: { text: string; onUndo: () => void }) => <p className="mt-1"><b>{text}</b> <button type="button" onClick={onUndo} className="ml-2 min-h-11 underline underline-offset-4">되돌리기</button></p>;
 
-export function OpsPage() {
+export const OpsPage = () => (SERVER ? <ServerOps /> : <PracticeOps />);
+
+function PracticeOps() {
   const { shop, listings, applicants, paid, paidOwn, returns, setShop, setStatus, decideApplicant, setPaid } = useWork();
   const orders = useShop((state) => state.orders);
   const [tab, setTab] = useState<Tab>("shops");

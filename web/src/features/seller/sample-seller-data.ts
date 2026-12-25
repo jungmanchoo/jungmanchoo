@@ -10,6 +10,7 @@ import type { BatchAsk, BatchItem, Draft, DraftRow, Listing, ReturnRequest } fro
 const colorHex: Record<string, string> = {
   검정: "#33312e", 아이보리: "#f3ead8", 베이지: "#d8bd95", 남색: "#34456b", 회색: "#a5a5a3", 하늘: "#a9cbe6", 분홍: "#eab6bf", 갈색: "#8a5f42", 초록: "#6d8461",
 };
+export const colorNames = Object.keys(colorHex);
 export const color = (name: string): ProductColor => ({ name, hex: colorHex[name] });
 
 type Shape = { kind: GarmentKind; detail: Product["detail"]; wide?: boolean; medium: Record<string, number> };
