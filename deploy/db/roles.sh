@@ -63,13 +63,12 @@ SQL
     create_login clerk 15 ''
     [[ $(sql postgres <<< "SELECT pg_has_role('clerk', 'team', 'member');") == f ]] ||
       { echo "clerk 계정이 team에 들어 있어 손님의 표까지 읽을 수 있습니다. 누가 만든 계정인지 확인하고 team에서 뺀 뒤 다시 실행하세요." >&2; exit 1; }
-    # 백업을 복원하면 주인과 권한이 사라진다. 다시 실행하면 모두 맞춘다.
+    # 백업을 복원하면 products를 읽는 권한이 사라진다. 다시 실행하면 맞춘다.
     sql jungmanchoo <<'SQL'
 SET client_min_messages = warning;
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS clerk;
 ALTER SCHEMA clerk OWNER TO clerk;
-ALTER TABLE IF EXISTS clerk.search_products OWNER TO clerk;
 GRANT CONNECT ON DATABASE jungmanchoo TO clerk;
 ALTER ROLE clerk SET search_path = clerk, public;
 GRANT SELECT ON public.products TO clerk;

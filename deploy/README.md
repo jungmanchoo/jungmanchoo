@@ -89,7 +89,7 @@ DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/role
 껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣고, 상품이 바뀌면 다시 넣습니다.
 
 ### 백업 되돌리기
-백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
+백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
 
 ```bash
 sudo docker exec jungmanchoo-db createdb -U postgres -O team restore_test
@@ -101,12 +101,13 @@ sudo docker exec jungmanchoo-db dropdb -U postgres restore_test  # 확인이 끝
 확인이 끝났고 쓰던 DB를 되돌려야 하면 아래를 실행합니다. 백업한 뒤에 바뀐 값은 사라집니다.
 
 ```bash
-sudo docker exec jungmanchoo-db psql -U postgres -d jungmanchoo -c 'REASSIGN OWNED BY clerk TO team'
 sudo docker exec -i jungmanchoo-db pg_restore -U api -d jungmanchoo --clean --if-exists --single-transaction --no-owner --no-acl --exit-on-error < db-날짜.dump
-sudo db/roles.sh clerk  # 껄룩이의 권한을 되살립니다. 복원이 실패했어도 실행합니다
+sudo db/roles.sh clerk  # 껄룩이가 상품을 읽는 권한을 되살립니다
 ```
 
-첫 줄을 빼면 `api` 계정이 껄룩이의 표를 바꿀 수 없어 복원이 멈춥니다. `--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 껄룩이의 옷도 백업한 때로 돌아갑니다.
+`--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 복원으로 상품이 바뀌었으면 껄룩이의 옷을 다시 넣습니다.
+
+백업한 뒤에 만든 표가 있으면 `because other objects depend on it`이라며 멈출 수 있습니다. 오류의 `DETAIL`에 나온 새 표를 지우고 다시 실행합니다. 그 표에 든 값도 사라지니 지우기 전에 확인합니다. 복원한 뒤에는 `api/`에서 `pnpm db:deploy`로 표를 다시 만듭니다.
 
 복원할 때 `-U postgres`를 쓰지 않습니다. 백업에는 팀원이 만든 함수도 들어 있어서, 관리자로 복원하면 그 함수가 관리자 권한으로 실행됩니다.
 

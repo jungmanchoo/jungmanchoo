@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 이미지를 서버와 같은 설정으로 켜서 응답을 확인합니다. 사용법: smoke.sh web|api|clerk 이미지
+# 이미지를 서버와 같은 설정으로 켜서 응답과 종료를 확인합니다. 사용법: smoke.sh web|api|clerk 이미지
 set -euo pipefail
 
 service=$1 image=$2
@@ -22,6 +22,11 @@ case $service in
     if [[ $service == api ]]; then port=400; else port=500; fi
     body=$(curl -fsS "http://127.0.0.1:$port/health")
     [[ $body == '{"status":"ok"}' ]] || { echo "FAIL $service: /health 응답이 다릅니다: $body"; exit 1; }
+    # 종료 신호를 받지 않으면 배포할 때마다 강제로 꺼질 때까지 기다리고, 하던 답이 끊긴다.
+    container=$(compose ps -q "$service")
+    compose stop -t 10 "$service" 2>/dev/null
+    code=$(docker inspect -f '{{.State.ExitCode}}' "$container")
+    [[ $code != 137 ]] || { echo "FAIL $service: 스스로 꺼지지 않아 강제로 껐습니다."; exit 1; }
     ;;
   web)
     # 첫 화면만 보면 CSS와 JS가 빠진 이미지도 통과하므로 파일 하나를 함께 받아 본다.
