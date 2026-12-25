@@ -1,4 +1,4 @@
-// 쇼핑몰 DB의 표를 적는 곳입니다. 고치는 순서는 api/README.md의 "표를 바꾸는 방법"에 있습니다.
+// 쇼핑몰 DB의 표를 적는 곳입니다. 고치는 순서는 api/prisma/README.md의 "표를 바꾸는 방법"에 있습니다.
 // 이름은 여기서 camelCase, DB 안에서 snake_case로 씁니다. 번호는 UUID, 돈은 원 단위 정수, 길이는 cm, 시간은 UTC입니다.
 // 값의 범위(재고는 0 이상 등)는 Prisma로 적을 수 없어 migrations 폴더의 SQL에 있습니다.
 
@@ -73,28 +73,30 @@ model Brand {
 }
 
 model Product {
-  id              String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  brandId         String        @map("brand_id") @db.Uuid
+  id              String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  brandId         String         @map("brand_id") @db.Uuid
   name            String
   kind            GarmentKind
+  /// 누가 입는 옷인지. 모르면 비웁니다.
+  gender          GarmentGender?
   /// 그림 마네킹이 옷을 그리는 모양. plain, knit, shirt, jacket, coat, crease, pleats, denim
-  detail          String        @default("plain")
+  detail          String         @default("plain")
   /// 할인 전 가격
   price           Int
   /// 지금 파는 가격. 할인하지 않으면 price와 같습니다.
-  salePrice       Int           @map("sale_price")
-  fabric          String        @default("")
-  note            String        @default("")
-  status          ProductStatus @default(review)
+  salePrice       Int            @map("sale_price")
+  fabric          String         @default("")
+  note            String         @default("")
+  status          ProductStatus  @default(review)
   /// 예약 판매면 보내는 날
-  reserveShipDate DateTime?     @map("reserve_ship_date") @db.Date
+  reserveShipDate DateTime?      @map("reserve_ship_date") @db.Date
   /// 판매를 시작한 시각
-  listedAt        DateTime?     @map("listed_at") @db.Timestamptz(3)
+  listedAt        DateTime?      @map("listed_at") @db.Timestamptz(3)
   /// 크롤링한 옷이면 원래 쇼핑몰과 그곳의 상품 번호. 다시 크롤링했을 때 같은 옷을 찾습니다.
-  sourceMall      String?       @map("source_mall")
-  sourceProductId String?       @map("source_product_id")
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sourceMall      String?        @map("source_mall")
+  sourceProductId String?        @map("source_product_id")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   brand      Brand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
   colors     ProductColor[]
@@ -178,6 +180,7 @@ model ProductVariant {
   orderItems OrderItem[]
 
   @@unique([colorId, sizeId])
+  @@unique([productId, id])
   @@index([productId])
   @@map("product_variants")
 }
@@ -193,7 +196,8 @@ model ProductImage {
   sortOrder Int       @default(0) @map("sort_order")
 
   product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
-  color   ProductColor? @relation(fields: [colorId], references: [id], onDelete: Cascade)
+  // 다른 상품의 색을 연결하지 못하게 합니다.
+  color   ProductColor? @relation(fields: [productId, colorId], references: [productId, id], onDelete: Cascade)
 
   @@unique([productId, url])
   @@map("product_images")
@@ -273,6 +277,7 @@ model UserCoupon {
   orders Order[]
 
   @@unique([userId, couponId])
+  @@unique([userId, id])
   @@map("user_coupons")
 }
 
@@ -318,7 +323,8 @@ model Order {
   canceledAt     DateTime? @map("canceled_at") @db.Timestamptz(3)
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  userCoupon UserCoupon? @relation(fields: [userCouponId], references: [id], onDelete: Restrict)
+  // 남의 쿠폰을 쓰지 못하게 합니다.
+  userCoupon UserCoupon? @relation(fields: [userId, userCouponId], references: [userId, id], onDelete: Restrict)
   repairShop RepairShop? @relation(fields: [repairShopId], references: [id], onDelete: Restrict)
   shipments  Shipment[]
 
@@ -362,7 +368,8 @@ model OrderItem {
 
   shipment Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
   product  Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
-  variant  ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  // 다른 상품의 색과 사이즈를 연결하지 못하게 합니다.
+  variant  ProductVariant @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
   review   Review?
 
   @@index([shipmentId])
@@ -446,6 +453,14 @@ enum GarmentKind {
   dress
 
   @@map("garment_kind")
+}
+
+enum GarmentGender {
+  female
+  male
+  unisex
+
+  @@map("garment_gender")
 }
 
 enum GarmentPart {

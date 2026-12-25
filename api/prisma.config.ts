@@ -9,7 +9,8 @@ const url = process.env.DATABASE_URL ?? "";
 const command = process.argv.slice(2).join(" ");
 const localOnly = /\b(migrate (dev|reset)|db (push|execute))\b/.test(command);
 const isLocal = URL.canParse(url) && ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
-if (localOnly && !isLocal) throw new Error("이 명령은 내 컴퓨터의 DB에만 쓸 수 있습니다. api/.env의 DATABASE_URL을 확인하세요.");
+// --url로 다른 DB를 고르면 DATABASE_URL을 보지 않으므로 함께 막는다.
+if (localOnly && (!isLocal || /--url\b/.test(command))) throw new Error("이 명령은 내 컴퓨터의 DB에만 쓸 수 있습니다. api/.env의 DATABASE_URL을 확인하세요.");
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

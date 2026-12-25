@@ -25,10 +25,10 @@ INSERT INTO brands (id, name) VALUES
   ('00000000-0000-7000-8000-000000000012', '달밤옷방')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO products (id, brand_id, name, kind, detail, price, sale_price, fabric, note, status, listed_at) VALUES
-  ('00000000-0000-7000-8000-000000000021', '00000000-0000-7000-8000-000000000011', '일자 슬랙스', 'pants', 'crease', 39000, 39000,
+INSERT INTO products (id, brand_id, name, kind, gender, detail, price, sale_price, fabric, note, status, listed_at) VALUES
+  ('00000000-0000-7000-8000-000000000021', '00000000-0000-7000-8000-000000000011', '일자 슬랙스', 'pants', 'unisex', 'crease', 39000, 39000,
    '폴리에스터 68%, 레이온 28%, 스판 4%', '앞주름을 잡아 다리 선이 곧게 떨어지는 바지예요.', 'selling', '2026-12-25T00:00:00Z'),
-  ('00000000-0000-7000-8000-000000000022', '00000000-0000-7000-8000-000000000012', '셔츠 재킷', 'outer', 'jacket', 59000, 53100,
+  ('00000000-0000-7000-8000-000000000022', '00000000-0000-7000-8000-000000000012', '셔츠 재킷', 'outer', 'unisex', 'jacket', 59000, 53100,
    '면 100%', '셔츠처럼 가볍게 걸치는 겉옷이에요.', 'selling', '2026-12-22T00:00:00Z')
 ON CONFLICT DO NOTHING;
 
