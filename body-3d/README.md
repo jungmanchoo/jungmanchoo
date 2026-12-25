@@ -44,6 +44,18 @@ print(urllib.request.urlopen(urllib.request.Request('http://localhost:8000/measu
 " 앞모습.jpg 옆모습.jpg
 ```
 
+## Docker로 계속 켜 두기
+NVIDIA 그래픽카드가 있는 노트북에서 켜 둘 때 씁니다. 이미지가 11GB쯤이고, 처음 만들 때 오래 걸립니다. 모델도 이미지에 들어 있어 켤 때는 인터넷이 필요 없습니다. 레포의 맨 위에서 실행합니다.
+
+```bash
+docker build -t body-3d body-3d
+docker run -d --name body-3d --restart unless-stopped --gpus all -p 127.0.0.1:8000:8000 body-3d
+```
+
+- 코드를 고쳤으면 `docker rm -f body-3d` 뒤에 두 명령을 다시 실행합니다.
+- 로그인을 확인하지 않으므로 `-p`에서 `127.0.0.1:`을 빼지 않습니다. 팀 서버에는 `tailscale serve --bg --tcp=8000 tcp://127.0.0.1:8000`으로 사설망에만 내보냅니다. `tailscale funnel`은 쓰지 않습니다.
+- 그래픽카드가 없으면 `--gpus all`을 뺍니다.
+
 ## 사진 찍는 방법
 머리부터 발까지 나오게 단순한 배경 앞에서 찍습니다. 앞모습은 팔을 몸에서 조금 벌리고, 옆모습은 완전히 옆으로 섭니다. 몸에 붙는 옷일수록 정확합니다.
 
