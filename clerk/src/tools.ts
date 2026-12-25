@@ -103,6 +103,8 @@ const saysPrevious = /그\s?중|이\s?중에/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
 /** "여기 있는 거 말고", "그중에는 없네요. 다른 거"는 그 옷들을 빼 달라는 말이고, "여기 있는 거랑 어울리는"은 다른 옷을 찾는 말이다. */
 const saysOther = /말고|빼고|다른\s?(?:거|것|옷|바지|치마|상의|윗옷|겉옷|신발)|없(?:네|어|었|는데)|어울리|받쳐/;
+/** "치마는 싫고", "바지는 안 입어요", "바지랑 같이 입을"에 나온 종류는 찾는 옷이 아니다. 넓게 걸려도 종류를 채우지 않을 뿐이다. */
+const refusesKind = /싫|별로|제외|아닌|아니고|안\s?(?:입|좋아|어울)|(?:같이|함께)\s?입/;
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 /** "4만원 넘는 건 빼고", "4만원 이상은 부담스러워요"는 규칙으로 읽으면 뜻이 뒤집힌다. */
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
@@ -137,7 +139,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
   if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;
   // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
-  if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(turn.text)) query.conditions.kinds = said.kinds;
+  if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(turn.text) && !refusesKind.test(turn.text)) query.conditions.kinds = said.kinds;
   if (base?.target === "키즈") query.conditions.target = "키즈";
   keepPrice(query.conditions, said, turn.text);
 

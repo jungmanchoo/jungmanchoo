@@ -77,7 +77,7 @@ test("모델이 종류를 빠뜨리면 손님이 말한 종류로 채우고, 빼
   };
   expect(await conditionsFor("힙한 바지")).toEqual({ kinds: ["pants"] });
   expect(await conditionsFor("힙한 바지", { types: ["카고팬츠"] })).toEqual({ types: ["카고팬츠"] });
-  expect(await conditionsFor("바지 말고 힙한 거")).toEqual({});
+  for (const text of ["바지 말고 힙한 거", "치마는 싫고 시원한 거", "바지는 안 입어요. 편한 거 추천해 주세요", "치마 제외하고 시원한 거", "바지랑 같이 입을 후리스"]) expect(await conditionsFor(text), text).toEqual({});
 });
 
 /** 치수를 넣은 손님이 슬랙스(차콜, 블랙, 베이지)의 사이즈를 물었을 때 */
