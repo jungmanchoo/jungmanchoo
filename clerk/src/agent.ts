@@ -2,11 +2,11 @@ import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkRequest, isRecord } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Garment } from "./garment.js";
-import type { GarmentStore } from "./garments/store.js";
+import { fixedCall, type Prepared } from "./fixed.js";
 import { checkWords } from "./guard.js";
-import type { Chat, Message, See, ToolCall } from "./llm.js";
+import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
-import type { Shopper, Taste } from "./shopper.js";
+import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
 
 const MAX_STEPS = 5;
@@ -37,7 +37,7 @@ const instruction = `너는 옷 가게 '떼껄룩'의 점원 껄룩이다. 손�
 
 export class Clerk {
   private readonly logger = new Logger(Clerk.name);
-  constructor(private readonly ai: { chat: Chat; see: See }, private readonly store: Pick<GarmentStore, "find" | "byIds">, private readonly imageOrigins: string[]) {}
+  constructor(private readonly ai: { chat: Chat; see: See }, private readonly store: Turn["store"], private readonly imageOrigins: string[]) {}
 
   /** 답을 이벤트로 보내고, 다음 말을 알아듣는 데 쓸 대화 한 묶음을 돌려준다. done과 error는 부르는 쪽이 보낸다. */
   async answer(request: ClerkRequest, shopper: Shopper, conversation: Conversation, signal: AbortSignal, send: (event: ClerkEvent) => void): Promise<Message[]> {
@@ -60,9 +60,11 @@ export class Clerk {
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
+    // 글이 정해진 단추는 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 다음 말에서 AI가 앞의 대화를 알아듣는다.
+    turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? undefined;
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {
-      const answer = await this.ai.chat([system, ...before, ...messages], tools, signal);
+      const answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, signal);
       const calls = (answer.tool_calls ?? []).filter((call) => call.type === "function");
       if (calls.length === 0) {
         // 모델이 도구 부름을 잘못 써서 빈 답이 오거나 "find_clothes{...}"가 글로 올 때가 있다. 다시 물으면 대개 제대로 온다.
@@ -72,6 +74,7 @@ export class Clerk {
       }
       // 모델에 따라 생각한 내용을 함께 돌려줘야 해서, 이번 답이 끝날 때까지는 받은 그대로 다시 보낸다.
       messages.push(answer, ...await this.runAll(calls, turn));
+      turn.prepared = undefined;
     }
     if (said.length === 0) await this.speak("", turn, looking ?? null, guest);
     return [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
@@ -107,7 +110,7 @@ export class Clerk {
       turn.send = send;
     }
     // 답이 끝나면 AI에게 다시 묻지 않으니, AI가 이어서 하려던 말도 여기서 한다.
-    if (ended) turn.unsaid.splice(0).forEach(send);
+    if (ended || turn.prepared) turn.unsaid.splice(0).forEach(send);
     events.filter(({ type }) => type !== "offer").forEach(send);
     const offers = events.flatMap((event) => (event.type === "offer" ? event.offers : []));
     if (offers.length > 0) send({ type: "offer", offers: offers.filter(({ label }, at) => offers.findIndex((one) => one.label === label) === at) });
@@ -162,8 +165,9 @@ export class Clerk {
 
 /** 몸 치수는 AI 회사로 보내지 않는다. 성별과 취향도 맞춤 추천을 켠 손님만 알려 준다. */
 function situation(shopper: Shopper, looking: Garment | undefined, visible: (Garment | undefined)[]): string {
+  const wearer = wearerOf(shopper);
   const personal = shopper.kind === "member" && shopper.personalized
-    ? [shopper.sex && `손님 성별: ${shopper.sex === "male" ? "남성" : "여성"}. 누가 입을지 말하지 않으면 target에 넣는다.`, shopper.taste && `손님 취향: ${tasteWords[shopper.taste]}. 추천할 때 참고한다.`]
+    ? [wearer && `손님 성별: ${wearer}. 누가 입을지 말하지 않으면 target에 넣는다.`, shopper.taste && `손님 취향: ${tasteWords[shopper.taste]}. 추천할 때 참고한다.`]
     : [];
   return [
     `지금 보고 있는 상품: ${looking ? JSON.stringify(brief(looking)) : "없음"}`,
@@ -171,6 +175,10 @@ function situation(shopper: Shopper, looking: Garment | undefined, visible: (Gar
     ...personal.filter(Boolean),
   ].join("\n");
 }
+
+/** 코드가 정한 부름을 AI의 답 모양으로 바꾼다. */
+const asCall = ({ name, args }: Prepared): Answer =>
+  ({ role: "assistant", content: null, refusal: null, tool_calls: [{ id: crypto.randomUUID(), type: "function", function: { name, arguments: JSON.stringify(args) } }] });
 
 /** 도구 이름은 손님에게 보일 말이 아니다. */
 const namesTool = (words: string) => tools.some((tool) => tool.type === "function" && words.includes(tool.function.name));

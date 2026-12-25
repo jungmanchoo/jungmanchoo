@@ -1,0 +1,44 @@
+import type { Garment } from "./garment.js";
+import { type Shopper, wearerOf } from "./shopper.js";
+
+/*
+ * 글이 정해진 단추는 무슨 뜻인지 이미 알고 있어서, AI에게 묻지 않고 AI가 할 도구 부름을 여기서 만든다.
+ * 단추의 글은 화면(web/src/features/clerk)에 있다. 글이 바뀌면 fixed.spec.ts가 실패하니 여기도 고친다.
+ */
+
+/** AI 대신 코드가 정한 도구 부름 */
+export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment };
+
+const measure: Prepared = { name: "measure_size", args: {} };
+const read = (field: string, about: string): Prepared => ({ name: "read_product", args: { field, about } });
+const find = (args: Prepared["args"], shopper: Shopper): Prepared => ({ name: "find_clothes", args: { target: wearerOf(shopper), ...args } });
+const similar = (looking: Garment, shopper: Shopper): Prepared =>
+  ({ ...find({ kinds: [looking.kind], ...(looking.target === "유니섹스" ? {} : { target: looking.target }) }, shopper), similarTo: looking });
+
+/** 상품 화면에서 누르는 말 */
+const onProduct = new Map<string, (looking: Garment, shopper: Shopper) => Prepared>([
+  ["저한테 맞아요", () => measure],
+  ["저한테 길까요", () => measure],
+  // 몸에 맞는지 물은 것이 아니라서, 맞춤 추천을 끈 손님은 재지 않는다.
+  ["밑단 줄일 수 있어요", ({ kind }, shopper) => (kind === "pants" && !(shopper.kind === "member" && !shopper.personalized) ? measure : read("other", "밑단 수선"))],
+  ["두꺼워요", () => read("thickness", "두께")],
+  ["집에서 빨아도 돼요", () => read("washing", "세탁")],
+  ["스판 들어 있어요", ({ facts }) => read(!facts.stretch && facts.material ? "material" : "stretch", "신축성")],
+  ["속이 비치나요", () => read("other", "비침")],
+  ["비슷한 옷 보여 줘", similar],
+  ["비슷한 옷 찾아 줘", similar],
+]);
+/** 어느 화면에서나 누르는 말. "단정하고 깔끔한"은 소개팅에 입을 옷의 설명에 나올 말이다. */
+const anywhere = new Map<string, Prepared["args"]>([
+  ["소개팅 때 입을 바지", { kinds: ["pants"], rest: "단정하고 깔끔한" }],
+  ["5만 원 아래 니트", { types: ["니트"], maxPrice: 50_000 }],
+  ["검정 코트 추천해 줘", { types: ["코트"], colors: ["black"] }],
+]);
+
+/** 글 전체가 단추와 같을 때만 고른다. looking은 DB에서 찾은, 지금 보고 있는 상품 */
+export function fixedCall(text: string, looking: Garment | undefined, shopper: Shopper): Prepared | null {
+  const said = text.replace(/\s+/g, " ").replace(/[.?! ]+$/, "").trim();
+  const search = anywhere.get(said);
+  if (search) return find(search, shopper);
+  return (looking && onProduct.get(said)?.(looking, shopper)) ?? null;
+}

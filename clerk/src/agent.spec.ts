@@ -9,7 +9,7 @@ const slacks = samples.find(({ id }) => id === "slacks")!;
 
 /** 슬랙스를 보고 있는 손님에게 AI가 도구를 부르지 않고 words라고 답했을 때 화면에 가는 것 */
 async function heard(text: string, words: string, personalized: boolean) {
-  const clerk = new Clerk({ chat: async () => saying(words), see: async () => "" }, { find: async () => [], byIds: async () => [slacks] }, []);
+  const clerk = new Clerk({ chat: async () => saying(words), see: async () => "" }, { find: async () => [], byIds: async () => [slacks], storedMeaning: async () => null }, []);
   const shopper: Shopper = { kind: "member", id: "body", personalized, taste: null, sex: "male", bodyProfile: exampleShoppers.body.body.bodyProfile as Extract<Shopper, { kind: "member" }>["bodyProfile"] };
   const page = { path: "/products/slacks", productId: "slacks", visibleProductIds: [] };
   const events: ClerkEvent[] = [];

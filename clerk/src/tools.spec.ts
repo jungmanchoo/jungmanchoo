@@ -15,7 +15,7 @@ function turnOf(text: string) {
   const asked: ReadQuery[] = [];
   const events: ClerkEvent[] = [];
   const turn: Turn = {
-    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [] },
+    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [], storedMeaning: async () => null },
     shopper: { kind: "guest" }, page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [] },
     text, signal: new AbortController().signal, send: (event) => { events.push(event); },
   };

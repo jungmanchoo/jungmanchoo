@@ -1,5 +1,6 @@
 import type { Basis, ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
+import type { Prepared } from "./fixed.js";
 import { bestOf, fitSizes } from "./fit/room.js";
 import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
 import { type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
@@ -16,7 +17,7 @@ import type { Shopper } from "./shopper.js";
  */
 
 export type Turn = {
-  store: Pick<GarmentStore, "find" | "byIds">;
+  store: Pick<GarmentStore, "find" | "byIds" | "storedMeaning">;
   shopper: Shopper;
   page: PageView;
   conversation: Conversation;
@@ -31,6 +32,8 @@ export type Turn = {
   unsaid?: Say[];
   /** 바로 앞에서 못 찾아 AI가 조건을 바꿔 다시 찾는 중 */
   isRetry?: boolean;
+  /** AI가 아니라 코드가 정한 부름을 돌리는 중 */
+  prepared?: Prepared;
 };
 type Say = Extract<ClerkEvent, { type: "say" }>;
 /** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았으면 AI가 조건을 고쳐 다시 찾는다. */
@@ -139,6 +142,7 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
+  const similarTo = turn.prepared?.similarTo;
   const query = readConditions(raw);
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
@@ -151,15 +155,20 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (base?.target === "키즈") query.conditions.target = "키즈";
   keepPrice(query.conditions, said, turn.text);
 
+  // 넣을 때 저장한 뜻끼리 견주므로 AI를 부르지 않는다. 저장한 뜻이 없으면 같은 종류를 낱말로 찾는다.
+  const meaning = similarTo ? await store.storedMeaning(similarTo.id) : undefined;
+  if (similarTo && !meaning) query.rest = similarTo.type;
+
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
   const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
   const options = {
     count: SHOWN,
     among: amongOf(raw.among, turn),
-    except: base ? [base.id] : undefined,
+    except: base ? [base.id] : similarTo ? [similarTo.id] : undefined,
     keep: profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
     cheapestFirst: raw.cheapestFirst === true,
     signal,
+    meaning,
   };
   let found = await store.find(query, options);
   // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
@@ -167,11 +176,11 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const isRelaxed = found.length === 0 && target !== undefined && target !== "키즈" && !said.target;
   if (isRelaxed) found = await store.find({ ...query, conditions: rest }, options);
 
-  const words = soughtWords(isRelaxed && found.length > 0 ? { ...query, conditions: rest } : query, base);
+  const words = soughtWords(isRelaxed && found.length > 0 ? { ...query, conditions: rest } : query, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
-    (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing} 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?` });
+    (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) } };
   }
   const text = [
@@ -191,15 +200,17 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
 }
 
 /** 무엇으로 찾았는지. 실제로 쓴 조건만 말한다. 함께 입을 옷의 종류와 색은 손님이 말한 것이 아니라 AI가 골랐을 수 있어 말하지 않는다. */
-function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null): { found: string; missing: string } {
+function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, similarTo?: Garment): { found: string; missing: string } {
+  const missing = (what: string) => `${what} 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?`;
+  if (similarTo) return { found: "이 옷과 비슷한 옷으로", missing: "비슷한 옷을 못 찾았어요." };
   if (base) {
     const { minPrice, maxPrice, season } = conditions;
     const garments = [`${base.name}에 어울리는`, ...conditionWords({ minPrice, maxPrice, season }), "옷"].join(" ");
-    return { found: `${garments}으로`, missing: `${garments}을` };
+    return { found: `${garments}으로`, missing: missing(`${garments}을`) };
   }
   const said = conditionWords(conditions).join(", ");
-  if (!said) return { found: "말씀하신 것에 가까운 옷으로", missing: "말씀하신 옷을" };
-  return { found: rest ? `${said} 조건에서 말씀하신 것에 가까운 옷으로` : `${said} 조건으로`, missing: `${said} 조건에 맞는 옷을` };
+  if (!said) return { found: "말씀하신 것에 가까운 옷으로", missing: missing("말씀하신 옷을") };
+  return { found: rest ? `${said} 조건에서 말씀하신 것에 가까운 옷으로` : `${said} 조건으로`, missing: missing(`${said} 조건에 맞는 옷을`) };
 }
 
 const whyNotMeasured = (shopper: Shopper) =>
