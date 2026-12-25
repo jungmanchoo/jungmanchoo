@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { garment, row, shopper, slacks } from "./fixtures.spec-util.js";
-import { sizeAnswer } from "./words.js";
+import { findSize, sizeAnswer } from "./words.js";
 
 /*
  * 손으로 계산한 값. 손님: 가슴 96, 허리 80, 엉덩이 97, 다리 79, snug(엉덩이 목표 5).
@@ -87,6 +87,20 @@ describe("sizeAnswer", () => {
   it("애매할 때 다른 사이즈를 물으면 그것부터 답하고 둘을 권한다", () => {
     expect(sizeAnswer(measured(), close, "S").text).toBe(`S는 허리가 6cm 작아요. 손님에게는 M과 L이 맞아요. ${BOTH}`);
     expect(sizeAnswer(measured(), close, "XXL").text).toBe(`이 옷에는 XXL 사이즈가 없어요. M과 L 둘 다 맞아요. ${BOTH}`);
+  });
+  // 허리 여유 WS 0, WM 6. 엉덩이 여유 WS 5, WM 12
+  it("여성 사이즈 WM을 M이라고 물어도 알아듣고, M이 따로 있으면 M을 잰다", () => {
+    const womens = [row("WS", { waistFlatCm: 40, hipFlatCm: 51 }), row("WM", { waistFlatCm: 43, hipFlatCm: 54.5 })];
+    expect(sizeAnswer(measured(), garment("skirt", womens), "M").text).toBe("WM은 허리가 6cm 남아요. 손님에게는 WS가 맞아요.");
+    expect(sizeAnswer(measured(), garment("skirt", womens), "S").text).toBe("WS가 맞아요. 허리가 딱 맞고, WM은 6cm 남아요.");
+    expect(sizeAnswer(measured(), garment("skirt", [...womens, row("M", { waistFlatCm: 47, hipFlatCm: 58 })]), "M").text).toBe("M은 허리가 14cm 남아요. 손님에게는 WS가 맞아요.");
+  });
+  it("괄호가 붙은 M과 WM이 함께 있으면 손님이 말한 쪽을 찾고, WM이 없으면 M을 대신 찾지 않는다", () => {
+    const found = (sizes: string[], asked: string) => findSize(garment("skirt", sizes.map((size) => row(size, {}))), asked)?.size;
+    expect(found(["WM(85)", "M(95)"], "M")).toBe("M(95)");
+    expect(found(["M(95)", "WM(85)"], "WM")).toBe("WM(85)");
+    expect(found(["WS(80)", "WM(85)"], "M")).toBe("WM(85)");
+    expect(found(["S", "M"], "WM")).toBeUndefined();
   });
   // 가슴 여유 8(점수 1), L은 10(점수 3)이면 차이 2, 11(점수 4)이면 차이 3
   it("점수 차이가 2면 둘, 3이면 하나를 권한다", () => {
