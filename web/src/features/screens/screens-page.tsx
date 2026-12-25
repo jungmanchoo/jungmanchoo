@@ -1,0 +1,106 @@
+"use client";
+import Link from "next/link";
+import { Page, Part, Tag } from "@/features/shell/parts";
+import { useWork } from "@/features/seller/work-store";
+import { useLife } from "@/features/shell/life-store";
+import { useShop, sampleMember } from "@/features/shell/shop-store";
+import { Button } from "@/features/shell/ui";
+
+type Row = [title: string, href: string, features: string, tag?: string];
+const groups: { title: string; rows: Row[] }[] = [
+  { title: "찾기", rows: [
+    ["홈", "/", "넘기는 배너, 바로가기, 취향 맞춤 추천, 랭킹, 룩로그, 브랜드, 세일, 최근 본 상품, 개인화 끄기"],
+    ["껄룩이", "/", "모든 쇼핑 화면을 같이 다니는 점원. 말로 옷 찾기, 옷과 사이즈 가리키기, 상품 질문에 답하기, 담기와 입어 보기 돕기, 모르면 판매자에게 묻기", "팀이 정할 것"],
+    ["옷 목록", "/list/all", "종류, 브랜드, 가격, 색으로 고르기, 순서, 내가 입은 모습으로 보기, 이어서 불러오기"],
+    ["검색", "/search", "자동 완성, 최근 검색"],
+    ["사진으로 찾기", "/photo", "사진과 비슷한 옷 찾기"],
+    ["브랜드", "/brand/느린오후", "브랜드 소개, 거래 기록으로 붙는 태그(치수 정확, 사이즈 반품 적음, 피팅 인기, 단골 많음, 빠른 출발, 답변 빠름, 신규 입점)와 스타일 태그, 브랜드 찜하기"],
+    ["오늘 뭐 입지", "/today", "날씨와 가는 곳에 맞춘 한 벌"],
+    ["추구미 찾기", "/taste", "다섯 번 골라 좋아하는 스타일 찾기"],
+    ["스타일 입기", "/styles", "느낌별 코디를 내 몸에 입히기"],
+  ] },
+  { title: "입어 보기", rows: [
+    ["가입", "/join", "추구미 고르기, 키와 몸무게로 치수 어림, 좋아하는 핏, 추구미와 체형은 건너뛰기"],
+    ["체형 리포트", "/report", "내 아바타, 치수 고치기, 종류별 맞는 사이즈, 사진으로 재기", "체형 담당"],
+    ["옷 자세히 보기", "/products/slacks", "맞는 사이즈와 까닭, 사이즈 두 개 비교, 부위별 핏, 원단 보기, 밑단 수선, 남은 재고, 재입고 알림, 예약 판매, 후기 요약, 질문"],
+    ["내 옷장", "/closet", "여러 벌 겹쳐 입기, 룩북, 배경과 조명, 자세, 친구와 함께 입기, 반품 신청", "3D 담당"],
+    ["내 옷 등록하기", "/closet/add", "사진으로 옷장에 넣기"],
+    ["거울로 보기", "/mirror", "카메라로 비춰 보는 자리", "AR 담당"],
+    ["룩로그", "/community", "잡지와 다이어리처럼 붙인 사람들의 룩, 마네킹과 AR, 종이 고르기, 자랑하기, 숏폼, 댓글, 좋아요, 신고", "팀이 정할 것"],
+  ] },
+  { title: "사고 받기", rows: [
+    ["장바구니", "/cart", "고른 옷만 주문하기, 수선 길이 바꾸기"],
+    ["주문하기", "/checkout", "받을 곳, 수선 맡길 곳, 쿠폰, 결제 방법, 두 번 결제 막기"],
+    ["선물하기", "/gift/knit", "사이즈를 몰라도 보내기, 받는 사람이 고르기"],
+    ["선물 받기", "/gift/open", "내 치수로 고르기, 안 맞으면 비슷한 옷으로 바꾸기"],
+    ["또껄룩", "/used", "떼껄룩에서 산 옷을 중고로 사고팔기, 중고도 입어 보기", "팀이 정할 것"],
+    ["수선 / 맞춤 제작", "/care", "수선 / 맞춤 제작"],
+  ] },
+  { title: "마이페이지", rows: [
+    ["로그인", "/login", "이메일과 간편 로그인 모양"],
+    ["마이페이지", "/me", "내 체형, 추구미, 쇼핑과 기록 한곳에 모으기"],
+    ["주문 내역", "/me/orders", "배송 단계, 주문 취소, 교환과 반품, 후기 쓰기"],
+    ["친구", "/me/friends", "초대, 아바타 보여 주기 허락, 함께 입기"],
+    ["쿠폰", "/me/coupons", "가진 쿠폰, 브랜드 쿠폰 받기"],
+    ["결제 정보", "/me/pay", "자주 쓰는 결제 방법, 받을 곳"],
+    ["수선 / 맞춤 제작", "/me/repairs", "맡긴 옷 보기"],
+    ["선물", "/me/gifts", "보낸 선물의 상태"],
+    ["내가 쓴 후기", "/me/reviews", "후기 보기와 지우기"],
+    ["내 룩로그", "/me/posts", "올린 모습 모아 보기"],
+    ["내 질문", "/me/questions", "판매자에게 물은 것과 답"],
+    ["알림", "/alerts", "알림함, 받을 시각과 종류 고르기, 재입고 기다리기"],
+  ] },
+  { title: "판매자", rows: [
+    ["할 일", "/seller", "입점 신청, 오늘 할 일, 내 옷 목록, 재고 고치기, 3D 준비 단계, 받을 돈"],
+    ["한 벌 올리기", "/seller/new", "사진과 메시지를 읽어 상품 칸 채우기, 이상한 치수 되묻기"],
+    ["여러 벌 올리기", "/seller/many", "24벌을 한 번에 읽고 빠진 것만 묻기"],
+    ["주문과 배송", "/seller/orders", "준비, 택배사에 보내기, 취소된 주문"],
+    ["내 사이트에서 가져오기", "/seller/import", "사이트 주소 넣기, 본인 사이트 확인, 가져올 옷 고르기, 빠진 것만 답하기"],
+    ["반품", "/seller/returns", "안 맞은 곳을 보고 받을지 정하기, 손님에게 묻기"],
+    ["질문", "/seller/questions", "뜻이 같은 질문 묶기, 한 번에 답하기"],
+    ["후기", "/seller/reviews", "답글, 거짓 후기 신고"],
+    ["입어 본 기록", "/seller/insights", "본 사람부터 산 사람까지, 안 산 이유, 사이즈별 만들 벌 수, 비슷한 옷 가격"],
+    ["할인과 예약", "/seller/deals", "여러 벌 한 번에 할인, 예약 판매, 쿠폰"],
+    ["브랜드 페이지", "/seller/brand", "배너 사진과 소개 바꾸기"],
+    ["협력업체", "/seller/partners", "택배, 수선, 창고"],
+  ] },
+  { title: "운영자", rows: [
+    ["할 일", "/ops", "입점 승인, 위험한 상품 먼저 보기, 정산"],
+    ["이상 거래", "/ops/deals", "몰아 사기, 잦은 반품, 자기 옷 사기"],
+    ["신고", "/ops/reports", "거짓 후기와 글 숨기기"],
+    ["회원", "/ops/members", "회원 찾기, 이용 멈추기"],
+    ["쿠폰과 새 가게", "/ops/events", "쿠폰, 체형별 맞는 옷 비율, 새 가게 자리"],
+  ] },
+];
+const shells = [
+  ["사이트에서 가져오기", "어떤 주소를 넣어도 정해 둔 예시 옷이 나와요."],
+  ["AI", "껄룩이, 상품 읽기, 후기 요약, 사진 찾기는 정해 둔 답과 낱말 규칙으로 움직여요."],
+  ["3D와 AR", "그림 마네킹이 자리를 맡고 있어요. 걷기, 앉기, 거울은 3D 담당의 결과가 들어올 자리예요."],
+  ["사진으로 체형 재기", "사진 넣는 칸만 있어요. 치수는 키와 몸무게로 어림한 값이에요."],
+  ["로그인, 결제, 배송", "누르면 다음 화면으로 넘어가기만 해요."],
+  ["서버와 알림 발송", "모든 값은 이 브라우저에만 저장돼요."],
+];
+const left = [
+  ["뷰티, 네일, 액세서리, 신발, 얼굴 인식", "지금은 옷에 집중하기로 했어요."],
+  ["라이브 방송", "하지 않기로 했어요."],
+  ["AI 가상 손님", "껄룩이로 바꿨어요."],
+  ["적립금과 결제용 재화", "팀이 아직 정하지 않았어요."],
+  ["3D 변환 요금과 정산 비율", "팀이 아직 정하지 않았어요."],
+  ["가입할 때 사진 꼭 받기, 화면을 막는 팝업", "하지 않기로 했어요."],
+];
+
+const Pairs = ({ rows }: { rows: string[][] }) => <dl className="border-t-2 border-ink">{rows.map(([name, why]) => <div key={name} className="grid gap-x-6 border-b border-stone-200 py-3 sm:grid-cols-[280px_1fr]"><dt className="font-bold">{name}</dt><dd>{why}</dd></div>)}</dl>;
+
+export function ScreensPage() {
+  const { member, join } = useShop();
+  const { shop, openSampleShop } = useWork();
+  const count = groups.reduce((sum, group) => sum + group.rows.length, 0);
+  const isReady = !!member && shop?.status === "approved";
+  return (
+    <Page title={`화면 ${count}개`} action={<div className="flex flex-wrap gap-2"><Button tone="line" onClick={() => { useShop.getState().reset(); useWork.getState().reset(); useLife.getState().reset(); }}>처음부터 다시 해 보기</Button><Button disabled={isReady} onClick={() => { if (!member) join(sampleMember); if (shop?.status !== "approved") openSampleShop(); }}>{isReady ? "다 채웠어요" : "손님과 가게 채우기"}</Button></div>}>
+      {groups.map(({ title, rows }) => <Part key={title} title={`${title} ${rows.length}`}><ul className="border-t-2 border-ink">{rows.map(([name, href, features, tag]) => <li key={href}><Link href={href} className="grid gap-x-6 border-b border-stone-200 py-3 hover:bg-sunlight sm:grid-cols-[180px_1fr_auto]"><b className="text-lg underline underline-offset-4">{name}</b><span>{features}</span>{tag && <span className="max-sm:mt-1"><Tag tone={tag === "팀이 정할 것" ? "alert" : "sun"}>{tag}</Tag></span>}</Link></li>)}</ul></Part>)}
+      <Part title="모양만 있는 것"><Pairs rows={shells} /></Part>
+      <Part title="넣지 않은 기능"><Pairs rows={left} /></Part>
+    </Page>
+  );
+}
