@@ -432,6 +432,7 @@ GET    /returns                                                     Page<ReturnR
 POST   /returns                { orderItemId, quantity, reason, misfit, triedFit }    ReturnRequest (201)
 PATCH  /returns/:id            { answer }   판매자의 질문에 답하기       ReturnRequest
 DELETE /returns/:id            신청 취소 (204)
+POST   /returns/:id/dispute    { dispute }  거절당한 반품을 운영자에게 부탁하기   ReturnRequest
 
 GET    /me/reviews             Page<Review>
 POST   /reviews                { orderItemId, stars, fit, text }    Review (201)
@@ -446,7 +447,8 @@ POST   /questions              { productId, topic, title, question }  Question (
 - 판매자가 옷을 보낸 뒤(`shipped`, `delivered`)에 신청합니다. 보내기 전이거나, 취소한 주문이거나, 수선한 옷이면 409 `NOT_RETURNABLE`. 준비를 시작하기 전에는 주문을 취소합니다.
 - 산 옷이 아니면 404 `ORDER_ITEM_NOT_FOUND`, 없는 신청이면 404 `RETURN_NOT_FOUND`, 판매자가 묻지 않았는데 답하면 409 `NOT_ASKED`
 - `misfit`은 `reason`이 `misfit`일 때만, `triedFit`은 `misfit`이 있을 때만 보냅니다.
-- 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`
+- 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`, 거절한 뒤에 취소하면 409 `ALREADY_REFUSED`
+- 판매자가 이유를 적어 거절하면(`refused`) 손님은 운영자에게 한 번 부탁할 수 있습니다(`disputed`). 거절한 반품이 아니거나 운영자가 이미 정했으면 409 `NOT_REFUSED`(2026-12-26 소망)
 - 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
 
@@ -459,9 +461,12 @@ type ReturnRequest = {
   reason: "misfit" | "changed" | "defect" | "wrong"; // 사이즈가 안 맞음, 마음이 바뀜, 불량, 다른 옷이 옴
   misfit: string | null;   // 안 맞은 곳("허리", "길이"). 고르지 않았거나 다른 까닭이면 null
   triedFit: string | null; // 입어 봤을 때 그곳의 결과("4cm 김")
-  status: "asked" | "question" | "accepted";
+  status: "asked" | "question" | "accepted" | "refused" | "disputed";
   question: string | null;
   answer: string | null;
+  refusal: string | null;   // 판매자가 적은 거절한 이유
+  dispute: string | null;   // 손님이 운영자에게 부탁하며 적은 말
+  settledAt: string | null; // 운영자가 정한 시각. 있으면 아무도 바꾸지 못함
   createdAt: string;
 };
 
@@ -787,7 +792,7 @@ type SiteImport = { id: string; address: string; code: string }; // code는 사�
 * POST  /seller/shipments/:id/prepare      준비 시작. SellerShipment
 * POST  /seller/shipments/:id/send         { carrier, trackingNumber }   보냈다고 알리기. SellerShipment
 * GET   /seller/returns                    Page<ReturnRequest>
-* PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
+* PATCH /seller/returns/:id                  { status, question?, refusal? }   ReturnRequest
 GET   /seller/questions                    Page<Question>
 PUT   /seller/questions/:id/answer         { answer }   Question
 GET   /seller/reviews                      Page<Review>   ?tab=open, low, all
@@ -802,7 +807,7 @@ DELETE /seller/coupons/:id                 그만 주기 (204)
 
 - 택배사와 아직 잇지 않아서, 판매자가 택배사와 송장 번호를 직접 적습니다. 준비를 시작하지 않았으면 409 `NOT_PREPARING`입니다. 보낸 뒤에 `send`를 다시 부르면 잘못 적은 번호를 고칩니다.
 - 도착했는지는 택배사와 이어야 알 수 있어서, `delivered`로 바꾸는 주소는 아직 없습니다. 반품은 `shipped`부터 신청할 수 있습니다.
-- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. 새로 물으면 지난 `answer`는 지웁니다. `asked`로 보내면 되돌리기입니다.
+- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. 새로 물으면 지난 `answer`는 지웁니다. `refused`로 보내면 `refusal`도 같이 보냅니다. `asked`로 보내면 되돌리기입니다. 운영자가 보고 있거나 정한 반품이면 409 `WITH_OPERATOR`입니다.
 - 반품을 받아도 재고는 저절로 늘지 않습니다. 옷이 돌아온 뒤 판매자가 재고를 고칩니다.
 - 우리 가게의 주문이나 반품이 아니면 404 `SHIPMENT_NOT_FOUND`, `RETURN_NOT_FOUND`
 - 판매자 쿠폰으로 깎아 준 돈은 쿠폰을 만든 판매자가 냅니다. 떼껄룩 쿠폰은 떼껄룩이 냅니다.
@@ -824,10 +829,11 @@ type Insights = {
 
 `role`이 `operator`인 사람만 부를 수 있습니다. 아니면 403 `FORBIDDEN`입니다. 운영자로 바꾸는 주소는 없고, DB를 관리하는 사람이 직접 바꿉니다(`api/prisma/README.md`).
 
-지금 서버에는 `/ops/shops`와 `/ops/products`가 있습니다.
+지금 서버에는 `/ops/shops`, `/ops/products`, `/ops/returns`가 있습니다.
 - 먼저 신청하거나 올린 것부터 나옵니다. 크롤링한 옷처럼 주인이 없는 브랜드와 그 옷은 나오지 않습니다.
 - 가게를 `needsInfo`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
 - 옷을 `fix`로 바꿀 때도 `requestNote`가 꼭 있어야 하고, 판매자가 받는 `Listing`의 `requestNote`에 나옵니다. 고쳐서 다시 올리면 지워집니다.
+- 운영자가 정한 반품은 되돌리지 못합니다. 손님이 부탁한 반품이 아니면 409 `NOT_DISPUTED`입니다.
 - `PATCH /ops/products`는 50벌까지이고, 한 벌이라도 없으면 404 `PRODUCT_NOT_FOUND`이고 모두 그대로 둡니다.
 
 ```
@@ -836,6 +842,8 @@ GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가�
 PATCH /ops/shops/:id               { status, requestNote? }   Shop
 GET   /ops/products?status=review  Page<Listing>
 PATCH /ops/products                { ids, status, requestNote? }   Page<Listing>
+* GET   /ops/returns                 Page<ReturnRequest>   손님이 확인을 부탁한 반품만
+* PATCH /ops/returns/:id             { status }   accepted나 refused. ReturnRequest
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래
@@ -1117,7 +1125,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 파일의 최대 크기와 받는 형식 | `clerk`만 정함. 나머지도 정하면 13번에 `purpose`마다 적음 | 팀 |
 | 사진으로 찾기, 사진 속 옷 알아보기 | 쇼핑몰 서버가 받음. 사진을 읽는 AI는 준호 님 코드를 쓸지 정해야 함 | 준호 |
 | 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
-| 반품 거절 | 화면에 없어서 적지 않음 | 팀 |
 | 반품을 신청할 수 있는 기간, 돌려보내는 배송비를 누가 내는지 | 막지 않고 적지 않음 | 팀 |
 | 수선한 옷이 불량이거나 다른 옷이 왔을 때 | 다른 수선한 옷처럼 반품을 받지 않음 | 팀 |
 | 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |

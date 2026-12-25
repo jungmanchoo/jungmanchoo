@@ -90,6 +90,40 @@ test("반품을 묻고, 받고, 되돌린다. 받은 반품만 행동 기록에 
   expect((await decide({ status: "question", question: "사진이 있나요?" })).body.answer).toBeNull();
 });
 
+test("이유를 적어 거절하면 손님이 운영자에게 부탁하고, 운영자가 정하면 끝난다", async () => {
+  const [me, ops] = [await seller(), await join(app)];
+  await app.db.user.update({ where: { id: ops.id }, data: { role: "operator" } });
+  const refused = async () => {
+    const { buyer, order } = await buy(me);
+    await app.db.shipment.update({ where: { id: order.shipments[0].id }, data: { status: "shipped" } });
+    const orderItemId: string = order.items[0].id;
+    const { id } = (await call(buyer, "POST", "/returns", { orderItemId, quantity: 1, reason: "changed", misfit: null, triedFit: null })).body;
+    const dispute = () => call(buyer, "POST", `/returns/${id}/dispute`, { dispute: "입지 않았어요." });
+    expect(await dispute()).toMatchObject({ status: 409, body: { code: "NOT_REFUSED" } });
+    expect((await call(me, "PATCH", `/seller/returns/${id}`, { status: "refused" })).status).toBe(400);
+    expect((await call(me, "PATCH", `/seller/returns/${id}`, { status: "refused", refusal: "입은 흔적이 있어요." })).body).toMatchObject({ status: "refused", refusal: "입은 흔적이 있어요." });
+    return { id, buyer, orderItemId, dispute, decide: (status: string) => call(me, "PATCH", `/seller/returns/${id}`, { status }), settle: (status: string) => call(ops, "PATCH", `/ops/returns/${id}`, { status }) };
+  };
+
+  // 거절은 되돌릴 수 있고, 거절당한 신청을 지우고 다시 신청할 수는 없다.
+  const first = await refused();
+  expect(await call(first.buyer, "DELETE", `/returns/${first.id}`)).toMatchObject({ status: 409, body: { code: "ALREADY_REFUSED" } });
+  expect(await first.settle("accepted")).toMatchObject({ status: 409, body: { code: "NOT_DISPUTED" } });
+  expect((await first.decide("asked")).body).toMatchObject({ status: "asked", refusal: null });
+
+  for (const status of ["accepted", "refused"]) {
+    const { id, orderItemId, dispute, decide, settle } = await refused();
+    expect((await dispute()).body).toMatchObject({ status: "disputed", dispute: "입지 않았어요.", settledAt: null });
+    expect(await decide("accepted")).toMatchObject({ status: 409, body: { code: "WITH_OPERATOR" } });
+    expect((await call(ops, "GET", "/ops/returns")).body.items.map((item: { id: string }) => item.id)).toContain(id);
+    expect((await settle(status)).body).toMatchObject({ status, refusal: "입은 흔적이 있어요.", settledAt: expect.any(String) });
+    expect((await call(ops, "GET", "/ops/returns")).body.items.map((item: { id: string }) => item.id)).not.toContain(id);
+    expect([(await dispute()).status, (await decide("asked")).status, (await settle("accepted")).status]).toEqual([409, 409, 409]);
+    expect(await app.db.productAction.count({ where: { orderItemId, action: "return" } })).toBe(status === "accepted" ? 1 : 0);
+  }
+  expect(await call(me, "GET", "/ops/returns")).toMatchObject({ status: 403, body: { code: "FORBIDDEN" } });
+});
+
 test("남의 가게 주문과 반품은 없는 것으로 답하고, 승인된 가게만 부른다", async () => {
   const [me, other] = [await seller(), await seller()];
   const { buyer, order } = await buy(me);

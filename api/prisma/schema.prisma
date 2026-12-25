@@ -503,6 +503,12 @@ model ReturnRequest {
   status      ReturnStatus @default(asked)
   question    String?
   answer      String?
+  /// 판매자가 적은 거절한 이유
+  refusal     String?
+  /// 손님이 운영자에게 확인을 부탁하며 적은 말
+  dispute     String?
+  /// 운영자가 정한 시각. 정한 뒤에는 판매자도 손님도 바꾸지 못합니다.
+  settledAt   DateTime?    @map("settled_at") @db.Timestamptz(3)
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
@@ -704,11 +710,13 @@ enum ReturnReason {
   @@map("return_reason")
 }
 
-/// asked는 판매자가 볼 차례, question은 손님이 답할 차례, accepted는 받기로 함
+/// asked는 판매자가 볼 차례, question은 손님이 답할 차례, accepted는 받기로 함, refused는 거절함, disputed는 운영자가 볼 차례
 enum ReturnStatus {
   asked
   question
   accepted
+  refused
+  disputed
 
   @@map("return_status")
 }
