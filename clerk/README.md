@@ -21,7 +21,7 @@ curl -N localhost:4100/clerk/messages -H 'content-type: application/json' \
 ```
 
 ### 화면과 잇기
-화면의 `web/.env.local`에 `NEXT_PUBLIC_CLERK_URL=http://localhost:4100`을 적고 화면을 다시 켭니다. 이 서버의 `.env`에서는 `EXAMPLE_SHOPPER=guest`로 바꿉니다. 화면은 손님의 치수를 이 서버에 보내지 않으므로, `body`로 두면 화면은 "XS가 맞아요", 껄룩이는 "M이 맞아요"처럼 서로 다른 사이즈를 말합니다. 쇼핑몰 서버가 치수를 저장하면 `SHOP_API_URL`로 바꿉니다.
+화면의 `web/.env.local`에 `NEXT_PUBLIC_CLERK_URL=http://localhost:4100`을 적고 화면을 다시 켭니다. 이 서버의 `.env`에서는 `EXAMPLE_SHOPPER=guest`로 바꿉니다. 화면은 손님의 치수를 이 서버에 보내지 않으므로, `body`로 두면 화면은 "XS가 맞아요", 껄룩이는 "M이 맞아요"처럼 서로 다른 사이즈를 말합니다. 쇼핑몰 서버(`api/`)도 함께 켤 때는 `EXAMPLE_SHOPPER`를 비우고 `SHOP_API_URL`을 적습니다. 그러면 `GET /me`로 손님과 저장한 치수를 읽습니다.
 
 ### 진짜 옷 넣기
 크롤링한 옷은 `crawl.db`를 받아 넣습니다. 다른 회사의 상품 정보이므로 레포에 올리지 않습니다. 넣을 때마다 표를 새로 만들어 앞의 옷은 지워집니다. 말이 안 되는 값(허리 390cm, 가격 0원)이 있는 옷은 까닭을 알리고 뺍니다.
@@ -31,6 +31,17 @@ pnpm load ~/Downloads/crawl.db ~/Downloads/"사진 보고 채운 값.json"
 ```
 
 두 번째 파일은 사진을 보고 채운 색과 느낌이며, 없어도 됩니다.
+
+#### 함께 쓰는 DB에 넣기
+배포한 화면은 쇼핑몰의 상품 번호(UUID)를 쓰므로 `--shop`을 붙여 넣습니다. 쇼핑몰에서 팔고 있는(`selling`) 상품과 원래 쇼핑몰, 상품 번호가 같은 옷만 그 UUID와 판매가로 넣고, 품절은 크롤링한 값이 아니라 쇼핑몰의 상태를 따릅니다. 뺀 옷과, 팔고 있는데 넣지 못한 상품은 까닭과 함께 보여 줍니다.
+
+`.env.shared` 파일에는 함께 쓰는 DB의 `DATABASE_URL` 한 줄만 적고 `chmod 600 .env.shared`를 실행합니다. git은 이 파일을 올리지 않습니다. 계정은 `clerk`를 씁니다. 다른 계정으로 넣으면 옷 표가 `public`에 생겨 껄룩이가 읽지 못합니다. `EMBED_`로 시작하는 값은 `.env`에서 읽고, `EMBED_API_KEY`가 비어 있으면 넣지 않습니다.
+
+```bash
+pnpm build && node --env-file=.env.shared dist/garments/load-main.js --shop ~/Downloads/crawl.db ~/Downloads/"사진 보고 채운 값.json"
+```
+
+상품(판매가, 판매 상태, 새 상품)이 바뀌면 다시 넣습니다. 쇼핑몰의 상품 표가 있는 DB에는 `--shop` 없이 넣을 수 없습니다.
 
 ### AI 바꾸기
 `.env`의 `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` 세 줄만 바꿉니다. OpenAI 방식(Chat Completions)과 도구 부르기를 지원하면 됩니다. 주소는 [`.env.example`](.env.example)에 있습니다. Claude도 이 방식으로 부를 수 있지만, Anthropic은 시험용이라고 안내합니다. 실제 서비스에서 Claude를 쓰려면 `src/llm.ts`를 Claude의 API로 바꾸는 것이 좋습니다.
@@ -79,6 +90,6 @@ pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁
 - 담기와 판매자에게 묻기는 단추만 보여 줍니다. 담기는 손님이 말하거나 화면에서 고른 색으로, 밑단을 줄이지 않고 담습니다. 결제는 하지 않습니다.
 
 ## 아직 안 된 것
-- `GET /me`가 생기기 전까지 모든 손님을 `EXAMPLE_SHOPPER`의 예시 손님으로 봅니다. 생기면 `SHOP_API_URL`을 적고 `EXAMPLE_SHOPPER`를 비웁니다.
+- 화면은 아직 체형을 쇼핑몰 서버에 저장하지 않아(#99), `SHOP_API_URL`로 이어도 화면에서 넣은 치수를 이 서버는 모릅니다.
 - 대화는 서버 메모리에만 있어, 서버를 껐다 켜면 잊습니다.
 - 크롤링한 옷에는 장바구니에 담을 색 이름과 세탁, 후기가 없습니다. 색 이름이 없는 옷은 담기 단추 대신 상품 화면을 열어 줍니다.
