@@ -9,9 +9,10 @@ import { HealthController } from "./health.controller.js";
 import { jsonOnly } from "./json-only.js";
 import { MeController } from "./me/me.controller.js";
 import { ProductsController } from "./products/products.controller.js";
+import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

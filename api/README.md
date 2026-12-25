@@ -1,6 +1,6 @@
 # 쇼핑몰 서버 (api)
 
-떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃, 내 정보(`/me`), 상품 목록과 상세(`/products`)가 됩니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
+떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃, 내 정보(`/me`), 상품 목록과 상세(`/products`), 찜(`/me/wishes`)이 됩니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
 
 ## 실행
 Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm이 필요합니다. 아래 명령은 `api/` 폴더에서 실행합니다.
