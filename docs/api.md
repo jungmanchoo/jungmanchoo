@@ -263,6 +263,8 @@ type Brand = {
   POST   /me/coupons/:id/claim                              Coupon  브랜드 쿠폰 받기
 ```
 
+로그인하지 않아도 장바구니에 담고 고칠 수 있습니다. 주문은 로그인해야 합니다. `/orders`, `/shipments`, `/me/coupons`는 로그인하지 않았으면 401 `UNAUTHENTICATED`입니다.
+
 장바구니는 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
 
 - 담을 때 품절이면 409 `OUT_OF_STOCK`
@@ -489,6 +491,8 @@ POST   /posts/:id/comments      { text }   Comment (201)
 POST   /posts/:id/report        204
 ```
 
+체형을 넣지 않은 손님이 글을 쓰면 409 `BODY_REQUIRED`입니다. 마네킹을 그릴 치수가 없기 때문입니다.
+
 ```ts
 type Post = {
   id: string;
@@ -607,7 +611,7 @@ type SellerHome = {
 };
 type Payout = {
   shopName: string;
-  month: string;     // "2026-12"
+  month: string;     // "2026-12". 한국 시간으로 1일 0시부터 말일까지
   sales: number;
   returned: number;
   held: number;      // 처리 중인 반품이라 다음 달로 미룬 돈
@@ -627,7 +631,7 @@ type Partners = {
 
 ```
 GET   /seller/products                 Page<Listing>   ?status=, ?q=
-POST  /seller/products                 { items: ListingInput[] }   { items: Listing[] } (201)
+POST  /seller/products                 { items: ListingInput[] }   Page<Listing> (201)
 PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
 PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
 PUT   /seller/products/sale            { productIds, salePercent }   0이면 할인 끝 (204)
@@ -723,7 +727,7 @@ GET   /ops/home                    { shops, products, payouts, trades, reports }
 GET   /ops/shops?status=review     Page<Shop>
 PATCH /ops/shops/:id               { status, requestNote? }   Shop
 GET   /ops/products?status=review  Page<Listing>
-PATCH /ops/products                { ids, status }   { items: Listing[] }
+PATCH /ops/products                { ids, status }   Page<Listing>
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래
@@ -732,7 +736,7 @@ GET   /ops/reports                 Page<Report>      신고
 PATCH /ops/reports/:id             { decision }   Report
 GET   /ops/members                 Page<Member>      ?q=, ?role=buyer, seller
 PATCH /ops/members/:id             { stopped }   Member
-GET   /ops/fit-coverage            { items: { label, percent }[] }   체형별 맞는 옷 비율
+GET   /ops/fit-coverage            Page<{ label, percent }>   체형별 맞는 옷 비율
 GET   /ops/coupons                 Page<Coupon>
 PUT   /ops/new-shops/:shopId       { place, days }   새 가게 노출 (204)
 DELETE /ops/new-shops/:shopId      204
@@ -857,7 +861,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 화면은 받은 `uploadUrl`에 파일을 `PUT`으로 올리고, 다른 주소에는 `fileUrl`을 보냅니다. 파일이 쇼핑몰 서버를 거치지 않습니다.
 
 - `purpose`: `product`, `banner`, `document`, `closet`, `clerk`, `body`
-- `document`와 `body`는 본인과 필요한 서버만 볼 수 있어야 합니다.
+- `document`는 올린 판매자와 운영자만, `body`는 본인과 체형 분석 서버만 봅니다. 두 가지는 서버가 답할 때마다 잠깐만 열리는 주소를 새로 만들어 줍니다.
 - 너무 크면 413 `PAYLOAD_TOO_LARGE`, 받지 않는 형식이면 400 `BAD_REQUEST`
 
 ## 14. 아직 안 정한 것
@@ -866,13 +870,13 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 | 정할 것 | 우선 이렇게 | 같이 정할 사람 |
 |---|---|---|
-| 로그인하지 않은 손님의 장바구니 | 서버가 쿠키로 기억하고, 로그인하면 합침 | 소망 |
-| 로그인하지 않고 주문하기 | 안 됨. 401 | 소망 |
+| 로그인하지 않은 손님의 장바구니를 기억하는 방법 | 서버가 쿠키로 기억하고, 로그인하면 합침 | 소망 |
 | 간편 로그인 | 주소를 적지 않음 | 소망 |
 | 결제 방식 | 화면의 "결제하기"를 누르면 바로 결제된 것으로 봄 | 팀 |
 | 껄룩이 서버의 주소 | 화면이 쇼핑몰 서버와 같은 주소로 부름. `/clerk`만 준호 님 서버로 보내는 설정이 필요 | 준호 |
 | 룩로그와 친구에게 나가는 몸 치수 | `Body`를 그대로 줌. 화면에 안 보여도 응답에는 남의 둘레가 들어 있음 | 팀 |
 | 사진 저장하는 곳 | S3와 R2 모두 13번 방식으로 됨 | 팀 |
+| 파일의 최대 크기와 받는 형식 | 적지 않음. 정하면 13번에 `purpose`마다 적음 | 팀 |
 | 사진으로 찾기, 사진 속 옷 알아보기 | 쇼핑몰 서버가 받음. 사진을 읽는 AI는 준호 님 코드를 쓸지 정해야 함 | 준호 |
 | 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
 | 반품 거절, 교환 | 화면에 없어서 적지 않음 | 팀 |
@@ -895,8 +899,9 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 할인된 가격을 화면이 `salePercent`로 계산합니다. 서버가 준 `salePrice`를 씁니다.
 - `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
+- 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
 - 가입 화면에 이메일과 비밀번호 칸이 없습니다.
 - 주문의 배송 상태가 주문마다 하나입니다. `shipments`로 나눠 보여 줍니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
-- 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다.
+- 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다. 치마 밑단도 묻지 않고 엉덩이 단면에 1.35를 곱해 채웁니다. 판매자에게 묻는 칸을 만들고, 답이 없으면 지어낸 값 대신 `null`을 보냅니다.
