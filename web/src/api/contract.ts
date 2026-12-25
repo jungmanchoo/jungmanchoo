@@ -110,10 +110,17 @@ export type ShopStatus = "review" | "needsInfo" | "approved";
 /** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말 */
 export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
 /** POST /seller/products에 { items }로, PUT /seller/products/:id에 그대로 보낸다. */
-export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & { gender: NonNullable<Product["gender"]>; stock: (Stock & { left: number })[] };
+export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & {
+  gender: NonNullable<Product["gender"]>;
+  stock: (Stock & { left: number })[];
+  /** 이상해 보이지만 판매자가 맞다고 한 칸. 예: "L.waistFlatCm" */
+  confirmed: string[];
+};
+/** POST /seller/products/check. 올리기 전에 이상한 치수와 설명 초안을 받는다. 화면은 치수를 스스로 되묻고 초안만 쓴다. */
+export type ListingCheck = Pick<ListingInput, "name" | "kind" | "fabric" | "colors" | "sizes" | "confirmed">;
 export type ListingStatus = "review" | "fix" | "selling";
-/** 판매자와 운영자가 보는 옷. risk, evidence, model은 서버가 아직 채우지 않아 적지 않았다. */
-export type ServerListing = { id: string; shopName: string; product: Product; stock: Stock[]; status: ListingStatus; /** 운영자가 고쳐 달라고 적은 말 */ requestNote: string | null; /** 옷이나 재고가 마지막으로 바뀐 시각 */ updatedAt: string };
+/** 판매자와 운영자가 보는 옷. model은 서버가 아직 채우지 않아 적지 않았다. */
+export type ServerListing = { id: string; shopName: string; product: Product; stock: Stock[]; status: ListingStatus; /** 운영자가 고쳐 달라고 적은 말 */ requestNote: string | null; /** 운영자가 먼저 봐야 하는 이유 */ risk: string | null; evidence: Record<"left" | "right", { label: string; value: string; imageUrl: string | null }> | null; /** 옷이나 재고가 마지막으로 바뀐 시각 */ updatedAt: string };
 /** PATCH /me. 답은 Me */
 export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;
 

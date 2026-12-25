@@ -3,13 +3,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "@/api/client";
-import { useSaveListing } from "@/api/queries";
+import { useSaveListing, useWriteNote } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
-import { changedStock, countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, isUnknown, measures, priceOf, toInput, toProduct } from "./draft-rules";
+import { changedStock, countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, isUnknown, measures, priceOf, toCheck, toInput, toProduct } from "./draft-rules";
 import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
 import { ApprovedGate, SellerGate } from "./seller-gate";
 import type { Draft } from "./seller-types";
@@ -101,16 +101,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
   );
   const replaceRow = (size: Size, change: (row: Draft["rows"][number]) => Draft["rows"][number]) => ({ ...draft, rows: draft.rows.map((row) => (row.size === size ? change(row) : row)) });
 
-  if (odd) {
-    return box(`${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, `${odd.nearSize}는 ${odd.nearValue}cm예요.`, <>
-      <Button tone={odd.fix === null ? "dark" : "line"} onClick={() => onAnswer({ ...draft, confirmed: [...draft.confirmed, `${odd.size}.${odd.key}`] }, `${odd.size} ${odd.label}는 ${odd.value}cm로 두었어요.`)}>{odd.value}cm가 맞아요</Button>
-      {odd.fix !== null
-        ? <Button onClick={() => onAnswer(replaceRow(odd.size, (row) => ({ ...row, values: { ...row.values, [odd.key]: String(odd.fix) } })), `${odd.size} ${odd.label}는 ${odd.fix}cm로 고쳤어요.`)}>{odd.fix}cm로 고치기</Button>
-        : <form className="order-first flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (Number(text) > 0) onAnswer(replaceRow(odd.size, (row) => ({ ...row, values: { ...row.values, [odd.key]: text } })), `${odd.size} ${odd.label}는 ${text}cm로 고쳤어요.`); }}>
-            <label htmlFor="answer-size" className="font-bold">맞는 치수(cm)<input id="answer-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="field mt-1 !h-12 !w-28" /></label><Button type="submit" tone="line" disabled={!(Number(text) > 0)}>고치기</Button>
-          </form>}
-    </>);
-  }
+  // 견줄 사이즈가 다 있어야 어느 칸이 이상한지 알 수 있어서 빈칸부터 묻는다.
   if (blank) {
     const asksSize = !isUnknown(draft, blank.size);
     const fields = [...(asksSize ? measures[draft.kind] : []).map(({ key, label }) => ({ id: key, label: `${label}(cm)`, old: blank.values[key] ?? "" })), ...draft.colors.map(({ name }, index) => ({ id: `stock${index}`, label: `${name} 재고`, old: blank.stock[index] }))];
@@ -126,6 +117,16 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
       {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size}는 뺐어요.`)}>{blank.size} 빼기</Button>}
       {asksSize && <Button tone="line" onClick={() => onAnswer({ ...replaceRow(blank.size, save), unknownSizes: [...(draft.unknownSizes ?? []), blank.size] }, `${blank.size}의 빈 치수는 모르는 것으로 두었어요. 손님에게 "모름"으로 보여요.`)}>치수는 몰라요</Button>}
       <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, save), asksSize ? `${blank.size} 치수와 재고를 적었어요.` : `${blank.size} 재고를 적었어요.`)}>{blank.size} 저장하기</Button>
+    </>);
+  }
+  if (odd) {
+    return box(`${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, `${odd.nearSize}는 ${odd.nearValue}cm예요.`, <>
+      <Button tone={odd.fix === null ? "dark" : "line"} onClick={() => onAnswer({ ...draft, confirmed: [...draft.confirmed, `${odd.size}.${odd.key}`] }, `${odd.size} ${odd.label}, ${odd.value}cm로 두었어요.`)}>{odd.value}cm가 맞아요</Button>
+      {odd.fix !== null
+        ? <Button onClick={() => onAnswer(replaceRow(odd.size, (row) => ({ ...row, values: { ...row.values, [odd.key]: String(odd.fix) } })), `${odd.size} ${odd.label}, ${odd.fix}cm로 고쳤어요.`)}>{odd.fix}cm로 고치기</Button>
+        : <form className="order-first flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (Number(text) > 0) onAnswer(replaceRow(odd.size, (row) => ({ ...row, values: { ...row.values, [odd.key]: text } })), `${odd.size} ${odd.label}, ${text}cm로 고쳤어요.`); }}>
+            <label htmlFor="answer-size" className="font-bold">맞는 치수(cm)<input id="answer-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="field mt-1 !h-12 !w-28" /></label><Button type="submit" tone="line" disabled={!(Number(text) > 0)}>고치기</Button>
+          </form>}
     </>);
   }
   if (!draft.fabric) {
@@ -229,6 +230,22 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
       </div>
       <Choices legend="누가 입나요?" options={(["female", "male", "unisex"] as const).map((value) => ({ value, label: genderNames[value] }))} value={draft.gender ?? null} onChange={(gender) => onChange({ ...draft, gender })} />
       <label htmlFor="draft-note" className="font-bold">상품 설명<textarea id="draft-note" value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} className="field mt-1 !h-28 py-3" /></label>
+      {SERVER && <NoteWriter draft={draft} onWrite={onChange} />}
+    </div>
+  );
+}
+
+/** 비어 있는 설명을 판매자가 적은 값으로 채워 준다. */
+function NoteWriter({ draft, onWrite }: { draft: Draft; onWrite: (draft: Draft) => void }) {
+  const write = useWriteNote();
+  if (draft.note.trim()) return null;
+  // 기다리는 사이에 고친 다른 칸을 되돌리지 않도록 지금 값에 더한다.
+  const fill = (note: string | null) => { const now = useWork.getState().editing; if (note && now?.id === draft.id && !now.note.trim()) onWrite({ ...now, note }); };
+  return (
+    <div>
+      <Button tone="line" disabled={write.isPending} onClick={() => write.mutate(toCheck(draft), { onSuccess: fill })}>적은 내용으로 설명 채우기</Button>
+      {write.data === null && <p role="status" className="mt-2">이름이나 옷감을 먼저 적어 주세요.</p>}
+      {write.error && <p role="alert" className="error">{write.error.message}</p>}
     </div>
   );
 }

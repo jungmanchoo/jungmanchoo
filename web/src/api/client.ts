@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { useShop } from "@/features/shell/shop-store";
@@ -110,6 +110,7 @@ export const api = {
     }
     return (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0];
   },
+  writeNote: async (check: ListingCheck) => (await request<{ note: string | null }>("POST", "/seller/products/check", check)).note,
   changeStock: ({ id, ...stock }: Stock & { id: string }) => request<ServerListing>("PATCH", `/seller/products/${id}/stock`, stock),
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
   decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),

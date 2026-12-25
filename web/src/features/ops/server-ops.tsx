@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { SellerShop, ServerListing } from "@/api/contract";
 import { useDecideListings, useDecideShop, useMe, useWaitingListings, useWaitingShops } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
@@ -7,7 +7,7 @@ import { won } from "@/features/catalog/sample-products";
 import { LoginGate } from "@/features/seller/seller-gate";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
-import { Actions, Card, Done } from "./ops-parts";
+import { Actions, Card, Compare, Done } from "./ops-parts";
 
 /** 서버가 한 번에 받는 수 */
 const MAX_AT_ONCE = 50;
@@ -38,6 +38,14 @@ function ShopCard({ shop, onDecided }: { shop: SellerShop; onDecided: (shop: Sel
   );
 }
 
+const Summary = ({ listing: { shopName, product }, children }: { listing: ServerListing; children?: ReactNode }) => (
+  <div className="flex items-center gap-4">
+    <span className="h-24 w-20 shrink-0 rounded-lg bg-[#f1efec] p-2"><ProductPicture product={product} className="size-full" /></span>
+    <span className="min-w-0"><b className="block text-lg">{product.name}</b>{shopName}, {won(product.price)}<span className="block text-stone-700">{product.fabric}, {product.colors.map(({ name }) => name).join(", ")}, {product.sizes.map(({ size }) => size).join(", ")}</span></span>
+    {children}
+  </div>
+);
+
 type Tab = "shops" | "products";
 const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인" };
 
@@ -57,9 +65,17 @@ function Todo() {
 
   const shownShops = [...decidedShops, ...shops.data.filter(({ id }) => !decidedShops.some((shop) => shop.id === id))];
   const waiting = listings.data.filter(({ id }) => !decided.some((listing) => listing.id === id));
-  const next = waiting.slice(0, MAX_AT_ONCE);
-  const left: Record<Tab, number> = { shops: shownShops.filter(({ status }) => status === "review").length, products: waiting.length };
-  const total = left.shops + (left.products > 0 ? 1 : 0);
+  // 이상한 치수가 있는 옷은 한 벌씩 보고 정한다.
+  const risky = waiting.filter(({ risk }) => risk);
+  const clean = waiting.filter(({ risk }) => !risk);
+  const next = clean.slice(0, MAX_AT_ONCE);
+  const start = (listings: ServerListing[]) => decide.mutate({ listings, status: "selling" }, { onSuccess: ({ items }) => setDecided((old) => [...items, ...old]) });
+  const noteForm = (listing: ServerListing) => ({
+    id: listing.id, isPending: decide.isPending, onCancel: () => setWritingId(null),
+    onSend: (requestNote: string) => decide.mutate({ listings: [listing], status: "fix", requestNote }, { onSuccess: ({ items }) => { setWritingId(null); setDecided((old) => [...items, ...old]); } }),
+  });
+  const left: Record<Tab, number> = { shops: shownShops.filter(({ status }) => status === "review").length, products: risky.length + (clean.length > 0 ? 1 : 0) };
+  const total = left.shops + risky.length + (clean.length > 0 ? 1 : 0);
   return (
     <>
       <h1 className="title">{total > 0 ? `오늘 할 일 ${total}개` : "오늘 할 일을 다 했어요"}</h1>
@@ -73,20 +89,30 @@ function Todo() {
         </ul>
       ) : (
         <ul className="grid gap-4">
+          {risky.map((listing) => (
+            <Card key={listing.id} urgent>
+              <Summary listing={listing} />
+              <p className="mt-3 text-lg font-bold">{listing.risk}</p>
+              {listing.evidence && <Compare evidence={listing.evidence} product={listing.product} />}
+              {writingId === listing.id ? <NoteForm {...noteForm(listing)} /> : <Actions><Button tone="line" disabled={decide.isPending} onClick={() => start([listing])}>그대로 판매 시작</Button><Button onClick={() => setWritingId(listing.id)}>고쳐 달라고 하기</Button></Actions>}
+            </Card>
+          ))}
           {next.length > 0 && (
             <Card>
-              <h2 className="text-xl font-black">확인할 상품 {waiting.length}벌</h2>
-              <ul className="my-4 grid gap-3">{next.map((listing) => { const { id, shopName, product } = listing; return (
-                <li key={id}><div className="flex items-center gap-4"><span className="h-24 w-20 shrink-0 rounded-lg bg-[#f1efec] p-2"><ProductPicture product={product} className="size-full" /></span><span className="min-w-0"><b className="block text-lg">{product.name}</b>{shopName}, {won(product.price)}<span className="block text-stone-700">{product.fabric}, {product.colors.map(({ name }) => name).join(", ")}, {product.sizes.map(({ size }) => size).join(", ")}</span></span>{writingId !== id && <button type="button" onClick={() => setWritingId(id)} className="ml-auto min-h-11 shrink-0 underline underline-offset-4">고쳐 달라고 하기</button>}</div>
-                  {writingId === id && <NoteForm id={id} isPending={decide.isPending} onCancel={() => setWritingId(null)} onSend={(requestNote) => decide.mutate({ listings: [listing], status: "fix", requestNote }, { onSuccess: ({ items }) => { setWritingId(null); setDecided((old) => [...items, ...old]); } })} />}</li>
-              ); })}</ul>
-              <Actions><Button disabled={decide.isPending} onClick={() => decide.mutate({ listings: next, status: "selling" }, { onSuccess: ({ items }) => setDecided((old) => [...items, ...old]) })}>{next.length}벌 판매 시작</Button></Actions>
+              <h2 className="text-xl font-black">문제를 찾지 못한 상품 {clean.length}벌</h2>
+              <ul className="my-4 grid gap-3">{next.map((listing) => (
+                <li key={listing.id}>
+                  <Summary listing={listing}>{writingId !== listing.id && <button type="button" onClick={() => setWritingId(listing.id)} className="ml-auto min-h-11 shrink-0 underline underline-offset-4">고쳐 달라고 하기</button>}</Summary>
+                  {writingId === listing.id && <NoteForm {...noteForm(listing)} />}
+                </li>
+              ))}</ul>
+              <Actions><Button disabled={decide.isPending} onClick={() => start(next)}>{next.length}벌 판매 시작</Button></Actions>
             </Card>
           )}
           {started.length > 0 && <Card done><Done text={`${started.length}벌이 판매를 시작했어요.`} onUndo={() => undo(started.slice(0, MAX_AT_ONCE))} /><ButtonLink href="/" tone="yellow" className="mt-2">손님 홈에서 보기</ButtonLink></Card>}
           {sentBack.map((listing) => <Card key={listing.id} done><h2 className="text-xl font-black">{listing.product.name}</h2><p>{listing.requestNote}</p><Done text="고쳐 달라고 보냈어요." onUndo={() => undo([listing])} /></Card>)}
           {decide.error && <li role="alert" className="error">{decide.error.message}</li>}
-          {next.length + decided.length === 0 && <li className="py-10 text-center text-lg">확인할 상품이 없어요.</li>}
+          {waiting.length + decided.length === 0 && <li className="py-10 text-center text-lg">확인할 상품이 없어요.</li>}
         </ul>
       )}
     </>

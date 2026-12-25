@@ -5,8 +5,9 @@ import { GarmentGender, GarmentKind, type GarmentPart, type ProductStatus } from
 import { textSchema } from "../page.js";
 import { familyOf } from "../products/color-family.js";
 import { cmName, partsOf, type Product, readProducts } from "../products/product.js";
+import { oddMeasures, riskOf, sayOdd } from "./check.js";
 
-/** docs/api.md 8번의 Listing. risk, evidence는 #57에서, model은 3D 서버를 이을 때 채운다. */
+/** docs/api.md 8번의 Listing. model은 3D 서버를 이을 때 채운다. */
 export type Listing = {
   id: string;
   shopName: string;
@@ -17,8 +18,9 @@ export type Listing = {
   updatedAt: string;
   /** 운영자가 고쳐 달라고 적은 말 */
   requestNote: string | null;
-  risk: null;
-  evidence: null;
+  /** 운영자가 먼저 봐야 하는 이유 */
+  risk: string | null;
+  evidence: ReturnType<typeof riskOf>["evidence"];
   model: null;
 };
 
@@ -34,6 +36,17 @@ type GarmentInput = { size: string; estimated: string[] } & Record<string, numbe
 const garmentOf = (kind: GarmentKind) => z.object({ size, estimated: z.array(z.enum(partsOf[kind].map(cmName))), ...Object.fromEntries(partsOf[kind].map((part) => [cmName(part), cm])) });
 const sizesOf = Object.fromEntries(Object.values(GarmentKind).map((kind) => [kind, z.array(garmentOf(kind))])) as unknown as Record<GarmentKind, z.ZodType<GarmentInput[]>>;
 
+/** 옷 종류를 알아야 치수 칸을 확인할 수 있어서 나머지를 다 읽은 뒤에 본다. */
+function readSizes<T extends { kind: GarmentKind; sizes: unknown[] }>({ sizes, ...rest }: T, context: z.RefinementCtx): Omit<T, "sizes"> & { sizes: GarmentInput[] } {
+  const read = sizesOf[rest.kind].safeParse(sizes);
+  if (read.success) return { ...rest, sizes: read.data };
+  for (const { path, message } of read.error.issues) context.addIssue({ code: "custom", path: ["sizes", ...path], message });
+  return z.NEVER;
+}
+
+/** 이상해 보이지만 판매자가 맞다고 한 칸. "L.waistFlatCm" */
+const confirmedSchema = z.array(z.string().max(60)).max(400).default([]);
+
 export const listingSchema = z
   .object({
     name: label("옷 이름을 적어 주세요.", 50),
@@ -47,13 +60,9 @@ export const listingSchema = z
     sizes: z.array(z.unknown()).min(1, "사이즈를 하나는 넣어 주세요.").max(20, "사이즈는 20개까지예요."),
     stock: z.array(z.object({ size, colorName, left: leftSchema })).max(400),
     imageUrls: z.array(z.string()).max(20, "사진은 20장까지예요."),
+    confirmed: confirmedSchema,
   })
-  .transform(({ sizes, ...rest }, context) => {
-    const read = sizesOf[rest.kind].safeParse(sizes);
-    if (read.success) return { ...rest, sizes: read.data };
-    for (const { path, message } of read.error.issues) context.addIssue({ code: "custom", path: ["sizes", ...path], message });
-    return z.NEVER;
-  })
+  .transform(readSizes)
   .superRefine(({ colors, sizes, stock }, context) => {
     const refuse = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
     if (!unique(colors.map(({ name }) => name))) refuse("colors", "같은 이름의 색이 두 번 있어요.");
@@ -63,6 +72,17 @@ export const listingSchema = z
     if (!unique(given) || given.length !== wanted.length || wanted.some((key) => !given.includes(key))) refuse("stock", "사이즈와 색마다 재고를 하나씩 적어 주세요.");
   });
 export type ListingInput = z.output<typeof listingSchema>;
+
+/** 올리기 전에 살펴보는 옷. 아직 적지 않은 이름과 옷감은 빈 글자로 보낸다. */
+export const checkSchema = z
+  .object({ name: z.string().trim().max(50), kind: z.enum(GarmentKind), fabric: z.string().trim().max(100), colors: z.array(z.object({ name: colorName })).max(20), sizes: z.array(z.unknown()).max(20), confirmed: confirmedSchema })
+  .transform(readSizes);
+
+/** 판매자가 맞다고 하지 않은 이상한 치수가 있으면 올리지 않는다. */
+export function refuseOdd(items: ListingInput[]) {
+  const lines = items.flatMap(({ name, kind, sizes, confirmed }) => oddMeasures(kind, sizes, confirmed).map((odd) => `${name}: ${sayOdd(odd)}`));
+  if (lines.length > 0) throw new HttpException({ code: "ODD_MEASURES", message: "다른 사이즈와 크게 다른 치수가 있어요. 맞는지 확인해 주세요.", details: lines }, 409);
+}
 
 /** 번호 순서대로 읽는다. */
 export async function readListings(db: Connection, ids: string[]): Promise<Listing[]> {
@@ -76,7 +96,7 @@ export async function readListings(db: Connection, ids: string[]): Promise<Listi
   return products.map((product) => {
     const { status, requestNote, updatedAt, variants } = rows.find(({ id }) => id === product.id)!;
     return {
-      id: product.id, shopName: product.brand, product, status, requestNote, updatedAt: updatedAt.toISOString(), risk: null, evidence: null, model: null,
+      id: product.id, shopName: product.brand, product, status, requestNote, updatedAt: updatedAt.toISOString(), ...riskOf(product.kind, product.sizes), model: null,
       stock: variants.map(({ size, color, stock }) => ({ size: size.label, colorName: color.name, left: stock })),
     };
   });

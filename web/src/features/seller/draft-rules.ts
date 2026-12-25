@@ -1,6 +1,7 @@
-import type { ListingInput, ServerListing } from "@/api/contract";
+import type { ListingCheck, ListingInput, ServerListing } from "@/api/contract";
 import { SERVER } from "@/api/server";
 import type { Cm, Garment, GarmentKind, Product, Size } from "@/features/catalog/catalog-types";
+import { findOddCells, type OddCell } from "./odd-values";
 import type { Draft, Evidence, Listing } from "./seller-types";
 
 export const measures: Record<GarmentKind, { key: string; label: string }[]> = {
@@ -23,22 +24,13 @@ const cmNames: Record<string, string> = {
 
 export const genderNames = { female: "여성", male: "남성", unisex: "모두" } as const;
 
-export type OddValue = { size: Size; key: string; label: string; value: number; nearSize: Size; nearValue: number; fix: number | null };
+export type OddValue = OddCell & { label: string };
 
-/** 다른 모든 사이즈와 20% 넘게 다르면 잘못 적은 값으로 보고 되묻는다. 98cm를 72cm로, 39cm를 390cm로 적은 실수를 모두 잡는다. */
-const ODD_RATIO = 0.8;
-const isNear = (value: number, other: number) => value > other * ODD_RATIO && value < other / ODD_RATIO;
-
+/** 되물을 칸. 몰라도 되는 치수도 적었으면 살핀다. */
 export function findOddValues(draft: Draft): OddValue[] {
-  return measures[draft.kind].flatMap(({ key, label }) =>
-    draft.rows.flatMap((row, index) => {
-      const value = Number(row.values[key]);
-      const others = draft.rows.filter((_, i) => i !== index).map((other) => Number(other.values[key])).filter((n) => n > 0);
-      if (!value || others.length === 0 || others.some((other) => isNear(value, other)) || draft.confirmed.includes(`${row.size}.${key}`)) return [];
-      const near = draft.rows[index - 1] ?? draft.rows[index + 1];
-      return [{ size: row.size, key, label, value, nearSize: near.size, nearValue: Number(near.values[key]), fix: others.some((other) => isNear(value / 10, other)) ? value / 10 : null }];
-    }),
-  );
+  const all = [...measures[draft.kind], ...extraMeasures[draft.kind]];
+  const rows = draft.rows.map(({ size, values }) => ({ size, values: Object.fromEntries(all.map(({ key }) => [key, Number(values[key]) || null])) }));
+  return findOddCells(rows, all.map(({ key }) => key), draft.confirmed).map((cell) => ({ ...cell, label: all.find(({ key }) => key === cell.key)!.label }));
 }
 
 const isFilled = (text: string) => text.trim() !== "" && Number(text) >= 0;
@@ -77,8 +69,8 @@ export function toListing(draft: Draft, shopName: string, known?: { risk: string
   const found = kept && {
     risk: `${kept.size} ${kept.label} 치수가 다른 사이즈와 크게 달라요`,
     evidence: {
-      left: { label: `판매자가 적은 ${kept.size} ${kept.label}`, value: `${kept.value}cm` },
-      right: { label: `판매자가 적은 ${kept.nearSize} ${kept.label}`, value: `${kept.nearValue}cm` },
+      left: { label: `판매자가 적은 ${kept.nearSize} ${kept.label}`, value: `${kept.nearValue}cm` },
+      right: { label: `판매자가 적은 ${kept.size} ${kept.label}`, value: `${kept.value}cm` },
     },
   };
   const { risk = null, evidence } = known ?? found ?? {};
@@ -90,8 +82,15 @@ export function toInput(draft: Draft): ListingInput {
   const { name, kind, price, fabric, note, detail, colors, sizes, imageUrls } = toProduct(draft, "");
   return {
     name, kind, gender: draft.gender!, price, fabric, note, detail, colors, sizes, imageUrls,
+    confirmed: draft.confirmed.map((cell) => { const dot = cell.lastIndexOf("."); return `${cell.slice(0, dot)}.${cmNames[cell.slice(dot + 1)]}`; }),
     stock: draft.rows.flatMap((row) => colors.map((color, index) => ({ size: row.size, colorName: color.name, left: Number(row.stock[index]) }))),
   };
+}
+
+/** 설명 초안을 부탁할 때 보내는 값. 아직 적지 않은 칸이 있어도 된다. */
+export function toCheck(draft: Draft): ListingCheck {
+  const { name, kind, fabric, colors, sizes, confirmed } = toInput(draft);
+  return { name, kind, fabric, colors, sizes, confirmed };
 }
 
 /** 이미 있던 사이즈와 색 가운데 판매자가 재고를 고친 것 */
@@ -99,7 +98,7 @@ export const changedStock = ({ savedStock = [] }: Draft, { stock }: ListingInput
   stock.filter(({ size, colorName, left }) => savedStock.some((old) => old.size === size && old.colorName === colorName && old.left !== left));
 
 /** 서버에 올린 옷을 고칠 수 있게 되돌린다. 모르는 값과 추정한 치수는 빈칸으로 두어 판매자가 적게 한다. */
-export function toDraft({ id, product, stock, requestNote }: ServerListing): Draft {
+export function toDraft({ id, product, stock, status, requestNote }: ServerListing): Draft {
   const { name, kind, gender, detail, price, fabric, note, colors, imageUrls } = product;
   const draft: Draft = {
     id, savedId: id, savedStock: stock, requestNote: requestNote ?? undefined, name, kind, gender: gender ?? undefined, detail, price: String(price), fabric, note, colors, imageUrls, confirmed: [],
@@ -109,5 +108,7 @@ export function toDraft({ id, product, stock, requestNote }: ServerListing): Dra
       stock: colors.map((color) => String(stock.find(({ size, colorName }) => size === garment.size && colorName === color.name)?.left ?? "")),
     })),
   };
-  return { ...draft, unknownSizes: draft.rows.filter((row) => lacksValue(draft, row)).map(({ size }) => size) };
+  // 올릴 때 맞다고 한 치수는 다시 묻지 않는다. 운영자가 고쳐 달라고 한 옷만 한 번 더 묻는다.
+  const confirmed = status === "fix" ? [] : findOddValues(draft).map(({ size, key }) => `${size}.${key}`);
+  return { ...draft, confirmed, unknownSizes: draft.rows.filter((row) => lacksValue(draft, row)).map(({ size }) => size) };
 }

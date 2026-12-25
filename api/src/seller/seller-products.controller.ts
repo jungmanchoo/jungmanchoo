@@ -1,11 +1,12 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { LoginGuard, UserId } from "../auth/login.guard.js";
 import { changeAlone } from "../cart/cart.js";
 import { Db } from "../db.js";
 import { ProductStatus } from "../generated/prisma/enums.js";
 import { idCursorSchema, limitSchema, type Page, pageOf, textSchema } from "../page.js";
-import { leftSchema, type Listing, type ListingInput, listingSchema, noListing, readListings, saveListing } from "./listing.js";
+import { type OddMeasure, oddMeasures, writeNote } from "./check.js";
+import { checkSchema, leftSchema, type Listing, type ListingInput, listingSchema, noListing, readListings, refuseOdd, saveListing } from "./listing.js";
 import { SellerGuard, ShopId } from "./shop.js";
 
 const listSchema = z.object({ limit: limitSchema, cursor: idCursorSchema.optional(), status: z.enum(ProductStatus).optional(), q: textSchema().optional() });
@@ -29,9 +30,17 @@ export class SellerProductsController {
     return { ...page, items: await readListings(this.db, page.items.map(({ id }) => id)) };
   }
 
+  /** 올리기 전에 이상한 치수를 되묻고 설명 초안을 준다. 아무것도 저장하지 않는다. */
+  @Post("check")
+  @HttpCode(200)
+  check(@Body({ schema: checkSchema }) input: z.output<typeof checkSchema>): { odd: OddMeasure[]; note: string | null } {
+    return { odd: oddMeasures(input.kind, input.sizes, input.confirmed), note: writeNote(input) };
+  }
+
   /** 한 벌이라도 틀리면 모두 올리지 않는다. */
   @Post()
   upload(@UserId() userId: string, @ShopId() brandId: string, @Body({ schema: uploadSchema }) { items }: z.output<typeof uploadSchema>): Promise<Page<Listing>> {
+    refuseOdd(items);
     return changeAlone(this.db, { userId }, async (tx) => {
       const ids: string[] = [];
       for (const item of items) ids.push(await saveListing(tx, brandId, item));
@@ -42,6 +51,7 @@ export class SellerProductsController {
   @Put(":id")
   change(@UserId() userId: string, @ShopId() brandId: string, @Param("id") id: string, @Body({ schema: listingSchema }) input: ListingInput): Promise<Listing> {
     if (!z.uuid().safeParse(id).success) throw noListing();
+    refuseOdd([input]);
     return changeAlone(this.db, { userId }, async (tx) => {
       const [listing] = await readListings(tx, [await saveListing(tx, brandId, input, id)]);
       return listing;

@@ -7,21 +7,12 @@ import { PayoutDetail } from "@/features/seller/payout-detail";
 import { applicantFields, payoutAmount, payoutBase, sampleApplicants, samplePayouts } from "@/features/seller/sample-seller-data";
 import { ownPayout, splitPayout, useWork } from "@/features/seller/work-store";
 import { useShop } from "@/features/shell/shop-store";
-import type { Product } from "@/features/catalog/catalog-types";
-import type { EvidenceSide } from "@/features/seller/seller-types";
 import { Button, ButtonLink } from "@/features/shell/ui";
-import { Actions, Card, Done } from "./ops-parts";
+import { Actions, Card, Compare, Done } from "./ops-parts";
 import { ServerOps } from "./server-ops";
 
 type Tab = "shops" | "products" | "payouts";
 const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", payouts: "정산" };
-
-const Side = ({ side, isRight, product }: { side: EvidenceSide; isRight?: boolean; product: Product }) => (
-  <div className={`rounded-lg border-2 bg-white px-4 py-3 ${isRight ? "border-alert" : "border-stone-300"}`}>
-    {side.hasPicture && <ProductPicture product={product} className="mb-2 h-32 w-full" />}
-    <p className="text-[15px] text-stone-600">{side.label}</p><b className="text-lg">{side.value}</b>
-  </div>
-);
 
 export const OpsPage = () => (SERVER ? <ServerOps /> : <PracticeOps />);
 
@@ -94,7 +85,7 @@ function PracticeOps() {
                 </div>
               </div>
               {listing.status === "review" && <>
-                {listing.evidence && <div className="mt-3 grid grid-cols-2 gap-3"><Side side={listing.evidence.left} product={listing.product} /><Side isRight side={listing.evidence.right} product={listing.product} /></div>}
+                {listing.evidence && <Compare evidence={listing.evidence} product={listing.product} />}
                 <Actions><Button tone="line" onClick={() => decide([listing.id], "selling")}>그대로 판매 시작</Button><Button onClick={() => decide([listing.id], "fix")}>수정 요청</Button></Actions>
               </>}
             </Card>

@@ -218,6 +218,35 @@ test("틀린 옷이 하나라도 있으면 모두 올리지 않는다", async ()
   expect((await call(me, "PUT", `/seller/products/${id}`, { ...pants, imageUrls: ["https://example.com/mine.jpg"] })).body.product.imageUrls).toEqual(["https://example.com/mine.jpg"]);
 });
 
+test("72cm로 잘못 적은 98cm 바지를 올리기 전에 되묻는다", async () => {
+  const [me, ops] = [await seller("재는가게"), await operator()];
+  const long = (label: string, lengthCm: number) => ({ ...size(label, 37), lengthCm });
+  const stock = ["S", "M", "L"].flatMap((size) => ["검정", "베이지"].map((colorName) => ({ size, colorName, left: 10 })));
+  const wrong = { ...pants, stock, sizes: [long("S", 96), long("M", 72), long("L", 100)] };
+  const check = (item: object) => call(me, "POST", "/seller/products/check", { confirmed: [], ...item });
+  expect(await check(wrong)).toMatchObject({ status: 200, body: { odd: [{ size: "M", part: "lengthCm", label: "총장", cm: 72, nearSize: "S", nearCm: 96, suggestedCm: null }] } });
+  expect(await upload(me, pants, wrong)).toMatchObject({ status: 409, body: { code: "ODD_MEASURES", details: ["일자 면바지: M 총장 치수가 72cm예요. S 사이즈는 96cm예요."] } });
+  expect((await call(me, "GET", "/seller/products")).body.total).toBe(0);
+  expect((await check({ ...wrong, sizes: [long("S", 96), long("M", 98), long("L", 100)] })).body.odd).toEqual([]);
+
+  // 맞다고 한 칸은 다시 묻지 않고 올라가며, 운영자에게 이유가 보인다.
+  const sure = { ...wrong, confirmed: ["M.lengthCm"] };
+  expect((await check(sure)).body.odd).toEqual([]);
+  const [listing] = (await upload(me, sure)).body.items;
+  const seen = (await call(ops, "GET", "/ops/products?status=review&limit=50")).body.items.find(({ id }: { id: string }) => id === listing.id);
+  expect(seen).toMatchObject({ risk: "M 총장 치수가 다른 사이즈와 크게 달라요", evidence: { left: { value: "96cm" }, right: { label: "판매자가 적은 M 총장", value: "72cm" } } });
+  expect((await call(me, "PUT", `/seller/products/${listing.id}`, wrong)).status).toBe(409);
+});
+
+test("설명 초안은 판매자가 넣은 값만 쓴다", async () => {
+  const me = await seller("설명가게");
+  const note = async (change: object) => (await call(me, "POST", "/seller/products/check", { ...pants, ...change })).body.note;
+  // 치수는 나중에 고치면 틀린 값이 남아서 적지 않고, 가격도 말하지 않는다.
+  expect(await note({})).toBe("일자 면바지입니다.\n옷감은 면 100%입니다.\n색은 검정, 베이지입니다.");
+  expect(await note({ name: "", sizes: [] })).toBe("바지입니다.\n옷감은 면 100%입니다.\n색은 검정, 베이지입니다.");
+  expect(await note({ name: "", fabric: "" })).toBeNull();
+});
+
 test("50벌을 한 번에 올린다", async () => {
   const me = await seller("많은가게");
   expect(await upload(me, ...Array.from({ length: 50 }, (_, index) => ({ ...pants, name: `바지 ${index}` })))).toMatchObject({ status: 201, body: { total: 50 } });

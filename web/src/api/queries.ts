@@ -213,6 +213,7 @@ function useWorkChange<Input, Output>(mutationFn: (input: Input) => Promise<Outp
   });
 }
 export const useApplyShop = () => useWorkChange(api.applyShop);
+export const useWriteNote = () => useMutation({ mutationFn: api.writeNote });
 export const useSaveListing = () => useWorkChange(api.saveListing);
 export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
 export const useDecideShop = () => useWorkChange(api.decideShop);

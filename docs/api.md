@@ -714,6 +714,7 @@ type Partners = {
 ```
 * GET   /seller/products                 Page<Listing>   ?status=, ?q=
 * POST  /seller/products                 { items: ListingInput[] }   Page<Listing> (201)
+* POST  /seller/products/check           ListingCheck    올리기 전에 살펴보기. { odd: OddMeasure[], note: string | null }
 * PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
 * PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
 PUT   /seller/products/sale            { productIds, salePercent }   0이면 할인 끝 (204)
@@ -728,12 +729,15 @@ POST   /seller/imports/:id/verify      확인 코드 검사 후 읽기 시작. J
 GET    /seller/jobs/:id                Job
 ```
 
-지금 서버에는 `/seller/products`의 `GET`, `POST`, `PUT /:id`, `PATCH /:id/stock`이 있습니다.
+지금 서버에는 `/seller/products`의 `GET`, `POST`, `POST /check`, `PUT /:id`, `PATCH /:id/stock`이 있습니다.
 
 - 한 벌을 올릴 때도 `items`에 하나만 넣어 보냅니다. 한 번에 50벌까지이고, 한 벌이라도 틀리면 모두 올리지 않습니다.
 - `sizes`에는 옷 종류의 치수 칸이 모두 있어야 합니다. 모르는 치수는 `null`로 보냅니다. `stock`에는 사이즈와 색의 조합이 모두 있어야 합니다.
 - `imageUrls`는 파일 올리기(13번)가 생길 때까지 빈 목록으로 보냅니다. 고칠 때는 이미 있던 사진의 주소만 남길 수 있습니다.
-- `confirmed`는 아직 쓰지 않습니다(#57). 답의 `risk`, `evidence`, `model`은 아직 `null`입니다.
+- 같은 치수를 다른 모든 사이즈와 견줘 20% 넘게 다르면 잘못 적은 값으로 봅니다. `POST /check`의 `odd`에 어느 칸이고 무엇과 다른지 담습니다. 소수점을 빠뜨린 것 같으면(39를 390으로) `suggestedCm`에 고칠 값을 줍니다. 추정한 치수(`estimated`)는 묻지 않습니다. `POST /check`는 아무것도 저장하지 않습니다.
+- 이상한 치수를 그대로 올리면 409 `ODD_MEASURES`이고, `details`에 칸마다 한 줄씩 적습니다. 판매자가 맞다고 한 칸을 `confirmed`에 넣어 보내면 다시 묻지 않고 올립니다. `confirmed`는 저장하지 않으므로 `PUT /:id`에도 다시 넣습니다.
+- 맞다고 해서 올라온 옷은 `risk`에 이유를, `evidence`에 견준 두 값을 담아 운영자가 먼저 보게 합니다. 이상한 값이 `right`입니다. `model`은 아직 `null`입니다.
+- `POST /check`의 `note`는 설명 초안입니다. 없는 내용을 지어내지 않도록 AI를 부르지 않고, 판매자가 넣은 이름, 옷감, 색만 잇습니다. 이름과 옷감이 모두 없으면 `null`입니다. 가격과 치수는 나중에 고치면 틀린 값이 남으므로 적지 않습니다.
 - `PUT /:id`로 고치면 팔던 옷도 `review`로 돌아갑니다. 이미 팔린 색이나 사이즈를 빼면 409 `ALREADY_SOLD`입니다. 재고만 고치면 `status`는 그대로입니다.
 - `PUT /:id`는 이미 있던 색과 사이즈의 재고를 바꾸지 않습니다. 고치는 사이에 팔린 옷이 되살아나지 않게 하려는 것입니다. 재고는 `PATCH /:id/stock`으로 고칩니다.
 - 판매자가 할인율을 정하면 서버가 `salePrice`를 계산합니다(10원 단위 반올림).
@@ -758,6 +762,9 @@ type ListingInput = {
   imageUrls: string[];
   confirmed: string[]; // 이상해 보이지만 판매자가 맞다고 한 칸. "L.waistFlatCm"
 };
+// 아직 적지 않은 이름과 옷감은 "", 모르는 치수는 null
+type ListingCheck = Pick<ListingInput, "name" | "kind" | "fabric" | "colors" | "sizes" | "confirmed">;
+type OddMeasure = { size: Size; part: string; label: string; cm: number; nearSize: Size; nearCm: number; suggestedCm: number | null }; // part는 "waistFlatCm"
 type Listing = {
   id: string;
   shopName: string;
