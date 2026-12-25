@@ -17,7 +17,7 @@ const sum = (numbers: number[]) => numbers.reduce((total, each) => total + each,
 
 /** 지금 주문하면 낼 돈. 화면에 보여 줄 때와 주문할 때 같은 계산을 쓴다. */
 export async function calculate(db: Connection, userId: string, { couponId, repairShopId }: QuoteRequest) {
-  const items = await readCart(db, userId, true);
+  const items = await readCart(db, { userId }, true);
   const repairShop = repairShopId ? await db.repairShop.findUnique({ where: { id: repairShopId } }) : null;
   const goods = sum(items.map(({ product, quantity }) => product.salePrice * quantity));
   const hemCount = sum(items.map(({ hemCutCm, quantity }) => (hemCutCm > 0 ? quantity : 0)));

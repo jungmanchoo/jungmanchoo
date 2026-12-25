@@ -47,7 +47,7 @@ export class OrdersController {
     const idempotencyKey = keySchema.safeParse(key).data;
     if (!idempotencyKey) throw new BadRequestException(["Idempotency-Key: 주문마다 새로 만든 값을 머리글에 넣어 주세요."]);
     // 도중에 거절하면 재고와 장바구니가 모두 처음으로 돌아간다.
-    return changeAlone(this.db, userId, async (tx) => {
+    return changeAlone(this.db, { userId }, async (tx) => {
       const [made] = await readOrders(tx, { userId, idempotencyKey });
       if (made) return made;
 
@@ -101,7 +101,7 @@ export class OrdersController {
   @HttpCode(200)
   cancel(@UserId() userId: string, @Param("id") id: string): Promise<Order> {
     if (!z.uuid().safeParse(id).success) throw noOrder();
-    return changeAlone(this.db, userId, async (tx) => {
+    return changeAlone(this.db, { userId }, async (tx) => {
       const order = await tx.order.findUnique({ where: { id, userId } });
       if (!order) throw noOrder();
       if (!order.canceledAt) {
