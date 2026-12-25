@@ -9,11 +9,13 @@ import { ErrorFilter } from "./error.filter.js";
 import { HealthController } from "./health.controller.js";
 import { jsonOnly } from "./json-only.js";
 import { MeController } from "./me/me.controller.js";
+import { OrdersController } from "./orders/orders.controller.js";
+import { RepairShopsController } from "./orders/repair-shops.controller.js";
 import { ProductsController } from "./products/products.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
