@@ -126,6 +126,22 @@ test("다시 보내면 줄을 늘리지 않고 photoParts에 있는 값만 고�
   ]));
 });
 
+test("키, 몸무게, 나이, 성별이 바뀌면 사진으로 잰 값을 지우고, 핏 취향이나 직접 잰 값만 바뀌면 남긴다", async () => {
+  const put = (cookie: string, change: object) => app.ask("PUT", "/me/body", { cookie, body: { info, body: inputBody, measuredParts: ["waistGirthCm"], preference: "snug", ...change } });
+  for (const change of [{ heightCm: 176 }, { weightKg: 73 }, { age: 31 }, { sex: "female" }]) {
+    const { id: userId, cookie } = await join(app);
+    await saveBody(cookie);
+    await postPhotos(cookie);
+    const kept = await put(cookie, { preference: "relaxed", measuredParts: [] });
+    expect(kept.body).toMatchObject({ photoParts: ["shoulderCm", "hipGirthCm"], body: { shoulderCm: values.shoulderCm } });
+
+    const cleared = await put(cookie, { info: { ...info, ...change } });
+    expect(cleared.body, JSON.stringify(change)).toMatchObject({ photoParts: [], measuredParts: ["waistGirthCm"], body: { waistGirthCm: tapeWaist } });
+    expect(cleared.body.body.shoulderCm).not.toBe(values.shoulderCm);
+    expect((await linesOf(userId)).map(({ source }) => source)).toEqual(["tape"]);
+  }
+});
+
 test("photoParts가 비면 422이고 아무것도 저장하지 않는다", async () => {
   const { id: userId, cookie } = await join(app);
   await saveBody(cookie);

@@ -72,7 +72,7 @@ export function ReviewList({ product, similarBodies, member }: { product: Produc
     <>
       <h2 className="text-2xl font-black">후기 {reviews.length}</h2>
       {reviews.length > 1 && <div className="mt-4 rounded-2xl bg-sunlight p-5"><p className="flex items-center gap-2 font-black"><Sparkles size={19} />후기 요약</p><p className="mt-1 text-lg">{reviews[0].text.split(". ")[0].replace(/\.$/, "")}라는 말이 있어요. 별점은 평균 {(reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length).toFixed(1)}점이에요.</p></div>}
-      {similarBodies && <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-stone-300 p-5"><span className="flex-1 text-lg">나와 비슷한 몸 {similarBodies.total}명 중 <b>{similarBodies.count}명이 {similarBodies.size} 사이즈</b>를 골랐어요</span><span className="flex w-28"><Bar percent={(similarBodies.count / similarBodies.total) * 100} /></span></div>}
+      {member && similarBodies && <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-stone-300 p-5"><span className="flex-1 text-lg">나와 비슷한 몸 {similarBodies.total}명 중 <b>{similarBodies.count}명이 {similarBodies.size} 사이즈</b>를 골랐어요</span><span className="flex w-28"><Bar percent={(similarBodies.count / similarBodies.total) * 100} /></span></div>}
       {posts.length > 0 && <ul className="diary mt-6 grid grid-cols-2 items-start gap-5 rounded-2xl p-5 pt-7 sm:grid-cols-3">{posts.map((post) => <li key={post.id}><PostCard post={post} /></li>)}</ul>}
       {reviews.length === 0 ? <p className="mt-4 rounded-xl bg-stone-100 px-5 py-8 text-center">새로 들어온 옷이라 아직 후기가 없어요.</p> : <>
         {member && <div className="mt-6"><Choices hideLegend legend="후기 고르기" value={near} onChange={setNear} options={[{ value: "all", label: "모두" }, { value: "near", label: "나와 비슷한 키" }]} /></div>}

@@ -3,7 +3,6 @@ import { NestFactory } from "@nestjs/core";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { AppModule } from "../app.module.js";
 import { Db } from "../db.js";
-import { hashPassword } from "./password.js";
 
 let app: INestApplication;
 let db: Db;
@@ -119,9 +118,9 @@ test("이름에 제어 문자나 보이지 않는 글자가 있으면 400을 답
   }
 });
 
-test("비밀번호 계산이 너무 많이 밀리면 429를 답하고, 끝나면 다시 받는다", async () => {
-  const results = await Promise.allSettled(Array.from({ length: 21 }, () => hashPassword("correct horse")));
-  expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(20);
-  expect(results.at(-1)).toMatchObject({ status: "rejected", reason: { status: 429 } });
-  await expect(hashPassword("correct horse")).resolves.toMatch(/^scrypt:/);
-}, 20_000);
+test("30명이 한꺼번에 로그인해도 모두 로그인된다", async () => {
+  const given = person();
+  await ask("POST", "/auth/signup", { body: given });
+  const results = await Promise.all(Array.from({ length: 30 }, () => ask("POST", "/auth/login", { body: given })));
+  expect(results.map(({ status }) => status)).toEqual(Array(30).fill(200));
+}, 30_000);

@@ -101,6 +101,26 @@ test("순서마다 맞게 줄을 세운다", async () => {
   expect(await order("sale")).toBe("나다가");
 });
 
+test("인기순은 팔린 옷이 먼저 나오고, 팔린 수가 같은 옷은 올린 순서와 다르게 섞인다", async () => {
+  const listed = await shop("새가게", Array.from({ length: 12 }, (_, index) => ({ name: `옷${index}`, price: 10000, listedAt: new Date("2026-12-01") })));
+  await buy(listed[0].id, 1);
+  const popular = await names({ brand: "새가게", sort: "popular" });
+  const newest = await names({ brand: "새가게", sort: "new" });
+  expect(popular[0]).toBe("옷0");
+  expect(popular.slice(1)).not.toEqual(newest.slice(0, 11));
+  expect([...popular].sort()).toEqual([...newest].sort());
+  expect(await names({ brand: "새가게", sort: "popular" })).toEqual(popular);
+
+  const paged: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const { body }: { body: { items: { name: string }[]; nextCursor: string | null } } = await ask("/products", { brand: "새가게", sort: "popular", limit: "5", ...(cursor && { cursor }) });
+    paged.push(...body.items.map(({ name }) => name));
+    cursor = body.nextCursor;
+  } while (cursor);
+  expect(paged).toEqual(popular);
+});
+
 test("조건으로 거른다", async () => {
   await shop("조건가게", [
     { name: "울 코트", kind: "outer", gender: "female", price: 90000, note: "100% 울", colors: { create: [{ name: "크림", hex: "#ffffee", family: "white" }] } },
