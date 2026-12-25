@@ -97,7 +97,7 @@ export const useShop = create<ShopState>()(
       addToCart: (choice) =>
         set((state) => {
           const same = state.cart.find((line) => sameChoice(line, choice));
-          if (same) return { cart: state.cart.map((line) => (line === same ? { ...line, quantity: line.quantity + 1 } : line)) };
+          if (same) return { cart: state.cart.map((line) => (line === same ? { ...line, quantity: line.quantity + 1, checked: true } : line)) };
           return { cart: [...state.cart, { ...choice, id: crypto.randomUUID(), quantity: 1, checked: true }] };
         }),
       updateLine: (id, change) => set((state) => ({ cart: state.cart.map((line) => (line.id === id ? { ...line, ...change } : line)) })),

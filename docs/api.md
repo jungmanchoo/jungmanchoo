@@ -21,6 +21,7 @@
 - 번호는 UUID, 돈은 원 단위 정수, 길이는 cm입니다. 시각은 UTC(`2026-12-25T03:00:00.000Z`), 날짜만 있으면 `2027-01-08`입니다.
 - 모르는 값은 `null`입니다. 0이나 빈 글자로 채우지 않습니다.
 - 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다. 쿠키에는 `HttpOnly`, `Secure`, `SameSite=Lax`를 붙입니다. 화면 주소가 `http`인 내 컴퓨터에서만 `Secure`를 뺍니다. 쿠키 이름은 `session`이고 30일 동안 로그인이 유지됩니다.
+- `GET`이 아닌 요청에는 보낼 값이 없어도 `Content-Type: application/json`을 붙입니다. 없으면 415입니다.
 - 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`, `/used/:id/buy`입니다. 없으면 400 `BAD_REQUEST`입니다.
 - 영어로 정한 값(`paid`, `snug` 등)은 화면에서 한국어로 바꿔 보여 줍니다.
 
@@ -1055,18 +1056,9 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 서버를 붙일 때 `web/`에서 같이 고칩니다.
 
-- `GET /cart`, `POST /cart/items`, `PATCH /cart/items/:id`, `DELETE /cart/items/:id`, `GET /brands`가 배열을 그대로 받고 있습니다. `Page` 모양으로 바꿉니다.
-- `Size`가 XS에서 XL까지만 됩니다. 모아 둔 옷에는 `95`, `FREE`, `XL(34)` 같은 사이즈가 있어서 글자로 바꿉니다.
-- `GarmentKind`에 `dress`, `ColorFamily`에 `yellow`, `green`, `purple`을 더합니다.
-- 옷의 치수가 `null`일 수 있습니다. 핏을 계산할 수 없는 사이즈의 문구가 필요합니다.
 - 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 3D로 입혀 볼 때 "비슷한 체형에 입힌 모습"이라고 적습니다. 남는 cm는 손님의 치수로 계산한 값을 그대로 씁니다.
-- 할인된 가격을 화면이 `salePercent`로 계산합니다. 서버가 준 `salePrice`를 씁니다.
-- `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
-- 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
-- 가입 화면에 이메일과 비밀번호 칸이 없습니다.
-- 주문번호를 보여 주는 곳이 없습니다. 주문 완료, 내 주문, 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
-- 배송 상태를 화면이 스스로 가게마다 나눠 셉니다. 서버의 `shipments`를 씁니다.
+- 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
 - 판매자가 옷을 올릴 때 누가 입는 옷인지 묻지 않습니다. `gender`를 고르는 칸을 만듭니다. 껄룩이가 옷을 찾을 때와 3D를 만들 때 씁니다.
