@@ -18,8 +18,8 @@ const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
 const and = (word: string) => word + (hasFinal(word) ? "과" : "와");
 
-/** "M(30)"을 손님은 M이라고 부른다. */
-const plainSize = (size: string) => size.replace(/\(.*$/, "").trim().toUpperCase();
+/** "M(30)"과 여성 사이즈 "WM"을 손님은 M이라고 부른다. */
+const plainSize = (size: string) => size.replace(/\(.*$/, "").trim().toUpperCase().replace(/^W(?=[0-9X]*[SML]$)/, "");
 export const findSize = (garment: Garment, asked = "") =>
   asked.trim() ? garment.sizes.find((row) => row.size.toUpperCase() === asked.trim().toUpperCase()) ?? garment.sizes.find((row) => plainSize(row.size) === plainSize(asked)) : undefined;
 

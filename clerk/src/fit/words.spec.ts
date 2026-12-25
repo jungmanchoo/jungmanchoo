@@ -88,6 +88,13 @@ describe("sizeAnswer", () => {
     expect(sizeAnswer(measured(), close, "S").text).toBe(`S는 허리가 6cm 작아요. 손님에게는 M과 L이 맞아요. ${BOTH}`);
     expect(sizeAnswer(measured(), close, "XXL").text).toBe(`이 옷에는 XXL 사이즈가 없어요. M과 L 둘 다 맞아요. ${BOTH}`);
   });
+  // 허리 여유 WS 0, WM 6. 엉덩이 여유 WS 5, WM 12
+  it("여성 사이즈 WM을 M이라고 물어도 알아듣고, M이 따로 있으면 M을 잰다", () => {
+    const womens = [row("WS", { waistFlatCm: 40, hipFlatCm: 51 }), row("WM", { waistFlatCm: 43, hipFlatCm: 54.5 })];
+    expect(sizeAnswer(measured(), garment("skirt", womens), "M").text).toBe("WM은 허리가 6cm 남아요. 손님에게는 WS가 맞아요.");
+    expect(sizeAnswer(measured(), garment("skirt", womens), "S").text).toBe("WS가 맞아요. 허리가 딱 맞고, WM은 6cm 남아요.");
+    expect(sizeAnswer(measured(), garment("skirt", [...womens, row("M", { waistFlatCm: 47, hipFlatCm: 58 })]), "M").text).toBe("M은 허리가 14cm 남아요. 손님에게는 WS가 맞아요.");
+  });
   // 가슴 여유 8(점수 1), L은 10(점수 3)이면 차이 2, 11(점수 4)이면 차이 3
   it("점수 차이가 2면 둘, 3이면 하나를 권한다", () => {
     const shirt = (flat: number) => garment("top", [row("M", { chestFlatCm: 52 }), row("L", { chestFlatCm: flat })]);
