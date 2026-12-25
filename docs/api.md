@@ -336,7 +336,8 @@ type Shipment = {
   trackingNumber: string | null;
 };
 type Order = {
-  id: string;
+  id: string;          // UUID. 주소와 요청에는 이것을 씀
+  orderNumber: string; // 사람이 보는 짧은 주문번호. "20261225-0013"
   orderedAt: string;
   canceledAt: string | null;
   items: OrderItem[];
@@ -346,6 +347,8 @@ type Order = {
   payWay: PayWay;
 };
 ```
+
+`orderNumber`는 주문한 날(한국 시간)과 네 자리 이상의 숫자이고 DB가 만듭니다. 뒤 숫자는 날이 바뀌어도 이어서 늘어나므로 그날 몇 번째 주문인지를 뜻하지 않습니다. 짐작하기 쉬운 번호라서 이 번호로 주문을 찾는 주소는 만들지 않습니다.
 
 배송 상태는 주문이 아니라 `Shipment`에 있습니다. 한 번에 두 브랜드의 옷을 사면 두 판매자가 따로 보내기 때문입니다.
 
@@ -707,7 +710,7 @@ DELETE /seller/coupons/:id                 그만 주기 (204)
 - 손님이 취소한 주문을 준비하거나 보내면 409 `ORDER_CANCELED`
 
 ```ts
-type SellerShipment = Shipment & { orderId: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[] };
+type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[] };
 type Insights = {
   viewed: number; tried: number; carted: number; bought: number; // 사람 수
   sizes: { size: Size; count: number }[];
@@ -901,6 +904,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - `Product`의 `daysAgo`는 `createdAt`으로, `reviews`는 `reviewCount`와 `starAverage`로 바꾸고 후기는 따로 받습니다.
 - 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
 - 가입 화면에 이메일과 비밀번호 칸이 없습니다.
+- 주문번호를 보여 주는 곳이 없습니다. 주문 완료, 내 주문, 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
 - 주문의 배송 상태가 주문마다 하나입니다. `shipments`로 나눠 보여 줍니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
