@@ -79,7 +79,7 @@ DATABASE_URL='공유받은 주소' pnpm db:deploy
 `db:change`와 `db:setup`의 연습 값 넣기는 공유 DB 주소로 실행하면 멈추게 해 두었습니다. 직접 접속해서 쓴 SQL은 막지 못합니다.
 
 ## 표
-화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `wishes`, `product_views`는 그림에서 뺐습니다.
+화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`는 그림에서 뺐습니다.
 
 ```mermaid
 flowchart LR
@@ -152,9 +152,10 @@ users-->mem
 | `product_variants` | 색 하나와 사이즈 하나의 조합. 재고가 여기 있습니다 |
 | `product_images` | 사진 주소 하나 |
 | `wishes`, `product_views` | 찜한 옷, 최근 본 옷 |
+| `guests` | 로그인하지 않고 옷을 담은 손님. 30일 동안 다시 담지 않거나 로그인하면 지웁니다 |
 | `product_actions` | 회원이 옷에 한 행동 한 번. 보기, 입어 보기, 담기, 사기, 반품을 할 때마다 쌓습니다 |
 | `memories` | 손님이 "기억해 줘"를 눌러 저장한 취향 하나 |
-| `cart_items` | 장바구니의 한 줄 |
+| `cart_items` | 장바구니의 한 줄. 주인은 회원이나 `guests` 중 하나입니다 |
 | `coupons`, `user_coupons` | 쿠폰 종류, 손님이 받은 쿠폰 |
 | `repair_shops` | 수선집 하나 |
 | `orders` | 주문 한 번. 금액과 배송지는 주문한 때의 값입니다 |
@@ -181,7 +182,6 @@ users-->mem
 주문에서 재고를 줄일 때는 `product_id`, `id` 순서로 한 줄씩 줄입니다. 두 주문이 같은 옷 두 벌을 반대 순서로 줄이면 서로 기다리다가 한쪽이 오류로 멈춥니다(`deadlock detected`).
 
 ## 아직 없는 표
-- 로그인하지 않은 손님의 장바구니: 장바구니 API를 만들 때 정합니다. 지금 `cart_items`에는 회원의 것만 넣습니다. 주문은 로그인해야 할 수 있습니다.
 - 옷 3D 파일과 만드는 상태: 3D 담당이 정해지면 더합니다.
 - 뜻으로 찾는 검색 값: AI 서버에서 정합니다.
 - 운영자 권한, 가게 주인과 승인 상태, 브랜드 소개와 배너, 브랜드 찜, 쿠폰을 만든 가게: 판매자와 운영자 API를 만들 때 더합니다.
