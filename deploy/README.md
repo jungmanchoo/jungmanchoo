@@ -9,7 +9,7 @@
 
 **표를 바꾸는 PR은 한 가지를 더 합니다.** 자동 배포는 공유 DB의 표를 바꾸지 않습니다. `api/prisma/migrations/`에 파일이 더해진 PR을 합쳤으면 준호에게 알리고, 준호가 바로 공유 DB에 `pnpm db:deploy`를 실행합니다. 순서는 [`api/prisma/README.md`](../api/prisma/README.md)의 "공유 DB에 반영하기"에 있습니다. 빠뜨리면 새 `api`가 옛 표를 읽어 500 오류를 냅니다. `/health`는 정상이라 이전 버전으로 돌아가지도 않습니다.
 
-지금 배포된 화면은 브라우저 안의 연습 서버를 씁니다. `api`에 실제 기능이 생기면 `web`을 빌드할 때 `NEXT_PUBLIC_API_URL=/api`를 넣어 연결합니다.
+지금 배포된 화면은 브라우저 안의 연습 서버를 씁니다. 그래서 공유 DB의 옷은 `/api/products`에는 나오지만 화면에는 나오지 않습니다. #55가 끝나면 `web`을 빌드할 때 `NEXT_PUBLIC_API_URL=/api`를 넣어 연결합니다.
 
 ## 팀원이 할 수 있는 일
 - **화면 보기:** 공유받은 앱 서버의 HTTPS 주소를 엽니다.
@@ -43,7 +43,15 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
+
+```bash
+sudo tailscale serve --bg --https=443 http://127.0.0.1:300
+sudo tailscale serve --bg --https=443 --set-path=/api http://127.0.0.1:400
+sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
+```
+
+처음 접속할 때는 HTTPS 인증서를 받느라 1분 가까이 걸릴 수 있습니다.
 
 DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
