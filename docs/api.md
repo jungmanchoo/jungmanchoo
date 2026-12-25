@@ -783,11 +783,11 @@ type SiteImport = { id: string; address: string; code: string }; // code는 사�
 ### 주문, 반품, 질문, 후기
 
 ```
-GET   /seller/shipments                    Page<SellerShipment>   ?tab=new, sent, canceled
-POST  /seller/shipments/:id/prepare        준비 시작. SellerShipment
-POST  /seller/shipments/:id/send           택배사에 보내기. SellerShipment
-GET   /seller/returns                      Page<ReturnRequest>
-PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
+* GET   /seller/shipments                  Page<SellerShipment>   ?tab=new, sent, canceled
+* POST  /seller/shipments/:id/prepare      준비 시작. SellerShipment
+* POST  /seller/shipments/:id/send         { carrier, trackingNumber }   보냈다고 알리기. SellerShipment
+* GET   /seller/returns                    Page<ReturnRequest>
+* PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
 GET   /seller/questions                    Page<Question>
 PUT   /seller/questions/:id/answer         { answer }   Question
 GET   /seller/reviews                      Page<Review>   ?tab=open, low, all
@@ -798,12 +798,18 @@ POST  /seller/coupons                      { minus }   Coupon (201)
 DELETE /seller/coupons/:id                 그만 주기 (204)
 ```
 
-- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. `asked`로 보내면 되돌리기입니다.
+지금 서버에는 `*`가 붙은 주소가 있습니다.
+
+- 택배사와 아직 잇지 않아서, 판매자가 택배사와 송장 번호를 직접 적습니다. 준비를 시작하지 않았으면 409 `NOT_PREPARING`입니다. 보낸 뒤에 `send`를 다시 부르면 잘못 적은 번호를 고칩니다.
+- 도착했는지는 택배사와 이어야 알 수 있어서, `delivered`로 바꾸는 주소는 아직 없습니다. 반품은 `shipped`부터 신청할 수 있습니다.
+- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. 새로 물으면 지난 `answer`는 지웁니다. `asked`로 보내면 되돌리기입니다.
+- 반품을 받아도 재고는 저절로 늘지 않습니다. 옷이 돌아온 뒤 판매자가 재고를 고칩니다.
+- 우리 가게의 주문이나 반품이 아니면 404 `SHIPMENT_NOT_FOUND`, `RETURN_NOT_FOUND`
 - 판매자 쿠폰으로 깎아 준 돈은 쿠폰을 만든 판매자가 냅니다. 떼껄룩 쿠폰은 떼껄룩이 냅니다.
 - 손님이 취소한 주문을 준비하거나 보내면 409 `ORDER_CANCELED`
 
 ```ts
-type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[] };
+type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[]; repairShop: string | null }; // repairShop은 밑단을 줄일 수선집. 줄일 옷이 없으면 null
 type Insights = {
   viewed: number; tried: number; carted: number; bought: number; // 사람 수
   sizes: { size: Size; count: number }[];
