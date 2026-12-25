@@ -1,6 +1,7 @@
 import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
+import { bestFit } from "@/features/fit/fit-rules";
 import { useShop } from "@/features/shell/shop-store";
 import { answer } from "./mock-server";
 import { SERVER } from "./server";
@@ -67,11 +68,18 @@ async function everyItem<T>(path: string): Promise<T[]> {
 }
 
 /** 몸에 맞는 옷, 비슷한 옷, 함께 산 옷은 서버가 아직 찾지 못한다(docs/api.md 3번). 비슷한 옷은 같은 종류의 옷으로 대신한다. */
-async function serverProducts({ fit: _fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
+async function serverProducts({ fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
   if (boughtWith) return { items: [], nextCursor: null, total: 0 };
   const limit = query.limit ?? 12;
-  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: limit + 1 }) })}`);
-  return similarTo ? { ...page, items: page.items.filter(({ id }) => id !== similarTo).slice(0, limit) } : page;
+  const { member } = useShop.getState();
+  // 비슷한 옷은 한 번에 받을 수 있는 만큼 받아서, 맞는 옷을 앞에 둔다.
+  const picksFit = !!similarTo && fit === "first" && !!member;
+  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: picksFit ? 50 : limit + 1 }) })}`);
+  if (!similarTo) return page;
+  const others = page.items.filter(({ id }) => id !== similarTo);
+  const fits = (product: Product) => Number(bestFit(member!.body, product, member!.preference).wearable);
+  if (picksFit) others.sort((a, b) => fits(b) - fits(a));
+  return { ...page, items: others.slice(0, limit) };
 }
 
 export const api = {

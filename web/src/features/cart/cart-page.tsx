@@ -9,7 +9,8 @@ import { useCart, useChangeCart } from "@/api/queries";
 import type { CartItem, CartItemChange } from "@/api/contract";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit, hemToSuggest } from "@/features/fit/fit-rules";
+import { bestFit, hemToSuggest, measureFit } from "@/features/fit/fit-rules";
+import { problemOf } from "@/features/fit/fit-words";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
 
@@ -57,6 +58,7 @@ export function CartPage() {
                   const garment = product.sizes.find((item) => item.size === line.size)!;
                   const best = member && garment.kind === "pants" ? bestFit(member.body, product, member.preference) : null;
                   const forgotHem = best && best.garment.size === line.size && hemToSuggest(best) > 0 && line.hemCutCm === 0 ? best : null;
+                  const fit = member && measureFit(member.body, garment, member.preference);
                   const over = overOf(line);
                   return (
                     <li key={line.id} className="flex gap-3 border-b border-stone-200 py-5 sm:gap-4">
@@ -70,6 +72,7 @@ export function CartPage() {
                         <p className="text-stone-700">{line.colorName}, {line.size}</p>
                         {line.hemCutCm > 0 && <p className="font-bold">밑단 {line.hemCutCm}cm 줄이기 +{won(HEM_PRICE)}</p>}
                         {forgotHem && <p className="mt-2 rounded-lg bg-sunlight px-3 py-2">{forgotHem.tooLongCm}cm 길어요. <button type="button" className="min-h-8 font-bold underline underline-offset-4" onClick={() => updateLine(line.id, { hemCutCm: forgotHem.hemCutCm })}>{forgotHem.tooLongCm > forgotHem.hemCutCm && `${forgotHem.hemCutCm}cm `}줄여서 받기</button></p>}
+                        {fit?.known && !fit.wearable && <p className="mt-2 rounded-lg bg-sunlight px-3 py-2">{line.size} 사이즈는 {problemOf(fit)}. <Link href={`/products/${product.id}`} className="inline-flex min-h-8 items-center font-bold underline underline-offset-4">다시 고르기</Link></p>}
                         {over && <p className="mt-1 font-bold text-alert">{over.left === 0 ? "품절" : `${over.left}벌 남음`}</p>}
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center">
