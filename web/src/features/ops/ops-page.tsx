@@ -3,8 +3,8 @@ import { type ReactNode, useState } from "react";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { won } from "@/features/catalog/sample-products";
 import { PayoutDetail } from "@/features/seller/payout-detail";
-import { applicantFields, payoutAmount, sampleApplicants, samplePayouts } from "@/features/seller/sample-seller-data";
-import { ownPayout, useWork } from "@/features/seller/work-store";
+import { applicantFields, payoutAmount, payoutBase, sampleApplicants, samplePayouts } from "@/features/seller/sample-seller-data";
+import { ownPayout, splitPayout, useWork } from "@/features/seller/work-store";
 import { useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
 import type { EvidenceSide } from "@/features/seller/seller-types";
@@ -24,7 +24,7 @@ const Side = ({ side, isRight, product }: { side: EvidenceSide; isRight?: boolea
 const Done = ({ text, onUndo }: { text: string; onUndo: () => void }) => <p className="mt-1"><b>{text}</b> <button type="button" onClick={onUndo} className="ml-2 min-h-11 underline underline-offset-4">되돌리기</button></p>;
 
 export function OpsPage() {
-  const { shop, listings, applicants, paid, returns, setShop, setStatus, decideApplicant, setPaid } = useWork();
+  const { shop, listings, applicants, paid, paidOwn, returns, setShop, setStatus, decideApplicant, setPaid } = useWork();
   const orders = useShop((state) => state.orders);
   const [tab, setTab] = useState<Tab>("shops");
   // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다.
@@ -39,7 +39,11 @@ export function OpsPage() {
   const undo = (ids: string[]) => { setStatus(ids, "review"); setHandled(handled.filter((id) => !ids.includes(id))); };
 
   const own = ownPayout(shop, orders, listings, returns);
-  const payouts = own && own.sales > 0 ? [own, ...samplePayouts] : samplePayouts;
+  // 확정한 뒤에는 그때 보낸 금액을 그대로 보여 주고, 새로 들어온 주문은 다음 정산으로 따로 보여 준다.
+  const { sent, next } = splitPayout(own, paidOwn);
+  const current = paid ? sent : own;
+  const payouts = current && current.sales > 0 ? [current, ...samplePayouts] : samplePayouts;
+  const later = paid && next && payoutBase(next) !== 0 ? next : null;
   const left: Record<Tab, number> = {
     shops: sampleApplicants.filter(({ id }) => !applicants[id]).length + (shop?.status === "review" ? 1 : 0),
     products: waiting.filter((listing) => listing.risk).length + (clean.length > 0 ? 1 : 0),
@@ -115,7 +119,8 @@ export function OpsPage() {
             </Card>
           ))}
         </ul>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-lg"><p>{payouts.length}곳에 보낼 돈 <strong className="ml-2 text-3xl font-black">{won(payouts.reduce((sum, payout) => sum + payoutAmount(payout), 0))}</strong></p>{paid ? <Done text="정산을 확정했어요." onUndo={() => setPaid(false)} /> : <Button onClick={() => setPaid(true)}>{payouts.length}곳 정산 확정하기</Button>}</div>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-lg"><p>{payouts.length}곳에 보낼 돈 <strong className="ml-2 text-3xl font-black">{won(payouts.reduce((sum, payout) => sum + payoutAmount(payout), 0))}</strong></p>{paid ? <Done text="정산을 확정했어요." onUndo={() => setPaid(false)} /> : <Button onClick={() => setPaid(true, own)}>{payouts.length}곳 정산 확정하기</Button>}</div>
+        {later && <div className="mt-6 rounded-xl border-2 border-ink p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{later.shopName}, 다음 정산</h2><strong className="text-2xl font-black">{won(payoutAmount(later))}</strong></div><p>확정한 뒤에 바뀐 금액이에요.</p><PayoutDetail payout={later} /></div>}
       </>}
     </div>
   );

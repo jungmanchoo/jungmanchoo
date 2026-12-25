@@ -77,6 +77,7 @@ const shells = [
   ["AI", "껄룩이, 상품 읽기, 후기 요약, 사진 찾기는 정해 둔 답과 낱말 규칙으로 움직여요."],
   ["3D와 AR", "그림 마네킹이 자리를 맡고 있어요. 걷기, 앉기, 거울은 3D 담당의 결과가 들어올 자리예요."],
   ["사진으로 체형 재기", "사진 넣는 칸만 있어요. 치수는 키와 몸무게로 어림한 값이에요."],
+  ["입어 본 기록, 이상 거래, 회원", "정해 둔 예시 숫자를 보여 줘요."],
   ["로그인, 결제, 배송", "누르면 다음 화면으로 넘어가기만 해요."],
   ["서버와 알림 발송", "모든 값은 이 브라우저에만 저장돼요."],
 ];
@@ -95,10 +96,10 @@ export function ScreensPage() {
   const { member, join } = useShop();
   const { shop, openSampleShop } = useWork();
   const count = groups.reduce((sum, group) => sum + group.rows.length, 0);
-  const isReady = !!member && shop?.status === "approved";
+  const isReady = !!member && !!shop;
   return (
-    <Page title={`화면 ${count}개`} action={<div className="flex flex-wrap gap-2"><Button tone="line" onClick={() => { useShop.getState().reset(); useWork.getState().reset(); useLife.getState().reset(); }}>처음부터 다시 해 보기</Button><Button disabled={isReady} onClick={() => { if (!member) join(sampleMember); if (shop?.status !== "approved") openSampleShop(); }}>{isReady ? "다 채웠어요" : "손님과 가게 채우기"}</Button></div>}>
-      {groups.map(({ title, rows }) => <Part key={title} title={`${title} ${rows.length}`}><ul className="border-t-2 border-ink">{rows.map(([name, href, features, tag]) => <li key={href}><Link href={href} className="grid gap-x-6 border-b border-stone-200 py-3 hover:bg-sunlight sm:grid-cols-[180px_1fr_auto]"><b className="text-lg underline underline-offset-4">{name}</b><span>{features}</span>{tag && <span className="max-sm:mt-1"><Tag tone={tag === "팀이 정할 것" ? "alert" : "sun"}>{tag}</Tag></span>}</Link></li>)}</ul></Part>)}
+    <Page title={`화면 ${count}개`} action={<div className="flex flex-wrap gap-2"><Button tone="line" onClick={() => { useShop.getState().reset(); useWork.getState().reset(); useLife.getState().reset(); }}>처음부터 다시 해 보기</Button><Button disabled={isReady} onClick={() => { if (!member) join(sampleMember); if (!shop) openSampleShop(); }}>{isReady ? "다 채웠어요" : "손님과 가게 채우기"}</Button></div>}>
+      {groups.map(({ title, rows }) => <Part key={title} title={`${title} ${rows.length}`}><ul className="border-t-2 border-ink">{rows.map(([name, href, features, tag]) => <li key={name}><Link href={href} className="grid gap-x-6 border-b border-stone-200 py-3 hover:bg-sunlight sm:grid-cols-[180px_1fr_auto]"><b className="text-lg underline underline-offset-4">{name}</b><span>{features}</span>{tag && <span className="max-sm:mt-1"><Tag tone={tag === "팀이 정할 것" ? "alert" : "sun"}>{tag}</Tag></span>}</Link></li>)}</ul></Part>)}
       <Part title="모양만 있는 것"><Pairs rows={shells} /></Part>
       <Part title="넣지 않은 기능"><Pairs rows={left} /></Part>
     </Page>

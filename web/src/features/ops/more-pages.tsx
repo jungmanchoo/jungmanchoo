@@ -40,7 +40,8 @@ export function ReportsPage() {
   const { marks, mark, posts, reviews } = useLife();
   const reported = Object.keys(marks).filter((key) => key.startsWith("reviewReport:") && marks[key]).flatMap((mark) => {
     const key = mark.slice("reviewReport:".length);
-    const [productId, name] = key.split(":");
+    const [productId, ...rest] = key.split(":");
+    const name = rest.join(":");
     const product = findProduct(productId);
     // 쓴 사람이 지운 후기는 볼 것이 없으므로 건수에서도 뺀다.
     const review = [...reviews.filter((item) => item.productId === productId), ...(product?.reviews ?? [])].find((item) => item.name === name);
