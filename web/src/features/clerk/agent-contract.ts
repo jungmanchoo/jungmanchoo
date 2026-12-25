@@ -1,4 +1,4 @@
-import type { NewCartItem } from "@/api/contract";
+import type { NewCartItem, NewMemory } from "@/api/contract";
 import type { Size } from "@/features/catalog/catalog-types";
 
 /*
@@ -38,6 +38,8 @@ export type ClerkOffer =
   | { kind: "addToCart"; label: string; item: NewCartItem }
   | { kind: "wear"; label: string; item: NewCartItem }
   | { kind: "askSeller"; label: string; productId: string; topic: string; title: string; question: string }
+  /** 손님이 누르면 화면이 memory를 고치지 않고 POST /me/memories로 보낸다. */
+  | { kind: "remember"; label: string; memory: NewMemory }
   | { kind: "open"; label: string; path: string }
   | { kind: "say"; label: string };
 
