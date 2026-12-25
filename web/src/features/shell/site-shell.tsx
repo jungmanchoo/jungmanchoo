@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { useCart } from "@/api/queries";
+import { ClerkCompanion } from "@/features/clerk/clerk-companion";
 import { SearchBox } from "@/features/find/search-box";
 import { useWork } from "@/features/seller/work-store";
 import { useMyName, useShop } from "./shop-store";
@@ -85,6 +86,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <main key={path} className="enter flex-1">{ready ? children : null}</main>
       {ready && hasMenuBar && <BottomNav path={path} />}
       {ready && current === "/" && <WishAlert />}
+      {ready && current === "/" && <ClerkCompanion />}
       <footer className="mt-20 bg-ink py-10 text-stone-300">
         <div className="wrap text-[15px]">
           {current === "/" && <nav aria-label="고객 안내" className="mb-7 grid grid-cols-2 gap-x-6 gap-y-7 border-b border-stone-600 pb-7 sm:grid-cols-3">

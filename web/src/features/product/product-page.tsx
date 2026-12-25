@@ -221,7 +221,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
               })}
             </div>
           </fieldset>
-          <div className="mt-5"><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
+          <div className="mt-5" data-clerk={`color:${colorName}`}><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
           <MoreActions product={product} color={color} />

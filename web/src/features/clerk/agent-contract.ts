@@ -16,6 +16,8 @@ export type PageView = {
   /** 상품 화면이면 그 상품 */
   productId?: string;
   size?: Size;
+  /** 상품 화면에서 손님이 고른 색 */
+  colorName?: string;
   /** 화면 안에 보이는 상품. 위에서부터 */
   visibleProductIds: string[];
 };
