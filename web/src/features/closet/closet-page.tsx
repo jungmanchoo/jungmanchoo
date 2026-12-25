@@ -8,7 +8,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
 import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
+import { bestFit, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -166,7 +166,7 @@ export function ClosetPage() {
             {!fit.known && <p className="mt-5 rounded-xl bg-stone-100 px-4 py-3">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>}
             <dl className="mt-5 border-b border-stone-200">
               {fit.lines.map((line) => {
-                const cutDone = line.label === "길이" && choice.hemCutCm > 0;
+                const cutDone = line.label === "길이" && knowsLength(fit) && choice.hemCutCm > 0;
                 const left = fit.tooLongCm - choice.hemCutCm;
                 const text = !cutDone ? line.text : left > 1 ? `아직 ${left}cm 김` : left < -1 ? `${-left}cm 짧음` : "딱 맞음";
                 return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}</dd></div>;

@@ -26,7 +26,7 @@ export function Mannequin({ body, items, view = "full", ghost = false, person = 
   const { headY, headRx: rx, headRy: ry } = shapes;
   const longHair = body.hipGirthCm - body.waistGirthCm > 22;
   const height = body.heightCm;
-  const drawn = items.map((item) => ({ ...item, garment: drawable(item.garment) }));
+  const drawn = items.map((item) => ({ ...item, garment: drawable(item.garment, ghost ? undefined : body.inseamCm) }));
   const sorted = [...drawn].sort((a, b) => layerOrder[a.garment.kind] - layerOrder[b.garment.kind]);
   const hasBottom = items.some((item) => item.garment.kind !== "top" && item.garment.kind !== "outer");
   const topLength = Math.max(66, ...drawn.map(({ garment }) => (isUpper(garment.kind) ? garment.lengthCm : 0)));

@@ -91,7 +91,7 @@ function Brands() {
   return (
     <>
       <Choices hideLegend legend="브랜드" value={brand} onChange={setPicked} options={names.map((name) => ({ value: name, label: name }))} />
-      <div key={brand} className="enter mt-5"><div className="mb-5"><BrandBadges brand={brand} count={4} /></div><BrandRow brand={brand} /><Link href={`/brand/${brand}`} className="press mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{brand} 모두 보기</Link></div>
+      <div key={brand} className="enter mt-5"><div className="mb-5"><BrandBadges brand={brand} count={4} /></div><BrandRow brand={brand} /><Link href={`/brand/${encodeURIComponent(brand)}`} className="press mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{brand} 모두 보기</Link></div>
     </>
   );
 }

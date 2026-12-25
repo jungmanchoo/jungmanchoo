@@ -79,8 +79,8 @@ const usual = {
   top: { shoulderCm: 46, chestFlatCm: 53, sleeveCm: 60, lengthCm: 66 }, outer: { shoulderCm: 48, chestFlatCm: 57, sleeveCm: 61, lengthCm: 70 }, dress: { shoulderCm: 40, chestFlatCm: 48, sleeveCm: 40, lengthCm: 100 },
   pants: { waistFlatCm: 40, hipFlatCm: 51.5, hemFlatCm: 20, inseamCm: 83 }, skirt: { waistFlatCm: 36, hipFlatCm: 50, hemFlatCm: 60, lengthCm: 65 },
 };
-/** 모르는 치수는 흔한 치수로 채워 상품 그림을 그린다. 그림에만 쓰고 핏 계산에는 쓰지 않는다. */
-export const drawable = (garment: Garment) => ({ ...garment, ...Object.fromEntries(Object.entries(usual[garment.kind]).map(([key, cm]) => [key, (garment as Record<string, unknown>)[key] ?? cm])) }) as DrawnGarment;
+/** 모르는 치수는 흔한 치수로 채워 그린다. 그림에만 쓰고 핏 계산에는 쓰지 않는다. 몸에 입힐 때 바지 길이를 모르면 길거나 짧아 보이지 않게 그 사람의 다리 길이(legCm)로 그린다. */
+export const drawable = (garment: Garment, legCm = usual.pants.inseamCm) => ({ ...garment, ...Object.fromEntries(Object.entries({ ...usual[garment.kind], ...(garment.kind === "pants" && { inseamCm: legCm }) }).map(([key, cm]) => [key, (garment as Record<string, unknown>)[key] ?? cm])) }) as DrawnGarment;
 export const isUpper = (kind: Garment["kind"]) => kind === "top" || kind === "outer" || kind === "dress";
 
 export type GarmentShape = { paths: string[]; folds: string[]; hemLineY: number | null; hemHalfRange: [number, number] | null };

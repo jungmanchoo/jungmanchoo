@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { SizeFit } from "@/features/fit/fit-rules";
+import { type SizeFit, UNKNOWN_PART } from "@/features/fit/fit-rules";
 import { say, subject, topic } from "@/features/fit/fit-words";
 import { useWork } from "@/features/seller/work-store";
 import { type Choice, sameChoice, useShop } from "@/features/shell/shop-store";
@@ -44,7 +44,7 @@ export function ReturnBox({ choice, fit }: { choice: Choice; fit: SizeFit }) {
       {[...fit.lines.map(({ label }) => ({ value: label, text: `${subject(label)} 안 맞아요` })), { value: CHANGED_MIND, text: CHANGED_MIND }].map(({ value, text }) => (
         <label key={value} className="flex min-h-11 items-center gap-3"><input type="radio" name="return-reason" checked={reason === value} onChange={() => setReason(value)} className="size-5 accent-ink" />{text}</label>
       ))}
-      {misfit && <p className="mt-1 text-[15px] text-stone-700">입어 봤을 때 {topic(misfit.label)} {say(misfit.text, "quote")} 나온 결과를 판매자에게 함께 보내요.</p>}
+      {misfit && misfit.text !== UNKNOWN_PART && <p className="mt-1 text-[15px] text-stone-700">입어 봤을 때 {topic(misfit.label)} {say(misfit.text, "quote")} 나온 결과를 판매자에게 함께 보내요.</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button tone="line" onClick={() => setIsOpen(false)}>그만두기</Button>
         <Button disabled={!reason} onClick={() => {

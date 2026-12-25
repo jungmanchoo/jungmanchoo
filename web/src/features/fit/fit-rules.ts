@@ -44,13 +44,17 @@ const nameOf = (steps: [number, string][], ease: number) =>
 export const UNKNOWN_FIT = "핏을 계산할 수 없어요";
 const unknownFit = (garment: Garment): SizeFit => ({ garment, known: false, lines: [], wearable: false, hemCutCm: 0, tooLongCm: 0, score: Infinity });
 
-/** 치수가 하나라도 비어 있으면 짐작하지 않고 계산할 수 없다고 답한다. 원피스는 재는 식을 팀이 아직 정하지 않았다. */
+/** 한 부위의 치수만 비어 있을 때 그 부위에 쓰는 말 */
+export const UNKNOWN_PART = "모름";
+export const knowsLength = (fit: SizeFit) => fit.known && fit.lines.every(({ label, text }) => label !== "길이" || text !== UNKNOWN_PART);
+
+/** 허리(윗옷은 가슴)를 모르면 계산하지 않는다. 다른 부위를 모르면 짐작하지 않고 그 부위만 모른다고 답한다. 껄룩이 서버(clerk/src/fit/room.ts)와 같은 규칙이다. 원피스는 재는 식을 팀이 아직 정하지 않았다. */
 export function measureFit(body: Body, garment: Garment, preference: FitPreference): SizeFit {
   if (garment.kind === "dress") return unknownFit(garment);
   if (garment.kind === "top" || garment.kind === "outer") {
-    if (garment.chestFlatCm === null || garment.shoulderCm === null || garment.lengthCm === null) return unknownFit(garment);
+    if (garment.chestFlatCm === null) return unknownFit(garment);
     const chestEase = garment.chestFlatCm * 2 - body.chestGirthCm - (garment.kind === "outer" ? OUTER_EXTRA_CM : 0);
-    const shoulderEase = garment.shoulderCm - body.shoulderCm;
+    const shoulderEase = garment.shoulderCm === null ? null : garment.shoulderCm - body.shoulderCm;
     const chestText = nameOf(chestSteps, chestEase);
     return {
       garment,
@@ -63,23 +67,24 @@ export function measureFit(body: Body, garment: Garment, preference: FitPreferen
         { label: "가슴", text: chestText, warn: chestText === "작음" },
         {
           label: "어깨",
-          text: shoulderEase < -2 ? "좁음" : shoulderEase <= 3 ? "딱 맞음" : `${Math.round(shoulderEase)}cm 내려옴`,
-          warn: shoulderEase < -2,
+          text: shoulderEase === null ? UNKNOWN_PART : shoulderEase < -2 ? "좁음" : shoulderEase <= 3 ? "딱 맞음" : `${Math.round(shoulderEase)}cm 내려옴`,
+          warn: shoulderEase !== null && shoulderEase < -2,
         },
-        { label: "길이", text: garment.lengthCm / body.heightCm > 0.42 ? "엉덩이를 덮음" : "골반까지", warn: false },
+        { label: "길이", text: garment.lengthCm === null ? UNKNOWN_PART : garment.lengthCm / body.heightCm > 0.42 ? "엉덩이를 덮음" : "골반까지", warn: false },
       ],
     };
   }
 
   const legCm = garment.kind === "pants" ? garment.inseamCm : garment.lengthCm;
-  if (garment.waistFlatCm === null || garment.hipFlatCm === null || legCm === null) return unknownFit(garment);
+  if (garment.waistFlatCm === null) return unknownFit(garment);
   const waistEase = garment.waistFlatCm * 2 - body.waistGirthCm;
-  const hipEase = garment.hipFlatCm * 2 - body.hipGirthCm;
+  const hipEase = garment.hipFlatCm === null ? null : garment.hipFlatCm * 2 - body.hipGirthCm;
   const waistText = nameOf(waistSteps, waistEase);
-  const hipText = nameOf(hipSteps, hipEase);
-  const tooLongCm = garment.kind === "pants" ? Math.round(legCm - body.inseamCm) : 0;
+  const hipText = hipEase === null ? UNKNOWN_PART : nameOf(hipSteps, hipEase);
+  const tooLongCm = garment.kind === "pants" && legCm !== null ? Math.round(legCm - body.inseamCm) : 0;
   const lengthText =
-    garment.kind === "skirt"
+    legCm === null ? UNKNOWN_PART
+    : garment.kind === "skirt"
       ? legCm / body.heightCm > 0.42 ? "종아리까지" : "무릎 위"
       : tooLongCm >= 2 ? `${tooLongCm}cm 김` : tooLongCm < -5 ? "발목이 보임" : "딱 맞음";
   const wearable = waistText !== "작음" && waistText !== "큼" && hipText !== "작음";
@@ -89,7 +94,7 @@ export function measureFit(body: Body, garment: Garment, preference: FitPreferen
     wearable,
     hemCutCm: tooLongCm >= 2 ? Math.min(tooLongCm, MAX_HEM_CUT_CM) : 0,
     tooLongCm: Math.max(0, tooLongCm),
-    score: Math.abs(waistEase - 1.5) * 2 + Math.abs(hipEase - hipTarget[preference]) + (wearable ? 0 : 50),
+    score: Math.abs(waistEase - 1.5) * 2 + (hipEase === null ? 0 : Math.abs(hipEase - hipTarget[preference])) + (wearable ? 0 : 50),
     lines: [
       { label: "허리", text: waistText, warn: waistText === "작음" || waistText === "큼" },
       { label: "엉덩이", text: hipText, warn: hipText === "작음" },

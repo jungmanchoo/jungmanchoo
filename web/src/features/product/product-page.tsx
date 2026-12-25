@@ -26,12 +26,16 @@ import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
 
 const columns: Record<Garment["kind"], [string, string][]> = {
-  pants: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["hemFlatCm", "밑단단면"], ["inseamCm", "안쪽 기장"]],
+  pants: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["hemFlatCm", "밑단단면"], ["inseamCm", "안쪽 기장"], ["lengthCm", "총장"]],
   skirt: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["lengthCm", "총장"]],
   top: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
   outer: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
   dress: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
 };
+
+const cmOf = (garment: Garment, key: string) => (garment as unknown as Record<string, number | null>)[key] ?? null;
+/** 사이즈표에 보여 줄 칸. 어느 사이즈에도 값이 없는 칸은 뺀다. */
+const knownColumns = ({ kind, sizes }: Product) => columns[kind].filter(([key]) => sizes.some((garment) => cmOf(garment, key) !== null));
 
 function FitLines({ fit }: { fit: SizeFit }) {
   return (
@@ -202,7 +206,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
 
         {/* 휴대폰에서는 사이즈를 바꾸며 입은 모습을 볼 수 있게 사이즈 단추를 그림 바로 아래로 올린다. */}
         <div className="flex min-w-0 flex-col lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="flex items-center justify-between gap-3"><Link href={`/brand/${product.brand}`} className="press inline-flex min-h-11 items-center gap-0.5 text-lg text-stone-600">{product.brand}<ChevronRight size={17} /></Link><WishButton product={product} className="-mr-2" /></div>
+          <div className="flex items-center justify-between gap-3"><Link href={`/brand/${encodeURIComponent(product.brand)}`} className="press inline-flex min-h-11 items-center gap-0.5 text-lg text-stone-600">{product.brand}<ChevronRight size={17} /></Link><WishButton product={product} className="-mr-2" /></div>
           <div className="mb-2"><BrandBadges brand={product.brand} /></div>
           <h1 className="text-[28px] font-black leading-tight tracking-tight">{product.name}</h1>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
@@ -232,8 +236,8 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
           <MoreActions product={product} color={color} />
           <dl className="mt-4 border-t border-stone-300 pt-2">
-            <Fact label="설명">{product.note}</Fact>
-            <Fact label="소재">{product.fabric}</Fact>
+            {product.note && <Fact label="설명">{product.note}</Fact>}
+            {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
             {kind === "pants" && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
           </dl>
         </div>
@@ -244,12 +248,12 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm</span></h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[420px] border-collapse text-center tabular-nums">
-                <thead><tr className="border-y-2 border-ink"><th scope="col" className="py-3">사이즈</th>{columns[kind].map(([key, label]) => <th key={key} scope="col" className="py-3">{label}</th>)}</tr></thead>
+                <thead><tr className="border-y-2 border-ink"><th scope="col" className="py-3">사이즈</th>{knownColumns(product).map(([key, label]) => <th key={key} scope="col" className="py-3">{label}</th>)}</tr></thead>
                 <tbody>
                   {product.sizes.map((garment) => (
                     <tr key={garment.size} className={`border-b border-stone-200 ${garment.size === size ? "bg-sunlight font-bold" : ""}`}>
                       <th scope="row" className="py-2.5">{garment.size}</th>
-                      {columns[kind].map(([key]) => <td key={key}>{(garment as unknown as Record<string, number | null>)[key] ?? "모름"}</td>)}
+                      {knownColumns(product).map(([key]) => <td key={key}>{cmOf(garment, key) ?? "모름"}</td>)}
                     </tr>
                   ))}
                 </tbody>
