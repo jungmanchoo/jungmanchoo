@@ -13,6 +13,9 @@ ADD COLUMN     "status" "shop_status" NOT NULL DEFAULT 'approved';
 ALTER TABLE "order_items" ADD COLUMN     "stock_taken" BOOLEAN NOT NULL DEFAULT true;
 
 -- AlterTable
+ALTER TABLE "products" ADD COLUMN     "request_note" TEXT;
+
+-- AlterTable
 ALTER TABLE "users" ADD COLUMN     "role" "user_role" NOT NULL DEFAULT 'member';
 
 -- CreateIndex

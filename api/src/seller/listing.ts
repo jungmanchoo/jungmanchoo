@@ -13,6 +13,8 @@ export type Listing = {
   product: Product;
   stock: { size: string; colorName: string; left: number | null }[];
   status: ProductStatus;
+  /** 운영자가 고쳐 달라고 적은 말 */
+  requestNote: string | null;
   risk: null;
   evidence: null;
   model: null;
@@ -66,13 +68,13 @@ export async function readListings(db: Connection, ids: string[]): Promise<Listi
     readProducts(db, ids),
     db.product.findMany({
       where: { id: { in: ids } },
-      select: { id: true, status: true, variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
+      select: { id: true, status: true, requestNote: true, variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
     }),
   ]);
   return products.map((product) => {
-    const { status, variants } = rows.find(({ id }) => id === product.id)!;
+    const { status, requestNote, variants } = rows.find(({ id }) => id === product.id)!;
     return {
-      id: product.id, shopName: product.brand, product, status, risk: null, evidence: null, model: null,
+      id: product.id, shopName: product.brand, product, status, requestNote, risk: null, evidence: null, model: null,
       stock: variants.map(({ size, color, stock }) => ({ size: size.label, colorName: color.name, left: stock })),
     };
   });
@@ -84,7 +86,7 @@ export async function readListings(db: Connection, ids: string[]): Promise<Listi
  */
 export async function saveListing(tx: Connection, brandId: string, input: ListingInput, id?: string): Promise<string> {
   const { name, kind, gender, price, fabric, note, detail, colors, sizes, stock, imageUrls } = input;
-  const data = { name, kind, gender, price, fabric, note, detail, status: "review" as const };
+  const data = { name, kind, gender, price, fabric, note, detail, status: "review" as const, requestNote: null };
   if (id) {
     // 주문이 재고를 먼저 잡고 상품을 고치므로 같은 순서로 잡는다. 순서가 다르면 서로 기다리다 멈춘다(prisma/README.md).
     await tx.$queryRaw`SELECT id FROM product_variants WHERE product_id = ${id}::uuid ORDER BY id FOR UPDATE`;
