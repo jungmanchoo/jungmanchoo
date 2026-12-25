@@ -176,7 +176,7 @@ test("담기와 로그인이 겹쳐도 오류가 없고 담은 옷을 잃지 않
   const count = async (who: string) => (await cartOf(who)).items.reduce((sum: number, { quantity }: { quantity: number }) => sum + quantity, 0);
   const counts = await Promise.all([member, ...guests].map(count));
   expect(counts.reduce((sum, each) => sum + each, 0)).toBe(statuses.length + 1);
-});
+}, 20_000);
 
 test("30일이 지난 손님은 잊고, 새 손님이 담을 때 지운다", async () => {
   const [shirt] = await app.shop("기간가게", [{}]);

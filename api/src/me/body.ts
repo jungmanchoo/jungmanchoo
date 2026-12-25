@@ -47,9 +47,14 @@ function estimate({ sex, heightCm, weightKg, age }: BodyProfileInput["info"]): R
   };
 }
 
-/** 직접 잰 값을 새로 적는다. 사진으로 잰 값은 건드리지 않는다. 짐작한 값은 식을 고치면 바로 바뀌도록 저장하지 않고 줄 때마다 계산한다. 한 손님의 저장이 겹치지 않게 changeAlone 안에서 부른다. */
+/** 직접 잰 값을 새로 적는다. 사진으로 잰 값은 info가 바뀔 때만 지운다. 짐작한 값은 식을 고치면 바로 바뀌도록 저장하지 않고 줄 때마다 계산한다. 한 손님의 저장이 겹치지 않게 changeAlone 안에서 부른다. */
 export async function saveBody(tx: Connection, userId: string, { info, body, measuredParts, preference }: BodyProfileInput) {
   const profile = { ...info, preference };
+  const old = await tx.bodyProfile.findUnique({ where: { userId } });
+  // 사진 치수는 그때의 성별, 키, 몸무게, 나이를 함께 써서 구한 값이라, 하나라도 바뀌면 맞지 않는다.
+  if (old && (Object.keys(info) as (keyof typeof info)[]).some((key) => old[key] !== info[key])) {
+    await tx.bodyMeasurement.deleteMany({ where: { userId, source: "photo" } });
+  }
   await tx.bodyProfile.upsert({ where: { userId }, create: { userId, ...profile }, update: profile });
 
   const next = [...new Set(measuredParts)].map((part) => ({ userId, part: partNames[part], source: "tape" as const, cm: body[part] }));
