@@ -7,6 +7,7 @@
 ## 올리는 방법
 - `develop`에서 브랜치를 만들어 작업하고, PR로 합칩니다. 브랜치 이름은 `feature/설명`, `fix/설명`처럼 씁니다.
 - 작성자가 아닌 팀원 1명이 승인하면 Squash merge로 합칩니다. `main`과 `develop`에는 직접 push할 수 없습니다(GitHub 보호 규칙).
+- PR을 올리기 전에 `docs/HANDOFF.md`의 자기 폴더 부분을 고치고 `docs/progress/`에 기록을 하나 더합니다. 자세한 규칙은 `AGENTS.md`의 "문서"에 있습니다.
 - `main`은 항상 배포할 수 있는 상태로 둡니다. `main`에 합치는 것은 소망이 합니다.
 - 커밋과 PR에 Claude 표시가 붙지 않게 `~/.claude/settings.json`에 `{ "attribution": { "commit": "", "pr": "" } }`를 넣습니다.
 
