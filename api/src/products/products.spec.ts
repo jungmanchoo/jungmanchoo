@@ -153,5 +153,6 @@ test("틀린 조건과 아직 만들지 않은 조건은 400을 답한다", asyn
     [{ sort: "fitting" }, "sort: 아직 만들지 않은 순서예요."],
   ];
   for (const [query, detail] of wrong) expect(await ask("/products", query)).toMatchObject({ status: 400, body: { code: "BAD_REQUEST", details: [detail] } });
-  for (const query of [{ kind: "hat" }, { color: "검정" }, { sort: "random" }]) expect((await ask("/products", query)).status).toBe(400);
+  const unknown: Record<string, string>[] = [{ kind: "hat" }, { color: "검정" }, { sort: "random" }];
+  for (const query of unknown) expect((await ask("/products", query)).status).toBe(400);
 });
