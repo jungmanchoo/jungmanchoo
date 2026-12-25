@@ -1,4 +1,5 @@
 import type { GarmentKind, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
+import type { BasicInfo, Body, FitPreference } from "@/features/fit/body";
 
 /* 화면과 쇼핑몰 서버가 주고받는 값. 팀의 "개발 약속"을 따른다: REST, 돈은 원 단위 정수, 시간은 UTC, 목록은 { items, nextCursor, total }, 오류는 { code, message, details }. */
 
@@ -51,7 +52,8 @@ export type NewCartItem = { productId: string; size: Size; colorName: string; he
 export type CartItemChange = Partial<Pick<CartItem, "quantity" | "checked" | "hemCutCm">>;
 
 /** over는 이 금액부터 쓸 수 있다는 뜻, usable은 지금 주문에 쓸 수 있는지 */
-export type Coupon = { id: string; name: string; minus: number; over: number; usable: boolean };
+/** brand가 있으면 그 가게의 옷에만 쓴다. */
+export type Coupon = { id: string; name: string; minus: number; over: number; usable: boolean; brand?: string };
 export type QuoteRequest = { couponId: string | null; repairShopId: string };
 /** POST /orders/quote. 화면이 아니라 서버가 계산한 금액 */
 export type Quote = { items: CartItem[]; goods: number; hems: number; discount: number; shipping: number; total: number; coupons: Coupon[] };
@@ -63,3 +65,29 @@ export type OrderRequest = QuoteRequest & { receiver: Receiver; payWay: PayWay; 
 export type OrderItem = { id: string; productId: string; name: string; color: ProductColor; size: Size; hemCutCm: number; quantity: number; price: number; product: Product };
 /** GET /orders/:id */
 export type OrderView = { id: string; orderedAt: string; items: OrderItem[]; receiver: Receiver | null; goods: number; hems: number; discount: number; shipping: number; total: number; payWay: PayWay };
+
+/** 줄자로 재서 고칠 수 있는 치수. 키는 손님이 늘 직접 적는다. */
+export type BodyPart = Exclude<keyof Body, "heightCm">;
+/** PUT /me/body. 치수를 처음 넣을 때와 고칠 때 모두 전부 보내고, 답은 BodyProfile */
+export type BodyProfileInput = {
+  /** 손님이 적은 값 */
+  info: BasicInfo;
+  /** 핏을 계산할 때 쓰는 몸 치수(cm) */
+  body: Body;
+  /** 손님이 직접 재거나 고친 치수. 여기 없는 치수는 키와 몸무게로 짐작한 값이다. */
+  measuredParts: BodyPart[];
+  preference: FitPreference;
+};
+export type BodyProfile = BodyProfileInput & { updatedAt: string };
+/** GET /me. 로그인하지 않았으면 401 UNAUTHENTICATED */
+export type Me = {
+  id: string;
+  name: string;
+  taste: "neat" | "easy" | "bold" | null;
+  /** 내 몸에 맞는 옷 추천받기. 꺼져 있으면 추천에 치수를 쓰지 않는다. */
+  personalized: boolean;
+  /** 체형을 건너뛴 손님은 null */
+  bodyProfile: BodyProfile | null;
+};
+/** PATCH /me. 답은 Me */
+export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;

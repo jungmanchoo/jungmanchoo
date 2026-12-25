@@ -3,12 +3,12 @@ import { familyOf } from "@/features/catalog/color-family";
 import { kindNames, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct } from "@/features/catalog/products";
 import { salePrice } from "@/features/catalog/sample-products";
-import { coupons, HEM_PRICE, repairShops } from "@/features/checkout/order-rules";
+import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
 import { fakeNumber, useLife } from "@/features/shell/life-store";
 import { type CartLine, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, NewCartItem, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, OrderRequest, OrderView, Page, Quote, QuoteRequest } from "./contract";
 
 /* NestJS 서버가 생기기 전까지 같은 주소와 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. 서버가 붙으면 이 파일을 지운다. */
 
@@ -89,8 +89,12 @@ function quote({ couponId, repairShopId }: QuoteRequest): Quote {
   const hemItems = items.filter(({ hemCutCm }) => hemCutCm > 0);
   const extra = repairShops.find(({ id }) => id === repairShopId)?.extra ?? 0;
   const hems = hemItems.length ? hemItems.reduce((sum, { quantity }) => sum + HEM_PRICE * quantity, 0) + extra : 0;
-  const brandCoupon = marks.gotSellerCoupon && marks.sellerCoupon ? [{ id: "seller", name: marks.sellerCoupon, minus: Number(marks.sellerCoupon.replace(/^.* /, "").replace(/\D/g, "")), over: 10000 }] : [];
-  const owned = [...coupons, ...brandCoupon].filter(({ id }) => !marks[`usedCoupon:${id}`]).map((coupon) => ({ ...coupon, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) }));
+  const sent = marks.gotSellerCoupon ? sellerCouponOf(marks) : null;
+  const brandGoods = items.filter(({ product }) => product.brand === sent?.brand).reduce((sum, { product, quantity }) => sum + salePrice(product) * quantity, 0);
+  const owned: Coupon[] = [
+    ...coupons.map((coupon) => ({ ...coupon, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) })),
+    ...(sent ? [{ ...sent, usable: brandGoods >= sent.over }] : []),
+  ].filter(({ id }) => !marks[`usedCoupon:${id}`]);
   const discount = Math.min(goods + hems, owned.find(({ id, usable }) => usable && id === couponId)?.minus ?? 0);
   return { items, goods, hems, discount, shipping: 0, total: goods + hems - discount, coupons: owned.sort((a, b) => Number(b.usable) - Number(a.usable)) };
 }
@@ -117,12 +121,13 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   if (short.length > 0) refuse(409, "OUT_OF_STOCK", "그사이 다 팔린 옷이 있어요.", { itemIds: short.map(({ id }) => id) });
   if (now.total !== body.expectedTotal) refuse(409, "PRICE_CHANGED", "그사이 금액이 바뀌었어요. 새 금액을 확인하고 다시 눌러 주세요.");
   const { mark, put, repairs } = useLife.getState();
+  mark("address", body.receiver.address);
   if (now.discount > 0) mark(`usedCoupon:${body.couponId}`, "yes");
   const shop = repairShops.find(({ id }) => id === body.repairShopId) ?? repairShops[0];
   const hemItems = now.items.filter(({ hemCutCm }) => hemCutCm > 0);
   if (hemItems.length) put({ repairs: [...hemItems.map((item) => ({ id: item.id, title: item.product.name, detail: `밑단 ${item.hemCutCm}cm 줄이기`, shop: shop.name, price: HEM_PRICE * item.quantity })), ...repairs] });
   const order: Order = {
-    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay,
+    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined,
     lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: salePrice(product) })),
   };
   useShop.getState().addOrder(order);
