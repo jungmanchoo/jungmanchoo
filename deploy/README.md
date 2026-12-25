@@ -3,7 +3,7 @@
 `develop`에 합쳐진 코드를 팀 서버에 올리는 파일입니다. 서버는 Tailscale로만 접속합니다. 이 레포는 공개되어 있으니 서버 주소, 계정 이름, 비밀번호를 여기에 적지 않습니다.
 
 ## 배포되는 순서
-1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`과 `api`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다.
+1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`과 `api`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
 2. 앱 서버가 1분마다 새 이미지를 확인해서 바꿔 켭니다. 합친 뒤 10분 안에 반영됩니다.
 3. 새 버전이 90초 안에 켜지지 않으면 이전 버전으로 되돌립니다. 그동안 화면이 최대 2분쯤 멈출 수 있습니다.
 
@@ -31,7 +31,7 @@
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
 - 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
-- **실패해도 알림이 오지 않습니다.** `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
+- **앱 서버에서 배포나 백업이 실패해도 알림이 오지 않습니다.** `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
 - `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
 
