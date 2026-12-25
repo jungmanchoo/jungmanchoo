@@ -5,7 +5,7 @@ import { won } from "@/features/catalog/sample-products";
 const pictures: Record<string, LucideIcon> = { welcome: ShoppingBag, winter: Snowflake, hem: Scissors, seller: Store };
 
 /** 쿠폰 한 장. 이름의 마지막 낱말(5,000원, 무료)을 크게 보여 준다. */
-export function CouponCard({ id, name, over, brand, dim = false, children }: { id: string; name: string; over: number; brand?: string; dim?: boolean; children?: ReactNode }) {
+export function CouponCard({ id, name, over, brand, dim = false, children }: { id: string; name: string; over: number; brand?: string | null; dim?: boolean; children?: ReactNode }) {
   const Picture = pictures[id] ?? ShoppingBag;
   const cut = name.lastIndexOf(" ");
   return (

@@ -3,37 +3,42 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import type { PayWay, Receiver } from "@/api/contract";
-import { usePlaceOrder, useQuote } from "@/api/queries";
+import { useOrders, usePlaceOrder, useQuote, useRepairShops } from "@/api/queries";
 import { ShopPick } from "@/features/care/care-page";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { won } from "@/features/catalog/sample-products";
 import { useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
-import { useShop } from "@/features/shell/shop-store";
+import { MemberOnly } from "@/features/shell/parts";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { AmountList } from "./amount-list";
 import { CouponPicker } from "./coupon-picker";
-import { payWays, repairShops } from "./order-rules";
+import { payWays } from "./order-rules";
 import { checkReceiver, emptyReceiver, ReceiverForm } from "./receiver-form";
 
-export function CheckoutPage() {
+function Checkout() {
   const router = useRouter();
   const { marks, mark } = useLife();
-  const lastReceiver = useShop((state) => state.orders.find((order) => order.receiver)?.receiver);
-  const [receiver, setReceiver] = useState<Receiver>(() => {
-    const last = lastReceiver ?? emptyReceiver;
+  const orders = useOrders();
+  const shops = useRepairShops();
+  const [typed, setReceiver] = useState<Receiver | null>(null);
+  const savedReceiver = () => {
+    const last = orders.data?.find((order) => order.receiver)?.receiver ?? emptyReceiver;
     // 결제 정보에서 주소를 바꿨으면 그 주소를 쓴다.
     return marks.address && marks.address !== last.address ? { ...last, address: marks.address, addressDetail: "" } : last;
-  });
+  };
+  const receiver = typed ?? savedReceiver();
   const [triedOnce, setTriedOnce] = useState(false);
   const [couponId, setCouponId] = useState<string | null>(null);
-  const [repairShopId, setRepairShopId] = useState(repairShops[0].id);
+  const [pickedShopId, setPickedShopId] = useState<string | null>(null);
+  const repairShopId = pickedShopId ?? shops.data?.[0]?.id ?? null;
   const payWay = (marks.payWay || "card") as PayWay;
   const request = { couponId, repairShopId };
-  const { data: quote, error, isPending, isPlaceholderData, refetch } = useQuote(request);
+  const { data: quote, error, isPlaceholderData, refetch } = useQuote(request, !shops.isPending);
   const order = usePlaceOrder();
 
-  if (isPending) return <div className="wrap pt-10"><h1 className="title mb-7">주문하기</h1><BoxLoading className="h-96" /></div>;
+  // 받은 값으로 칸을 채우기 전에 손님이 적기 시작하면 적던 글이 바뀔 수 있어서 함께 기다린다.
+  if ((!quote && !error) || orders.isPending) return <div className="wrap pt-10"><h1 className="title mb-7">주문하기</h1><BoxLoading className="h-96" /></div>;
   if (!quote) return <div className="wrap pt-10"><LoadFailed what="주문할 옷을" error={error} onRetry={() => void refetch()} /></div>;
   if (quote.items.length === 0 && !order.isPending && !order.isSuccess) return <div className="wrap pt-10"><Empty title="주문할 옷이 없어요"><ButtonLink href="/cart">장바구니 보기</ButtonLink></Empty></div>;
 
@@ -52,7 +57,7 @@ export function CheckoutPage() {
       <form noValidate onSubmit={(event) => { event.preventDefault(); pay(); }} className="mt-7 grid items-start gap-9 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid gap-9">
           <ReceiverForm value={receiver} errors={errors} onChange={setReceiver} />
-          {quote.hems > 0 && <ShopPick value={repairShopId} onChange={setRepairShopId} />}
+          {quote.hems > 0 && <ShopPick shops={shops.data ?? []} value={repairShopId} onChange={setPickedShopId} />}
           <CouponPicker coupons={quote.coupons} value={couponId} onChange={setCouponId} />
           <Choices legend="결제 방법" value={payWay} onChange={(value) => mark("payWay", value)} options={(Object.keys(payWays) as PayWay[]).map((value) => ({ value, label: payWays[value] }))} />
         </div>
@@ -74,3 +79,5 @@ export function CheckoutPage() {
     </div>
   );
 }
+
+export const CheckoutPage = () => <MemberOnly path="/checkout">{() => <Checkout />}</MemberOnly>;

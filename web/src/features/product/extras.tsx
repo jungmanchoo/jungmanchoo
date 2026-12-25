@@ -2,16 +2,16 @@
 import { Eye, Gift, ScanFace, Sparkles, ZoomIn } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { ProductDetail } from "@/api/contract";
 import type { Product, ProductColor } from "@/features/catalog/catalog-types";
 import { reviewsOf } from "@/features/catalog/products";
 import type { Review } from "@/features/catalog/sample-products";
 import { ProductRow } from "@/features/catalog/product-card";
 import { useProductList } from "@/api/queries";
-import { bestFit } from "@/features/fit/fit-rules";
 import { PostCard } from "@/features/community/community-page";
-import { fakeNumber, useLife } from "@/features/shell/life-store";
+import { useLife } from "@/features/shell/life-store";
 import { Bar, Stars, Tag } from "@/features/shell/parts";
-import { exampleGuest, type Member } from "@/features/shell/shop-store";
+import type { Member } from "@/features/shell/shop-store";
 import { Button, Choices, Sheet } from "@/features/shell/ui";
 
 export const reviewKey = (productId: string, name: string) => `${productId}:${name}`;
@@ -23,16 +23,17 @@ export function useReviews(product: Product): (Review & { fit?: string })[] {
   return [...reviews.filter((review) => review.productId === product.id), ...reviewsOf(product.id)].filter((review) => !marks[`hide:${reviewKey(product.id, review.name)}`]);
 }
 
-/** 지금 보는 사람 수와 남은 재고. 사람 수는 서버가 생기기 전까지 지어낸 값이다. */
-export function LiveCount({ product, left, size }: { product: Product; left: number | null; size: string }) {
+/** 지금 보는 사람 수와 남은 재고. 서버가 사람 수를 세지 않으면 숨긴다. */
+export function LiveCount({ product, viewerCount, left, size }: { product: Product; viewerCount: number | null; left: number | null; size: string }) {
   const reserve = useReserveDate(product);
-  const [count, setCount] = useState(() => fakeNumber(product.id, 4, 38));
+  const [count, setCount] = useState(viewerCount);
   useEffect(() => {
-    const timer = window.setInterval(() => setCount((now) => Math.max(2, now + (Math.random() > 0.5 ? 1 : -1))), 2600);
+    if (viewerCount === null) return;
+    const timer = window.setInterval(() => setCount((now) => now && Math.max(2, now + (Math.random() > 0.5 ? 1 : -1))), 2600);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [viewerCount]);
   return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1"><span className="inline-flex items-center gap-1.5"><Eye size={18} /><span><b className="tabular-nums">{count}명</b>이 보고 있어요</span></span>
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1">{count !== null && <span className="inline-flex items-center gap-1.5"><Eye size={18} /><span><b className="tabular-nums">{count}명</b>이 보고 있어요</span></span>}
       {left !== null && left > 0 && left <= 3 && <Tag tone="alert">{size} {left}벌 남음</Tag>}{reserve && <Tag tone="sun">예약 판매, {reserve}에 보내요</Tag>}</p>
   );
 }
@@ -61,20 +62,17 @@ export function MoreActions({ product, color }: { product: Product; color: Produ
   );
 }
 
-export function ReviewList({ product, member }: { product: Product; member: Member | null }) {
+export function ReviewList({ product, similarBodies, member }: { product: Product; similarBodies: ProductDetail["similarBodies"]; member: Member | null }) {
   const reviews = useReviews(product);
   const posts = useLife((state) => state.posts).filter((post) => Object.values(post.outfit).some((choice) => choice?.productId === product.id)).slice(0, 4);
   const { marks, mark } = useLife();
   const [near, setNear] = useState<"all" | "near">("all");
   const shown = reviews.filter((review) => near === "all" || Math.abs(review.heightCm - (member?.info.heightCm ?? 0)) <= 4);
-  const tried = fakeNumber(product.id, 18, 60);
-  const size = bestFit((member ?? exampleGuest).body, product, member?.preference ?? "snug").garment.size;
-  const same = Math.round(tried * 0.78);
   return (
     <>
       <h2 className="text-2xl font-black">후기 {reviews.length}</h2>
       {reviews.length > 1 && <div className="mt-4 rounded-2xl bg-sunlight p-5"><p className="flex items-center gap-2 font-black"><Sparkles size={19} />후기 요약</p><p className="mt-1 text-lg">{reviews[0].text.split(". ")[0].replace(/\.$/, "")}라는 말이 있어요. 별점은 평균 {(reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length).toFixed(1)}점이에요.</p></div>}
-      <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-stone-300 p-5"><span className="flex-1 text-lg">나와 비슷한 몸 {tried}명 중 <b>{same}명이 {size} 사이즈</b>를 골랐어요</span><span className="flex w-28"><Bar percent={(same / tried) * 100} /></span></div>
+      {similarBodies && <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-stone-300 p-5"><span className="flex-1 text-lg">나와 비슷한 몸 {similarBodies.total}명 중 <b>{similarBodies.count}명이 {similarBodies.size} 사이즈</b>를 골랐어요</span><span className="flex w-28"><Bar percent={(similarBodies.count / similarBodies.total) * 100} /></span></div>}
       {posts.length > 0 && <ul className="diary mt-6 grid grid-cols-2 items-start gap-5 rounded-2xl p-5 pt-7 sm:grid-cols-3">{posts.map((post) => <li key={post.id}><PostCard post={post} /></li>)}</ul>}
       {reviews.length === 0 ? <p className="mt-4 rounded-xl bg-stone-100 px-5 py-8 text-center">새로 들어온 옷이라 아직 후기가 없어요.</p> : <>
         {member && <div className="mt-6"><Choices hideLegend legend="후기 고르기" value={near} onChange={setNear} options={[{ value: "all", label: "모두" }, { value: "near", label: "나와 비슷한 키" }]} /></div>}

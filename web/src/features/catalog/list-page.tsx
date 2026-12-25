@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { ColorFamily, ProductQuery } from "@/api/contract";
 import { useBrands, useProductPages } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { replaceQuery } from "@/features/shell/address";
 import { useMark } from "@/features/shell/life-store";
 import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
@@ -15,7 +16,7 @@ import { ClerkPanic } from "@/features/clerk/clerk-face";
 import { NewShopStrip, useNewShop } from "@/features/home/new-shop";
 import type { GarmentKind } from "./catalog-types";
 import { colorFamilies } from "./color-family";
-import { kindNames, kinds, lists, type Sort, sorts } from "./listing";
+import { kindNames, kinds, lists, type Sort, sortKeys, sorts } from "./listing";
 import { ProductGrid } from "./product-card";
 
 /** 가격 막대의 오른쪽 끝. 끝까지 밀면 위쪽 제한이 없다. */
@@ -52,10 +53,11 @@ function List({ name, q }: { name: string; q: string }) {
   const [minPrice, maxPrice] = readPrice(params.get("price"));
   const hasPrice = minPrice > 0 || maxPrice < topPrice;
   const colors = params.getAll("color").filter((value): value is ColorFamily => value in colorFamilies);
-  const onlyFit = !!member && params.get("fit") === "only";
+  const canPickFit = !!member && !SERVER;
+  const onlyFit = canPickFit && params.get("fit") === "only";
   const query: ProductQuery = {
     q: q || undefined, kind: kind ?? undefined, brand: brands.length ? brands : undefined, minPrice: minPrice || undefined, maxPrice: maxPrice < topPrice ? maxPrice : undefined, color: colors.length ? colors : undefined,
-    onSale: list.onlySale, fit: onlyFit ? "only" : member && bodyFirst ? "first" : undefined, sort,
+    onSale: list.onlySale, fit: onlyFit ? "only" : canPickFit && bodyFirst ? "first" : undefined, sort,
   };
   const { data, error, isPending, isPlaceholderData, isFetchNextPageError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = useProductPages(query);
   const allBrands = useBrands().data ?? [];
@@ -79,7 +81,7 @@ function List({ name, q }: { name: string; q: string }) {
 
   const filters = (
     <div className="grid gap-6 lg:grid-cols-[auto_auto] lg:justify-start lg:gap-x-14">
-      <fieldset>
+      {allBrands.length > 0 && <fieldset>
         <legend className="mb-2 font-bold">브랜드</legend>
         <div className="flex flex-wrap gap-x-6">
           {allBrands.map((brand) => (
@@ -88,7 +90,7 @@ function List({ name, q }: { name: string; q: string }) {
             </label>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
       <RangeBar legend="가격" max={topPrice} step={10000} marks={[0, 50000, 100000, topPrice]} format={manWon} value={[minPrice, maxPrice]} onChange={([from, to]) => change("price", from === 0 && to === topPrice ? [] : [`${from}-${to}`])} />
       <fieldset className="min-w-0 lg:col-span-2">
         <legend className="mb-2 font-bold">색상</legend>
@@ -104,7 +106,7 @@ function List({ name, q }: { name: string; q: string }) {
           ); })}
         </div>
       </fieldset>
-      {member && <div className="flex flex-wrap items-end gap-x-8"><Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} /><Toggle label="내 몸에 맞는 옷 먼저" checked={bodyFirst} onChange={(value) => set({ bodyFirst: value })} /></div>}
+      {canPickFit && <div className="flex flex-wrap items-end gap-x-8"><Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} /><Toggle label="내 몸에 맞는 옷 먼저" checked={bodyFirst} onChange={(value) => set({ bodyFirst: value })} /></div>}
     </div>
   );
 
@@ -126,10 +128,10 @@ function List({ name, q }: { name: string; q: string }) {
         <div className="flex flex-wrap items-center gap-x-6"><p aria-live="polite" className="text-lg">옷 <b className="tabular-nums">{isPending ? "" : total}</b>벌</p>{member && <Toggle label="내가 입은 모습" checked={worn === "yes"} onChange={(value) => setWorn(value ? "yes" : "")} />}</div>
         <div className="flex items-center">
           <div role="group" aria-label="순서" className="hidden xl:flex">
-            {(Object.keys(sorts) as Sort[]).map((key) => <button key={key} type="button" aria-pressed={sort === key} onClick={() => change("sort", key === list.sort ? [] : [key])} className="min-h-11 rounded-lg px-2.5 text-stone-600 hover:text-ink aria-pressed:font-bold aria-pressed:text-ink">{sorts[key].label}</button>)}
+            {sortKeys.map((key) => <button key={key} type="button" aria-pressed={sort === key} onClick={() => change("sort", key === list.sort ? [] : [key])} className="min-h-11 rounded-lg px-2.5 text-stone-600 hover:text-ink aria-pressed:font-bold aria-pressed:text-ink">{sorts[key].label}</button>)}
           </div>
           <select aria-label="순서" value={sort} onChange={(event) => change("sort", event.target.value === list.sort ? [] : [event.target.value])} className="min-h-11 bg-white px-1 font-medium xl:hidden">
-            {(Object.keys(sorts) as Sort[]).map((key) => <option key={key} value={key}>{sorts[key].label}</option>)}
+            {sortKeys.map((key) => <option key={key} value={key}>{sorts[key].label}</option>)}
           </select>
           <button type="button" onClick={() => setFilterOpen(true)} className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
         </div>

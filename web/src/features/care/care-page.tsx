@@ -6,7 +6,8 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { Mannequin } from "@/features/fit/mannequin";
-import { repairShops } from "@/features/checkout/order-rules";
+import type { RepairShop } from "@/api/contract";
+import { daysText, repairShops } from "@/features/checkout/order-rules";
 import { useLife } from "@/features/shell/life-store";
 import { MemberOnly, Page, Stars } from "@/features/shell/parts";
 import { type Member, useShop } from "@/features/shell/shop-store";
@@ -19,10 +20,10 @@ const works: Record<string, [string, number][]> = {
 const fabrics = { cotton: { label: "면", price: 0, detail: "plain" }, denim: { label: "데님", price: 6000, detail: "denim" }, wool: { label: "울", price: 18000, detail: "crease" } } as const;
 const paints = [["블랙", "#3a3a3e"], ["네이비", "#33415f"], ["베이지", "#cdb797"], ["올리브", "#7e8260"], ["와인", "#6f2f3a"]] as const;
 
-export function ShopPick({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; value: string | null; onChange: (id: string) => void }) {
   return (
     <fieldset><legend className="mb-2 font-bold">수선 맡길 곳</legend><div className="grid gap-2">
-      {repairShops.map((shop) => <button key={shop.id} type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-stone-300 px-4 text-left aria-pressed:border-ink aria-pressed:bg-sunlight"><b className="flex-1">{shop.name}</b><Stars value={shop.stars} /><span className="w-20 text-right">{shop.days} 걸림</span><span className="w-20 text-right font-bold max-sm:hidden">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></button>)}
+      {shops.map((shop) => <button key={shop.id} type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-stone-300 px-4 text-left aria-pressed:border-ink aria-pressed:bg-sunlight"><b className="flex-1">{shop.name}</b><Stars value={shop.stars} /><span className="w-20 text-right">{daysText(shop.days)} 걸림</span><span className="w-20 text-right font-bold max-sm:hidden">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></button>)}
     </div></fieldset>
   );
 }
@@ -57,7 +58,7 @@ function Care({ member }: { member: Member }) {
           <ul className="grid grid-cols-3 gap-2">{owned.map((item, at) => { const row = findProduct(item.productId)!; return <li key={at}><button type="button" aria-pressed={index === at} onClick={() => { setIndex(at); setChosen([]); }} className="w-full rounded-xl border-2 border-stone-200 p-2 text-sm font-bold aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={row} color={row.colors.find(({ name }) => name === item.colorName)} className="h-28 w-full" />{row.name}</button></li>; })}</ul>
           <div className="grid gap-6">
             <fieldset><legend className="mb-2 font-bold">고칠 곳</legend>{options.map(([name, price]) => <label key={name} className="flex min-h-13 items-center gap-3 border-b border-stone-200 text-lg"><input type="checkbox" checked={chosen.includes(name)} onChange={(event) => setChosen(event.target.checked ? [...chosen, name] : chosen.filter((item) => item !== name))} className="size-5 accent-ink" /><span className="flex-1">{name}</span><b>{won(price)}</b></label>)}</fieldset>
-            <ShopPick value={shopId} onChange={setShopId} />
+            <ShopPick shops={repairShops} value={shopId} onChange={setShopId} />
             <Button disabled={chosen.length === 0} onClick={() => send(product.name, chosen.join(", "), fixPrice)}>{chosen.length ? `${won(fixPrice)} 맡기기` : "맡기기"}</Button>
           </div>
         </div>

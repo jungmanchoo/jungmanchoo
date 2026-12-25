@@ -1,4 +1,5 @@
 import type { GarmentKind, Product } from "./catalog-types";
+import { SERVER } from "@/api/server";
 import { fakeNumber } from "@/features/shell/life-store";
 
 export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷", dress: "원피스" };
@@ -21,6 +22,8 @@ export const sorts = {
   sale: { label: "할인율순", compare: (a: Product, b: Product) => b.salePercent - a.salePercent },
 };
 export type Sort = keyof typeof sorts;
+/** 고를 수 있는 순서. 입어 본 수는 서버가 아직 세지 않는다. */
+export const sortKeys = (Object.keys(sorts) as Sort[]).filter((key) => !SERVER || key !== "fitting");
 export const sorted = (products: Product[], sort: Sort) => [...products].sort(sorts[sort].compare);
 
 /** 주소가 "/list/이름"인 목록들 */

@@ -10,16 +10,21 @@ import type { CartItem, CartItemChange } from "@/api/contract";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit } from "@/features/fit/fit-rules";
-import { useShop } from "@/features/shell/shop-store";
+import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
 
 export function CartPage() {
   const member = useShop((state) => state.member);
+  const myName = useMyName();
   const { data: cart, error, isPending, refetch } = useCart();
   const change = useChangeCart();
   const updateLine = (id: string, next: CartItemChange) => change.mutate({ id, change: next });
   const removeLine = (id: string) => change.mutate({ id, change: null });
   const router = useRouter();
+  const goOrder = () => {
+    if (!myName) useShop.getState().set({ returnTo: "/checkout" });
+    router.push(myName ? "/checkout" : "/login");
+  };
 
   if (isPending) return <div className="wrap pt-10"><h1 className="title mb-8">장바구니</h1><BoxLoading className="h-80" /></div>;
   if (!cart) return <div className="wrap pt-10"><LoadFailed what="장바구니를" error={error} onRetry={() => void refetch()} /></div>;
@@ -90,7 +95,7 @@ export function CartPage() {
             <div className="mt-2 flex items-baseline justify-between border-t border-stone-300 pt-4 font-black"><dt>결제할 금액</dt><dd className="text-2xl">{won(goods + hems)}</dd></div>
           </dl>
           {hems > 0 && <p className="mt-4 text-base text-stone-700">수선한 옷은 교환과 반품이 안 돼요.</p>}
-          <Button className="mt-5 w-full" disabled={checked.length === 0 || isOver} onClick={() => router.push("/checkout")}>주문하기</Button>
+          <Button className="mt-5 w-full" disabled={checked.length === 0 || isOver} onClick={goOrder}>주문하기</Button>
         </aside>
       </div>
     </div>

@@ -1,6 +1,7 @@
+import { SERVER } from "@/api/server";
 import { UserCheck, MessageCircle, Repeat2, Ruler, Shirt, Sparkles, Truck, Undo2, type LucideIcon } from "lucide-react";
 
-/** 서버가 최근 석 달 거래로 세어 줄 값. 지금은 지어낸 값이다. */
+/** 서버가 최근 석 달 거래로 세어 줄 값. 지금은 지어낸 값이라 서버에 연결하면 보여 주지 않는다. */
 type BrandRecord = { sizeMatchPercent: number; sizeReturnPercent: number; monthlyFittings: number; rebuyPercent: number; nextDayPercent: number; answerHours: number; openedDaysAgo: number; intro: string; moods: string[] };
 
 const records: Record<string, BrandRecord> = {
@@ -11,11 +12,12 @@ const records: Record<string, BrandRecord> = {
   파랑새상회: { sizeMatchPercent: 90, sizeReturnPercent: 8, monthlyFittings: 640, rebuyPercent: 9, nextDayPercent: 96, answerHours: 1, openedDaysAgo: 18, intro: "기분 좋은 날 입을 옷을 골라요.", moods: ["페미닌", "데이트룩", "컬러 포인트"] },
 };
 const fresh: BrandRecord = { sizeMatchPercent: 0, sizeReturnPercent: 100, monthlyFittings: 0, rebuyPercent: 0, nextDayPercent: 0, answerHours: 99, openedDaysAgo: 0, intro: "매일 입기 좋은 옷을 만들어요.", moods: [] };
-export const recordOf = (brand: string) => records[brand] ?? fresh;
+export const recordOf = (brand: string) => (SERVER ? { ...fresh, intro: "" } : records[brand] ?? fresh);
 
 type Badge = { label: string; icon: LucideIcon; proof: string };
 /** 판매자가 고르는 태그가 아니라 거래 기록이 기준을 넘으면 저절로 붙고, 내려가면 떨어진다. 기준 숫자는 팀이 정하기 전의 임시 값이다. */
 export function badgesOf(brand: string): Badge[] {
+  if (SERVER) return [];
   const record = recordOf(brand);
   return [
     record.sizeMatchPercent >= 95 && { label: "치수 정확", icon: Ruler, proof: `구매자 ${record.sizeMatchPercent}%가 사이즈표와 같대요` },

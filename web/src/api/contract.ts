@@ -33,7 +33,14 @@ export type ProductQuery = {
 /** left가 null이면 재고를 아직 모르는 옷 */
 export type Stock = { size: Size; colorName: string; left: number | null };
 /** GET /products/:id */
-export type ProductDetail = { product: Product; stock: Stock[] };
+export type ProductDetail = {
+  product: Product;
+  stock: Stock[];
+  /** 지금 보는 사람. 서버가 아직 세지 않으면 null */
+  viewerCount: number | null;
+  /** 비슷한 몸 total명 가운데 count명이 size를 샀다. */
+  similarBodies: { total: number; size: Size; count: number } | null;
+};
 /** GET /products/suggestions?q= */
 export type Suggestions = { brands: string[]; names: string[] };
 
@@ -51,10 +58,12 @@ export type CartItem = {
 export type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number };
 export type CartItemChange = Partial<Pick<CartItem, "quantity" | "checked" | "hemCutCm">>;
 
-/** over는 이 금액부터 쓸 수 있다는 뜻, usable은 지금 주문에 쓸 수 있는지 */
-/** brand가 있으면 그 가게의 옷에만 쓴다. */
-export type Coupon = { id: string; name: string; minus: number; over: number; usable: boolean; brand?: string };
-export type QuoteRequest = { couponId: string | null; repairShopId: string };
+/** GET /repair-shops. extra는 더 내는 돈 */
+export type RepairShop = { id: string; name: string; stars: number; days: number; extra: number };
+/** over는 이 금액부터 쓸 수 있다는 뜻, usable은 지금 주문에 쓸 수 있는지. brand가 있으면 그 가게의 옷에만 쓴다. */
+export type Coupon = { id: string; name: string; brand: string | null; minus: number; over: number; usable: boolean; state: "claimable" | "available" | "used" };
+/** 수선할 옷이 없으면 repairShopId는 null */
+export type QuoteRequest = { couponId: string | null; repairShopId: string | null };
 /** POST /orders/quote. 화면이 아니라 서버가 계산한 금액 */
 export type Quote = { items: CartItem[]; goods: number; hems: number; discount: number; shipping: number; total: number; coupons: Coupon[] };
 
@@ -62,9 +71,11 @@ export type Receiver = { name: string; phone: string; address: string; addressDe
 export type PayWay = "card" | "bank" | "easy";
 /** POST /orders. Idempotency-Key 머리글이 같으면 한 번만 주문한다. */
 export type OrderRequest = QuoteRequest & { receiver: Receiver; payWay: PayWay; /** 손님이 화면에서 본 금액. 그사이 바뀌었으면 주문하지 않는다. */ expectedTotal: number };
-export type OrderItem = { id: string; productId: string; name: string; color: ProductColor; size: Size; hemCutCm: number; quantity: number; price: number; product: Product };
-/** GET /orders/:id */
-export type OrderView = { id: string; orderedAt: string; items: OrderItem[]; receiver: Receiver | null; goods: number; hems: number; discount: number; shipping: number; total: number; payWay: PayWay };
+export type OrderItem = { id: string; productId: string; name: string; color: ProductColor; size: Size; hemCutCm: number; quantity: number; price: number; product: Product; reviewed: boolean };
+/** 두 가게의 옷을 함께 사면 가게마다 따로 보낸다. */
+export type Shipment = { id: string; brand: string; itemIds: string[]; status: "paid" | "preparing" | "shipped" | "delivered"; carrier: string | null; trackingNumber: string | null };
+/** GET /orders, GET /orders/:id. 손님에게는 id 대신 orderNumber를 보여 준다. */
+export type OrderView = { id: string; orderNumber: string; orderedAt: string; canceledAt: string | null; items: OrderItem[]; shipments: Shipment[]; receiver: Receiver | null; goods: number; hems: number; discount: number; shipping: number; total: number; payWay: PayWay };
 
 /** 줄자로 재서 고칠 수 있는 치수. 키는 손님이 늘 직접 적는다. */
 export type BodyPart = Exclude<keyof Body, "heightCm">;
@@ -79,10 +90,16 @@ export type BodyProfileInput = {
   preference: FitPreference;
 };
 export type BodyProfile = BodyProfileInput & { updatedAt: string };
+/** POST /auth/login. 답은 Me */
+export type LoginInput = { email: string; password: string };
+/** POST /auth/signup. 가입하고 바로 로그인한다. 답은 Me */
+export type SignupInput = LoginInput & { name: string; taste: Me["taste"] };
 /** GET /me. 로그인하지 않았으면 401 UNAUTHENTICATED */
 export type Me = {
   id: string;
   name: string;
+  role: "member" | "operator";
+  shop: { id: string; name: string; status: "review" | "needsInfo" | "approved" } | null;
   taste: "neat" | "easy" | "bold" | null;
   /** 내 몸에 맞는 옷 추천받기. 꺼져 있으면 추천에 치수를 쓰지 않는다. */
   personalized: boolean;

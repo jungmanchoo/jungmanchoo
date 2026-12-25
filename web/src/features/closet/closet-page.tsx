@@ -2,10 +2,11 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAddToCart, useWishes } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
-import { findProduct } from "@/features/catalog/products";
+import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
@@ -32,7 +33,9 @@ const slotNames: Record<Slot, string> = { top: "상의", bottom: "하의", outer
 export function ClosetPage() {
   const router = useRouter();
   const { alerts, stopAlert } = useShop();
-  const { member, wishes, owned, recent, wearing, wear, addToCart, photoAsked, set } = useShop();
+  const { member, owned, recent, wearing, wear, photoAsked, set } = useShop();
+  const wishes = useWishes().data;
+  const add = useAddToCart();
   const [list, setList] = useState<ListName>("owned");
   const [backdrop, setBackdrop] = useState<keyof typeof backdrops>("studio");
   const { looks, photoClothes, friends, togetherId, put } = useLife();
@@ -43,7 +46,13 @@ export function ClosetPage() {
   const friend = friends.find(({ id, shares }) => id === togetherId && shares);
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
-  useEffect(() => { if (wishes.length > 0) setList("wishes"); }, []); // 찜한 옷이 있으면 처음에 그 목록을 연다.
+  // 찜한 옷이 있으면 처음에 그 목록을 연다.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!wishes || opened.current) return;
+    opened.current = true;
+    if (wishes.length > 0) setList("wishes");
+  }, [wishes]);
 
   if (!member && name) return <NeedsBody path="/closet" />;
   if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><ButtonLink href="/join" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink></Empty></div>;
@@ -52,9 +61,11 @@ export function ClosetPage() {
     const product = findProduct(productId)!;
     return { productId, size: bestFit(member.body, product, member.preference).garment.size, colorName: product.colors[0].name, hemCutCm: 0 };
   };
-  const choices: Record<ListName, Choice[]> = { wishes: wishes.map(suggest), owned, recent: recent.map(suggest) };
-  const slots = (["outer", "top", "bottom"] as Slot[]).filter((slot) => wearing[slot]);
-  const current: Slot | undefined = wearing[selected] ? selected : slots[0];
+  // 오래전에 본 옷은 상품 정보가 이 브라우저에 남아 있지 않을 수 있다.
+  const known = (id: string) => !!findProduct(id);
+  const choices: Record<ListName, Choice[]> = { wishes: (wishes ?? []).map(({ id }) => id).filter(known).map(suggest), owned: owned.filter(({ productId }) => known(productId)), recent: recent.filter(known).map(suggest) };
+  const slots = (["outer", "top", "bottom"] as Slot[]).filter((slot) => wearing[slot] && known(wearing[slot].productId));
+  const current = slots.find((slot) => slot === selected) ?? slots[0];
   const items = slots.map((slot) => {
     const choice = wearing[slot]!;
     const product = findProduct(choice.productId)!;
@@ -64,7 +75,11 @@ export function ClosetPage() {
     };
   });
   const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
-  const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice));
+  const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice) && canBuy(choice.productId));
+  const buy = async () => {
+    try { for (const item of buyable) await add.mutateAsync(item); } catch { return; }
+    router.push("/cart");
+  };
 
   const choice = current && wearing[current]!;
   const product = choice && findProduct(choice.productId)!;
@@ -167,8 +182,9 @@ export function ClosetPage() {
             )}
             {isOwned(choice) && <ReturnBox key={`${choice.productId}${choice.size}${choice.colorName}`} choice={choice} fit={fit} />}
           </>}
-          <Button className="mt-6 w-full" disabled={buyable.length === 0} onClick={() => { buyable.forEach(addToCart); router.push("/cart"); }}>
-            {buyable.length > 0 ? "입은 옷 장바구니에 담기" : wornCount > 0 ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
+          {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
+          <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>
+            {buyable.length > 0 ? "입은 옷 장바구니에 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
           </Button>
         </section>
       </div>

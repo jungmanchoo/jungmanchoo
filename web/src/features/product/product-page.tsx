@@ -7,7 +7,7 @@ import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
 import { kindNames } from "@/features/catalog/listing";
 import { PriceLine, ProductRow, ProductPicture, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
-import type { Stock } from "@/api/contract";
+import type { ProductDetail as Detail } from "@/api/contract";
 import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
@@ -81,7 +81,7 @@ export function ProductPage({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useProduct(id);
   if (isPending) return <div className="wrap grid gap-12 pt-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><BoxLoading className="h-[clamp(420px,56vw,720px)]" /><div className="grid content-start gap-4"><BoxLoading className="h-10 w-2/3" /><BoxLoading className="h-10 w-1/3" /><BoxLoading className="h-28" /><BoxLoading className="h-16" /></div></div>;
   if (!data) return <div className="wrap pt-10">{error instanceof ApiError && error.status === 404 ? <Empty title="없는 상품이에요"><ButtonLink href="/">홈으로 가기</ButtonLink></Empty> : <LoadFailed what="상품을" error={error} onRetry={() => void refetch()} />}</div>;
-  return <ProductDetail key={id} product={data.product} stock={data.stock} />;
+  return <ProductDetail key={id} {...data} />;
 }
 
 function Answer({ member, best, product }: { member: Member | null; best: SizeFit; product: Product }) {
@@ -128,7 +128,7 @@ function PartTabs({ reviewCount }: { reviewCount: number }) {
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex gap-5 py-2.5"><dt className="w-14 shrink-0 text-stone-600">{label}</dt><dd>{children}</dd></div>;
 
-function ProductDetail({ product, stock }: { product: Product; stock: Stock[] }) {
+function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   usePlace();
   const router = useRouter();
   const { member, wear, set } = useShop();
@@ -211,7 +211,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
               <Star size={18} className="fill-sun" /> {reviews.length > 0 && <b>{stars.toFixed(1)}</b>} 후기 {reviews.length}개
             </button>
           </div>
-          <LiveCount product={product} left={left} size={size} />
+          <LiveCount product={product} viewerCount={viewerCount} left={left} size={size} />
           <div className="mt-4"><Answer member={member} best={best} product={product} /></div>
           <fieldset className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
@@ -257,7 +257,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
             </div>
           </section>
           <section id="reviews" className="scroll-mt-16 pt-14">
-            <ReviewList product={product} member={member} />
+            <ReviewList product={product} similarBodies={similarBodies} member={member} />
           </section>
           <section id="questions" className="scroll-mt-16 pt-14">
             <h2 className="text-2xl font-black">질문</h2>

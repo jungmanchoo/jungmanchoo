@@ -16,7 +16,7 @@ export type Choice = { productId: string; size: Size; colorName: string; hemCutC
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */
 export type Owned = Choice & { fromOrder?: boolean };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
-export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; canceled?: boolean };
+export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; canceled?: boolean; canceledAt?: string };
 export type AlertKind = GarmentKind;
 export type Slot = "top" | "bottom" | "outer";
 
@@ -27,6 +27,8 @@ type ShopState = {
   member: Member | null;
   /** 가입한 이름. 체형을 건너뛰면 member는 비고 이 값만 있다. */
   account: string | null;
+  /** 쇼핑몰 서버에 로그인한 회원의 번호. 연습 서버를 쓰면 늘 null */
+  accountId: string | null;
   wishes: string[];
   owned: Owned[];
   recent: string[];
@@ -49,7 +51,7 @@ type ShopState = {
   setPreference: (preference: FitPreference) => void;
   remember: (memory: NewMemory) => Memory;
   forget: (id: string) => void;
-  toggleWish: (productId: string) => void;
+  wish: (productId: string, on: boolean) => void;
   view: (productId: string) => void;
   wear: (slot: Slot, choice: Choice | null) => void;
   addToCart: (choice: Choice) => void;
@@ -65,7 +67,7 @@ type ShopState = {
 };
 
 const empty = {
-  member: null, account: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
+  member: null, account: null, accountId: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
   owned: [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }] as Owned[],
   personalized: true, bodyFirst: false, photoAsked: false,
   returnTo: null, alerts: [], declinedAlerts: [], memories: [],
@@ -89,10 +91,7 @@ export const useShop = create<ShopState>()(
         return saved;
       },
       forget: (id) => set((state) => ({ memories: state.memories.filter((memory) => memory.id !== id) })),
-      toggleWish: (productId) =>
-        set((state) => ({
-          wishes: state.wishes.includes(productId) ? state.wishes.filter((id) => id !== productId) : [productId, ...state.wishes],
-        })),
+      wish: (productId, on) => set((state) => ({ wishes: [...(on ? [productId] : []), ...state.wishes.filter((id) => id !== productId)] })),
       view: (productId) => set((state) => ({ recent: [productId, ...state.recent.filter((id) => id !== productId)].slice(0, 8) })),
       wear: (slot, choice) => set((state) => ({ wearing: { ...state.wearing, [slot]: choice ?? undefined } })),
       addToCart: (choice) =>
@@ -118,7 +117,7 @@ export const useShop = create<ShopState>()(
         })),
       cancelOrder: (id) =>
         set((state) => {
-          const orders = state.orders.map((order) => (order.id === id ? { ...order, canceled: true } : order));
+          const orders = state.orders.map((order) => (order.id === id ? { ...order, canceled: true, canceledAt: new Date().toISOString() } : order));
           const bought = orders.filter((order) => !order.isSample && !order.canceled).flatMap(({ lines }) => lines);
           return { orders, owned: state.owned.filter((item) => !item.fromOrder || bought.some((line) => sameChoice(line, item))) };
         }),

@@ -1,7 +1,10 @@
 "use client";
 import type { ColorFamily } from "@/api/contract";
+import { useWish, useWishes } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { Heart } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { estimateBody } from "@/features/fit/body";
 import { bestFit, fitLabel } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -24,10 +27,19 @@ export function ProductPicture({ product, color = product.colors[0], className =
 }
 
 export function WishButton({ product, className = "" }: { product: Product; className?: string }) {
-  const wished = useShop((state) => state.wishes.includes(product.id));
-  const toggleWish = useShop((state) => state.toggleWish);
+  const router = useRouter();
+  const path = usePathname();
+  const { account, set } = useShop();
+  const wished = !!useWishes().data?.some(({ id }) => id === product.id);
+  const wish = useWish();
+  const press = () => {
+    // 찜은 회원마다 서버에 저장하므로 로그인부터 한다.
+    if (SERVER && !account) { set({ returnTo: path }); router.push("/login"); return; }
+    wish.mutate({ product, on: !wished });
+    if (!wished) navigator.vibrate?.(10);
+  };
   return (
-    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={() => { toggleWish(product.id); if (!wished) navigator.vibrate?.(10); }}
+    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={press}
       className={`grid size-11 place-items-center rounded-full bg-white/90 hover:bg-white ${className}`}>
       <Heart key={String(wished)} size={23} strokeWidth={2.2} className={wished ? "pop fill-[#ff8fab] text-ink" : "text-ink"} />
     </button>

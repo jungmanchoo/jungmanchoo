@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { PriceLine, ProductCard, ProductGrid, ProductPicture, ProductRow } from "@/features/catalog/product-card";
 import { useBrands, useProductList, useRecentProducts } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { PostCard } from "@/features/community/community-page";
@@ -109,7 +110,7 @@ export function HomePage() {
   const posts = useLife((state) => state.posts);
   const taste = useLife((state) => state.taste);
   const { member, personalized, set } = useShop();
-  const wantsFit = !!member && personalized;
+  const wantsFit = !SERVER && !!member && personalized;
   // 몸에 맞는 옷이 한 벌도 없으면 빈칸 대신 인기 상품을 보여 준다.
   const fitting = useProductList({ sort: "popular", fit: wantsFit ? "only" : undefined, limit: 6 });
   const isPersonal = wantsFit && fitting.data?.items.length !== 0;
@@ -139,7 +140,7 @@ export function HomePage() {
         <Later place={place} name="ranking" height={430}><Section title="베스트 랭킹" more="/list/ranking"><Ranking /></Section></Later>
         {newShop?.place === "홈 신규 입점" && <Section title="신규 입점"><NewShopStrip /></Section>}
         <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>
-        <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>
+        {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
         <Later place={place} name="sale" height={480}><Section title="세일 특가" more="/list/sale"><OnSale /></Section></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}
         {member && <div className="mt-14 border-t border-stone-300 pt-4"><Toggle label="내 몸에 맞는 옷 추천받기" checked={personalized} onChange={(value) => set({ personalized: value })} /></div>}
