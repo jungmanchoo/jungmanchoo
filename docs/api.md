@@ -79,7 +79,8 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 |---|---|---|
 | 400 | `BAD_REQUEST` | `front`나 `side`가 비었거나 빠짐 |
 | 400, 413, 422 | 체형 서버가 준 code | 11번의 오류. 체형 서버의 상태와 `code`, `message`, `details`를 그대로 답함 |
-| 409 | `BODY_PROFILE_REQUIRED` | 저장된 체형이 없음. "키와 몸무게를 먼저 저장해 주세요." |
+| 409 | `BODY_REQUIRED` | 저장된 체형이 없음. "키와 몸무게를 먼저 저장해 주세요." |
+| 409 | `BODY_PROFILE_CHANGED` | 재는 동안 키, 몸무게, 나이, 성별이 바뀌어 저장하지 않음 |
 | 413 | `PAYLOAD_TOO_LARGE` | 본문이 5MB를 넘음 |
 | 422 | `PHOTO_NOT_RELIABLE` | 사진으로 치수를 재기 어려움. `details`는 `{ view: null }` |
 | 429 | `TOO_MANY_REQUESTS` | 체형 서버의 답을 기다리는 요청이 5개를 넘음 |

@@ -155,11 +155,22 @@ test("체형 서버의 400과 422는 그대로 답한다", async () => {
   }
 });
 
+test("재는 동안 키를 고치면 409이고 저장하지 않는다", async () => {
+  const { id: userId, cookie } = await join(app);
+  await saveBody(cookie);
+  reply = async () => {
+    await app.ask("PUT", "/me/body", { cookie, body: { info: { ...info, heightCm: 180 }, body: inputBody, measuredParts: [], preference: "snug" } });
+    return measureReply(["shoulderCm"]);
+  };
+  expect(await postPhotos(cookie)).toMatchObject({ status: 409, body: { code: "BODY_PROFILE_CHANGED" } });
+  expect((await linesOf(userId)).filter((line) => line.source === "photo")).toEqual([]);
+});
+
 test("저장된 체형이 없으면 409이고 체형 서버를 부르지 않는다", async () => {
   const { cookie } = await join(app);
   expect(await postPhotos(cookie)).toMatchObject({
     status: 409,
-    body: { code: "BODY_PROFILE_REQUIRED", message: "키와 몸무게를 먼저 저장해 주세요." },
+    body: { code: "BODY_REQUIRED", message: "키와 몸무게를 먼저 저장해 주세요." },
   });
   expect(received).toEqual([]);
 });
@@ -182,6 +193,7 @@ test("체형 서버가 500을 주거나, 답의 모양이 틀리거나, 연결�
     () => ({ status: 200, text: "not json" }),
     () => ({ status: 200, body: { body: { ...values, inseamCm: 80 }, photoParts: ["shoulderCm"] } }),
     () => ({ status: 200, body: { body: { ...values, inseamCm: null }, photoParts: ["inseamCm"] } }),
+    () => measureReply(["shoulderCm"], { ...values, shoulderCm: 300 }),
     () => ({ destroy: true }),
   ];
   for (const failure of failures) {

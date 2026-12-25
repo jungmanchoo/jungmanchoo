@@ -12,12 +12,14 @@ export type PhotoInput = z.infer<typeof photoSchema>;
 
 const photoPartSchema = z.enum(["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm"]);
 
+// DB가 받는 범위와 같다. 벗어난 값을 넣으면 DB 오류에 치수가 담겨 로그에 남는다.
+const cm = z.number().gt(0).lt(300);
 const measureResultSchema = z.object({
   body: z.object({
-    shoulderCm: z.number(),
-    chestGirthCm: z.number(),
-    waistGirthCm: z.number(),
-    hipGirthCm: z.number(),
+    shoulderCm: cm,
+    chestGirthCm: cm,
+    waistGirthCm: cm,
+    hipGirthCm: cm,
     inseamCm: z.null(),
   }),
   photoParts: z.array(photoPartSchema),
@@ -72,14 +74,18 @@ async function measure(env: Env, info: BodyProfileInput["info"], front: string, 
 /** docs/api.md 2번의 POST /me/body/photos */
 export async function savePhotos(db: Db, env: Env, userId: string, { front, side }: PhotoInput): Promise<BodyProfile> {
   const profile = await db.bodyProfile.findUnique({ where: { userId } });
-  if (!profile) throw new HttpException({ code: "BODY_PROFILE_REQUIRED", message: "키와 몸무게를 먼저 저장해 주세요." }, 409);
+  if (!profile) throw new HttpException({ code: "BODY_REQUIRED", message: "키와 몸무게를 먼저 저장해 주세요." }, 409);
   const info: BodyProfileInput["info"] = { sex: profile.sex, heightCm: profile.heightCm, weightKg: profile.weightKg, age: profile.age };
   const result = await measure(env, info, front, side);
   if (result.photoParts.length === 0) {
     throw new HttpException({ code: "PHOTO_NOT_RELIABLE", message: "사진으로 치수를 재기 어려워요. 자세를 확인하고 다시 찍어 주세요.", details: { view: null } }, 422);
   }
-  const now = new Date();
   return changeAlone(db, { userId }, async (tx) => {
+    // 재는 동안 키나 몸무게를 고쳤으면 옛 값으로 잰 치수라서 저장하지 않는다.
+    if (!(await tx.bodyProfile.findFirst({ where: { userId, ...info } }))) {
+      throw new HttpException({ code: "BODY_PROFILE_CHANGED", message: "재는 동안 키나 몸무게가 바뀌었어요. 사진을 다시 보내 주세요." }, 409);
+    }
+    const now = new Date();
     for (const part of new Set(result.photoParts)) {
       await tx.bodyMeasurement.upsert({
         where: { userId_part_source: { userId, part: partNames[part], source: "photo" } },
