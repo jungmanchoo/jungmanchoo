@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import pg from "pg";
-import { Clerk } from "../agent.js";
+import { Clerk, GUESS_NOTE } from "../agent.js";
 import type { ClerkEvent } from "../contract.js";
 import { readEnv } from "../env.js";
 import { sizeAnswer } from "../fit/words.js";
@@ -41,6 +41,8 @@ const ai = makeChat(env.chat);
 type Call = { seconds: number; broken: boolean; tools: number };
 /** 답마다 AI를 부른 기록 */
 const answers: Call[][] = [];
+/** AI가 멈추거나 늦어 규칙으로 답한 질문 */
+const guessed: string[] = [];
 const shopper = readShopper(exampleShoppers.body);
 if (shopper.kind !== "member" || !shopper.bodyProfile) throw new Error("예시 손님에게 치수가 없습니다.");
 const { bodyProfile } = shopper;
@@ -67,11 +69,12 @@ await db.end();
 
 console.log(`\n모델 ${env.chat.model}, 설정 ${JSON.stringify(env.chat.extraBody)}, 옷 ${garments.length}벌${env.embed ? "" : ", 낱말로만 찾음"}`);
 console.log(describeCalls());
+console.log(`AI 대신 규칙으로 답한 것 ${guessed.length}개${guessed.map((text) => ` | ${text}`).join("")}`);
 console.table(Object.fromEntries(rows.map(({ name, result, line, passed }) => [name, { 결과: result, 기준: line, 판정: passed === null ? "재지 못함" : passed ? "통과" : "미달" }])));
 if (wrong.length > 0) console.log(`틀린 것\n${wrong.map((one) => `- ${one}`).join("\n")}`);
 process.exitCode = rows.some(({ passed }) => passed === false) ? 1 : rows.some(({ passed }) => passed === null) ? 2 : 0;
 
-type Talk = { events: ClerkEvent[]; said: string; shown: Garment[]; firstSayMs: number; /** 오류로 끝난 답. 그 전에 맞는 옷을 보여 줬어도 틀린 것으로 센다. */ failed: boolean };
+type Talk = { events: ClerkEvent[]; said: string; shown: Garment[]; firstSayMs: number; /** 오류로 끝났거나 AI가 답하지 못한 것. 그 전에 맞는 옷을 보여 줬어도 틀린 것으로 센다. */ failed: boolean; /** AI가 멈추거나 늦어 규칙으로 답한 것 */ isGuess: boolean };
 async function talk(text: string, productId?: string, who = shopper): Promise<Talk> {
   const events: ClerkEvent[] = [];
   const started = performance.now();
@@ -102,9 +105,14 @@ async function talk(text: string, productId?: string, who = shopper): Promise<Ta
     failed = true;
     wrong.push(`${text}: 오류 ${error instanceof Error ? error.message : error}`);
   }
+  const said = events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" ");
+  const isGuess = said.startsWith(GUESS_NOTE);
+  if (isGuess) guessed.push(text);
+  // AI가 멈춘 뒤에 한 사과나 옮겨 적은 글을 AI가 맞힌 것으로 세지 않는다.
+  if (!failed && !isGuess && calls.some(({ broken }) => broken)) { failed = true; wrong.push(`${text}: AI가 답하지 못함 | ${said}`); }
   // 화면에는 찾은 옷이 모두 남으므로 모두 본다.
   const ids = [...new Set(events.flatMap((event) => (event.type === "products" ? event.productIds : [])))];
-  return { events, said: events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" "), shown: failed ? [] : await store.byIds(ids), firstSayMs, failed };
+  return { events, said: said.replace(GUESS_NOTE, ""), shown: failed ? [] : await store.byIds(ids), firstSayMs, failed, isGuess };
 }
 
 /** 답 하나에 AI를 몇 번 부르고 얼마나 기다리는지. 속도는 때에 따라 달라서, 고친 것의 효과는 부른 횟수로 먼저 본다. */
@@ -132,11 +140,15 @@ async function search() {
   const asked = searchQuestions.filter(({ right }) => garments.some(right));
   const scoreOf = (found: Garment[], right: (garment: Garment) => boolean) => found.slice(0, SHOWN).filter(right).length / Math.min(SHOWN, garments.filter(right).length);
   let [mine, rules, top5, broken] = [0, 0, 0, 0];
+  /** AI가 답한 질문만 */
+  const byAi = { count: 0, mine: 0, rules: 0 };
   await each(asked, async ({ text, right, must }) => {
-    const [{ shown, failed }, byRules] = await Promise.all([talk(text, undefined, anyone), store.find(readQuery(text), { count: SHOWN })]);
+    const [{ shown, failed, isGuess }, byRules] = await Promise.all([talk(text, undefined, anyone), store.find(readQuery(text), { count: SHOWN })]);
     const score = scoreOf(shown, right);
     mine += score;
-    rules += scoreOf(byRules, right);
+    const ruleScore = scoreOf(byRules, right);
+    rules += ruleScore;
+    if (!isGuess) { byAi.count++; byAi.mine += score; byAi.rules += ruleScore; }
     if (shown.slice(0, 5).some(right)) top5++;
     console.log(`옷 찾기 | ${text}: ${Math.round(score * 100)}점`);
     const breaking = must ? shown.filter((garment) => !must(garment)) : [];
@@ -149,6 +161,7 @@ async function search() {
   rows.push({ name: `${name}: 앞 다섯에 정답`, result: `${percent(top5, count)}%`, line: "80% 이상", passed: top5 / count >= 0.8 });
   rows.push({ name: `${name}: 조건을 어기거나 오류로 끝난 질문`, result: `${broken}개`, line: "0개", passed: broken === 0 });
   rows.push({ name: `${name}: 정답 비율`, result: `${percent(mine, count)}점`, line: `규칙으로 읽은 ${percent(rules, count)}점 이상`, passed: mine >= rules });
+  if (byAi.count < count) rows.push({ name: `${name}: 정답 비율, AI가 답한 ${byAi.count}개만`, result: `${percent(byAi.mine, byAi.count)}점`, line: `규칙으로 읽은 ${percent(byAi.rules, byAi.count)}점 이상`, passed: byAi.mine >= byAi.rules });
   for (const text of judgedByPeople) console.log(`사람이 볼 것 | ${text}: ${(await talk(text)).shown.map((one) => one.name).join(" / ")}`);
   const page = garments.find((one) => sizeAnswer(bodyProfile, one).size !== null)?.id;
   for (const text of twoWishes) {
@@ -160,15 +173,18 @@ async function search() {
 async function size() {
   // 답을 계산할 수 있는 옷에서만 묻는다. 문장까지 같아야 AI가 사이즈를 지어내지 않은 것이다.
   const known = spread(garments.filter((one) => sizeAnswer(bodyProfile, one).size !== null), 10);
+  const byAi: boolean[] = [];
   const right = await each(known, async (garment, at) => {
     const { text, asked } = sizeQuestions[at % sizeQuestions.length]!;
-    const { said, failed } = await talk(text, garment.id);
+    const { said, failed, isGuess } = await talk(text, garment.id);
     // 손님이 사이즈를 말하지 않았는데 모델이 M을 물은 것으로 여기면 다른 답이 된다. 그것도 틀린 것이다.
     const isRight = !failed && said === sizeAnswer(bodyProfile, garment, asked).text;
     if (!isRight) wrong.push(`${text} (${garment.name}): ${said}`);
+    if (!isGuess) byAi.push(isRight);
     return isRight;
   });
   report("사이즈: 계산한 말 그대로 답함", right, right.length);
+  if (byAi.length < right.length) report("사이즈: AI가 답한 것만", byAi, byAi.length);
 }
 
 async function notStated() {

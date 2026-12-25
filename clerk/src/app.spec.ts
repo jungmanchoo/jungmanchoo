@@ -240,11 +240,14 @@ test("다른 사이트의 폼으로는 말을 걸 수 없다", async () => {
   expect(clerk.state.heard).toEqual([]);
 });
 
-test("AI나 DB가 멈추면 읽을 수 있는 말이 든 error 하나로 끝낸다", async () => {
+test("AI가 멈추면 바로 답할 수 있는 단추를 주고, DB가 멈추면 읽을 수 있는 말이 든 error 하나로 끝낸다", async () => {
   vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
   const failed = { type: "error", code: "CLERK_FAILED", message: "지금은 답하기 어려워요. 잠시 뒤에 다시 말해 주세요." };
   clerk.state.script = [new Error("401 sk-secret")];
-  expect(await clerk.talk("안녕")).toEqual([failed]);
+  expect(await clerk.talk("안녕")).toEqual([
+    { type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." },
+    { type: "offer", offers: ["소개팅 때 입을 바지", "5만 원 아래 니트", "검정 코트 추천해 줘"].map((label) => ({ kind: "say", label })) }, { type: "done" },
+  ]);
   clerk.state.script = [async () => { clerk.state.dbIsDown = true; return calling(["find_clothes", {}]); }];
   expect(await clerk.talk("바지")).toEqual([{ type: "working", text: "옷을 찾아보고 있어요" }, failed]);
 });

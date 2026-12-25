@@ -1,3 +1,4 @@
+import type { ClerkOffer } from "./contract.js";
 import type { Garment } from "./garment.js";
 import { type Shopper, wearerOf } from "./shopper.js";
 
@@ -7,7 +8,7 @@ import { type Shopper, wearerOf } from "./shopper.js";
  */
 
 /** AI 대신 코드가 정한 도구 부름 */
-export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment };
+export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** AI가 답하지 못해 규칙으로 읽은 말. 손님에게 그렇다고 알린다. */ isGuess?: true };
 
 const measure: Prepared = { name: "measure_size", args: {} };
 const read = (field: string, about: string): Prepared => ({ name: "read_product", args: { field, about } });
@@ -34,6 +35,10 @@ const anywhere = new Map<string, Prepared["args"]>([
   ["5만 원 아래 니트", { types: ["니트"], maxPrice: 50_000 }],
   ["검정 코트 추천해 줘", { types: ["코트"], colors: ["black"] }],
 ]);
+
+/** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */
+export const sureOffers = (looking: Garment | undefined): ClerkOffer[] =>
+  (looking ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 보여 줘"] : [...anywhere.keys()]).map((label) => ({ kind: "say", label }));
 
 /** 글 전체가 단추와 같을 때만 고른다. looking은 DB에서 찾은, 지금 보고 있는 상품 */
 export function fixedCall(text: string, looking: Garment | undefined, shopper: Shopper): Prepared | null {

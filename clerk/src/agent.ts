@@ -2,14 +2,21 @@ import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkRequest, isRecord } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Garment } from "./garment.js";
-import { fixedCall, type Prepared } from "./fixed.js";
+import { fixedCall, type Prepared, sureOffers } from "./fixed.js";
 import { checkWords } from "./guard.js";
 import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
+import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
 
 const MAX_STEPS = 5;
+/** 규칙으로도 답할 수 있는 말이면 AI를 이만큼만 기다린다. 나머지는 답이 올 때까지 기다린다. */
+const PLAIN_WAIT_MS = 10_000;
+/** 두 번까지 시도하는 시간이 답 전체의 시간(60초)을 다 쓰지 않게 한다. */
+const SEE_WAIT_MS = 30_000;
+/** AI 없이 규칙으로 답할 때 앞에 붙이는 말 */
+export const GUESS_NOTE = "지금은 낱말로만 알아들었어요. ";
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
 const MAX_SEEN = 12;
 const NO_GARMENT = "옷 없음";
@@ -39,12 +46,12 @@ export class Clerk {
   private readonly logger = new Logger(Clerk.name);
   constructor(private readonly ai: { chat: Chat; see: See }, private readonly store: Turn["store"], private readonly imageOrigins: string[]) {}
 
-  /** 답을 이벤트로 보내고, 다음 말을 알아듣는 데 쓸 대화 한 묶음을 돌려준다. done과 error는 부르는 쪽이 보낸다. */
-  async answer(request: ClerkRequest, shopper: Shopper, conversation: Conversation, signal: AbortSignal, send: (event: ClerkEvent) => void): Promise<Message[]> {
+  /** 답을 이벤트로 보내고, 다음 말을 알아듣는 데 쓸 대화 한 묶음을 돌려준다. 남길 것이 없으면 null. done과 error는 부르는 쪽이 보낸다. */
+  async answer(request: ClerkRequest, shopper: Shopper, conversation: Conversation, signal: AbortSignal, send: (event: ClerkEvent) => void): Promise<Message[] | null> {
     const { page } = request;
     const text = await this.withPhotos(request, signal, send);
-    if (text === null) {
-      const sorry = "사진에서 옷을 찾지 못했어요. 옷이 잘 보이는 사진으로 다시 올려 주세요.";
+    if (typeof text !== "string") {
+      const { sorry } = text;
       send({ type: "say", text: sorry });
       return [{ role: "user", content: request.text || "(사진)" }, { role: "assistant", content: sorry }];
     }
@@ -62,9 +69,23 @@ export class Clerk {
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
     // 글이 정해진 단추는 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 다음 말에서 AI가 앞의 대화를 알아듣는다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? undefined;
+    const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {
-      const answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, signal);
+      let answer: Answer;
+      try {
+        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, plain ? AbortSignal.any([signal, AbortSignal.timeout(PLAIN_WAIT_MS)]) : signal);
+      } catch (error) {
+        // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
+        signal.throwIfAborted();
+        this.logger.error(`AI 없이 답함: ${nameOf(error)}`);
+        if (plain) { Object.assign(turn, { prepared: plain, unsaid: [] }); continue; }
+        if (turn.unsaid?.length) { turn.unsaid.splice(0).forEach(turn.send); break; }
+        turn.send({ type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." });
+        turn.send({ type: "offer", offers: sureOffers(looking) });
+        // 남겨 두면 다음에 AI가 이 말을 자기가 한 것으로 안다.
+        return null;
+      }
       const calls = (answer.tool_calls ?? []).filter((call) => call.type === "function");
       if (calls.length === 0) {
         // 모델이 도구 부름을 잘못 써서 빈 답이 오거나 "find_clothes{...}"가 글로 올 때가 있다. 다시 물으면 대개 제대로 온다.
@@ -110,8 +131,10 @@ export class Clerk {
       turn.send = send;
     }
     // 답이 끝나면 AI에게 다시 묻지 않으니, AI가 이어서 하려던 말도 여기서 한다.
-    if (ended || turn.prepared) turn.unsaid.splice(0).forEach(send);
-    events.filter(({ type }) => type !== "offer").forEach(send);
+    const ready = [...(ended || turn.prepared ? turn.unsaid.splice(0) : []), ...events.filter(({ type }) => type !== "offer")];
+    const first = turn.prepared?.isGuess && ready.find((event) => event.type === "say");
+    if (first) first.text = GUESS_NOTE + first.text;
+    ready.forEach(send);
     const offers = events.flatMap((event) => (event.type === "offer" ? event.offers : []));
     if (offers.length > 0) send({ type: "offer", offers: offers.filter(({ label }, at) => offers.findIndex((one) => one.label === label) === at) });
     // 끊긴 답이면 send가 멈추므로, 손님이 본 옷만 "그중에"의 대상이 된다. 도구를 다 돌린 뒤에 바꿔야 함께 온 말이 앞에서 보여 준 옷을 가리킬 수 있다.
@@ -120,13 +143,21 @@ export class Clerk {
     return results;
   }
 
-  /** 사진을 글로 바꿔 손님의 말에 붙인다. 사진에 옷이 없고 다른 말도 없으면 null */
-  private async withPhotos({ text, imageUrls }: ClerkRequest, signal: AbortSignal, send: (event: ClerkEvent) => void): Promise<string | null> {
+  /** 사진을 글로 바꿔 손님의 말에 붙인다. 사진으로 찾을 수 없으면 대신 할 말을 준다. */
+  private async withPhotos({ text, imageUrls }: ClerkRequest, signal: AbortSignal, send: (event: ClerkEvent) => void): Promise<string | { sorry: string }> {
     if (imageUrls.length === 0) return text;
     send({ type: "working", text: "사진을 보고 있어요" });
     const photos = await Promise.all(imageUrls.map((url) => loadPhoto(url, this.imageOrigins, signal)));
-    const words = await this.ai.see(photos, signal);
-    if (!words || words.includes(NO_GARMENT)) return text || null;
+    let words: string;
+    try {
+      words = await this.ai.see(photos, AbortSignal.any([signal, AbortSignal.timeout(SEE_WAIT_MS)]));
+    } catch (error) {
+      signal.throwIfAborted();
+      this.logger.error(`사진을 읽지 못함: ${nameOf(error)}`);
+      // 함께 온 말이 있어도, 사진을 못 본 채로 답하면 손님은 사진을 보고 고른 줄 안다.
+      return { sorry: "사진을 읽지 못했어요. 찾는 옷을 글로 말해 주세요." };
+    }
+    if (!words || words.includes(NO_GARMENT)) return text || { sorry: "사진에서 옷을 찾지 못했어요. 옷이 잘 보이는 사진으로 다시 올려 주세요." };
     return `${text || "이 사진과 비슷한 옷을 찾아 주세요."}\n[손님이 보낸 사진 속 옷: ${words}]`;
   }
 
@@ -175,6 +206,9 @@ function situation(shopper: Shopper, looking: Garment | undefined, visible: (Gar
     ...personal.filter(Boolean),
   ].join("\n");
 }
+
+/** 오류의 글에는 손님의 말이 들어 있을 수 있어서 이름과 번호만 로그에 남긴다. */
+const nameOf = (error: unknown) => (error instanceof Error ? `${error.constructor.name}${"status" in error && error.status ? ` ${error.status}` : ""}` : "알 수 없는 오류");
 
 /** 코드가 정한 부름을 AI의 답 모양으로 바꾼다. */
 const asCall = ({ name, args }: Prepared): Answer =>
