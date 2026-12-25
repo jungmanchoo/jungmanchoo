@@ -19,7 +19,7 @@ function describe(error: unknown): { status: number; body: ErrorBody } {
   }
   // 본문이 너무 클 때처럼 Express가 던지는 오류는 HttpException이 아니라 statusCode를 가진다.
   if (error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) {
-    return { status: error.statusCode, body: { code: codeOf(error.statusCode), message: error.message } };
+    return { status: error.statusCode, body: { code: codeOf(error.statusCode), message: error.statusCode === 413 ? "보낸 내용이 너무 커요." : error.message } };
   }
   return { status: 500, body: { code: codeOf(500), message: "잠시 뒤에 다시 해 주세요." } };
 }

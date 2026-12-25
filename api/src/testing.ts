@@ -1,11 +1,14 @@
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module.js";
+import { useBodyParsers } from "./body-parser.js";
 import { Db } from "./db.js";
 import type { Prisma } from "./generated/prisma/client.js";
 
 /** 테스트에서만 쓰는 도우미. 서버를 켜고, 부르고, 값을 넣는다. */
 export async function startApp() {
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
+  useBodyParsers(app);
   await app.listen(0, "127.0.0.1");
   const url = await app.getUrl();
   const db = app.get(Db);
