@@ -131,6 +131,11 @@ export type Me = {
 export type ShopStatus = "review" | "needsInfo" | "approved";
 /** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말 */
 export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
+/** GET /seller/shipments. 우리 가게가 보낼 주문. items에는 우리 가게의 옷만 있다. */
+export type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[]; /** 밑단을 줄일 수선집. 줄일 옷이 없으면 null */ repairShop: string | null };
+export type ShipmentTab = "new" | "sent" | "canceled";
+/** PATCH /seller/returns/:id. asked는 되돌리기 */
+export type ReturnDecision = { status: "accepted" | "asked" } | { status: "question"; question: string };
 /** POST /seller/products에 { items }로, PUT /seller/products/:id에 그대로 보낸다. */
 export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & { gender: NonNullable<Product["gender"]>; stock: (Stock & { left: number })[] };
 export type ListingStatus = "review" | "fix" | "selling";

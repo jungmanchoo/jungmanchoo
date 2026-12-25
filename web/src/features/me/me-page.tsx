@@ -96,13 +96,14 @@ function Orders({ member }: { member: Member }) {
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{new Date(order.orderedAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })} 주문</h2><b>{won(order.total)}</b></div>
               <p className="text-stone-600">주문번호 <span className="tabular-nums">{order.orderNumber}</span></p>
               {canceled && <p className="mt-3"><Tag tone="alert">취소했어요</Tag></p>}
-              {order.shipments.map(({ id, brand, status, itemIds }) => {
+              {order.shipments.map(({ id, brand, status, itemIds, carrier, trackingNumber }) => {
                 const step = shipStatuses.indexOf(status);
                 return <section key={id} aria-label={brand} className="mt-5">
               {order.shipments.length > 1 && <h3 className="font-bold">{brand}</h3>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
               <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
                 <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
+              {!canceled && trackingNumber && <p>{carrier}, 송장 번호 <span className="tabular-nums">{trackingNumber}</span></p>}
               {!canceled && status === "preparing" && <p className="text-stone-600">준비를 시작해서 취소할 수 없어요. 옷을 보낸 뒤에 반품할 수 있어요.</p>}
               {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
               </section>; })}

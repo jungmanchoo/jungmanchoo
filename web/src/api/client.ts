@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnView, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { useShop } from "@/features/shell/shop-store";
@@ -107,6 +107,12 @@ export const api = {
   myListings: () => everyItem<ServerListing>("/seller/products"),
   saveListing: async ({ id, input }: { id?: string; input: ListingInput }) => id ? request<ServerListing>("PUT", `/seller/products/${id}`, input) : (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0],
   changeStock: ({ id, ...stock }: Stock & { id: string }) => request<ServerListing>("PATCH", `/seller/products/${id}/stock`, stock),
+  shipments: (tab: ShipmentTab) => everyItem<SellerShipment>("/seller/shipments", { tab }),
+  prepareShipment: (id: string) => request<SellerShipment>("POST", `/seller/shipments/${id}/prepare`),
+  /** 이미 보낸 주문이면 송장 번호를 고친다. */
+  sendShipment: ({ id, ...parcel }: { id: string; carrier: string; trackingNumber: string }) => request<SellerShipment>("POST", `/seller/shipments/${id}/send`, parcel),
+  sellerReturns: () => request<Page<ReturnView>>("GET", "/seller/returns"),
+  decideReturn: ({ id, ...decision }: { id: string } & ReturnDecision) => request<ReturnView>("PATCH", `/seller/returns/${id}`, decision),
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
   decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
   waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),

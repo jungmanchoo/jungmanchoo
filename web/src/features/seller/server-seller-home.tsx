@@ -1,9 +1,10 @@
 "use client";
 import { ChevronRight, Shirt } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SellerShop } from "@/api/contract";
-import { useApplyShop, useMe, useMyListings, useSellerShop } from "@/api/queries";
+import { useApplyShop, useMe, useMyListings, useSellerReturns, useSellerShop, useShipments } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { NoRealInfo } from "@/features/shell/no-real-info";
@@ -35,6 +36,8 @@ function ShopForm({ shop }: { shop?: SellerShop }) {
 function Listings() {
   const router = useRouter();
   const { data: listings, error, refetch } = useMyListings();
+  const ordersToSend = useShipments("new").data?.length ?? 0;
+  const askedReturns = useSellerReturns().data?.filter(({ status }) => status === "asked").length ?? 0;
   const setEditing = useWork((state) => state.setEditing);
   const [openId, setOpenId] = useState<string | null>(null);
   if (!listings) return <div className="wrap max-w-5xl pt-10">{error ? <LoadFailed what="내 옷을" error={error} onRetry={() => void refetch()} /> : <BoxLoading />}</div>;
@@ -44,7 +47,7 @@ function Listings() {
     const [least] = listing.stock.flatMap(({ left, ...cell }) => (left !== null && left <= LOW_STOCK ? [{ ...cell, left }] : [])).sort((a, b) => a.left - b.left);
     return least ? [{ listing, least }] : [];
   });
-  const todoCount = toFix.length + low.length;
+  const todoCount = toFix.length + low.length + (ordersToSend > 0 ? 1 : 0) + (askedReturns > 0 ? 1 : 0);
   const todo = "flex w-full items-center gap-4 rounded-xl border-2 border-ink bg-sunlight px-5 py-3 text-left hover:bg-sun";
   const showStock = (id: string) => {
     setOpenId(id);
@@ -60,6 +63,8 @@ function Listings() {
               <span className="h-20 w-16 shrink-0"><ProductPicture product={listing.product} className="size-full" /></span><span className="flex-1"><b className="block text-lg">{listing.product.name}, 고쳐 달라는 요청이 왔어요</b>{listing.requestNote}</span><ChevronRight />
             </button></li>
           ))}
+          {ordersToSend > 0 && <li><Link href="/seller/orders" className={todo}><span className="flex-1"><b className="block text-lg">보낼 주문 {ordersToSend}건이 있어요</b>준비하고 택배사에 보내 주세요.</span><ChevronRight /></Link></li>}
+          {askedReturns > 0 && <li><Link href="/seller/returns" className={todo}><span className="flex-1"><b className="block text-lg">반품 신청 {askedReturns}건이 왔어요</b>받을지만 정하면 돼요.</span><ChevronRight /></Link></li>}
           {low.map(({ listing, least }) => (
             <li key={listing.id}><button type="button" onClick={() => showStock(listing.id)} className={todo}><span className="flex-1"><b className="block text-lg">{listing.product.name} {least.size}, {least.colorName}, {least.left === 0 ? "다 팔렸어요" : `${least.left}벌 남았어요`}</b>재고를 채워 주세요.</span><ChevronRight /></button></li>
           ))}
@@ -82,5 +87,5 @@ function MyShop() {
   return <div className="wrap max-w-3xl pt-10">{error ? <LoadFailed what="신청한 내용을" error={error} onRetry={() => void refetch()} /> : <BoxLoading />}</div>;
 }
 
-/** 쇼핑몰 서버에 이은 판매자의 첫 화면. 서버에 없는 주문, 반품, 질문, 정산은 보여 주지 않는다. */
+/** 쇼핑몰 서버에 이은 판매자의 첫 화면. 서버에 없는 질문과 정산은 보여 주지 않는다. */
 export const ServerSellerHome = () => <LoginGate path="/seller"><MyShop /></LoginGate>;
