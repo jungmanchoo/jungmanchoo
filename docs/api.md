@@ -207,6 +207,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
 - `cursor`는 받을 때와 같은 `sort`로 보내야 합니다. 다르면 400입니다.
+- `sort=popular`는 팔린 수가 많은 옷이 먼저 나옵니다. 팔린 수가 같은 옷은 올린 때와 상관없이 섞어서, 신상품과 같은 순서로 나오지 않게 합니다. 섞은 순서는 늘 같습니다.
 - `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다.
 
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
