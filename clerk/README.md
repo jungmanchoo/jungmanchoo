@@ -20,6 +20,9 @@ curl -N localhost:4100/clerk/messages -H 'content-type: application/json' \
   -d '{"conversationId":"11111111-1111-4111-8111-111111111111","text":"이거 저한테 맞아요?","page":{"path":"/products/slacks","productId":"slacks","visibleProductIds":[]}}'
 ```
 
+### 화면과 잇기
+화면의 `web/.env.local`에 `NEXT_PUBLIC_CLERK_URL=http://localhost:4100`을 적고 화면을 다시 켭니다. 이 서버의 `.env`에서는 `EXAMPLE_SHOPPER=guest`로 바꿉니다. 화면은 손님의 치수를 이 서버에 보내지 않으므로, `body`로 두면 화면은 "XS가 맞아요", 껄룩이는 "M이 맞아요"처럼 서로 다른 사이즈를 말합니다. 쇼핑몰 서버가 치수를 저장하면 `SHOP_API_URL`로 바꿉니다.
+
 ### 진짜 옷 넣기
 크롤링한 옷은 `crawl.db`를 받아 넣습니다. 다른 회사의 상품 정보이므로 레포에 올리지 않습니다. 넣을 때마다 표를 새로 만들어 앞의 옷은 지워집니다. 말이 안 되는 값(허리 390cm, 가격 0원)이 있는 옷은 까닭을 알리고 뺍니다.
 

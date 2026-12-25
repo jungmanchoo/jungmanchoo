@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the shared database
+Requires=docker.service
+After=docker.service network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/jungmanchoo/backup.sh
+TimeoutStartSec=1h
+SyslogIdentifier=jungmanchoo-backup

@@ -242,14 +242,18 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" } };
 }
 
+/* 화면은 topic이 같은 질문을 한 묶음으로 센다. 화면(answer-question.ts)이 쓰는 이름에 맞춘다. */
+const topicNames: Partial<Record<(typeof readable)[number], string>> = { material: "fabric", thickness: "thick", washing: "wash", sizeChart: "size" };
+const otherTopics: [RegExp, string][] = [[/배송|도착/, "delivery"], [/교환|환불|반품/, "return"], [/비침|비치/, "sheer"], [/밑단|수선/, "hem"]];
+const topicOf = (field: (typeof readable)[number], about: string) =>
+  field === "other" ? otherTopics.find(([words]) => words.test(about))?.[1] ?? `other:${about}` : topicNames[field] ?? field;
+
 /** 없는 정보는 AI가 짐작해서 답하지 않도록 여기서 답을 끝낸다. */
 export function notStated(garment: Garment, field: (typeof readable)[number], about: string, turn: Turn): Result {
   const name = field === "sizeChart" ? "사이즈표" : field === "other" ? about : factNames[field];
   const text = `${turn.page.productId === garment.id ? "" : `${garment.name}의 `}${name}${hasFinal(name) ? "은" : "는"} 상품 정보에 적혀 있지 않아요. 판매자에게 물어볼까요?`;
   turn.send({ type: "say", text });
-  // 화면은 topic이 같은 질문을 한 묶음으로 센다. 세탁은 화면이 이미 쓰는 이름에 맞춘다.
-  const topic = field === "washing" ? "wash" : field === "other" ? `other:${about}` : field;
-  turn.send({ type: "offer", offers: [{ kind: "askSeller", label: "판매자에게 묻기", productId: garment.id, topic, title: `${name} 문의`, question: turn.text.slice(0, 200) }] });
+  turn.send({ type: "offer", offers: [{ kind: "askSeller", label: "판매자에게 묻기", productId: garment.id, topic: topicOf(field, about), title: `${name} 문의`, question: turn.text.slice(0, 200) }] });
   return { content: text, ends: true };
 }
 
