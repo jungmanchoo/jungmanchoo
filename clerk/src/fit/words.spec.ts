@@ -70,7 +70,7 @@ describe("sizeAnswer", () => {
     expect(sizeAnswer(shopper(), slacks(), "m").text).toBe(`${FIT} ${HEM} ${LEG}`);
   });
   /*
-   * 애매한 치마. 두 사이즈의 점수 차이가 3 이하면 둘 다 권한다.
+   * 애매한 치마. 두 사이즈의 점수 차이가 2 이하면 둘 다 권한다.
    *       허리 여유  엉덩이 여유  점수
    *   S      -6         2         15 + 3 + 50 = 68
    *   M       0         5          3 + 0      = 3
@@ -88,11 +88,11 @@ describe("sizeAnswer", () => {
     expect(sizeAnswer(measured(), close, "S").text).toBe(`S는 허리가 6cm 작아요. 손님에게는 M과 L이 맞아요. ${BOTH}`);
     expect(sizeAnswer(measured(), close, "XXL").text).toBe(`이 옷에는 XXL 사이즈가 없어요. M과 L 둘 다 맞아요. ${BOTH}`);
   });
-  // 가슴 여유 8(점수 1), L은 11(점수 4)이면 차이 3, 12(점수 5)면 차이 4
-  it("점수 차이가 3이면 둘, 4면 하나를 권한다", () => {
+  // 가슴 여유 8(점수 1), L은 10(점수 3)이면 차이 2, 11(점수 4)이면 차이 3
+  it("점수 차이가 2면 둘, 3이면 하나를 권한다", () => {
     const shirt = (flat: number) => garment("top", [row("M", { chestFlatCm: 52 }), row("L", { chestFlatCm: flat })]);
-    expect(sizeAnswer(measured(), shirt(53.5)).text).toBe("M과 L 둘 다 맞아요. M은 가슴이 8cm 남고, L은 11cm 남아요.");
-    expect(sizeAnswer(measured(), shirt(54)).text).toBe("M이 맞아요. 가슴이 8cm 남고, L은 12cm 남아요.");
+    expect(sizeAnswer(measured(), shirt(53)).text).toBe("M과 L 둘 다 맞아요. M은 가슴이 8cm 남고, L은 10cm 남아요.");
+    expect(sizeAnswer(measured(), shirt(53.5)).text).toBe("M이 맞아요. 가슴이 8cm 남고, L은 11cm 남아요.");
   });
   // 다리 79: M은 81 - 79 = 2, L은 82 - 79 = 3
   it("애매한 두 바지는 줄일 길이를 따로 말하고, 같으면 한 번만 말한다", () => {

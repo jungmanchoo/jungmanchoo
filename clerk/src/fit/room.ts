@@ -17,7 +17,7 @@ const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversiz
 /** 겉옷은 안에 옷을 껴입으므로 고를 때만 이만큼 더 본다. */
 const OUTER_EXTRA_CM = 8;
 /** 점수 차이가 이만큼까지면 어느 사이즈가 맞는지 애매하다고 본다. 허리를 1cm 잘못 재면 답이 바뀔 수 있는 차이다. 임시 값이고, 화면에는 아직 없는 규칙이다. */
-const UNSURE_SCORE = 3;
+const UNSURE_SCORE = 2;
 
 const partsOf: Record<Kind, RoomPart[]> = { pants: ["waist", "hip"], skirt: ["waist", "hip"], top: ["chest", "shoulder"], outer: ["chest", "shoulder"], dress: ["chest", "hip"] };
 export const mainPart = (kind: Kind): "waist" | "chest" => (kind === "pants" || kind === "skirt" ? "waist" : "chest");
