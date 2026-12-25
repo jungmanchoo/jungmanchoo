@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { Receiver } from "@/api/contract";
 import type { Size } from "@/features/catalog/catalog-types";
 import { type BasicInfo, estimateBody } from "@/features/fit/body";
 import { type Choice, type Member, sampleMember, type Slot } from "./shop-store";
@@ -16,7 +17,7 @@ export type Paper = "magazine" | "polaroid" | "note" | "stamp" | "news";
 export type View = "mannequin" | "ar";
 export type Post = { id: string; author: string; body: Member["body"]; heightCm: number; text: string; outfit: Outfit; bought: boolean; wants: number; isShort?: boolean; mine?: boolean; paper?: Paper; view?: View };
 export type WrittenReview = { productId: string; name: string; heightCm: number; size: Size; stars: number; fit: string; text: string };
-export type Gift = { id: string; productId: string; from: string; to: string; message: string; size?: Size; receivedId?: string };
+export type Gift = { id: string; productId: string; from: string; to: string; message: string; size?: Size; receivedId?: string; receiver?: Receiver };
 export type Repair = { id: string; title: string; detail: string; shop: string; price: number };
 export type UsedItem = { id: string; choice: Choice; seller: string; price: number; note: string; mine?: boolean };
 export type Friend = { id: string; member: Member; relation: string; shares: boolean };

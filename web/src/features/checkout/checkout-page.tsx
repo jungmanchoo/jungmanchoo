@@ -20,7 +20,11 @@ export function CheckoutPage() {
   const router = useRouter();
   const { marks, mark } = useLife();
   const lastReceiver = useShop((state) => state.orders.find((order) => order.receiver)?.receiver);
-  const [receiver, setReceiver] = useState<Receiver>(lastReceiver ?? emptyReceiver);
+  const [receiver, setReceiver] = useState<Receiver>(() => {
+    const last = lastReceiver ?? emptyReceiver;
+    // 결제 정보에서 주소를 바꿨으면 그 주소를 쓴다.
+    return marks.address && marks.address !== last.address ? { ...last, address: marks.address, addressDetail: "" } : last;
+  });
   const [triedOnce, setTriedOnce] = useState(false);
   const [couponId, setCouponId] = useState<string | null>(null);
   const [repairShopId, setRepairShopId] = useState(repairShops[0].id);
