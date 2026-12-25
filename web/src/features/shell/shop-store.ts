@@ -14,7 +14,7 @@ export type Member = {
 };
 export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
-export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay };
+export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; canceled?: boolean };
 export type AlertKind = GarmentKind;
 export type Slot = "top" | "bottom" | "outer";
 
