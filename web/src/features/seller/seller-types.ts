@@ -7,6 +7,8 @@ export type Draft = {
   id: string;
   /** 서버에 이미 올린 옷을 고치는 중이면 그 옷의 번호 */
   savedId?: string;
+  /** 고치기 시작할 때 서버에 있던 재고 */
+  savedStock?: { size: string; colorName: string; left: number | null }[];
   name: string;
   kind: GarmentKind;
   /** 누가 입는 옷인지. 아직 고르지 않았으면 비어 있다. */

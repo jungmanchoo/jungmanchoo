@@ -70,7 +70,7 @@ export type ProductQuery = z.output<typeof productQuerySchema>;
 
 /** 조건에 맞는 상품의 번호와 견줄 값 */
 export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, onSale, sort }: ProductQuery) {
-  const where = [Prisma.sql`p.status = 'selling'`];
+  const where = [Prisma.sql`p.status = 'selling' AND b.status = 'approved'`];
   // 낱말이 모두 들어 있는 옷을 찾는다. LIKE와 달리 %와 _도 글자 그대로 찾는다.
   const kindName = Prisma.sql`CASE p.kind ${Prisma.join(Object.entries(kindNames).map(([kind, name]) => Prisma.sql`WHEN ${kind}::garment_kind THEN ${name}`), " ")} END`;
   const about = Prisma.sql`lower(concat_ws(' ', b.name, p.name, p.note, ${kindName}, (SELECT string_agg(c.name, ' ') FROM product_colors c WHERE c.product_id = p.id)))`;

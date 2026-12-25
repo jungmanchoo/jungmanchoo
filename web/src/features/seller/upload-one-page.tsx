@@ -9,7 +9,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
-import { countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, isUnknown, measures, priceOf, toInput, toProduct } from "./draft-rules";
+import { changedStock, countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, isUnknown, measures, priceOf, toInput, toProduct } from "./draft-rules";
 import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
 import { ApprovedGate, SellerGate } from "./seller-gate";
 import type { Draft } from "./seller-types";
@@ -249,10 +249,14 @@ function ServerUpload() {
   if (!editing) return <Bring onRead={(draft) => { save.reset(); setEditing(draft); }} />;
   const isFix = !!editing.savedId;
   const details = save.error instanceof ApiError && Array.isArray(save.error.body.details) ? save.error.body.details.map(String) : [];
+  const send = () => {
+    const input = toInput(editing);
+    save.mutate({ id: editing.savedId, input, changedStock: changedStock(editing, input) }, { onSuccess: () => { setSentName(editing.name); setEditing(null); window.scrollTo(0, 0); } });
+  };
   return (
     <Check draft={editing} request={editing.requestNote ?? null} isFix={isFix} isSending={save.isPending} onChange={setEditing} onBack={() => { setEditing(null); if (isFix) window.history.back(); }}
       failure={save.error && <div role="alert" className="rounded-xl border-2 border-alert px-4 py-3"><b>올리지 못했어요. {save.error.message}</b>{details.map((line) => <p key={line}>{line}</p>)}</div>}
-      onDone={() => save.mutate({ id: editing.savedId, input: toInput(editing) }, { onSuccess: () => { setSentName(editing.name); setEditing(null); window.scrollTo(0, 0); } })} />
+      onDone={send} />
   );
 }
 

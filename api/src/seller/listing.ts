@@ -13,6 +13,8 @@ export type Listing = {
   product: Product;
   stock: { size: string; colorName: string; left: number | null }[];
   status: ProductStatus;
+  /** 옷이나 재고가 마지막으로 바뀐 시각. 운영자가 승인할 때 본 것과 같은지 견준다. */
+  updatedAt: string;
   /** 운영자가 고쳐 달라고 적은 말 */
   requestNote: string | null;
   risk: null;
@@ -68,13 +70,13 @@ export async function readListings(db: Connection, ids: string[]): Promise<Listi
     readProducts(db, ids),
     db.product.findMany({
       where: { id: { in: ids } },
-      select: { id: true, status: true, requestNote: true, variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
+      select: { id: true, status: true, requestNote: true, updatedAt: true, variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
     }),
   ]);
   return products.map((product) => {
-    const { status, requestNote, variants } = rows.find(({ id }) => id === product.id)!;
+    const { status, requestNote, updatedAt, variants } = rows.find(({ id }) => id === product.id)!;
     return {
-      id: product.id, shopName: product.brand, product, status, requestNote, risk: null, evidence: null, model: null,
+      id: product.id, shopName: product.brand, product, status, requestNote, updatedAt: updatedAt.toISOString(), risk: null, evidence: null, model: null,
       stock: variants.map(({ size, color, stock }) => ({ size: size.label, colorName: color.name, left: stock })),
     };
   });
@@ -82,6 +84,7 @@ export async function readListings(db: Connection, ids: string[]): Promise<Listi
 
 /**
  * 옷 한 벌을 새로 넣거나(id가 없음) 고친다. 어느 쪽이든 운영자가 다시 확인할 때까지 팔지 않는다.
+ * 고칠 때 이미 있던 색과 사이즈의 재고는 건드리지 않는다. 고치는 사이에 팔린 옷이 되살아나기 때문이다. 재고는 PATCH /:id/stock으로 고친다.
  * 고칠 때는 색과 사이즈의 번호를 그대로 둔다. 장바구니와 주문이 그 번호를 가리킨다.
  */
 export async function saveListing(tx: Connection, brandId: string, input: ListingInput, id?: string): Promise<string> {
@@ -122,7 +125,7 @@ export async function saveListing(tx: Connection, brandId: string, input: Listin
     });
     for (const { colorName, left } of stock.filter((each) => each.size === garment.size)) {
       const colorId = colorIds.get(colorName)!;
-      await tx.productVariant.upsert({ where: { colorId_sizeId: { colorId, sizeId } }, update: { stock: left }, create: { productId, colorId, sizeId, stock: left } });
+      await tx.productVariant.upsert({ where: { colorId_sizeId: { colorId, sizeId } }, update: {}, create: { productId, colorId, sizeId, stock: left } });
     }
   }
   return productId;

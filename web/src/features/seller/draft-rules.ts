@@ -94,11 +94,15 @@ export function toInput(draft: Draft): ListingInput {
   };
 }
 
+/** 이미 있던 사이즈와 색 가운데 판매자가 재고를 고친 것 */
+export const changedStock = ({ savedStock = [] }: Draft, { stock }: ListingInput) =>
+  stock.filter(({ size, colorName, left }) => savedStock.some((old) => old.size === size && old.colorName === colorName && old.left !== left));
+
 /** 서버에 올린 옷을 고칠 수 있게 되돌린다. 모르는 값과 추정한 치수는 빈칸으로 두어 판매자가 적게 한다. */
 export function toDraft({ id, product, stock, requestNote }: ServerListing): Draft {
   const { name, kind, gender, detail, price, fabric, note, colors, imageUrls } = product;
   const draft: Draft = {
-    id, savedId: id, requestNote: requestNote ?? undefined, name, kind, gender: gender ?? undefined, detail, price: String(price), fabric, note, colors, imageUrls, confirmed: [],
+    id, savedId: id, savedStock: stock, requestNote: requestNote ?? undefined, name, kind, gender: gender ?? undefined, detail, price: String(price), fabric, note, colors, imageUrls, confirmed: [],
     rows: product.sizes.map((garment) => ({
       size: garment.size,
       values: Object.fromEntries([...measures[kind], ...extraMeasures[kind]].map(({ key }) => [key, garment.estimated.includes(cmNames[key]) ? "" : String((garment as unknown as Record<string, number | null>)[cmNames[key]] ?? "")])),

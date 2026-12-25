@@ -101,12 +101,22 @@ export const api = {
   /** isAgain은 고쳐서 다시 신청하는 것 */
   applyShop: ({ name, isAgain }: { name: string; isAgain: boolean }) => request<SellerShop>(isAgain ? "PUT" : "POST", "/seller/shop", { name }),
   myListings: () => everyItem<ServerListing>("/seller/products"),
-  saveListing: async ({ id, input }: { id?: string; input: ListingInput }) => id ? request<ServerListing>("PUT", `/seller/products/${id}`, input) : (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0],
+  /** 이미 있던 사이즈와 색의 재고는 PUT으로 바뀌지 않는다. 판매자가 고친 재고만 따로 보내야, 고치는 사이에 팔린 옷이 되살아나지 않는다. */
+  saveListing: async ({ id, input, changedStock = [] }: { id?: string; input: ListingInput; changedStock?: Stock[] }) => {
+    if (id) {
+      let saved = await request<ServerListing>("PUT", `/seller/products/${id}`, input);
+      for (const stock of changedStock) saved = await api.changeStock({ id, ...stock });
+      return saved;
+    }
+    return (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0];
+  },
   changeStock: ({ id, ...stock }: Stock & { id: string }) => request<ServerListing>("PATCH", `/seller/products/${id}/stock`, stock),
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
   decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
   waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
-  decideListings: (body: { ids: string[]; status: ListingStatus; requestNote?: string }) => request<Page<ServerListing>>("PATCH", "/ops/products", body),
+  /** 운영자가 본 뒤에 바뀐 옷은 서버가 승인하지 않도록 본 때의 updatedAt을 함께 보낸다. */
+  decideListings: ({ listings, ...choice }: { listings: ServerListing[]; status: ListingStatus; requestNote?: string }) =>
+    request<Page<ServerListing>>("PATCH", "/ops/products", { items: listings.map(({ id, updatedAt }) => ({ id, updatedAt })), ...choice }),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
