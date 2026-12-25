@@ -11,6 +11,12 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - db:/var/lib/postgresql
+    # docker compose up --wait가 접속할 수 있을 때까지 기다리게 한다.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "api"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
 
 volumes:
   db:
