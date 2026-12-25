@@ -111,3 +111,17 @@ test("뜻 숫자는 보낸 순서대로 돌려주고, 개수나 크기가 다르
     await expect(embed(["가", "나"])).rejects.toThrow("1024개씩 2줄");
   }
 });
+
+test("숫자 1,024개를 달라고 하고, Qwen3 임베딩에 손님의 말을 물을 때만 지시문을 붙인다", async () => {
+  const sent: { dimensions: number; input: string[] }[] = [];
+  const baseUrl = await serve((request, response) => {
+    let body = "";
+    request.on("data", (part) => { body += part; }).on("end", () => { sent.push(JSON.parse(body)); json(200, { data: [{ index: 0, embedding: new Array(1024).fill(0) }] })(request, response); });
+  });
+  const qwen = makeEmbed({ baseUrl, apiKey: "k", model: "Qwen/Qwen3-Embedding-8B" });
+  await qwen(["검정 슬랙스"]);
+  await qwen(["면접 바지"], never, true);
+  await makeEmbed({ baseUrl, apiKey: "k", model: "BAAI/bge-m3" })(["면접 바지"], never, true);
+  expect(sent.map(({ dimensions }) => dimensions)).toEqual([1024, 1024, 1024]);
+  expect(sent.map(({ input }) => input[0])).toEqual(["검정 슬랙스", expect.stringMatching(/^Instruct: .+\nQuery: 면접 바지$/), "면접 바지"]);
+});

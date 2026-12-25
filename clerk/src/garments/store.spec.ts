@@ -50,6 +50,13 @@ describe("find", () => {
     expect(idsOf(await store.find({ conditions: { kinds: ["pants"] }, rest: "운동" }, { count: 8 }))).toEqual(["b", "a"]);
   });
 
+  it("뜻을 물을 때 손님의 말이라고 알린다", async () => {
+    const asked: unknown[] = [];
+    const listening: Embed = async (texts, _signal, isQuery) => { asked.push([texts, isQuery]); return embed(texts); };
+    await new GarmentStore(db, listening).find({ conditions: {}, rest: "면접" }, { count: 1 });
+    expect(asked).toEqual([[["면접"], true]]);
+  });
+
   it("저장한 값을 그대로 돌려준다", async () => {
     expect((await store.find(all, { count: 1 }))[0]).toEqual(garments[0]);
   });

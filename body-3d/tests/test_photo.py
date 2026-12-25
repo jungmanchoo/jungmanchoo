@@ -212,3 +212,15 @@ def test_silhouette_refuses_a_sliver(monkeypatch):
     with pytest.raises(photo.PhotoError) as e:
         photo.silhouette(np.zeros((400, 200, 3), np.uint8), "side")
     assert (e.value.code, e.value.view) == ("OUTLINE_NOT_FOUND", "side")
+
+
+@pytest.mark.parametrize("kernel, size, stride", [(1, 16, 1), (3, 16, 1), (7, 16, 1), (3, 17, 2)])
+def test_deform_conv2d_matches_torchvision(kernel, size, stride):
+    torch = pytest.importorskip("torch")
+    ops = pytest.importorskip("torchvision.ops")
+    torch.manual_seed(0)
+    n, points = (size - 1) // stride + 1, kernel * kernel
+    args = dict(input=torch.randn(1, 4, size, size), offset=torch.randn(1, 2 * points, n, n) * 8,  # 그림 밖을 가리키는 점도 있다
+                weight=torch.randn(6, 4, kernel, kernel), bias=torch.randn(6), stride=(stride, stride),
+                padding=kernel // 2, mask=torch.rand(1, points, n, n) * 2)
+    torch.testing.assert_close(photo._deform_conv2d(**args), ops.deform_conv2d(**args), rtol=1e-4, atol=1e-3)
