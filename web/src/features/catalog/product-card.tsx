@@ -70,17 +70,18 @@ export function ProductCard({ product, rank, worn, families = [] }: { product: P
   const color = product.colors.find(({ hex }) => families.includes(familyOf(hex))) ?? product.colors[0];
   const member = useShop((state) => state.member);
   const fit = member && bestFit(member.body, product, member.preference);
+  const showsWorn = !!(worn && fit?.known);
   // 같은 옷이 한 화면에 여러 번 나올 수 있어서, 누른 카드에만 상세 화면과 같은 이름을 붙인다.
   const [isOpening, setIsOpening] = useState(false);
   return (
     <article data-clerk={`product:${product.id}`} className="group relative min-w-0">
       {/* 찜 단추는 사진 오른쪽 아래에 놓되, 링크 안에 단추가 들어가지 않게 사진과 같은 비율의 층을 따로 겹친다. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-1 flex aspect-[4/5] items-end justify-end p-2"><WishButton product={product} className="pointer-events-auto" /></div>
-      <Link href={`/products/${product.id}`} transitionTypes={["from-card"]} onNavigate={() => { openProduct(product); setIsOpening(true); }} className="press-card block rounded-xl">
+      <Link href={`/products/${product.id}`} transitionTypes={["from-card"]} onNavigate={() => { openProduct(product, showsWorn ? "fit" : "picture"); setIsOpening(true); }} className="press-card block rounded-xl">
         <div className="relative">
           <ViewTransition name={isOpening ? photoName(product.id) : undefined} share="product-photo" default="none">
             <div className="aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5 has-[img]:p-0">
-              {worn && member && fit?.known
+              {showsWorn && member && fit
                 ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: hemToSuggest(fit) }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
                 : <ProductPicture product={product} color={color} className="size-full object-cover! transition-transform duration-300 group-hover:scale-[1.04]" />}
             </div>

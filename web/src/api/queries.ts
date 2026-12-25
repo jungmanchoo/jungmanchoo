@@ -118,7 +118,7 @@ export const useRecentProducts = () => useQuery({ queryKey: ["recent"], queryFn:
 export const useProduct = (id: string) => useQuery({
   queryKey: ["product", id], queryFn: () => api.product(id),
   // 카드를 눌러 왔으면 카드에 있던 상품을 먼저 보여 준다. 재고처럼 아직 받지 못한 값은 모르는 것으로 둔다.
-  placeholderData: () => { const product = openedProduct(id); return product && { product, stock: [], viewerCount: null, similarBodies: null }; },
+  placeholderData: () => { const product = openedProduct(id)?.product; return product && { product, stock: [], viewerCount: null, similarBodies: null }; },
 });
 
 const cartKey = ["cart"];
