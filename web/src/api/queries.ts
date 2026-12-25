@@ -36,7 +36,8 @@ export function followStores(client: QueryClient) {
       if (now.accountId !== old.accountId) void client.resetQueries();
       if (now.recent !== old.recent) refresh("recent");
       // 어느 화면에서 입혀 보든 여기로 모인다. 밑단만 고친 것은 다시 입어 본 것으로 치지 않고, 서버에 없는 예시 옷은 알리지 않는다.
-      const tried = Object.values(now.wearing).filter((choice) => canBuy(choice.productId) && !Object.values(old.wearing).some((worn) => worn.productId === choice.productId && worn.size === choice.size && worn.colorName === choice.colorName));
+      // 옷을 벗은 칸은 키가 남고 값만 undefined다.
+      const tried = Object.values(now.wearing).filter((choice) => choice && canBuy(choice.productId) && !Object.values(old.wearing).some((worn) => worn?.productId === choice.productId && worn.size === choice.size && worn.colorName === choice.colorName));
       if (tried.length > 0) void Promise.all(tried.map(api.tryProduct)).then(() => refresh("recent")).catch(() => {});
       // 이 화면들이 서버에 부탁해서 바뀐 것은 부탁한 쪽이 새로 받는다.
       if (now.cart !== old.cart && client.isMutating() === 0) refresh("cart", "quote");
