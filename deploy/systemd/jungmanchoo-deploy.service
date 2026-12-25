@@ -1,0 +1,14 @@
+[Unit]
+Description=Deploy the newest web and api images
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/jungmanchoo/deploy.sh
+TimeoutStartSec=15min
+SyslogIdentifier=jungmanchoo-deploy
+# 1분마다 도는 시작과 끝 기록은 남기지 않고, 배포 기록과 오류만 남긴다.
+SyslogLevel=notice
+LogLevelMax=notice

@@ -17,6 +17,7 @@
 | 껄룩이 서버를 켜고 확인하는 방법 | [`clerk/README.md`](../clerk/README.md) | 최신 |
 | 화면과 서버가 주고받는 주소와 값 | [`api.md`](api.md) | 초안. 체형 분석 칸이 비어 있음 |
 | DB 표와 바꾸는 순서 | [`api/prisma/README.md`](../api/prisma/README.md) | 초안 |
+| 팀 서버에 배포하고 DB를 백업하는 방법 | [`deploy/README.md`](../deploy/README.md), 지금 상태는 [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) | 최신 |
 | 회의에서 정한 것 | [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/categories/회의록) | 회의마다 추가 |
 
 문서를 더하거나 이름을 바꾸거나 없애면 같은 커밋에서 이 표를 고칩니다. 상태에는 초안, 최신, 오래됨이나 빠진 것을 적습니다.

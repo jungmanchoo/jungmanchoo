@@ -41,3 +41,41 @@ jobs:
       # web에는 아직 테스트가 없습니다. test 스크립트가 생기면 자동으로 돕니다.
       - run: pnpm run --if-present test
       - run: pnpm build
+
+  deploy-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash deploy/deploy.test.sh
+      - run: bash deploy/db.test.sh
+
+  # develop에 합쳐진 코드만 이미지로 올립니다. 서버는 이 이미지를 1분마다 확인해서 가져갑니다.
+  image:
+    name: image (${{ matrix.folder }})
+    needs: [check, deploy-scripts]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [web, api]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.folder }}
+      FOLDER: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:develop" -t "$IMAGE:$GITHUB_SHA" "$FOLDER"
+      - run: bash deploy/smoke.sh "$FOLDER" "$IMAGE:develop"
+      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: docker push --all-tags "$IMAGE"
