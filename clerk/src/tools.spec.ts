@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { samples } from "./app.spec-util.js";
 import type { ClerkEvent, PageView } from "./contract.js";
 import type { Garment, ReadQuery } from "./garment.js";
 import { exampleShoppers } from "./shopper-examples.js";
-import { runTool, type Turn } from "./tools.js";
+import { notStated, runTool, type Turn } from "./tools.js";
 
 const dress = { ...samples[0]!, id: "dress", target: "여성" as const };
 
@@ -78,4 +79,19 @@ test("품절인 옷은 사이즈는 재 주지만 담기 단추를 주지 않는
   const events = await measure("저한테 맞아요?", {}, { soldOut: true });
   expect(events).toContainEqual(expect.objectContaining({ type: "say", text: expect.stringMatching(/^M이 맞아요\..* 지금은 품절이라 담을 수 없어요\.$/) }));
   expect(events.at(-1)).toEqual({ type: "offer", offers: [{ kind: "say", label: "비슷한 옷 보여 줘" }] });
+});
+
+test("판매자에게 묻는 질문을 화면과 같은 이름으로 묶는다", () => {
+  const web = readFileSync(new URL("../../web/src/features/clerk/answer-question.ts", import.meta.url), "utf8");
+  const topicOf = (...[field, about]: [Parameters<typeof notStated>[1], string]) => {
+    const { turn, events } = turnOf("궁금해요");
+    notStated(dress, field, about, turn);
+    return events.flatMap((event) => (event.type === "offer" ? event.offers : [])).flatMap((offer) => (offer.kind === "askSeller" ? offer.topic : []));
+  };
+  const shared = [["material", "소재", "fabric"], ["thickness", "두께", "thick"], ["stretch", "신축성", "stretch"], ["washing", "세탁", "wash"], ["sizeChart", "사이즈", "size"], ["other", "배송", "delivery"], ["other", "교환과 환불", "return"], ["other", "비침", "sheer"], ["other", "밑단 수선", "hem"]] as const;
+  for (const [field, about, topic] of shared) {
+    expect(topicOf(field, about)).toEqual([topic]);
+    expect(web).toContain(`{ topic: "${topic}",`);
+  }
+  expect(topicOf("other", "원산지")).toEqual(["other:원산지"]);
 });

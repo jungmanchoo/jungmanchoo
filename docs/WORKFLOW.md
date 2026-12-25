@@ -12,7 +12,7 @@
 | 무엇을 왜 바꿨는지 | [`progress/`](progress/) | 최신 |
 | 브랜치, 커밋, PR, 리뷰 규칙 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | 최신 |
 | AI와 코드가 지킬 규칙, 용어 | [`AGENTS.md`](../AGENTS.md) | 최신 |
-| 화면을 켜고 확인하는 방법 | [`web/README.md`](../web/README.md) | 연습 서버 설명이 빠짐 |
+| 화면을 켜고 확인하는 방법 | [`web/README.md`](../web/README.md) | 최신 |
 | 쇼핑몰 서버를 켜고 확인하는 방법 | [`api/README.md`](../api/README.md) | 최신 |
 | 껄룩이 서버를 켜고 확인하는 방법 | [`clerk/README.md`](../clerk/README.md) | 최신 |
 | 화면과 서버가 주고받는 주소와 값 | [`api.md`](api.md) | 초안. 체형 분석 칸이 비어 있음 |

@@ -29,6 +29,6 @@
 2. 나머지는 [이슈](https://github.com/jungmanchoo/jungmanchoo/issues)에 있습니다. `gh issue list`로 봅니다. 껄룩이와 배포는 #41~#43, 쇼핑몰 서버와 화면은 #50~#57입니다.
 
 ## 여러 폴더에 걸친 문제
-- 껄룩이만 따로 연결할 수 없습니다. `NEXT_PUBLIC_API_URL`을 넣으면 상품과 주문도 같은 주소로 요청하는데, `api`에는 아직 그 기능이 없습니다. [V] (`web/src/api/client.ts:6`, `web/src/features/clerk/agent-client.ts:5`)
+- 손님의 치수가 껄룩이 서버에 가지 않습니다. `api`에 체형을 저장하는 주소(`PUT /me/body`)가 없어서, 화면과 이은 껄룩이는 사이즈를 재지 않고 로그인을 안내합니다. [V] (`api/src/me/me.controller.ts`, `clerk/README.md`)
 - 아직 정하지 않은 것은 `docs/api.md` 14번에 모여 있습니다.
 - ADR-001(3D 결정 기록)이 이 레포에 없습니다. 3D 작업을 시작하기 전에 필요합니다. [V] (`git grep ADR-001`)
