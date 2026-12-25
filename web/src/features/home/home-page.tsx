@@ -1,7 +1,7 @@
 "use client";
 import { Camera, ChevronRight, CloudSun, Gift, RotateCw, ScanFace, Shirt, Sparkles, Ticket } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { PriceLine, ProductCard, ProductGrid, ProductPicture, ProductRow } from "@/features/catalog/product-card";
 import { useBrands, usePersonalize, useProductList, useRecentProducts } from "@/api/queries";
@@ -16,6 +16,7 @@ import { useShop } from "@/features/shell/shop-store";
 import { KindList, KindShortcuts } from "@/features/shell/site-nav";
 import { Choices, Toggle } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
+import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
 import { NewShopStrip, useNewShop } from "./new-shop";
 
@@ -63,10 +64,12 @@ function PairSection({ title, more, query, beside }: { title: string; more: stri
 
 function RankingList({ products }: { products: Product[] }) {
   const [picked, setPicked] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  useAutoNext(box, picked, () => setPicked((picked + 1) % products.length));
   const product = products[picked];
   if (!product) return null;
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
+    <div ref={box} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
       <Link href={`/products/${product.id}`} className="press-card flex items-center gap-5 rounded-2xl bg-[#f1efec] p-5">
         <ProductPicture key={product.id} product={product} className="enter h-52 w-2/5 shrink-0 sm:h-64" />
         <span className="min-w-0"><span className="block text-stone-600">{product.brand}</span><b className="mb-1 block text-xl">{product.name}</b><PriceLine product={product} /></span>
