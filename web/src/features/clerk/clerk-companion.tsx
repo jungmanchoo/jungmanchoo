@@ -6,7 +6,7 @@ import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayo
 import { ApiError } from "@/api/client";
 import { useAddToCart, useRemember } from "@/api/queries";
 import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
-import { findProduct } from "@/features/catalog/products";
+import { findProduct, useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { fitLabel, bestFit } from "@/features/fit/fit-rules";
 import { useWork } from "@/features/seller/work-store";
@@ -16,6 +16,7 @@ import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
 import { type Line, useClerk } from "./clerk-store";
 import { askAgent, conversationId } from "./agent-client";
+import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords, starters } from "./practice-agent";
 
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
@@ -207,7 +208,10 @@ export function ClerkCompanion() {
         else if (event.type === "go") router.push(event.path);
         else if (event.type === "point") set({ target: event.target });
         else if (event.type === "say") { if (said) add(said); said = { from: "clerk", text: event.text, basis: event.basis }; }
-        else if (event.type === "products") said = { from: "clerk", text: "", ...said, productIds: event.productIds };
+        else if (event.type === "products") {
+          await loadProducts(event.productIds);
+          said = { from: "clerk", text: "", ...said, productIds: event.productIds };
+        }
         else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
       }
       if (mine.signal.aborted) return;
@@ -288,7 +292,7 @@ export function ClerkCompanion() {
     if (words) setNudge(words);
   }, [sizes, canSpeak, productId, open]);
 
-  const take = (offer: ClerkOffer) => {
+  const take = async (offer: ClerkOffer) => {
     setNudge(null);
     if (offer.kind === "say") return void ask(offer.label);
     if (offer.kind === "open") { if (offer.path === "/join" || offer.path === "/login") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
@@ -304,8 +308,10 @@ export function ClerkCompanion() {
       });
     }
     if (offer.kind === "wear") {
+      await loadProducts([offer.item.productId]);
       const product = findProduct(offer.item.productId);
-      if (product) useShop.getState().wear(slotOf(product.kind), offer.item);
+      if (!product) return add({ from: "clerk", text: "옷을 불러오지 못했어요. 다시 눌러 주시겠어요?", offers: [offer] });
+      useShop.getState().wear(slotOf(product.kind), offer.item);
       set({ open: false, target: null });
       return router.push("/closet");
     }
@@ -419,6 +425,7 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { 
 }
 
 function Found({ ids, isSmall }: { ids: string[]; isSmall: boolean }) {
+  useProducts(); // 늦게 온 옷도 오는 대로 보여 준다.
   const member = useShop((state) => state.member);
   if (isSmall) return (
     <ul className="-mr-8 mt-2 grid grid-cols-3 gap-2">
