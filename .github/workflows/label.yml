@@ -1,0 +1,48 @@
+name: 라벨
+
+# PR 제목의 타입으로 종류 라벨을, 바뀐 폴더로 부분 라벨을 붙입니다.
+# push할 때마다 돌면 사람이 뗀 라벨이 다시 붙어서 PR을 열 때만 돕니다.
+on:
+  pull_request:
+    types: [opened, reopened]
+    branches: [develop]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    # fork에서 온 PR은 토큰이 읽기 전용이라 라벨을 붙일 수 없습니다.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          # 제목은 누구나 쓸 수 있어서 run 안에 직접 넣지 않습니다.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          labels=()
+          if [[ $TITLE =~ ^(feat|fix|docs|refactor|test|chore)(\([^\)]*\))?!?: ]]; then
+            labels+=("${BASH_REMATCH[1]}")
+          fi
+
+          folders=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename' | cut -d/ -f1 | sort -u)
+          areas=()
+          while read -r folder; do
+            case $folder in
+              web) areas+=(화면) ;;
+              api) areas+=("쇼핑몰 서버") ;;
+              clerk) areas+=(껄룩이) ;;
+              deploy) areas+=(배포) ;;
+            esac
+          done <<< "$folders"
+          # 코드 폴더가 둘 이상이거나 하나도 없으면(문서, 공용 설정) 공통입니다.
+          if [[ ${#areas[@]} -ne 1 ]]; then areas+=(공통); fi
+
+          args=()
+          for label in "${labels[@]}" "${areas[@]}"; do args+=(-f "labels[]=$label"); done
+          gh api -X POST "repos/$REPO/issues/$NUMBER/labels" "${args[@]}" --jq '[.[].name] | join(", ")'
