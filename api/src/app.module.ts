@@ -13,10 +13,11 @@ import { MeController } from "./me/me.controller.js";
 import { OrdersController } from "./orders/orders.controller.js";
 import { RepairShopsController } from "./orders/repair-shops.controller.js";
 import { ProductsController } from "./products/products.controller.js";
+import { ReturnsController } from "./returns/returns.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ReturnsController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

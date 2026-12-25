@@ -103,6 +103,7 @@ orders["orders<br/>주문"]
 ship["shipments<br/>브랜드마다 배송"]
 oi["order_items<br/>주문한 옷"]
 rev["reviews<br/>후기"]
+ret["return_requests<br/>반품 신청"]
 end
 subgraph E["추천에 쓰는 기록"]
 pa["product_actions<br/>보기, 담기, 사기 기록"]
@@ -129,6 +130,7 @@ orders-->ship
 ship-->oi
 pv-->oi
 oi-->rev
+oi-->ret
 coupons-->uc
 uc-->orders
 rs-->orders
@@ -162,6 +164,7 @@ users-->mem
 | `shipments` | 배송 한 건. 한 주문에 두 브랜드가 있으면 두 줄입니다 |
 | `order_items` | 주문한 옷 하나 |
 | `reviews` | 후기 하나 |
+| `return_requests` | 반품 신청 하나. 신청을 취소하면 지웁니다 |
 
 재고가 0보다 작아지거나, 파는 값이 원래 값보다 비싸거나, 주문 금액의 합이 안 맞으면 DB가 저장을 거절합니다.
 

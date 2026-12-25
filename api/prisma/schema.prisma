@@ -466,12 +466,34 @@ model OrderItem {
   // 다른 상품의 색과 사이즈를 연결하지 못하게 합니다.
   variant  ProductVariant  @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
   review   Review?
+  returns  ReturnRequest[]
   actions  ProductAction[]
 
   @@unique([productId, id])
   @@index([shipmentId])
   @@index([productId])
   @@map("order_items")
+}
+
+/// 반품 신청. 옷 두 벌을 한 벌씩 따로 신청할 수 있어 주문한 옷 하나에 여러 줄이 생깁니다. 신청을 취소하면 지웁니다.
+model ReturnRequest {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderItemId String       @map("order_item_id") @db.Uuid
+  quantity    Int
+  reason      ReturnReason
+  /// 안 맞은 곳("허리"). 고르지 않았거나 다른 까닭이면 비웁니다.
+  misfit      String?
+  /// 떼껄룩에서 입어 봤을 때 그곳의 결과("4cm 김"). 입어 보지 않았으면 비웁니다.
+  triedFit    String?      @map("tried_fit")
+  status      ReturnStatus @default(asked)
+  question    String?
+  answer      String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([orderItemId])
+  @@map("return_requests")
 }
 
 /// 산 옷 한 벌에 후기 하나
@@ -638,6 +660,25 @@ enum ShipmentStatus {
   delivered
 
   @@map("shipment_status")
+}
+
+/// misfit은 사이즈가 안 맞음, changed는 마음이 바뀜, defect는 불량, wrong은 다른 옷이 옴
+enum ReturnReason {
+  misfit
+  changed
+  defect
+  wrong
+
+  @@map("return_reason")
+}
+
+/// asked는 판매자가 볼 차례, question은 손님이 답할 차례, accepted는 받기로 함
+enum ReturnStatus {
+  asked
+  question
+  accepted
+
+  @@map("return_status")
 }
 
 enum ReviewFit {
