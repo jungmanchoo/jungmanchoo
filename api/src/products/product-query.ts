@@ -6,10 +6,14 @@ import { counts } from "./product.js";
 
 const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
 
+/** 옷마다 늘 같은, 0보다 크거나 같고 1보다 작은 값. 올린 때와 상관없이 순서를 섞을 때 쓴다. */
+const shuffled = Prisma.sql`('x' || left(md5(p.id::text), 6))::bit(24)::int / 16777216.0`;
+
 /** 순서마다 견줄 값. 큰 것이 먼저 나오고, 값이 같으면 나중에 올린 옷이 먼저 나온다. */
 const sortKeys = {
   // 입어 본 수를 세는 표가 생기면 그 수도 더한다. 화면은 한 벌 팔린 것을 네 번 입어 본 것만큼 친다.
-  popular: counts.sold,
+  // 팔린 수가 같은 옷은 섞는다. 그대로 두면 아직 안 팔린 옷들이 신상품과 같은 순서로 나온다.
+  popular: Prisma.sql`${counts.sold} + ${shuffled}`,
   sold: counts.sold,
   // 뒤에 더한 값은 앞의 값이 같을 때만 순서를 가른다.
   review: Prisma.sql`${counts.reviews} * 1e6 + ${counts.sold}`,
