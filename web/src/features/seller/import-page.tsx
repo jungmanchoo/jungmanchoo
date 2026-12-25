@@ -5,10 +5,11 @@ import { useState } from "react";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { won } from "@/features/catalog/sample-products";
 import { Page } from "@/features/shell/parts";
-import { Button } from "@/features/shell/ui";
+import { Button, ButtonLink } from "@/features/shell/ui";
 import { priceOf, toProduct } from "./draft-rules";
 import { readSite } from "./sample-seller-data";
 import { SellerGate } from "./seller-gate";
+import type { BatchItem } from "./seller-types";
 import { useWork } from "./work-store";
 
 /** 관리자 계정을 연결하면 재고까지 받고, 코드로 확인하면 손님에게 보이는 값만 읽는다. */
@@ -20,22 +21,29 @@ type Way = keyof typeof ways;
 
 const isAddress = (text: string) => /^(https?:\/\/)?([\p{L}\d-]+\.)+\p{L}{2,}(:\d+)?(\/\S*)?$/iu.test(text.trim());
 const hostOf = (text: string) => text.trim().replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
-/** 가게마다 다른 확인 코드. 서버가 생기면 서버가 만들어 준다. */
-const codeOf = (shopName: string, host: string) => `<meta name="takealook" content="${[...`${shopName}${host}`].reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) >>> 0, 7).toString(36)}">`;
+/** 가게와 사이트마다 다른 값. 서버가 생기면 서버가 만들어 준다. */
+const siteKey = (shopName: string, host: string) => [...`${shopName}${host}`].reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) >>> 0, 7).toString(36);
+const codeOf = (shopName: string, host: string) => `<meta name="takealook" content="${siteKey(shopName, host)}">`;
 
 function Import() {
   const router = useRouter();
-  const { shop, batch, setBatch } = useWork();
+  const { shop, batch, listings, setBatch } = useWork();
   const [step, setStep] = useState<"address" | "owner" | "pick">("address");
   const [address, setAddress] = useState("");
   const [tried, setTried] = useState(false);
   const [way, setWay] = useState<Way>("account");
   const [copied, setCopied] = useState(false);
-  const [found] = useState(() => readSite("10"));
+  const [found, setFound] = useState<BatchItem[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [stock, setStock] = useState("");
   const [canUsePhotos, setCanUsePhotos] = useState(false);
   const host = hostOf(address);
+  /** 이미 올렸거나 올리다 만 옷은 다시 가져오지 않는다. */
+  const read = () => {
+    const known = new Set([...listings.map(({ id }) => id), ...batch.map(({ draft }) => draft.id)]);
+    setFound(readSite(siteKey(shop?.name ?? "", host), "10").filter(({ draft }) => !known.has(draft.id)));
+    go("pick");
+  };
   const go = (next: typeof step) => { setStep(next); window.scrollTo(0, 0); };
 
   if (step === "address") {
@@ -66,7 +74,7 @@ function Import() {
               <Button tone="line" className="!min-h-11" onClick={() => { void navigator.clipboard?.writeText(code); setCopied(true); }}>{copied ? <Check size={18} /> : <Copy size={18} />}{copied ? "복사 완료" : "복사"}</Button></div>
           </div>
         )}
-        <div className="mt-8 flex justify-between gap-3"><Button tone="line" onClick={() => go("address")}>이전</Button><Button onClick={() => go("pick")}>{way === "account" ? "계정 연결" : "확인"}</Button></div>
+        <div className="mt-8 flex justify-between gap-3"><Button tone="line" onClick={() => go("address")}>이전</Button><Button onClick={read}>{way === "account" ? "계정 연결" : "확인"}</Button></div>
       </Page>
     );
   }
@@ -74,9 +82,10 @@ function Import() {
   const chosen = found.filter(({ draft }) => !removed.includes(draft.id));
   const needsStock = way === "code";
   const bring = () => {
-    setBatch([...chosen.map((item) => (needsStock ? { ...item, draft: { ...item.draft, rows: item.draft.rows.map((row) => ({ ...row, stock: row.stock.map(() => stock) })) } } : item)), ...batch.filter((old) => !chosen.some(({ draft }) => draft.id === old.draft.id))]);
+    setBatch([...chosen.map((item) => (needsStock ? { ...item, draft: { ...item.draft, rows: item.draft.rows.map((row) => ({ ...row, stock: row.stock.map(() => stock) })) } } : item)), ...batch]);
     router.push("/seller/many");
   };
+  if (found.length === 0) return <Page title="새로 가져올 옷이 없어요"><p className="mb-6 text-lg">이 사이트의 옷은 모두 가져왔어요.</p><ButtonLink href={batch.length > 0 ? "/seller/many" : "/seller"}>{batch.length > 0 ? "올리다 만 옷 보기" : "판매자 홈으로"}</ButtonLink></Page>;
   return (
     <Page title={`옷 ${found.length}벌을 찾았어요`} action={<Button tone="line" className="!min-h-11" onClick={() => setRemoved(chosen.length ? found.map(({ draft }) => draft.id) : [])}>{chosen.length ? "전체 해제" : "전체 선택"}</Button>}>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">

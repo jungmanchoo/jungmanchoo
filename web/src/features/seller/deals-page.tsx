@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { BrandBanner, cropBanner } from "@/features/find/brand-banner";
+import { BrandBanner, brandKeys, cropBanner } from "@/features/find/brand-banner";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { salePrice, won } from "@/features/catalog/sample-products";
 import { useLife } from "@/features/shell/life-store";
@@ -32,7 +32,7 @@ function Deals() {
         <ul className="border-t-2 border-ink">{mine.map(({ id, product }) => <li key={id}><label className="flex cursor-pointer items-center gap-4 border-b border-stone-200 py-2 hover:bg-stone-50"><input type="checkbox" checked={chosen.includes(id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, id] : chosen.filter((item) => item !== id))} className="size-5 accent-ink" /><ProductPicture product={product} className="h-16 w-14 rounded-lg bg-[#f1efec] p-1" /><span className="flex-1"><b className="block">{product.name}</b>{won(salePrice(product))}</span>{product.salePercent > 0 && <Tag tone="alert">{product.salePercent}% 할인</Tag>}{marks[`reserve:${id}`] && <Tag tone="sun">{marks[`reserve:${id}`]} 예약</Tag>}</label></li>)}</ul>
         <div className="grid gap-5 rounded-2xl border-2 border-ink p-5 lg:sticky lg:top-5">
           <Choices hideLegend legend="할 일" value={kind} onChange={setKind} options={[{ value: "sale", label: "할인하기" }, { value: "reserve", label: "예약 받기" }]} />
-          {kind === "sale" ? <Choices legend="얼마나" value={percent} onChange={setPercent} options={percents.map((value) => ({ value, label: value === "0" ? "할인 끝" : `${value}%` }))} /> : <Choices legend="보낼 날" value={date} onChange={setDate} options={dates.map((value) => ({ value, label: value }))} />}
+          {kind === "sale" ? <Choices legend="얼마나" value={percent} onChange={setPercent} options={percents.map((value) => ({ value, label: value === "0" ? "할인 끝" : `${value}%` }))} /> : <Choices legend="보낼 날" value={date} onChange={setDate} options={[...dates.map((value) => ({ value, label: value })), { value: "", label: "예약 끝" }]} />}
           <Button disabled={chosen.length === 0} onClick={apply}>{chosen.length ? `${chosen.length}벌에 적용하기` : "적용하기"}</Button>
         </div>
       </div>
@@ -45,11 +45,12 @@ export const DealsPage = () => <SellerGate><Deals /></SellerGate>;
 function Brand() {
   const { shop, listings } = useWork();
   const { marks, mark } = useLife();
-  const [intro, setIntro] = useState(marks["brand:intro"] ?? "");
-  const [banner, setBanner] = useState(marks["brand:banner"] ?? "");
+  const keys = brandKeys(shop?.name ?? "");
+  const [intro, setIntro] = useState(marks[keys.intro] ?? "");
+  const [banner, setBanner] = useState(marks[keys.banner] ?? "");
   const [failed, setFailed] = useState(false);
   const mine = listings.filter((listing) => listing.shopName === shop?.name && listing.status === "selling");
-  const isSaved = intro === (marks["brand:intro"] ?? "") && banner === (marks["brand:banner"] ?? "");
+  const isSaved = intro === (marks[keys.intro] ?? "") && banner === (marks[keys.banner] ?? "");
   const pick = async (file?: File) => {
     if (!file) return;
     try { setBanner(await cropBanner(file)); setFailed(false); } catch { setFailed(true); }
@@ -72,7 +73,7 @@ function Brand() {
           {failed && <p role="alert" className="error">열 수 없는 사진이에요. 다른 사진을 골라 주세요.</p>}
         </div>
         <label htmlFor="brand-intro" className="font-bold">소개<input id="brand-intro" maxLength={40} value={intro} onChange={(event) => setIntro(event.target.value)} className="field mt-2" /></label>
-        <div className="flex justify-end"><Button disabled={isSaved} onClick={() => { mark("brand:intro", intro); mark("brand:banner", banner); }}>{isSaved && (intro || banner) ? "저장했어요" : "저장하기"}</Button></div>
+        <div className="flex justify-end"><Button disabled={isSaved} onClick={() => { mark(keys.intro, intro); mark(keys.banner, banner); }}>{isSaved && (intro || banner) ? "저장했어요" : "저장하기"}</Button></div>
       </div>
     </Page>
   );

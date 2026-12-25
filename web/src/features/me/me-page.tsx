@@ -18,7 +18,7 @@ import { type CartLine, type Member, type Order, slotOf, useShop } from "@/featu
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
 
 /** 판매자가 배송을 누르는 가게가 아니면 주문하고 지난 시간으로 단계를 보여 준다. */
-const stepOf = (order: Order, sent: string | undefined) => (sent ? Number(sent) : order.lines.some((line) => line.productId.startsWith("own-")) ? 0 : Math.min(2, Math.floor((Date.now() - Date.parse(order.orderedAt)) / 60000)));
+const stepOf = (order: Order, sent: string | undefined) => (sent ? Number(sent) : order.lines.some((line) => useWork.getState().listings.some(({ id }) => id === line.productId)) ? 0 : Math.min(2, Math.floor((Date.now() - Date.parse(order.orderedAt)) / 60000)));
 
 const home = { href: "/me", label: "마이페이지" };
 export const shipSteps = ["결제했어요", "준비하고 있어요", "보냈어요", "도착했어요"];

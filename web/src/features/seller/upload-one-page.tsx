@@ -99,7 +99,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
     <form className="flex w-full flex-wrap items-center justify-end gap-2" onSubmit={(event) => {
       event.preventDefault();
       if (!ready) return;
-      onAnswer(isPrice ? { ...draft, price: amount.toLocaleString("ko-KR") } : { ...draft, name: text.trim() }, isPrice ? `가격은 ${won(amount)}으로 적었어요.` : `이름은 ${text.trim()}, 이렇게 적었어요.`);
+      onAnswer(isPrice ? { ...draft, price: String(amount) } : { ...draft, name: text.trim() }, isPrice ? `가격은 ${won(amount)}으로 적었어요.` : `이름은 ${text.trim()}, 이렇게 적었어요.`);
     }}>
       <span className="relative min-w-44 flex-1">
         <input id="answer-text" aria-label={isPrice ? "판매가" : "옷 이름"} inputMode={isPrice ? "numeric" : "text"} placeholder={isPrice ? "39,000" : ""} value={isPrice && amount ? amount.toLocaleString("ko-KR") : isPrice ? "" : text} onChange={(event) => setText(event.target.value)} className="field pr-12" />
@@ -154,7 +154,7 @@ function summaryOf(draft: Draft): string {
 function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
   const odd = findOddValues(draft);
   const columns = measures[draft.kind];
-  const nextSize = sizeOrder[draft.rows.length];
+  const nextSize = sizeOrder.find((size) => !draft.rows.some((row) => row.size === size));
   const setValue = (size: Size, key: string, value: string) =>
     onChange({ ...draft, confirmed: draft.confirmed.filter((item) => item !== `${size}.${key}`), rows: draft.rows.map((row) => (row.size === size ? { ...row, values: { ...row.values, [key]: value } } : row)) });
   const cell = (isBad: boolean) => `h-11 w-full min-w-15 rounded-lg border-2 text-center font-medium ${isBad ? "border-alert bg-[#fdecea]" : "border-stone-400"}`;
@@ -166,7 +166,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
         <label htmlFor="draft-fabric" className="font-bold">옷감<input id="draft-fabric" value={draft.fabric} onChange={(event) => onChange({ ...draft, fabric: event.target.value })} className="field mt-1" /></label>
       </div>
       <div>
-        <div className="flex items-center justify-between"><h3 className="text-lg font-black">사이즈와 재고</h3>{nextSize && <Button tone="line" onClick={() => onChange({ ...draft, rows: [...draft.rows, { size: nextSize, values: {}, stock: draft.colors.map(() => "") }] })}>{nextSize} 추가</Button>}</div>
+        <div className="flex items-center justify-between"><h3 className="text-lg font-black">사이즈와 재고</h3>{nextSize && <Button tone="line" onClick={() => onChange({ ...draft, rows: [...draft.rows, { size: nextSize, values: {}, stock: draft.colors.map(() => "") }].sort((a, b) => sizeOrder.indexOf(a.size) - sizeOrder.indexOf(b.size)) })}>{nextSize} 추가</Button>}</div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[430px]">
             <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{columns.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{label}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}</tr></thead>
