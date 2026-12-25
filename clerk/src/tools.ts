@@ -178,7 +178,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (isRelaxed) found = await store.find({ ...query, conditions: rest }, options);
 
   // 규칙으로 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
-  const words = soughtWords({ conditions: isRelaxed && found.length > 0 ? rest : query.conditions, rest: isGuess ? "" : query.rest }, base, similarTo);
+  const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: isGuess ? "" : query.rest }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {

@@ -67,7 +67,7 @@ export class Clerk {
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
-    // 글이 정해진 단추는 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 다음 말에서 AI가 앞의 대화를 알아듣는다.
+    // 글이 정해진 단추는 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? undefined;
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
     let askedAgain = false;
@@ -130,8 +130,8 @@ export class Clerk {
     } finally {
       turn.send = send;
     }
-    // 답이 끝나면 AI에게 다시 묻지 않으니, AI가 이어서 하려던 말도 여기서 한다.
-    const ready = [...(ended || turn.prepared ? turn.unsaid.splice(0) : []), ...events.filter(({ type }) => type !== "offer")];
+    // 답이 끝났거나 AI가 답하지 못하는 중이면 AI에게 다시 묻지 않으니, AI가 이어서 하려던 말도 여기서 한다.
+    const ready = [...(ended || turn.prepared?.isGuess ? turn.unsaid.splice(0) : []), ...events.filter(({ type }) => type !== "offer")];
     const first = turn.prepared?.isGuess && ready.find((event) => event.type === "say");
     if (first) first.text = GUESS_NOTE + first.text;
     ready.forEach(send);

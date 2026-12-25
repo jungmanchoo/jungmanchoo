@@ -866,7 +866,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 | 답하는 중 | `REPLACED` | 같은 대화에 새 말이 옴 |
 | 답하는 중 | `PHOTO_REFUSED` | 사진을 받을 수 없음 |
 | 답하는 중 | `TOO_SLOW` | 60초 안에 답하지 못함 |
-| 답하는 중 | `CLERK_FAILED` | AI나 DB가 답하지 않음 |
+| 답하는 중 | `CLERK_FAILED` | DB가 답하지 않음. AI가 답하지 않으면 오류 대신 `say`와 `offer`로 답함 |
 
 ```ts
 type ClerkRequest = {
