@@ -69,12 +69,14 @@ export class OrdersController {
       const brands = new Map(await Promise.all([...new Set(items.map(({ product }) => product.brand))].map(async (name) => [name, (await tx.brand.findUniqueOrThrow({ where: { name } })).id] as const)));
       for (const [brand, brandId] of brands) {
         const shipment = await tx.shipment.create({ data: { orderId: id, brandId } });
-        await tx.orderItem.createMany({
+        const bought = await tx.orderItem.createManyAndReturn({
+          select: { id: true, productId: true },
           data: items.filter(({ product }) => product.brand === brand).map(({ product, variantId, colorName, size, hemCutCm, quantity }) => ({
             shipmentId: shipment.id, productId: product.id, variantId, name: product.name, colorName, sizeLabel: size, hemCutCm, quantity, price: product.salePrice,
             colorHex: product.colors.find(({ name }) => name === colorName)!.hex,
           })),
         });
+        await tx.productAction.createMany({ data: bought.map(({ id: orderItemId, productId }) => ({ userId, productId, action: "buy" as const, orderItemId })) });
       }
       await tx.cartItem.deleteMany({ where: { id: { in: items.map((item) => item.id) } } });
       const [order] = await readOrders(tx, { id });

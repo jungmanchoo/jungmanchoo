@@ -24,6 +24,19 @@ test("같은 옷을 또 담으면 수량이 늘고, 수선 길이가 다르면 �
   expect(items.map(({ hemCutCm, quantity }: { hemCutCm: number; quantity: number }) => [hemCutCm, quantity])).toEqual([[0, 4], [4, 1]]);
 });
 
+test("로그인한 손님이 담을 때마다 기록이 한 줄 남고, 담지 못하거나 로그인하지 않았으면 남지 않는다", async () => {
+  const [shirt, soldOut] = await app.shop("담은기록가게", [{}, {}]);
+  await app.stock(shirt.id, 5);
+  await app.stock(soldOut.id, 0);
+  const { id: userId, cookie } = await join(app);
+  await add(cookie, shirt.id);
+  await add(cookie, shirt.id);
+  expect((await add(cookie, soldOut.id)).status).toBe(409);
+  expect((await add("", shirt.id)).status).toBe(201);
+  const actions = await app.db.productAction.findMany({ where: { productId: { in: [shirt.id, soldOut.id] } } });
+  expect(actions).toMatchObject(Array(2).fill({ userId, productId: shirt.id, action: "cart", orderItemId: null }));
+});
+
 test("담을 수 없는 옷은 까닭을 답하고 장바구니를 그대로 둔다", async () => {
   const [shirt, soldOut, unknown, review] = await app.shop("못담는가게", [{}, {}, {}, { status: "review", listedAt: null }]);
   await app.stock(shirt.id, 5);

@@ -57,6 +57,8 @@ export class CartController {
       // 체크를 풀어 둔 옷도 다시 담으면 사려는 것이므로 체크를 켠다.
       if (same) await tx.cartItem.update({ where: { id: same.id }, data: { quantity: Math.min(same.quantity + 1, MAX_QUANTITY), checked: true } });
       else await tx.cartItem.create({ data: line });
+      // 추천이 읽는 기록. 로그인하지 않은 손님의 것은 남기지 않는다.
+      if (owner.userId) await tx.productAction.create({ data: { userId: owner.userId, productId, action: "cart" } });
       return cartPage(tx, owner);
     });
   }
