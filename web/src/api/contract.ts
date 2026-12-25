@@ -8,7 +8,7 @@ export type Page<T> = { items: T[]; nextCursor: string | null; total: number };
 
 export type ProductSort = "popular" | "fitting" | "sold" | "review" | "star" | "new" | "cheap" | "expensive" | "sale";
 /** 상품 색을 손님이 찾기 쉽게 묶은 이름 */
-export type ColorFamily = "black" | "gray" | "white" | "beige" | "brown" | "red" | "pink" | "khaki" | "blue" | "navy";
+export type ColorFamily = "black" | "gray" | "white" | "beige" | "brown" | "red" | "pink" | "khaki" | "blue" | "navy" | "yellow" | "green" | "purple";
 /** GET /products */
 export type ProductQuery = {
   q?: string;

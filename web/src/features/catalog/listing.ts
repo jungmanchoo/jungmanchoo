@@ -1,24 +1,23 @@
 import type { GarmentKind, Product } from "./catalog-types";
 import { fakeNumber } from "@/features/shell/life-store";
-import { salePrice } from "./sample-products";
 
-export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷" };
-export const kinds = Object.keys(kindNames) as GarmentKind[];
+export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷", dress: "원피스" };
+/** 메뉴에 보이는 종류. 원피스는 메뉴 그림과 핏 식이 없어서 전체 상품에서만 보인다. */
+export const kinds: GarmentKind[] = ["pants", "skirt", "top", "outer"];
 
 /* 피팅 수는 서버가 세기 전까지 지어낸 값. 판 수보다 늘 많다. */
 export const fittingCount = ({ id, soldCount }: Product) => Math.round(soldCount * (fakeNumber(`${id}fitting`, 20, 90) / 10));
-const starsOf = ({ reviews }: Product) => (reviews.length ? reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length : 0);
 
 /** 인기순은 입어 본 수와 팔린 수를 함께 본다. 한 벌 팔린 것을 네 번 입어 본 것만큼 친다. */
 export const sorts = {
   popular: { label: "인기순", compare: (a: Product, b: Product) => fittingCount(b) + b.soldCount * 4 - fittingCount(a) - a.soldCount * 4 },
   fitting: { label: "피팅 많은순", compare: (a: Product, b: Product) => fittingCount(b) - fittingCount(a) },
   sold: { label: "판매 많은순", compare: (a: Product, b: Product) => b.soldCount - a.soldCount },
-  review: { label: "후기 많은순", compare: (a: Product, b: Product) => b.reviews.length - a.reviews.length || b.soldCount - a.soldCount },
-  star: { label: "별점 높은순", compare: (a: Product, b: Product) => starsOf(b) - starsOf(a) || b.reviews.length - a.reviews.length },
-  new: { label: "신상품순", compare: (a: Product, b: Product) => a.daysAgo - b.daysAgo },
-  cheap: { label: "낮은 가격순", compare: (a: Product, b: Product) => salePrice(a) - salePrice(b) },
-  expensive: { label: "높은 가격순", compare: (a: Product, b: Product) => salePrice(b) - salePrice(a) },
+  review: { label: "후기 많은순", compare: (a: Product, b: Product) => b.reviewCount - a.reviewCount || b.soldCount - a.soldCount },
+  star: { label: "별점 높은순", compare: (a: Product, b: Product) => (b.starAverage ?? 0) - (a.starAverage ?? 0) || b.reviewCount - a.reviewCount },
+  new: { label: "신상품순", compare: (a: Product, b: Product) => b.createdAt.localeCompare(a.createdAt) },
+  cheap: { label: "낮은 가격순", compare: (a: Product, b: Product) => a.salePrice - b.salePrice },
+  expensive: { label: "높은 가격순", compare: (a: Product, b: Product) => b.salePrice - a.salePrice },
   sale: { label: "할인율순", compare: (a: Product, b: Product) => b.salePercent - a.salePercent },
 };
 export type Sort = keyof typeof sorts;

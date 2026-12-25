@@ -31,7 +31,7 @@ export function TodayPage() {
   const wearer = member ?? exampleGuest;
   const sky = weathers[weather];
   const ids = [sky.outer, places[place].top, weather === "rain" && place === "trip" ? "tapered" : places[place].bottom].filter(Boolean);
-  const outfit = Object.fromEntries(ids.map((id) => [slotOf(findProduct(id)!.sizes[0].kind), bestChoice(wearer, id)]));
+  const outfit = Object.fromEntries(ids.map((id) => [slotOf(findProduct(id)!.kind), bestChoice(wearer, id)]));
   const mine = ids.filter((id) => owned.some(({ productId }) => productId === id)).map((id) => findProduct(id)!.name);
   const tryOn = () => {
     if (!member) { set({ returnTo: "/today" }); router.push("/join"); return; }

@@ -4,6 +4,8 @@ import type { Body, FitPreference } from "./body";
 export type FitLine = { label: string; text: string; warn: boolean };
 export type SizeFit = {
   garment: Garment;
+  /** 치수를 몰라 계산하지 못했으면 false. 이때 lines는 비어 있다. */
+  known: boolean;
   lines: FitLine[];
   /** 입을 수 있으면 true. 작아서 못 입거나 허리가 흘러내리면 false */
   wearable: boolean;
@@ -38,13 +40,21 @@ const OUTER_EXTRA_CM = 8;
 const nameOf = (steps: [number, string][], ease: number) =>
   steps.find(([limit]) => ease < limit)?.[1] ?? steps[steps.length - 1][1];
 
+/** 치수가 비어 있거나 식이 없는 옷에 쓰는 말 */
+export const UNKNOWN_FIT = "핏을 계산할 수 없어요";
+const unknownFit = (garment: Garment): SizeFit => ({ garment, known: false, lines: [], wearable: false, hemCutCm: 0, tooLongCm: 0, score: Infinity });
+
+/** 치수가 하나라도 비어 있으면 짐작하지 않고 계산할 수 없다고 답한다. 원피스는 재는 식을 팀이 아직 정하지 않았다. */
 export function measureFit(body: Body, garment: Garment, preference: FitPreference): SizeFit {
+  if (garment.kind === "dress") return unknownFit(garment);
   if (garment.kind === "top" || garment.kind === "outer") {
+    if (garment.chestFlatCm === null || garment.shoulderCm === null || garment.lengthCm === null) return unknownFit(garment);
     const chestEase = garment.chestFlatCm * 2 - body.chestGirthCm - (garment.kind === "outer" ? OUTER_EXTRA_CM : 0);
     const shoulderEase = garment.shoulderCm - body.shoulderCm;
     const chestText = nameOf(chestSteps, chestEase);
     return {
       garment,
+      known: true,
       wearable: chestText !== "작음",
       hemCutCm: 0,
       tooLongCm: 0,
@@ -61,18 +71,21 @@ export function measureFit(body: Body, garment: Garment, preference: FitPreferen
     };
   }
 
+  const legCm = garment.kind === "pants" ? garment.inseamCm : garment.lengthCm;
+  if (garment.waistFlatCm === null || garment.hipFlatCm === null || legCm === null) return unknownFit(garment);
   const waistEase = garment.waistFlatCm * 2 - body.waistGirthCm;
   const hipEase = garment.hipFlatCm * 2 - body.hipGirthCm;
   const waistText = nameOf(waistSteps, waistEase);
   const hipText = nameOf(hipSteps, hipEase);
-  const tooLongCm = garment.kind === "pants" ? Math.round(garment.inseamCm - body.inseamCm) : 0;
+  const tooLongCm = garment.kind === "pants" ? Math.round(legCm - body.inseamCm) : 0;
   const lengthText =
     garment.kind === "skirt"
-      ? garment.lengthCm / body.heightCm > 0.42 ? "종아리까지" : "무릎 위"
+      ? legCm / body.heightCm > 0.42 ? "종아리까지" : "무릎 위"
       : tooLongCm >= 2 ? `${tooLongCm}cm 김` : tooLongCm < -5 ? "발목이 보임" : "딱 맞음";
   const wearable = waistText !== "작음" && waistText !== "큼" && hipText !== "작음";
   return {
     garment,
+    known: true,
     wearable,
     hemCutCm: tooLongCm >= 2 ? Math.min(tooLongCm, MAX_HEM_CUT_CM) : 0,
     tooLongCm: Math.max(0, tooLongCm),
@@ -92,6 +105,7 @@ export function bestFit(body: Body, product: Product, preference: FitPreference)
 }
 
 export function fitLabel(fit: SizeFit): string {
+  if (!fit.known) return UNKNOWN_FIT;
   if (!fit.wearable) return "맞는 사이즈가 없어요";
   if (fit.tooLongCm > MAX_HEM_CUT_CM) return `${fit.garment.size}, ${fit.tooLongCm}cm 길어요`;
   if (fit.hemCutCm > 0) return `${fit.garment.size}, ${fit.hemCutCm}cm 줄이면 맞아요`;

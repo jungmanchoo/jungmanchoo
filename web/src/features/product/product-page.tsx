@@ -13,7 +13,7 @@ import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
-import { bestFit, measureFit, type SizeFit } from "@/features/fit/fit-rules";
+import { bestFit, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -30,6 +30,7 @@ const columns: Record<Garment["kind"], [string, string][]> = {
   skirt: [["waistFlatCm", "허리단면"], ["hipFlatCm", "엉덩이단면"], ["lengthCm", "총장"]],
   top: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
   outer: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
+  dress: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
 };
 
 function FitLines({ fit }: { fit: SizeFit }) {
@@ -45,8 +46,11 @@ function FitLines({ fit }: { fit: SizeFit }) {
   );
 }
 
+/** 치수를 모르는 사이즈는 입은 모습을 그리지 않는다. 짐작한 그림이 내 몸에 맞춘 것처럼 보이기 때문이다. */
+const NoFit = () => <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>;
+
 function Compare({ product, wearer, colorHex, pair, size }: { product: Product; wearer: Member; colorHex: string; pair: Size[]; size: Size }) {
-  const partnerId = slotOf(product.sizes[0].kind) === "bottom" ? "knit" : "slacks";
+  const partnerId = slotOf(product.kind) === "bottom" ? "knit" : "slacks";
   // 마네킹이 늘 받쳐 입는 기본 옷
   const partner = sampleProducts.find((item) => item.id === partnerId)!;
   const partnerFit = bestFit(wearer.body, partner, wearer.preference);
@@ -55,15 +59,16 @@ function Compare({ product, wearer, colorHex, pair, size }: { product: Product; 
       <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400">
         {pair.map((shownSize, index) => {
           const garment = product.sizes.find((item) => item.size === shownSize)!;
+          const fit = measureFit(wearer.body, garment, wearer.preference);
           return (
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
               <p className="text-center"><b className={`inline-block rounded-full px-4 text-lg ${shownSize === size ? "bg-ink text-white" : "text-stone-600"}`}>{shownSize}</b></p>
-              <Mannequin body={wearer.body} label={`${product.name} ${shownSize} 사이즈를 입은 모습`} className="h-[clamp(270px,38vw,500px)] w-full"
+              {!fit.known ? <NoFit /> : <Mannequin body={wearer.body} label={`${product.name} ${shownSize} 사이즈를 입은 모습`} className="h-[clamp(270px,38vw,500px)] w-full"
                 items={[
                   { garment: partnerFit.garment, colorHex: partnerId === "knit" ? "#f4f3f0" : "#8b8d92", detail: partner.detail, hemCutCm: partnerFit.hemCutCm },
                   { garment, colorHex, detail: product.detail },
-                ]} />
-              <FitLines fit={measureFit(wearer.body, garment, wearer.preference)} />
+                ]} />}
+              <FitLines fit={fit} />
             </div>
           );
         })}
@@ -92,6 +97,7 @@ function Answer({ member, best, product }: { member: Member | null; best: SizeFi
     );
   }
   const { size } = best.garment;
+  if (!best.known) return <div className="rounded-xl bg-sunlight px-5 py-4"><p className="text-2xl font-black leading-tight">{UNKNOWN_FIT}</p><p className="mt-1.5">이 옷은 치수를 다 알지 못해요. 사이즈표를 보고 골라 주세요.</p></div>;
   return (
     <div className="rounded-xl bg-sunlight px-5 py-4">
       <p className="text-2xl font-black leading-tight">{best.wearable ? `${member.name} 님은 ${sizeSubject(size)} 맞아요` : `${member.name} 님께 맞는 사이즈가 없어요`}</p>
@@ -141,12 +147,12 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
   const [colorName, setColorName] = useState(product.colors[0].name);
   const [shown, setShown] = useState<"fit" | "picture">("fit");
   const reviews = useReviews(product);
-  const reserve = useReserveDate(product.id);
+  const reserve = useReserveDate(product);
   const [waiting, setWaiting] = useMark(`restock:${product.id}:${size}`);
   useEffect(() => { void api.viewProduct(product.id).catch(() => {}); }, [product.id]);
 
   const color = product.colors.find((item) => item.name === colorName)!;
-  const kind = product.sizes[0].kind;
+  const kind = product.kind;
   const similar = useProductList({ similarTo: product.id, limit: 4 });
   const stars = reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length;
   const left = leftOf(size);
@@ -243,7 +249,7 @@ function ProductDetail({ product, stock }: { product: Product; stock: Stock[] })
                   {product.sizes.map((garment) => (
                     <tr key={garment.size} className={`border-b border-stone-200 ${garment.size === size ? "bg-sunlight font-bold" : ""}`}>
                       <th scope="row" className="py-2.5">{garment.size}</th>
-                      {columns[kind].map(([key]) => <td key={key}>{(garment as unknown as Record<string, number>)[key]}</td>)}
+                      {columns[kind].map(([key]) => <td key={key}>{(garment as unknown as Record<string, number | null>)[key] ?? "모름"}</td>)}
                     </tr>
                   ))}
                 </tbody>

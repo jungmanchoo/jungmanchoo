@@ -20,7 +20,7 @@ export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: n
 export type AlertKind = GarmentKind;
 export type Slot = "top" | "bottom" | "outer";
 
-export const slotOf = (kind: GarmentKind): Slot => (kind === "pants" || kind === "skirt" ? "bottom" : kind);
+export const slotOf = (kind: GarmentKind): Slot => (kind === "pants" || kind === "skirt" ? "bottom" : kind === "outer" ? "outer" : "top");
 
 type ShopState = {
   /** 체형까지 입력한 회원 */

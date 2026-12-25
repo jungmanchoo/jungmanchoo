@@ -1,4 +1,4 @@
-import type { Garment } from "@/features/catalog/catalog-types";
+import type { Cm, Garment } from "@/features/catalog/catalog-types";
 import type { Body } from "./body";
 
 /* 몸과 옷의 앞모습을 cm 단위 좌표로 그린다. 팀의 3D 컴포넌트가 오면 이 파일은 쓰지 않는다. */
@@ -73,12 +73,22 @@ export function bodyShapes(body: Body) {
   return { torso: mirrored(outline), arms, hands, headY: m.chin * 0.53, headRx: 7.4, headRy: m.chin * 0.5 };
 }
 
+type Drawn<T> = { [Key in keyof T]: T[Key] extends Cm ? number : T[Key] };
+type DrawnGarment = Drawn<Garment>;
+const usual = {
+  top: { shoulderCm: 46, chestFlatCm: 53, sleeveCm: 60, lengthCm: 66 }, outer: { shoulderCm: 48, chestFlatCm: 57, sleeveCm: 61, lengthCm: 70 }, dress: { shoulderCm: 40, chestFlatCm: 48, sleeveCm: 40, lengthCm: 100 },
+  pants: { waistFlatCm: 40, hipFlatCm: 51.5, hemFlatCm: 20, inseamCm: 83 }, skirt: { waistFlatCm: 36, hipFlatCm: 50, hemFlatCm: 60, lengthCm: 65 },
+};
+/** 모르는 치수는 흔한 치수로 채워 상품 그림을 그린다. 그림에만 쓰고 핏 계산에는 쓰지 않는다. */
+export const drawable = (garment: Garment) => ({ ...garment, ...Object.fromEntries(Object.entries(usual[garment.kind]).map(([key, cm]) => [key, (garment as Record<string, unknown>)[key] ?? cm])) }) as DrawnGarment;
+export const isUpper = (kind: Garment["kind"]) => kind === "top" || kind === "outer" || kind === "dress";
+
 export type GarmentShape = { paths: string[]; folds: string[]; hemLineY: number | null; hemHalfRange: [number, number] | null };
 
-export function garmentShape(body: Body, garment: Garment, hemCutCm = 0): GarmentShape {
+export function garmentShape(body: Body, garment: DrawnGarment, hemCutCm = 0): GarmentShape {
   const m = landmarks(body);
 
-  if (garment.kind === "top" || garment.kind === "outer") {
+  if (garment.kind === "top" || garment.kind === "outer" || garment.kind === "dress") {
     const lift = garment.kind === "outer" ? 1.1 : 0.5;
     const chestHalf = Math.max(garment.chestFlatCm * 2 * HALF_WIDTH, m.chestHalf + 0.6) + lift;
     const shoulderHalf = garment.shoulderCm / 2 + lift;
@@ -151,7 +161,7 @@ export function garmentShape(body: Body, garment: Garment, hemCutCm = 0): Garmen
 }
 
 /** 앞주름, 단추, 청바지 박음질처럼 옷마다 다른 선 */
-export function detailLines(body: Body, garment: Garment, detail: string, hemCutCm = 0): string[] {
+export function detailLines(body: Body, garment: DrawnGarment, detail: string, hemCutCm = 0): string[] {
   const m = landmarks(body);
   if (garment.kind === "pants") {
     const center = m.hipHalf * 0.5 + 0.3;

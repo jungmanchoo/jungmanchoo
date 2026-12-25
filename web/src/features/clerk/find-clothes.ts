@@ -1,6 +1,7 @@
 import type { ColorFamily, NewMemory } from "@/api/contract";
 import type { GarmentKind, Product } from "@/features/catalog/catalog-types";
-import { salePrice, won } from "@/features/catalog/sample-products";
+import { kindNames } from "@/features/catalog/listing";
+import { won } from "@/features/catalog/sample-products";
 import { bestFit } from "@/features/fit/fit-rules";
 import type { Member } from "@/features/shell/shop-store";
 import type { Wish } from "./clerk-types";
@@ -19,7 +20,6 @@ const kinds: { words: RegExp; kind: GarmentKind; detail?: Wish["detail"] }[] = [
   { words: /티셔츠|반팔/, kind: "top", detail: { label: "티셔츠", value: "plain" } },
   { words: /상의|윗옷/, kind: "top" },
 ];
-export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷" };
 const colors: { words: RegExp; label: string; names: string[]; family: ColorFamily }[] = [
   { words: /검정|검은|까만|블랙/, label: "검정", names: ["검정", "블랙"], family: "black" },
   { words: /흰|하얀|화이트|아이보리|크림/, label: "밝은 색", names: ["크림", "아이보리", "화이트"], family: "white" },
@@ -36,7 +36,7 @@ const fitsMood: Record<"neat" | "easy", Product["detail"][]> = { neat: ["crease"
 
 export const namesClothes = (text: string) => /옷(?!감)/.test(text) || kinds.some(({ words }) => words.test(text));
 
-const isKind = (product: Product, { kind, detail }: Wish) => (!kind || product.sizes[0].kind === kind) && (!detail || product.detail === detail.value);
+const isKind = (product: Product, { kind, detail }: Wish) => (!kind || product.kind === kind) && (!detail || product.detail === detail.value);
 
 /** "치마는 안 입어요"처럼 취향을 알려 주는 말. 옷을 찾거나 묻는 말이면 null */
 export function readTaste(text: string): NewMemory | null {
@@ -60,7 +60,7 @@ function tasteFor(product: Product, wish: Wish, memories: NewMemory[]): number {
   const about = memories.find(({ conditions: { kinds: kindList, types, colors: families } }) => {
     if (!kindList && !types && !families) return false;
     const shownColor = colorOf(product, wish)?.name ?? "";
-    return (!kindList || kindList.includes(product.sizes[0].kind)) && (!types || kinds.some(({ detail }) => detail && types.includes(detail.label) && detail.value === product.detail))
+    return (!kindList || kindList.includes(product.kind)) && (!types || kinds.some(({ detail }) => detail && types.includes(detail.label) && detail.value === product.detail))
       && (!families || colors.some(({ names, family }) => families.includes(family) && names.includes(shownColor)));
   });
   // 손님이 지금 콕 집어 찾는 종류와 색은 피한다고 했어도 보여 준다.
@@ -80,7 +80,7 @@ export function readWish(text: string, before: Wish, shown: Product[]): Wish {
     // "더 싼 거"는 방금 본 옷과 견준 말이고, "저렴한 코트"는 견줄 옷이 없는 말이다. 다른 종류를 찾으면 앞의 옷값과 견주지 않는다.
     const seen = shown.filter((product) => isKind(product, next));
     const compares = /보다|더 ?(싼|저렴)|(싼|저렴한) ?(거|걸|것)/.test(text) && seen.length > 0;
-    if (compares) next.maxPrice = Math.min(...seen.map(salePrice)) - 1000;
+    if (compares) next.maxPrice = Math.min(...seen.map(({ salePrice }) => salePrice)) - 1000;
     else {
       next.cheapFirst = true;
       if (next.kind !== before.kind || next.detail?.value !== before.detail?.value) next.maxPrice = undefined;
@@ -113,7 +113,7 @@ export function findClothes(products: Product[], wish: Wish, member: Member | nu
   const moodScore = (product: Product) => Number(!!wish.mood && fitsMood[wish.mood.style].includes(product.detail));
   return products
     .filter((product) => isKind(product, wish)
-      && (!wish.maxPrice || salePrice(product) <= wish.maxPrice) && colorOf(product, wish) && (!member || bestFit(member.body, product, member.preference).wearable))
-    .sort((a, b) => Math.min(taste(b), 0) - Math.min(taste(a), 0) || moodScore(b) - moodScore(a) || (wish.cheapFirst ? salePrice(a) - salePrice(b) : 0) || taste(b) - taste(a) || b.soldCount - a.soldCount)
+      && (!wish.maxPrice || product.salePrice <= wish.maxPrice) && colorOf(product, wish) && (!member || bestFit(member.body, product, member.preference).wearable))
+    .sort((a, b) => Math.min(taste(b), 0) - Math.min(taste(a), 0) || moodScore(b) - moodScore(a) || (wish.cheapFirst ? a.salePrice - b.salePrice : 0) || taste(b) - taste(a) || b.soldCount - a.soldCount)
     .slice(0, 3);
 }

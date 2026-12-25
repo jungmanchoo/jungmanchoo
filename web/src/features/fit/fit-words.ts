@@ -1,5 +1,5 @@
 import type { Size } from "@/features/catalog/catalog-types";
-import { MAX_HEM_CUT_CM, type FitLine, type SizeFit } from "./fit-rules";
+import { MAX_HEM_CUT_CM, UNKNOWN_FIT, type FitLine, type SizeFit } from "./fit-rules";
 
 /* 핏 결과를 손님과 판매자가 읽는 문장으로 바꾼다. 결과 낱말은 fit-rules.ts에서 온다. */
 
@@ -27,8 +27,8 @@ const hasFinal = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) %
 export const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 export const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
 const together = (word: string) => word + (hasFinal(word) ? "과" : "와");
-/** 엠이, 에스가, 엘이 */
-export const sizeSubject = (size: Size) => size + (size.endsWith("S") ? "가" : "이");
+/** 엠이, 에스가, 엘이, 구십오가, 프리가 */
+export const sizeSubject = (size: Size) => size + (/[LMN013678]\)?$/.test(size) ? "이" : "가");
 
 function lengthWords(fit: SizeFit, line: FitLine): string {
   if (fit.tooLongCm > MAX_HEM_CUT_CM) return `길이는 ${fit.tooLongCm}cm 길어서 ${MAX_HEM_CUT_CM}cm를 줄여도 조금 길어요`;
@@ -53,8 +53,9 @@ export function problemOf(fit: SizeFit): string {
 
 /** 사이즈 단추에 함께 적는 말 */
 export function sizeVerdict(fit: SizeFit, best: SizeFit): string {
+  if (!fit.known) return UNKNOWN_FIT;
   if (!fit.wearable) return problemOf(fit);
   if (fit.garment.size === best.garment.size) return "맞아요";
-  const widthOf = ({ garment }: SizeFit) => ("chestFlatCm" in garment ? garment.chestFlatCm : garment.hipFlatCm);
+  const widthOf = ({ garment }: SizeFit) => ("chestFlatCm" in garment ? garment.chestFlatCm : garment.hipFlatCm) ?? 0;
   return widthOf(fit) > widthOf(best) ? "더 넉넉해요" : "더 붙어요";
 }

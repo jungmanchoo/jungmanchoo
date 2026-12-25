@@ -2,7 +2,9 @@
 import { Eye, Gift, ScanFace, Sparkles, ZoomIn } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Product, ProductColor, Review } from "@/features/catalog/catalog-types";
+import type { Product, ProductColor } from "@/features/catalog/catalog-types";
+import { reviewsOf } from "@/features/catalog/products";
+import type { Review } from "@/features/catalog/sample-products";
 import { ProductRow } from "@/features/catalog/product-card";
 import { useProductList } from "@/api/queries";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -12,20 +14,18 @@ import { Bar, Stars, Tag } from "@/features/shell/parts";
 import { exampleGuest, type Member } from "@/features/shell/shop-store";
 import { Button, Choices, Sheet } from "@/features/shell/ui";
 
-export const reserveDates: Record<string, string> = { "crop-jacket": "1월 8일" };
-
 export const reviewKey = (productId: string, name: string) => `${productId}:${name}`;
 /** 예약 판매면 보내는 날. 판매자가 정한 날이 먼저다. */
-export const useReserveDate = (productId: string): string | undefined => useLife((state) => state.marks[`reserve:${productId}`]) || reserveDates[productId];
+export const useReserveDate = ({ id, reserveShipDate }: Product): string | undefined => useLife((state) => state.marks[`reserve:${id}`]) || (reserveShipDate ? `${Number(reserveShipDate.slice(5, 7))}월 ${Number(reserveShipDate.slice(8, 10))}일` : undefined);
 
 export function useReviews(product: Product): (Review & { fit?: string })[] {
   const { reviews, marks } = useLife();
-  return [...reviews.filter((review) => review.productId === product.id), ...product.reviews].filter((review) => !marks[`hide:${reviewKey(product.id, review.name)}`]);
+  return [...reviews.filter((review) => review.productId === product.id), ...reviewsOf(product.id)].filter((review) => !marks[`hide:${reviewKey(product.id, review.name)}`]);
 }
 
 /** 지금 보는 사람 수와 남은 재고. 사람 수는 서버가 생기기 전까지 지어낸 값이다. */
 export function LiveCount({ product, left, size }: { product: Product; left: number | null; size: string }) {
-  const reserve = useReserveDate(product.id);
+  const reserve = useReserveDate(product);
   const [count, setCount] = useState(() => fakeNumber(product.id, 4, 38));
   useEffect(() => {
     const timer = window.setInterval(() => setCount((now) => Math.max(2, now + (Math.random() > 0.5 ? 1 : -1))), 2600);

@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Product, Size } from "@/features/catalog/catalog-types";
+import { discounted } from "@/features/catalog/sample-products";
 import { type Order, useShop } from "@/features/shell/shop-store";
 import type { QuestionGroup } from "@/features/clerk/clerk-types";
 import { toListing } from "./draft-rules";
@@ -66,7 +67,7 @@ export const useWork = create<WorkState>()(
             ...listing, draft: { ...listing.draft, rows: listing.draft.rows.map((row) => (row.size === size ? { ...row, stock: row.stock.map((old, i) => (i === colorIndex ? String(stock) : old)) } : row)) },
           })),
         })),
-      setSale: (ids, percent) => set((state) => ({ listings: state.listings.map((listing) => (ids.includes(listing.id) ? { ...listing, product: { ...listing.product, salePercent: percent } } : listing)) })),
+      setSale: (ids, percent) => set((state) => ({ listings: state.listings.map((listing) => (ids.includes(listing.id) ? { ...listing, product: { ...listing.product, salePercent: percent, salePrice: discounted(listing.product.price, percent) } } : listing)) })),
       askReturn: (request) => set((state) => ({ returns: [request, ...state.returns] })),
       updateReturn: (id, change) => set((state) => ({ returns: state.returns.map((item) => (item.id === id ? { ...item, ...change } : item)) })),
       cancelReturn: (id) => set((state) => ({ returns: state.returns.filter((item) => item.id !== id) })),
@@ -83,7 +84,7 @@ export const useWork = create<WorkState>()(
       setPaid: (paid, own = null) => set({ paid, paidOwn: paid ? own : null }),
       reset: () => set(empty()),
     }),
-    { name: "takealook-work-v2", storage: createJSONStorage(() => localStorage) },
+    { name: "takealook-work-v3", storage: createJSONStorage(() => localStorage) },
   ),
 );
 

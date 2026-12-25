@@ -3,7 +3,7 @@ import { useState } from "react";
 import { BrandBanner, brandKeys, cropBanner } from "@/features/find/brand-banner";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { sellerCouponOf } from "@/features/checkout/order-rules";
-import { salePrice, won } from "@/features/catalog/sample-products";
+import { won } from "@/features/catalog/sample-products";
 import { useLife } from "@/features/shell/life-store";
 import { Page, Part, Tag } from "@/features/shell/parts";
 import { Button, Choices } from "@/features/shell/ui";
@@ -33,7 +33,7 @@ function Deals() {
   return (
     <Page title="할인과 예약 판매">
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <ul className="border-t-2 border-ink">{mine.map(({ id, product }) => <li key={id}><label className="flex cursor-pointer items-center gap-4 border-b border-stone-200 py-2 hover:bg-stone-50"><input type="checkbox" checked={chosen.includes(id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, id] : chosen.filter((item) => item !== id))} className="size-5 accent-ink" /><ProductPicture product={product} className="h-16 w-14 rounded-lg bg-[#f1efec] p-1" /><span className="flex-1"><b className="block">{product.name}</b>{won(salePrice(product))}</span>{product.salePercent > 0 && <Tag tone="alert">{product.salePercent}% 할인</Tag>}{marks[`reserve:${id}`] && <Tag tone="sun">{marks[`reserve:${id}`]} 예약</Tag>}</label></li>)}</ul>
+        <ul className="border-t-2 border-ink">{mine.map(({ id, product }) => <li key={id}><label className="flex cursor-pointer items-center gap-4 border-b border-stone-200 py-2 hover:bg-stone-50"><input type="checkbox" checked={chosen.includes(id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, id] : chosen.filter((item) => item !== id))} className="size-5 accent-ink" /><ProductPicture product={product} className="h-16 w-14 rounded-lg bg-[#f1efec] p-1" /><span className="flex-1"><b className="block">{product.name}</b>{won(product.salePrice)}</span>{product.salePercent > 0 && <Tag tone="alert">{product.salePercent}% 할인</Tag>}{marks[`reserve:${id}`] && <Tag tone="sun">{marks[`reserve:${id}`]} 예약</Tag>}</label></li>)}</ul>
         <div className="grid gap-5 rounded-2xl border-2 border-ink p-5 lg:sticky lg:top-5">
           <Choices hideLegend legend="할 일" value={kind} onChange={setKind} options={[{ value: "sale", label: "할인하기" }, { value: "reserve", label: "예약 받기" }]} />
           {kind === "sale" ? <Choices legend="얼마나" value={percent} onChange={setPercent} options={percents.map((value) => ({ value, label: value === "0" ? "할인 끝" : `${value}%` }))} /> : <Choices legend="보낼 날" value={date} onChange={setDate} options={[...dates.map((value) => ({ value, label: value })), { value: "", label: "예약 끝" }]} />}

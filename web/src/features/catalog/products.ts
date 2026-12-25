@@ -1,10 +1,12 @@
 "use client";
 import { sellingOf, useSellingListings, useWork } from "@/features/seller/work-store";
 import type { Product } from "./catalog-types";
-import { moreProducts } from "./more-products";
-import { sampleProducts } from "./sample-products";
+import { moreProducts, moreReviews } from "./more-products";
+import { type Review, sampleProducts, sampleReviews } from "./sample-products";
 
 const everyProduct = [...sampleProducts, ...moreProducts];
+/** 연습 상품에 달린 연습 후기 */
+export const reviewsOf = (productId: string): Review[] => sampleReviews[productId] ?? moreReviews[productId] ?? [];
 
 /** 화면 밖(연습 서버)에서 쓰는, 지금 살 수 있는 옷 모두 */
 export const allProducts = (): Product[] => [...sellingOf(useWork.getState().listings), ...everyProduct];

@@ -31,7 +31,7 @@ function Slide({ color, title, note, action, children }: { color: string; title:
 function wornOutfit(products: Product[], { body, preference }: Member, isMember: boolean) {
   const newest = products;
   const fits = (product: Product) => bestFit(body, product, preference).wearable;
-  const kindOf = (product: Product) => product.sizes[0].kind;
+  const kindOf = (product: Product) => product.kind;
   const pick = (isMember && (newest.find((product) => kindOf(product) === "pants" && fits(product)) ?? newest.find(fits))) || newest[0];
   const pickIsBottom = kindOf(pick) === "pants" || kindOf(pick) === "skirt";
   const partner = newest.find((product) => product !== pick && fits(product) && (pickIsBottom ? kindOf(product) === "top" : kindOf(product) === "pants" || kindOf(product) === "skirt"));

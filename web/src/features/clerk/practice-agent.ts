@@ -1,7 +1,7 @@
 import type { NewMemory } from "@/api/contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { allProducts, findProduct } from "@/features/catalog/products";
-import { salePrice, won } from "@/features/catalog/sample-products";
+import { won } from "@/features/catalog/sample-products";
 import { bestFit } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
 import { useWork } from "@/features/seller/work-store";
@@ -60,9 +60,9 @@ function wantsOtherClothes(text: string) {
 function wishAbout(text: string, product: Product): Wish {
   const rest = withoutThis(text);
   // "어울리는 거 보여 줘"는 함께 입을 옷을 찾는 말이라, 아래옷이면 상의를, 윗옷이면 바지를 찾는다.
-  if (/어울리는/.test(text) && !namesClothes(rest)) return readWish(rest, { kind: slotOf(product.sizes[0].kind) === "bottom" ? "top" : "pants" }, []);
+  if (/어울리는/.test(text) && !namesClothes(rest)) return readWish(rest, { kind: slotOf(product.kind) === "bottom" ? "top" : "pants" }, []);
   const isInstead = /말고|보다|더 ?싼|저렴|다른 ?(거|걸|것|상품)/.test(text) && (rest !== text || !wish.kind);
-  return isInstead ? readWish(rest, { kind: product.sizes[0].kind }, [product]) : readWish(rest, wish, shown);
+  return isInstead ? readWish(rest, { kind: product.kind }, [product]) : readWish(rest, wish, shown);
 }
 
 export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
@@ -89,7 +89,7 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
   const memories = [...heard, ...((account || member) && personalized ? saved : [])];
 
   if (product && /비슷한/.test(text)) {
-    const kind = product.sizes[0].kind;
+    const kind = product.kind;
     const alike = findClothes(allProducts().filter(({ id }) => id !== product.id), { kind }, member, memories);
     yield { type: "working", text: "비슷한 옷을 찾고 있어요" };
     await pause(700);
@@ -124,7 +124,7 @@ export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerat
     if (here) {
       const fit = member && bestFit(member.body, here, member.preference);
       yield { type: "point", target: { kind: "product", productId: here.id } };
-      yield { type: "say", text: `이 옷 어떠세요? ${here.name}, ${won(salePrice(here))}이에요.${colorOf(here, nextWish) !== here.colors[0] ? ` ${colorOf(here, nextWish)!.name} 색도 있어요.` : ""}${fit ? ` ${sizeSubject(fit.garment.size)} 맞아요.` : ""}` };
+      yield { type: "say", text: `이 옷 어떠세요? ${here.name}, ${won(here.salePrice)}이에요.${colorOf(here, nextWish) !== here.colors[0] ? ` ${colorOf(here, nextWish)!.name} 색도 있어요.` : ""}${fit?.wearable ? ` ${sizeSubject(fit.garment.size)} 맞아요.` : ""}` };
       const offers: ClerkOffer[] = [{ kind: "open", label: "자세히 보기", path: `/products/${here.id}` }];
       if (found.length > 1) offers.push({ kind: "say", label: "다른 옷도 보여 줘" });
       yield { type: "offer", offers };
@@ -168,6 +168,7 @@ export function firstWords(product: Product | undefined, colorName?: string): { 
   if (!product) return null;
   if (!member) return { text: "키랑 몸무게만 알려 주시면 맞는 사이즈를 찾아 드릴게요.", offers: buyOffers(product) };
   const fit = bestFit(member.body, product, member.preference);
+  if (!fit.known) return null;
   if (!fit.wearable) return { text: `${member.name} 님께는 ${problemOf(fit)}. 비슷한 옷을 찾아 드릴까요?`, offers: buyOffers(product) };
   return { text: `${member.name} 님은 ${sizeSubject(fit.garment.size)} 맞아요. ${fitReason(fit)}`, offers: buyOffers(product, colorName) };
 }

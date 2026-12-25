@@ -2,7 +2,6 @@ import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOf } from "@/features/catalog/color-family";
 import { kindNames, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct } from "@/features/catalog/products";
-import { salePrice } from "@/features/catalog/sample-products";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
@@ -19,7 +18,7 @@ class Refusal extends Error { constructor(readonly status: number, readonly body
 const refuse = (status: number, code: string, message: string, details?: unknown): never => { throw new Refusal(status, { code, message, details }); };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const slot = (product: Product) => slotOf(product.sizes[0].kind);
+const slot = (product: Product) => slotOf(product.kind);
 const fitsMember = (product: Product) => {
   const { member } = useShop.getState();
   return !!member && bestFit(member.body, product, member.preference).wearable;
@@ -33,11 +32,11 @@ function listProducts(params: URLSearchParams): Page<Product> {
   const { member } = useShop.getState();
   const base = findProduct(text("similarTo") || text("boughtWith"));
   let found = allProducts().filter((product) => {
-    const about = `${product.brand} ${product.name} ${product.note} ${kindNames[product.sizes[0].kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
+    const about = `${product.brand} ${product.name} ${product.note} ${kindNames[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
     return words.every((word) => about.includes(word))
-      && (!text("kind") || product.sizes[0].kind === text("kind"))
+      && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
-      && (!text("minPrice") || salePrice(product) >= Number(text("minPrice"))) && (!text("maxPrice") || salePrice(product) <= Number(text("maxPrice")))
+      && (!text("minPrice") || product.salePrice >= Number(text("minPrice"))) && (!text("maxPrice") || product.salePrice <= Number(text("maxPrice")))
       && (colors.length === 0 || product.colors.some(({ hex }) => colors.includes(familyOf(hex))))
       && (!text("onSale") || product.salePercent > 0)
       && (text("fit") !== "only" || !member || fitsMember(product))
@@ -85,12 +84,12 @@ const shortOf = (items: CartItem[]) => items.filter((item) => {
 function quote({ couponId, repairShopId }: QuoteRequest): Quote {
   const items = cart().filter(({ checked }) => checked);
   const { marks } = useLife.getState();
-  const goods = items.reduce((sum, { product, quantity }) => sum + salePrice(product) * quantity, 0);
+  const goods = items.reduce((sum, { product, quantity }) => sum + product.salePrice * quantity, 0);
   const hemItems = items.filter(({ hemCutCm }) => hemCutCm > 0);
   const extra = repairShops.find(({ id }) => id === repairShopId)?.extra ?? 0;
   const hems = hemItems.length ? hemItems.reduce((sum, { quantity }) => sum + HEM_PRICE * quantity, 0) + extra : 0;
   const sent = marks.gotSellerCoupon ? sellerCouponOf(marks) : null;
-  const brandGoods = items.filter(({ product }) => product.brand === sent?.brand).reduce((sum, { product, quantity }) => sum + salePrice(product) * quantity, 0);
+  const brandGoods = items.filter(({ product }) => product.brand === sent?.brand).reduce((sum, { product, quantity }) => sum + product.salePrice * quantity, 0);
   const owned: Coupon[] = [
     ...coupons.map((coupon) => ({ ...coupon, usable: goods >= coupon.over && (coupon.id !== "hem" || hems > 0) })),
     ...(sent ? [{ ...sent, usable: brandGoods >= sent.over }] : []),
@@ -104,7 +103,7 @@ function orderView(order: Order): OrderView {
     const product = findProduct(line.productId);
     if (!product) return [];
     const { id, size, hemCutCm, quantity } = line;
-    return [{ id, productId: product.id, name: product.name, color: product.colors.find(({ name }) => name === line.colorName) ?? product.colors[0], size, hemCutCm, quantity, price: line.paidPrice ?? salePrice(product), product }];
+    return [{ id, productId: product.id, name: product.name, color: product.colors.find(({ name }) => name === line.colorName) ?? product.colors[0], size, hemCutCm, quantity, price: line.paidPrice ?? product.salePrice, product }];
   });
   const goods = items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
   const { hems = 0, discount = 0, receiver = null, payWay = "card" } = order;
@@ -128,7 +127,7 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   if (hemItems.length) put({ repairs: [...hemItems.map((item) => ({ id: item.id, title: item.product.name, detail: `밑단 ${item.hemCutCm}cm 줄이기`, shop: shop.name, price: HEM_PRICE * item.quantity })), ...repairs] });
   const order: Order = {
     id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined,
-    lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: salePrice(product) })),
+    lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: product.salePrice })),
   };
   useShop.getState().addOrder(order);
   return orderView(order);

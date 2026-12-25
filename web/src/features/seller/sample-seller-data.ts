@@ -1,4 +1,5 @@
 import type { GarmentKind, Product, ProductColor } from "@/features/catalog/catalog-types";
+import { daysBefore } from "@/features/catalog/sample-products";
 import type { Order } from "@/features/shell/shop-store";
 import type { QuestionGroup } from "@/features/clerk/clerk-types";
 import { toListing } from "./draft-rules";
@@ -131,7 +132,7 @@ const sampleShopSource: [string, keyof typeof shapes, string, number][] = [
 export function sampleShopData(shopName: string): { listings: Listing[]; orders: Order[]; returns: ReturnRequest[]; questions: QuestionGroup[] } {
   const listings = sampleShopSource.map(([name, shape, colorName, price], index): Listing => {
     const listing = toListing(makeDraft(`own-${index}`, name, shape, colorName, price), shopName);
-    return { ...listing, product: { ...listing.product, daysAgo: 12 + index }, status: index === 7 ? "review" : "selling" };
+    return { ...listing, product: { ...listing.product, createdAt: daysBefore(12 + index) }, status: index === 7 ? "review" : "selling" };
   });
   const line = (index: number, size: "S" | "M" | "L", quantity: number) => ({
     id: `own-line-${index}-${size}`, productId: listings[index].id, size, colorName: listings[index].draft.colors[0].name, hemCutCm: 0, quantity, checked: true,

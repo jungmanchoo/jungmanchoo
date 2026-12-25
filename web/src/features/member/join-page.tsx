@@ -104,7 +104,7 @@ export function JoinPage() {
           <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-5">
             {(Object.keys(tastes) as Taste[]).map((value) => (
               <button key={value} type="button" aria-pressed={taste === value} onClick={() => setTaste(value)} className="rounded-2xl border-2 border-stone-200 bg-[#f1efec] p-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun sm:p-4">
-                <Worn body={exampleGuest.body} outfit={Object.fromEntries(tasteOutfits[value].map((id) => [slotOf(findProduct(id)!.sizes[0].kind), bestChoice(exampleGuest, id)]))} label="" className="h-[clamp(190px,34vw,380px)] w-full" />
+                <Worn body={exampleGuest.body} outfit={Object.fromEntries(tasteOutfits[value].map((id) => [slotOf(findProduct(id)!.kind), bestChoice(exampleGuest, id)]))} label="" className="h-[clamp(190px,34vw,380px)] w-full" />
                 <b className="mt-2 block sm:text-xl">{tastes[value].name}</b>
               </button>
             ))}

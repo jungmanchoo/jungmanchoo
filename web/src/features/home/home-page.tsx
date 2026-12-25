@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { PriceLine, ProductCard, ProductGrid, ProductPicture, ProductRow } from "@/features/catalog/product-card";
 import { useBrands, useProductList, useRecentProducts } from "@/api/queries";
-import { salePrice, sampleProducts, won } from "@/features/catalog/sample-products";
+import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { PostCard } from "@/features/community/community-page";
 import { useLife } from "@/features/shell/life-store";
@@ -68,7 +68,7 @@ function RankingList({ products }: { products: Product[] }) {
       </Link>
       <ol>
         {products.map((item, index) => (
-          <li key={item.id}><button type="button" aria-pressed={picked === index} onClick={() => setPicked(index)} className="flex min-h-14 w-full items-center gap-4 rounded-xl border-2 border-transparent px-4 text-left hover:bg-stone-100 aria-pressed:border-ink aria-pressed:font-bold"><b className="w-5 text-xl tabular-nums">{index + 1}</b><span className="min-w-0 flex-1 truncate">{item.brand} {item.name}</span><span className="tabular-nums">{won(salePrice(item))}</span></button></li>
+          <li key={item.id}><button type="button" aria-pressed={picked === index} onClick={() => setPicked(index)} className="flex min-h-14 w-full items-center gap-4 rounded-xl border-2 border-transparent px-4 text-left hover:bg-stone-100 aria-pressed:border-ink aria-pressed:font-bold"><b className="w-5 text-xl tabular-nums">{index + 1}</b><span className="min-w-0 flex-1 truncate">{item.brand} {item.name}</span><span className="tabular-nums">{won(item.salePrice)}</span></button></li>
         ))}
       </ol>
     </div>

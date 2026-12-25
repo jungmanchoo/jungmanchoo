@@ -7,7 +7,7 @@ import { ApiError } from "@/api/client";
 import { useAddToCart, useRemember } from "@/api/queries";
 import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
-import { salePrice, won } from "@/features/catalog/sample-products";
+import { won } from "@/features/catalog/sample-products";
 import { fitLabel, bestFit } from "@/features/fit/fit-rules";
 import { useWork } from "@/features/seller/work-store";
 import { slotOf, useShop } from "@/features/shell/shop-store";
@@ -305,7 +305,7 @@ export function ClerkCompanion() {
     }
     if (offer.kind === "wear") {
       const product = findProduct(offer.item.productId);
-      if (product) useShop.getState().wear(slotOf(product.sizes[0].kind), offer.item);
+      if (product) useShop.getState().wear(slotOf(product.kind), offer.item);
       set({ open: false, target: null });
       return router.push("/closet");
     }
@@ -428,7 +428,7 @@ function Found({ ids, isSmall }: { ids: string[]; isSmall: boolean }) {
           <li key={id} className="min-w-0"><Link href={`/products/${id}`} aria-label={product.name} className="press-card block rounded-xl border-2 border-stone-200 p-1.5 leading-snug hover:border-ink">
             <span className="block h-16 rounded-lg bg-[#f1efec] p-1"><ProductPicture product={product} className="size-full" /></span>
             <b className="mt-1 block truncate text-[15px]">{product.name}</b>
-            <span className="block truncate text-[15px]">{won(salePrice(product))}</span>
+            <span className="block truncate text-[15px]">{won(product.salePrice)}</span>
           </Link></li>
         );
       })}

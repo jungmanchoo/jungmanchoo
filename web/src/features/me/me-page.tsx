@@ -57,7 +57,7 @@ function ReviewSheet({ line, member, onClose }: { line: CartLine; member: Member
   const hasBody = useShop((state) => !!state.member);
   const save = () => {
     const { productId, size, colorName, hemCutCm } = line;
-    const outfit = { ...wearing, [slotOf(findProduct(productId)!.sizes[0].kind)]: { productId, size, colorName, hemCutCm } };
+    const outfit = { ...wearing, [slotOf(findProduct(productId)!.kind)]: { productId, size, colorName, hemCutCm } };
     if (photo) put({ posts: [{ id: `m${posts.length}`, author: member.name, body: member.body, heightCm: member.info.heightCm, text: text.trim(), outfit, bought: true, wants: 0, mine: true }, ...posts] });
     put({ reviews: [{ productId: line.productId, name: member.name, heightCm: useShop.getState().member?.info.heightCm ?? 0, size: line.size, stars, fit: fit!, text: text.trim() }, ...reviews] });
     onClose();

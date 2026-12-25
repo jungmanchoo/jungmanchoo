@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
 import { findProduct } from "@/features/catalog/products";
-import { salePrice, won } from "@/features/catalog/sample-products";
-import { bestFit, MAX_HEM_CUT_CM, measureFit } from "@/features/fit/fit-rules";
+import { won } from "@/features/catalog/sample-products";
+import { bestFit, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -94,7 +94,7 @@ export function ClosetPage() {
           <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:max-h-[620px] lg:grid-cols-1 lg:overflow-y-auto">
             {choices[list].map((item) => {
               const row = findProduct(item.productId)!;
-              const slot = slotOf(row.sizes[0].kind);
+              const slot = slotOf(row.kind);
               const worn = wearing[slot];
               const on = !!worn && (list === "owned" ? sameChoice(worn, item) : worn.productId === item.productId);
               return (
@@ -144,10 +144,11 @@ export function ClosetPage() {
           {!choice || !product || !fit || !current ? <p className="rounded-xl bg-stone-100 px-5 py-10 text-center text-lg">옷을 누르면 마네킹이 입어요.</p> : <>
             {slots.length > 1 && <Choices hideLegend legend="살펴볼 옷" value={current} onChange={setSelected} options={slots.map((slot) => ({ value: slot, label: slotNames[slot] }))} />}
             <div className="mt-4 flex items-start justify-between gap-2">
-              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(salePrice(product))}</p></div>
+              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(product.salePrice)}</p></div>
               <button type="button" aria-label={`${product.name} 벗기`} onClick={() => wear(current, null)} className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-ink"><X size={20} /></button>
             </div>
             <div className="mt-4"><Choices legend="사이즈" value={choice.size} onChange={(size: Size) => change({ size, hemCutCm: 0 })} options={product.sizes.map(({ size }) => ({ value: size, label: size }))} /></div>
+            {!fit.known && <p className="mt-5 rounded-xl bg-stone-100 px-4 py-3">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>}
             <dl className="mt-5 border-b border-stone-200">
               {fit.lines.map((line) => {
                 const cutDone = line.label === "길이" && choice.hemCutCm > 0;

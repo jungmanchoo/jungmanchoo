@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Product, Size } from "@/features/catalog/catalog-types";
+import type { Product } from "@/features/catalog/catalog-types";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
@@ -42,13 +42,13 @@ function Care({ member }: { member: Member }) {
   const shop = repairShops.find(({ id }) => id === shopId)!;
   const cloth = owned[Math.min(index, owned.length - 1)];
   const product = cloth && findProduct(cloth.productId)!;
-  const kind = product?.sizes[0].kind;
+  const kind = product?.kind;
   const options = works[kind === "pants" || kind === "skirt" ? "bottom" : "upper"];
   const fixPrice = options.filter(([name]) => chosen.includes(name)).reduce((sum, [, price]) => sum + price, 0) + shop.extra;
   const makePrice = 59000 + fabrics[fabric].price;
   const send = (title: string, detail: string, price: number) => { put({ repairs: [{ id: crypto.randomUUID(), title, detail, shop: shop.name, price }, ...repairs] }); router.push("/me/repairs"); };
   const room = { slim: 0, straight: 1.5, wide: 5 }[ease];
-  const garment = { kind: "pants" as const, size: "M" as Size, waistFlatCm: member.body.waistGirthCm / 2 + 0.8, hipFlatCm: member.body.hipGirthCm / 2 + 2 + room, hemFlatCm: { slim: 16, straight: 20, wide: 28 }[ease], inseamCm: member.body.inseamCm + length };
+  const garment = { kind: "pants" as const, size: "M", estimated: [], thighFlatCm: null, frontRiseCm: null, backRiseCm: null, lengthCm: null, waistFlatCm: member.body.waistGirthCm / 2 + 0.8, hipFlatCm: member.body.hipGirthCm / 2 + 2 + room, hemFlatCm: { slim: 16, straight: 20, wide: 28 }[ease], inseamCm: member.body.inseamCm + length };
   return (
     <Page title="수선 / 맞춤 제작">
       <Choices hideLegend legend="할 일" value={tab} onChange={setTab} options={[{ value: "fix", label: "수선" }, { value: "make", label: "맞춤 제작" }]} />

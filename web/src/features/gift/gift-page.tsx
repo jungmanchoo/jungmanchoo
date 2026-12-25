@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
 import { findProduct, useProducts } from "@/features/catalog/products";
-import { salePrice, won } from "@/features/catalog/sample-products";
+import { won } from "@/features/catalog/sample-products";
 import { estimateBody, type Sex } from "@/features/fit/body";
 import { bestFit } from "@/features/fit/fit-rules";
 import { sizeSubject } from "@/features/fit/fit-words";
@@ -30,7 +30,7 @@ export function GiftPage({ id }: { id: string }) {
       <div className="mt-7 grid gap-6">
         <Choices legend="받는 사람" value={to} onChange={setTo} options={[...friends.map((friend) => ({ value: friend.id, label: friend.member.name })), { value: "link", label: "주소 링크로 보내기" }]} />
         <label htmlFor="gift-message" className="font-bold">카드에 적을 말<textarea id="gift-message" maxLength={100} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="요즘 감기에 걸렸던데 이거 입고 따뜻하게 다녀!" className="field mt-2 !h-24 py-3" /></label>
-        <Button onClick={() => { put({ gifts: [{ id: crypto.randomUUID(), productId: id, from, to: toName, message: message.trim() || "선물이야!" }, ...gifts] }); setSent(true); window.scrollTo(0, 0); }}>{won(salePrice(product))} 결제하고 보내기</Button>
+        <Button onClick={() => { put({ gifts: [{ id: crypto.randomUUID(), productId: id, from, to: toName, message: message.trim() || "선물이야!" }, ...gifts] }); setSent(true); window.scrollTo(0, 0); }}>{won(product.salePrice)} 결제하고 보내기</Button>
       </div>
     </Page>
   );
@@ -70,10 +70,10 @@ export function GiftOpenPage() {
   const body = estimateBody({ sex, heightCm: height, weightKg: weight, age: 27 });
   const fitOf = (item: typeof product) => bestFit(body, item, "snug");
   const fits = fitOf(product).wearable;
-  const others = products.filter((item) => item.id !== product.id && slotOf(item.sizes[0].kind) === slotOf(product.sizes[0].kind) && salePrice(item) <= salePrice(product) && fitOf(item).wearable).slice(0, 3);
+  const others = products.filter((item) => item.id !== product.id && slotOf(item.kind) === slotOf(product.kind) && item.salePrice <= product.salePrice && fitOf(item).wearable).slice(0, 3);
   const picked = findProduct(pickedId ?? "") ?? (fits ? product : others[0]) ?? product;
   const fit = fitOf(picked);
-  const slot = slotOf(picked.sizes[0].kind);
+  const slot = slotOf(picked.kind);
   const accept = () => {
     const found = checkReceiver(receiver);
     setErrors(found);

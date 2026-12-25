@@ -29,7 +29,7 @@ function Mirror({ member }: { member: Member }) {
           <ul className="no-bar mt-5 flex gap-2 overflow-x-auto lg:grid lg:grid-cols-3">
             {ids.map((id) => {
               const product = findProduct(id)!;
-              const slot = slotOf(product.sizes[0].kind);
+              const slot = slotOf(product.kind);
               const on = outfit[slot]?.productId === id;
               return <li key={id}><button type="button" aria-label={product.name} aria-pressed={on} onClick={() => setOutfit({ ...outfit, [slot]: on ? undefined : bestChoice(member, id) })} className="w-22 rounded-xl border-3 border-transparent bg-white p-1.5 aria-pressed:border-sun lg:w-full"><ProductPicture product={product} className="h-24 w-full" /></button></li>;
             })}

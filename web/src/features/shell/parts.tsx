@@ -58,7 +58,7 @@ export const bestChoice = (member: Member, productId: string, colorName?: string
 /** 다른 사람이 입은 옷을 내 사이즈로 바꾼다. */
 export const refit = (member: Member, outfit: Outfit): Outfit => Object.fromEntries(Object.values(outfit).flatMap((choice) => {
   const product = choice && findProduct(choice.productId);
-  return product ? [[slotOf(product.sizes[0].kind), bestChoice(member, product.id, choice.colorName)]] : [];
+  return product ? [[slotOf(product.kind), bestChoice(member, product.id, choice.colorName)]] : [];
 }));
 
 /** 체형을 입력해야 쓸 수 있는 화면에서 대신 보여 주는 안내 */

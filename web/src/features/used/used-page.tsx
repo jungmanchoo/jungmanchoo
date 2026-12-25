@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
-import { salePrice, won } from "@/features/catalog/sample-products";
+import { won } from "@/features/catalog/sample-products";
 import { measureFit } from "@/features/fit/fit-rules";
 import { useLife } from "@/features/shell/life-store";
 import { MemberOnly, Page, Tag } from "@/features/shell/parts";
@@ -29,11 +29,11 @@ export function UsedPage() {
             <ProductPicture product={product} color={product.colors.find(({ name }) => name === item.choice.colorName)} className="h-40 w-30 shrink-0 rounded-xl bg-[#f1efec] p-2" />
             <div className="flex min-w-0 flex-1 flex-col">
               <h2 className="text-lg font-bold">{product.name} {item.choice.size}</h2><p className="text-stone-600">{item.mine ? "내가 파는 옷" : `${item.seller} 님`}, {item.note}</p>
-              <p className="mt-1 text-xl font-black">{won(item.price)} <del className="text-sm font-normal text-stone-500">{won(salePrice(product))}</del></p>
-              {fit && <span className="mt-1"><Tag tone={fit.wearable ? "dark" : "line"}>{fit.wearable ? "나에게 맞아요" : "내 사이즈가 아니에요"}</Tag></span>}
+              <p className="mt-1 text-xl font-black">{won(item.price)} <del className="text-sm font-normal text-stone-500">{won(product.salePrice)}</del></p>
+              {fit?.known && <span className="mt-1"><Tag tone={fit.wearable ? "dark" : "line"}>{fit.wearable ? "나에게 맞아요" : "내 사이즈가 아니에요"}</Tag></span>}
               <div className="mt-auto flex justify-end gap-2 pt-3">
                 {item.mine ? <Button tone="line" className="!min-h-11" onClick={() => put({ used: used.filter(({ id }) => id !== item.id) })}>그만 팔기</Button> : <>
-                  <Button tone="line" className="!min-h-11 !px-3.5" onClick={() => { if (member) { wear(slotOf(product.sizes[0].kind), item.choice); router.push("/closet"); } else { set({ returnTo: "/used" }); router.push("/join"); } }}>입어 보기</Button>
+                  <Button tone="line" className="!min-h-11 !px-3.5" onClick={() => { if (member) { wear(slotOf(product.kind), item.choice); router.push("/closet"); } else { set({ returnTo: "/used" }); router.push("/join"); } }}>입어 보기</Button>
                   <Button className="!min-h-11 !px-3.5" disabled={!!marks[`used:${item.id}`]} onClick={() => mark(`used:${item.id}`, "yes")}>{marks[`used:${item.id}`] ? "샀어요" : "사기"}</Button></>}
               </div>
             </div>
@@ -53,7 +53,7 @@ function Sell({ name }: { name: string }) {
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
   if (bought.length === 0) return <Page title="내 옷 팔기"><Empty title="되팔 옷이 없어요"><ButtonLink href="/">쇼핑 계속하기</ButtonLink></Empty></Page>;
-  const suggested = Math.round((salePrice(findProduct(bought[index].productId)!) * 0.5) / 1000) * 1000;
+  const suggested = Math.round((findProduct(bought[index].productId)!.salePrice * 0.5) / 1000) * 1000;
   return (
     <Page narrow title="어떤 옷을 팔까요?" back={{ href: "/used", label: "또껄룩" }}>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">{bought.map((item, at) => { const product = findProduct(item.productId)!; return <li key={at}><button type="button" aria-pressed={index === at} onClick={() => setIndex(at)} className="w-full rounded-xl border-2 border-stone-200 p-2 aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={product} color={product.colors.find(({ name: color }) => color === item.colorName)} className="h-28 w-full" /><b className="block leading-tight">{product.name}</b>{item.size}</button></li>; })}</ul>
