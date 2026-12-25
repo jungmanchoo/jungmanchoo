@@ -1,4 +1,4 @@
-import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
+import { type MiddlewareConsumer, Module, type NestModule, StandardSchemaValidationPipe } from "@nestjs/common";
 import { APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller.js";
 import { Sessions } from "./auth/sessions.js";
@@ -6,6 +6,7 @@ import { Db } from "./db.js";
 import { Env, readEnv } from "./env.js";
 import { ErrorFilter } from "./error.filter.js";
 import { HealthController } from "./health.controller.js";
+import { jsonOnly } from "./json-only.js";
 import { MeController } from "./me/me.controller.js";
 
 @Module({
@@ -18,4 +19,8 @@ import { MeController } from "./me/me.controller.js";
     Sessions,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(jsonOnly).forRoutes("{*path}");
+  }
+}

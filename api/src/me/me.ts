@@ -2,7 +2,9 @@ import { z } from "zod";
 import type { User } from "../generated/prisma/client.js";
 import { Taste } from "../generated/prisma/enums.js";
 
-export const nameSchema = z.string("이름을 적어 주세요.").trim().min(1, "이름을 적어 주세요.").max(20, "이름은 20자까지예요.");
+export const nameSchema = z.string("이름을 적어 주세요.").trim().min(1, "이름을 적어 주세요.").max(20, "이름은 20자까지예요.")
+  // 제어 문자는 DB가 저장하지 못하고, 보이지 않는 글자만 있는 이름은 빈칸처럼 보인다.
+  .regex(/^[^\p{Cc}\p{Cf}]*$/u, "이름에 쓸 수 없는 글자가 있어요.");
 export const tasteSchema = z.enum(Taste, "취향은 neat, easy, bold 중 하나예요.").nullable();
 
 /** GET /me. docs/api.md 2번 */

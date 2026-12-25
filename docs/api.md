@@ -39,6 +39,7 @@ type ApiError = { code: string; message: string; details?: unknown };
 | 401 | `UNAUTHENTICATED` | 로그인 안 함 |
 | 403 | `FORBIDDEN` | 내 것이 아니거나 권한이 없음 |
 | 404 | `NOT_FOUND` | 없는 주소나 번호 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | 보낸 값이 JSON이 아님 |
 | 500 | `INTERNAL_SERVER_ERROR` | 서버 문제 |
 
 NestJS의 기본 401은 `UNAUTHORIZED`로 나갑니다. 서버에서 `UNAUTHENTICATED`를 직접 적어야 합니다.
@@ -58,6 +59,7 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 
 - 가입: 이미 있는 이메일이면 409 `EMAIL_TAKEN`. 비밀번호는 8자부터 100자, 이름은 20자까지입니다. `taste`는 건너뛰면 `null`입니다.
 - 로그인: 이메일이나 비밀번호가 틀리면 401 `WRONG_LOGIN`. 어느 쪽이 틀렸는지는 알려 주지 않습니다.
+- 가입과 로그인이 한꺼번에 몰리면 429 `TOO_MANY_REQUESTS`
 - 체형은 가입한 뒤 `PUT /me/body`로 따로 보냅니다. 건너뛰면 `bodyProfile`이 `null`입니다.
 - 서버는 `body`에서 `measuredParts`에 있는 부위만 직접 잰 값으로 저장합니다. 나머지 부위의 숫자는 쓰지 않습니다. 화면이 받은 값을 그대로 다시 보내도 사진으로 잰 값이 바뀌지 않습니다.
 - `measuredParts`에서 빠진 부위는 직접 잰 값을 지웁니다.

@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { AppModule } from "../app.module.js";
 import { Db } from "../db.js";
+import { hashPassword } from "./password.js";
 
 let app: INestApplication;
 let db: Db;
@@ -99,3 +100,28 @@ test("틀린 칸은 details로 알려 준다", async () => {
   });
   for (const body of [undefined, [], { email: 1, password: {} }]) expect((await ask("POST", "/auth/login", { body })).status).toBe(400);
 });
+
+test("HTML 폼으로 보낸 로그인은 받지 않는다", async () => {
+  const given = person();
+  await ask("POST", "/auth/signup", { body: given });
+  const { email, password } = given;
+  for (const type of ["application/x-www-form-urlencoded", "text/plain", "multipart/form-data; boundary=x"]) {
+    const response = await fetch(`${url}/auth/login`, { method: "POST", headers: { "Content-Type": type }, body: new URLSearchParams({ email, password }).toString() });
+    expect(response.status).toBe(415);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(await response.json()).toEqual({ code: "UNSUPPORTED_MEDIA_TYPE", message: "JSON으로 보내 주세요." });
+  }
+});
+
+test("이름에 제어 문자나 보이지 않는 글자가 있으면 400을 답한다", async () => {
+  for (const name of ["민\u0000준", "\u200b", "민\n준"]) {
+    expect(await ask("POST", "/auth/signup", { body: { ...person(), name } })).toMatchObject({ status: 400, body: { details: ["name: 이름에 쓸 수 없는 글자가 있어요."] } });
+  }
+});
+
+test("비밀번호 계산이 너무 많이 밀리면 429를 답하고, 끝나면 다시 받는다", async () => {
+  const results = await Promise.allSettled(Array.from({ length: 21 }, () => hashPassword("correct horse")));
+  expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(20);
+  expect(results.at(-1)).toMatchObject({ status: "rejected", reason: { status: 429 } });
+  await expect(hashPassword("correct horse")).resolves.toMatch(/^scrypt:/);
+}, 20_000);

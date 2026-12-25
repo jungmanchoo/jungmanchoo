@@ -7,12 +7,11 @@
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "postinstall": "prisma generate",
-    "dev": "nest start --watch",
-    "build": "nest build",
+    "dev": "prisma generate && nest start --watch",
+    "build": "prisma generate && nest build",
     "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "test": "prisma generate && vitest run",
     "db:setup": "prisma migrate deploy && prisma db execute --file prisma/seed.sql",
     "db:change": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy"
