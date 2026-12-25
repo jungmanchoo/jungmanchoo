@@ -54,6 +54,7 @@ POST  /auth/logout                                       204
 GET   /me                                                Me
 PATCH /me              { name?, taste?, personalized? }  Me
 PUT   /me/body         BodyProfileInput                  BodyProfile
+POST  /me/body/photos  { front, side }                   BodyProfile
 GET   /me/settings                                       Settings
 PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 ```
@@ -68,6 +69,23 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - `shoulderCm`은 양쪽 어깨뼈 바깥쪽 끝 사이를 곧게 잰 너비입니다. 옷의 어깨너비와 견줄 때는 4cm를 더합니다.
 - 키는 130~210cm, 몸무게는 30~180kg, 나이는 14~100세(정수)만 받습니다. 직접 잰 치수는 15~250cm만 받습니다. `body.heightCm`은 쓰지 않고 `info.heightCm`을 저장합니다.
 - `personalized`가 `false`면 추천에 치수를 쓰지 않습니다.
+- `POST /me/body/photos`는 저장된 `info`와 사진 두 장을 11번의 체형 분석 서버로 보내고, `photoParts`에 있는 부위만 `photo`로 저장합니다. 직접 잰 값(`measuredParts`)과 짐작한 값은 그대로 두고, `photoParts`에 없는 부위의 옛 `photo` 줄도 그대로 둡니다. 답은 200이고 `BodyProfile`입니다.
+- 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
+- 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
+- 체형 서버에 닿지 못하거나, 30초 안에 답이 없거나, 답의 모양이 틀리면 503 `BODY_SERVER_UNAVAILABLE`입니다.
+- 사진은 저장하지 않습니다. 사진과 치수는 로그에 남기지 않습니다.
+- 동시에 체형 서버의 답을 기다리는 요청은 5개까지 받습니다. 넘으면 429 `TOO_MANY_REQUESTS`입니다.
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `BAD_REQUEST` | `front`나 `side`가 비었거나 빠짐 |
+| 400, 413, 422 | 체형 서버가 준 code | 11번의 오류. 체형 서버의 상태와 `code`, `message`, `details`를 그대로 답함 |
+| 409 | `BODY_REQUIRED` | 저장된 체형이 없음. "키와 몸무게를 먼저 저장해 주세요." |
+| 409 | `BODY_PROFILE_CHANGED` | 재는 동안 키, 몸무게, 나이, 성별이 바뀌어 저장하지 않음 |
+| 413 | `PAYLOAD_TOO_LARGE` | 본문이 5MB를 넘음 |
+| 422 | `PHOTO_NOT_RELIABLE` | 사진으로 치수를 재기 어려움. `details`는 `{ view: null }` |
+| 429 | `TOO_MANY_REQUESTS` | 체형 서버의 답을 기다리는 요청이 5개를 넘음 |
+| 503 | `BODY_SERVER_UNAVAILABLE` | 체형 서버에 닿지 못하거나 답의 모양이 틀림 |
 
 ```ts
 type Me = {
@@ -975,7 +993,7 @@ type MeasureResult = {
 - 쇼핑몰 서버는 `photoParts`에 있는 부위만 사진으로 잰 값(`photo`)으로 저장합니다.
 - 나이는 18~90세, 키는 140~200cm, 몸무게는 30~150kg만 받습니다.
 - 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다.
-- 그래픽카드(RTX 5070 데스크톱)가 있으면 0.3초였고, 그래픽카드를 끈 16스레드 CPU(리눅스)에서는 25초쯤, 메모리 약 3.2GB를 썼습니다. PR #92 검토자가 한 번 잰 값입니다. 한 번에 한 사람씩 잽니다. 줄이는 일은 #78에서 합니다.
+- 그래픽카드가 없으면 8코어로 10초쯤, 2코어로 19초쯤 걸리고 메모리를 2.7GB까지 씁니다(#78). 한 번에 한 사람씩 잽니다.
 - 사진은 메모리에서만 다루고, 답을 보내면 버립니다. 파일과 로그에 남기지 않습니다.
 - 손님 체형의 3D 파일(GLB)은 아직 주지 않습니다. 30일 발표에는 미리 정한 체형 10개를 씁니다.
 
@@ -1080,7 +1098,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 아동복 | `gender`에 넣지 않음. 모아 둔 옷에는 아동복도 있음 | 팀 |
 | 어느 사진이 앞면이고 뒷면인지 | 3D는 옷만 나온 앞면 사진이 꼭 필요함(12번). `imageUrls`는 주소만 있어서 구분할 수 없음 | 은기, 소망 |
 | 상의와 바지를 겹칠 때 서로 뚫고 나온 곳 | 적지 않음. 3D 파일에서 막을지 화면에서 가릴지 정해야 함 | 은기, 소망 |
-| 손님의 사진을 받아 11번에 넘기는 쇼핑몰 서버의 주소 | 적지 않음. 화면이 쇼핑몰 서버에 사진을 보내고, 쇼핑몰 서버가 `POST /measure`를 불러 저장하는 방식을 제안함 | 소망, 무헌 |
 | 가까운 체형을 고르는 기준 | 적지 않음. 어느 치수를 얼마나 중요하게 볼지 정해야 함 | 은기, 무헌 |
 | 손님 몸에 맞춰 3D를 새로 만드는 시기 | 30일 발표 뒤. 그때까지는 미리 만든 체형 10개 | 은기, 소망 |
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |

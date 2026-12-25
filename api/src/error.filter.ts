@@ -13,7 +13,7 @@ function describe(error: unknown): { status: number; body: ErrorBody } {
     if (status < 500) {
       // ValidationPipe는 틀린 칸마다 한 줄씩 배열로 준다.
       const lines = typeof given === "object" && "message" in given && Array.isArray(given.message) ? given.message : undefined;
-      return { status, body: lines ? { code: codeOf(status), message: "입력한 값을 확인해 주세요.", details: lines } : { code: codeOf(status), message: error.message } };
+      return { status, body: lines ? { code: codeOf(status), message: "입력한 값을 확인해 주세요.", details: lines } : { code: codeOf(status), message: status === 413 ? "보낸 내용이 너무 커요." : error.message } };
     }
     return { status, body: { code: codeOf(status), message: "잠시 뒤에 다시 해 주세요." } };
   }

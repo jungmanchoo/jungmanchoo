@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deploy.sh를 가짜 docker로 시험합니다. 사용법: bash deploy/deploy.test.sh
+# deploy.sh를 가짜 docker로, compose.yml을 진짜 docker로 시험합니다. 사용법: bash deploy/deploy.test.sh
 set -uo pipefail
 
 here=$(dirname "$(readlink -f "$0")")
@@ -13,7 +13,7 @@ failures=0
 #   offline: 저장소 끊김, offline-digest: 번호로 받을 때만 끊김, bad-config: 설정 파일이 잘못됨
 cat > "$work/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash
-service_of() { sed -E 's/.*-(web|api)[:@-].*/\1/' <<< "$1"; }
+service_of() { sed -E 's/.*-(web|api|clerk)[:@-].*/\1/' <<< "$1"; }
 case "$1 ${2:-}" in
   "pull -q") [[ ! -e $FAKE/offline ]] && { [[ $3 != *@* ]] || [[ ! -e $FAKE/offline-digest ]]; } ;;
   "image inspect") s=$(service_of "${*: -1}"); echo "other.example/x-$s@sha256:zzz"; echo "test/app-$s@sha256:$(cat "$FAKE/latest-$s")" ;;
@@ -25,7 +25,7 @@ case "$1 ${2:-}" in
   "compose config") [[ ! -e $FAKE/bad-config ]] ;;
   "compose up")
     s=${*: -1}
-    if [[ $s == web ]]; then image=$WEB_IMAGE; else image=$API_IMAGE; fi
+    case $s in web) image=$WEB_IMAGE ;; api) image=$API_IMAGE ;; clerk) image=$CLERK_IMAGE ;; esac
     echo "$image" >> "$FAKE/started-$s"
     rm -f "$FAKE/running-$s" "$FAKE/health-$s"
     if grep -qxF "$image" "$FAKE/kill" 2>/dev/null; then kill -9 "$PPID"; exit 1; fi
@@ -42,7 +42,7 @@ begin() {
   name=$1
   export FAKE="$work/fake" STATE_DIR="$work/state"
   rm -rf "$FAKE" "$STATE_DIR"; mkdir "$FAKE"
-  echo 1 > "$FAKE/latest-web"; echo 1 > "$FAKE/latest-api"
+  for s in web api clerk; do echo 1 > "$FAKE/latest-$s"; done
 }
 run() { { PATH="$work/bin:$PATH" IMAGE_PREFIX=test/app bash "$here/deploy.sh" "$@" > "$work/out" 2>&1; } 2>/dev/null; code=$?; }
 image() { echo "test/app-$1@sha256:$2"; }
@@ -55,7 +55,7 @@ starts() { wc -l < "$FAKE/started-$1"; }
 says() { grep -c -- "$1" "$work/out"; }
 
 begin "첫 배포"
-run; expect code "$code" 0; expect web "$(running web)" "$(image web 1)"; expect api "$(running api)" "$(image api 1)"
+run; expect code "$code" 0; expect web "$(running web)" "$(image web 1)"; expect api "$(running api)" "$(image api 1)"; expect clerk "$(running clerk)" "$(image clerk 1)"
 
 begin "바뀐 것이 없으면 다시 켜지 않음"
 run; run; expect code "$code" 0; expect starts "$(starts web)" 1; expect silent "$(wc -l < "$work/out")" 0
@@ -125,6 +125,28 @@ run retry web; run; expect after-retry "$(running web)" "$(image web 2)"
 
 begin "restart는 지금 버전을 다시 켬"
 run; run restart web; expect code "$code" 0; expect starts "$(starts web)" 2; expect web "$(running web)" "$(image web 1)"
+
+begin "껄룩이가 안 켜지면 껄룩이만 되돌림"
+run; for s in web clerk; do echo 2 > "$FAKE/latest-$s"; done; image clerk 2 > "$FAKE/broken"
+run; expect code "$code" 1; expect web "$(running web)" "$(image web 2)"; expect clerk "$(running clerk)" "$(image clerk 1)"
+echo 3 > "$FAKE/latest-clerk"; run; run rollback clerk; expect rollback "$(running clerk)" "$(image clerk 1)"
+
+begin "처음부터 안 켜진 껄룩이는 retry로만 다시 켬"
+image clerk 1 > "$FAKE/broken"
+run; expect code "$code" 1; expect web "$(running web)" "$(image web 1)"; expect clerk "$(running clerk)" ""
+echo 2 > "$FAKE/latest-web"; run; expect web-updates "$(running web)" "$(image web 2)"; expect starts "$(starts clerk)" 1
+rm "$FAKE/broken"; run restart clerk; expect restart "$code" 1; run; expect still-off "$(running clerk)" ""
+run retry clerk; run; expect code-after "$code" 0; expect clerk-after "$(running clerk)" "$(image clerk 1)"
+
+begin "껄룩이만 꺼 두어도 web은 배포하고, 다시 켤 수 있음"
+run; rm "$FAKE/running-clerk"; echo 2 > "$FAKE/latest-web"
+SERVICES="web api" run; expect code "$code" 0; expect web "$(running web)" "$(image web 2)"; expect clerk "$(running clerk)" ""
+run; expect clerk-back "$(running clerk)" "$(image clerk 1)"
+
+begin "clerk.env가 없어도 되지만 잘못 적히면 거절함"
+touch "$work/api.env"; echo 'LLM_API_KEY = x' > "$work/clerk.env"
+config() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE=$1 docker compose -f "$here/compose.yml" config -q > "$work/out" 2>&1; echo $?; }
+expect missing "$(config "$work/none.env")" 0; expect malformed "$(config "$work/clerk.env")" 1
 
 begin "잘못된 명령을 거절함"
 run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2

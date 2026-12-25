@@ -22,6 +22,7 @@ export type Turn = {
   conversation: Conversation;
   /** 손님이 이번에 한 말 */
   text: string;
+  hasPhoto?: boolean;
   signal: AbortSignal;
   send: (event: ClerkEvent) => void;
   /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
@@ -46,15 +47,15 @@ const productId = { type: "string", description: "상품 번호. 빼면 손님�
 
 export const tools: Tool[] = [
   define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 옷을 찾거나 추천해 달라는 말, 이어서 좁혀 달라는 말에 쓴다.", {
-    kinds: list(kinds, "바지처럼 넓은 말일 때"),
-    types: list(types, "슬랙스처럼 옷 종류가 분명할 때. kinds 대신 쓴다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
+    kinds: list(kinds, "손님이 바지, 자켓처럼 넓은 말을 했을 때. 그런 말이 없으면 비운다"),
+    types: list(types, "손님이 슬랙스, 코트처럼 분명한 종류를 말했을 때만. kinds 대신 쓴다. 소재나 느낌만 듣고 종류를 짐작하지 않는다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
     colors: list(colors, "손님이 원한 색"),
     notColors: list(colors, "손님이 싫다고 한 색"),
     minPrice: { type: "integer", description: "원" },
     maxPrice: { type: "integer", description: "원" },
     target: { type: "string", enum: targets },
     season: { type: "string", enum: seasons, description: "손님이 계절을 말했을 때" },
-    rest: { type: "string", description: "조건으로 나타낼 수 없는 느낌과 상황을 상품 설명에 나올 말로 푼 것. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'" },
+    rest: { type: "string", description: "조건으로 나타낼 수 없는 말. 손님이 쓴 낱말을 맨 앞에 그대로 적고, 상품 이름에 쓰일 다른 이름이 있으면 나란히 적는다. 예: 야상이면 '야상, 필드 자켓, field jacket'. 느낌과 상황은 상품 설명에 나올 말로 푼다. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'. 손님이 말하지 않은 계절이나 종류는 덧붙이지 않는다" },
     among: { type: "string", enum: ["all", "previous", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
     goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다" },
     cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
@@ -102,6 +103,8 @@ const saysPrevious = /그\s?중|이\s?중에/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
 /** "여기 있는 거 말고", "그중에는 없네요. 다른 거"는 그 옷들을 빼 달라는 말이고, "여기 있는 거랑 어울리는"은 다른 옷을 찾는 말이다. */
 const saysOther = /말고|빼고|다른\s?(?:거|것|옷|바지|치마|상의|윗옷|겉옷|신발)|없(?:네|어|었|는데)|어울리|받쳐/;
+/** "치마는 싫고", "바지는 안 입어요", "바지랑 같이 입을"에 나온 종류는 찾는 옷이 아니다. 넓게 걸려도 종류를 채우지 않을 뿐이다. */
+const refusesKind = /싫|별로|제외|아닌|아니고|안\s?(?:입|좋아|어울)|(?:같이|함께)\s?입/;
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 /** "4만원 넘는 건 빼고", "4만원 이상은 부담스러워요"는 규칙으로 읽으면 뜻이 뒤집힌다. */
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
@@ -127,12 +130,16 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
 }
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
-  const { store, shopper, conversation, signal, send } = turn;
+  const { store, shopper, page, conversation, signal, send } = turn;
   const query = readConditions(raw);
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
   const said = readQuery(turn.text).conditions;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
+  // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
+  if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;
+  // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
+  if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(turn.text) && !refusesKind.test(turn.text)) query.conditions.kinds = said.kinds;
   if (base?.target === "키즈") query.conditions.target = "키즈";
   keepPrice(query.conditions, said, turn.text);
 

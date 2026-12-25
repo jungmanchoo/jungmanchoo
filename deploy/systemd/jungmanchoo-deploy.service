@@ -1,5 +1,5 @@
 [Unit]
-Description=Deploy the newest web and api images
+Description=Deploy the newest web, api and clerk images
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target

@@ -74,7 +74,7 @@ DATABASE_URL='공유받은 주소' pnpm db:deploy
 
 위 명령은 Mac 터미널이나 Git Bash에서 씁니다. PowerShell에서는 `$env:DATABASE_URL='공유받은 주소'`를 먼저 실행하고, 끝나면 창을 닫습니다. 창을 그대로 두면 다음 명령도 공유 DB로 갑니다.
 
-처음 한 번은 다른 표가 생기기 전에 실행합니다. 껄룩이의 `search_products` 같은 표가 먼저 있으면 `P3005`(DB가 비어 있지 않음) 오류로 멈춥니다. 껄룩이 표를 다른 schema(DB 안의 폴더)에 둘지는 공유 DB에 넣기 전에 준호 님과 정합니다.
+처음 한 번은 다른 표가 생기기 전에 실행합니다. 다른 표가 먼저 있으면 `P3005`(DB가 비어 있지 않음) 오류로 멈춥니다. 껄룩이의 `search_products`는 `clerk` schema(DB 안의 폴더)에 따로 둡니다. 계정을 만드는 방법은 [`deploy/README.md`](../../deploy/README.md)에 있습니다.
 
 `db:change`와 `db:setup`의 연습 값 넣기는 공유 DB 주소로 실행하면 멈추게 해 두었습니다. 직접 접속해서 쓴 SQL은 막지 못합니다.
 
