@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Db } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { type Me, nameSchema, tasteSchema, toMe } from "../me/me.js";
+import { Guests } from "../cart/guests.js";
 import { checkPassword, hashPassword } from "./password.js";
 import { Sessions } from "./sessions.js";
 
@@ -23,10 +24,11 @@ export class AuthController {
   constructor(
     private readonly db: Db,
     private readonly sessions: Sessions,
+    private readonly guests: Guests,
   ) {}
 
   @Post("signup")
-  async signup(@Body({ schema: signupSchema }) body: z.infer<typeof signupSchema>, @Res({ passthrough: true }) response: Response): Promise<Me> {
+  async signup(@Body({ schema: signupSchema }) body: z.infer<typeof signupSchema>, @Req() request: Request, @Res({ passthrough: true }) response: Response): Promise<Me> {
     const { password, ...rest } = body;
     const passwordHash = await hashPassword(password);
     const user = await this.db.user.create({ data: { ...rest, passwordHash } }).catch((error: unknown) => {
@@ -36,16 +38,18 @@ export class AuthController {
       }
       throw error;
     });
+    await this.guests.merge(user.id, request, response);
     await this.sessions.start(user.id, response);
     return toMe(user);
   }
 
   @Post("login")
   @HttpCode(200)
-  async login(@Body({ schema: loginSchema }) body: z.infer<typeof loginSchema>, @Res({ passthrough: true }) response: Response): Promise<Me> {
+  async login(@Body({ schema: loginSchema }) body: z.infer<typeof loginSchema>, @Req() request: Request, @Res({ passthrough: true }) response: Response): Promise<Me> {
     const user = await this.db.user.findUnique({ where: { email: body.email } });
     const matches = await checkPassword(body.password, user?.passwordHash ?? null);
     if (!user || !matches) throw new HttpException({ code: "WRONG_LOGIN", message: "이메일이나 비밀번호가 맞지 않아요." }, 401);
+    await this.guests.merge(user.id, request, response);
     await this.sessions.start(user.id, response);
     return toMe(user);
   }

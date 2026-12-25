@@ -62,7 +62,7 @@ test("담아 둔 뒤 그만 팔면 남은 수가 0이 된다", async () => {
   expect((await app.ask("GET", "/cart", { cookie })).body.items[0].left).toBe(0);
 });
 
-test("남의 장바구니는 고치거나 지울 수 없고, 로그인하지 않으면 401이다", async () => {
+test("남의 장바구니는 고치거나 지울 수 없다", async () => {
   const [shirt] = await app.shop("남의가게", [{}]);
   await app.stock(shirt.id, 5);
   const [mine, other] = [await join(app), await join(app)];
@@ -72,5 +72,70 @@ test("남의 장바구니는 고치거나 지울 수 없고, 로그인하지 않
   expect((await app.ask("GET", "/cart", { cookie: mine.cookie })).body.items).toMatchObject([{ id, quantity: 1 }]);
   for (let i = 0; i < 2; i++) expect(await app.ask("DELETE", `/cart/items/${id}`, { cookie: mine.cookie })).toMatchObject({ status: 200, body: { items: [], total: 0 } });
   expect((await patch(mine.cookie, "없는번호", {})).status).toBe(404);
-  expect((await app.ask("GET", "/cart")).status).toBe(401);
+});
+
+const cartOf = async (cookie: string) => (await app.ask("GET", "/cart", { cookie })).body;
+
+test("로그인하지 않아도 담고 고치고, 보기만 하면 쿠키를 주지 않는다", async () => {
+  const [pants] = await app.shop("손님가게", [{ kind: "pants" }]);
+  await app.stock(pants.id, 5);
+  for (const cookie of ["", "guest=made-up"]) expect(await app.ask("GET", "/cart", { cookie })).toEqual({ status: 200, body: { items: [], nextCursor: null, total: 0 }, cookie: "" });
+
+  const first = await add("", pants.id);
+  expect(first).toMatchObject({ status: 201, cookie: expect.stringMatching(/^guest=.{40,}$/) });
+  const { cookie } = first;
+  const second = await add(cookie, pants.id, { hemCutCm: 4 });
+  // 다시 담으면 같은 쿠키를 기간만 늘려서 준다.
+  expect(second.cookie).toBe(cookie);
+  const [plain, cut] = second.body.items;
+  expect((await patch(cookie, plain.id, { quantity: 3 })).body.items[0].quantity).toBe(3);
+  expect((await app.ask("DELETE", `/cart/items/${cut.id}`, { cookie })).body.total).toBe(1);
+  // 다른 손님은 볼 수도 고칠 수도 없다.
+  const other = (await add("", pants.id)).cookie;
+  expect(await cartOf(other)).toMatchObject({ total: 1, items: [{ quantity: 1 }] });
+  expect((await patch(other, plain.id, { quantity: 9 })).status).toBe(404);
+  expect((await patch("", plain.id, { quantity: 9 })).status).toBe(404);
+  // 주문은 로그인해야 한다.
+  expect((await app.ask("POST", "/orders/quote", { cookie, body: { couponId: null, repairShopId: null } })).status).toBe(401);
+});
+
+test("로그인하면 담아 둔 옷을 회원의 장바구니에 한 번만 합친다", async () => {
+  const [shirt, coat] = await app.shop("합치기가게", [{}, {}]);
+  for (const { id } of [shirt, coat]) await app.stock(id, 5);
+  const person = { email: "merge@example.com", password: "correct horse", name: "민준" };
+  const member = (await app.ask("POST", "/auth/signup", { body: person })).cookie;
+  await add(member, shirt.id);
+
+  const guest = (await add("", shirt.id)).cookie;
+  await add(guest, shirt.id);
+  await add(guest, coat.id);
+  const logins = await Promise.all([1, 2].map(() => app.ask("POST", "/auth/login", { cookie: guest, body: person })));
+  expect(logins.map(({ status }) => status)).toEqual([200, 200]);
+  expect(logins[0].cookie).toMatch(/guest=(;|$)/);
+  expect((await cartOf(member)).items).toMatchObject([{ product: { id: shirt.id }, quantity: 3 }, { product: { id: coat.id }, quantity: 1 }]);
+  // 옮긴 뒤에는 옛 쿠키로 아무것도 볼 수 없다.
+  expect((await cartOf(guest)).total).toBe(0);
+});
+
+test("가입해도 담아 둔 옷이 남고, 틀린 비밀번호로는 옮기지 않는다", async () => {
+  const [shirt] = await app.shop("가입합치기가게", [{}]);
+  await app.stock(shirt.id, 5);
+  const guest = (await add("", shirt.id)).cookie;
+  expect((await app.ask("POST", "/auth/login", { cookie: guest, body: { email: "merge@example.com", password: "wrong password" } })).status).toBe(401);
+  expect((await cartOf(guest)).total).toBe(1);
+  const joined = await app.ask("POST", "/auth/signup", { cookie: guest, body: { email: "keep@example.com", password: "correct horse", name: "하린" } });
+  expect((await cartOf(joined.cookie)).items).toMatchObject([{ product: { id: shirt.id }, quantity: 1 }]);
+});
+
+test("30일이 지난 손님은 잊고, 새 손님이 담을 때 지운다", async () => {
+  const [shirt] = await app.shop("기간가게", [{}]);
+  await app.stock(shirt.id, 5);
+  const { cookie, body } = await add("", shirt.id);
+  const { guestId } = await app.db.cartItem.findUniqueOrThrow({ where: { id: body.items[0].id } });
+  await app.db.guest.update({ where: { id: guestId! }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  expect((await cartOf(cookie)).total).toBe(0);
+  const again = await add(cookie, shirt.id);
+  expect(again.cookie).not.toBe(cookie);
+  expect(again.body.items).toMatchObject([{ quantity: 1 }]);
+  expect(await app.db.cartItem.count({ where: { id: body.items[0].id } })).toBe(0);
 });

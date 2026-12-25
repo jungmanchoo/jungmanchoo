@@ -3,6 +3,7 @@ import { APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller.js";
 import { Sessions } from "./auth/sessions.js";
 import { CartController } from "./cart/cart.controller.js";
+import { Guests } from "./cart/guests.js";
 import { Db } from "./db.js";
 import { Env, readEnv } from "./env.js";
 import { ErrorFilter } from "./error.filter.js";
@@ -22,6 +23,7 @@ import { WishesController } from "./wishes/wishes.controller.js";
     { provide: Env, useFactory: () => readEnv(process.env) },
     Db,
     Sessions,
+    Guests,
   ],
 })
 export class AppModule implements NestModule {
