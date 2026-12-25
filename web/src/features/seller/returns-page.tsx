@@ -7,9 +7,10 @@ import { say, subject, topic } from "@/features/fit/fit-words";
 import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
 import { SellerGate } from "./seller-gate";
-import type { ReturnRequest } from "./seller-types";
+import { reasonOf, type ReturnRequest } from "./seller-types";
 import { useWork } from "./work-store";
 
+const whyOf = (item: ReturnRequest) => item.misfit ? `${subject(item.misfit)} 안 맞아서` : { misfit: "사이즈가 안 맞아서", changed: "마음이 바뀌어서", defect: "불량이라서", wrong: "다른 옷이 와서" }[reasonOf(item)];
 const undoClass = "min-h-11 font-bold underline underline-offset-4";
 
 function ReturnCard({ item }: { item: ReturnRequest }) {
@@ -23,7 +24,7 @@ function ReturnCard({ item }: { item: ReturnRequest }) {
     <li className={`grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-xl border-2 p-5 sm:grid-cols-[96px_minmax(0,1fr)] ${item.status === "asked" ? "border-ink bg-sunlight" : "border-stone-300"}`}>
       <div className="h-24 rounded-lg bg-white p-2 sm:h-32"><ProductPicture product={product} color={product.colors.find(({ name }) => name === colorName)} className="size-full" /></div>
       <div className="min-w-0">
-        <h2 className="text-xl font-black">{product.name} {size}, {item.misfit ? `${subject(item.misfit)} 안 맞아서` : "마음이 바뀌어서"} 반품해요</h2>
+        <h2 className="text-xl font-black">{product.name} {size}, {whyOf(item)} 반품해요</h2>
         <p>{item.buyerName} 님, {colorName} {quantity}벌, {won(paid * quantity)}</p>
         {item.status === "accepted" ? <p className="mt-2"><b>반품을 받기로 했어요. 재고와 받을 돈도 고쳤어요.</b> <button type="button" className={undoClass} onClick={() => updateReturn(item.id, { status: "asked" })}>되돌리기</button></p>
           : item.status === "question" ? <p className="mt-2"><b>물어봤어요. 답을 기다리고 있어요.</b> <button type="button" className={undoClass} onClick={() => updateReturn(item.id, { status: "asked", question: "" })}>되돌리기</button><br />{item.question}</p>
