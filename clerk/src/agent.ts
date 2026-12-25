@@ -13,6 +13,8 @@ const MAX_STEPS = 5;
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
 const MAX_SEEN = 12;
 const NO_GARMENT = "옷 없음";
+/** 손님이 자기 몸에 맞는지 직접 묻는 말 */
+const asksFit = /사이즈|치수|(?:저한테|나한테|저에게|나에게|몸에)\s*(?:잘\s*)?(?:맞|클|크|작)/;
 const tasteWords: Record<Taste, string> = { neat: "차분한 출근길", easy: "느긋한 주말", bold: "눈에 띄는 하루" };
 
 const instruction = `너는 옷 가게 '떼껄룩'의 점원 껄룩이다. 손님의 말을 알아듣고 도구로 확인한 뒤 답한다.
@@ -113,11 +115,16 @@ export class Clerk {
     if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "size" ? "사이즈와 치수" : dropped === "price" ? "가격" : dropped.about}`);
     // 짐작한 사이즈를 빼기만 하면 손님은 답을 못 듣는다. 보고 있는 옷이면 여기서 재서 답한다.
     // 방금 읽은 상품 정보로 답하던 중이면 그 답이 먼저다.
-    if (dropped === "size" && looking && !found && !(turn.basis && text)) await measureSize({}, turn, true);
+    // 맞춤 추천을 끈 손님의 치수는 손님이 직접 물었을 때만 쓴다.
+    const mayMeasure = turn.shopper.kind !== "member" || turn.shopper.personalized || asksFit.test(turn.text);
+    if (dropped === "size" && looking && !found && mayMeasure && !(turn.basis && text)) await measureSize({}, turn, true);
     else if (text) turn.send({ type: "say", text, ...(turn.basis ? { basis: turn.basis } : {}) });
     else if (found) turn.send({ type: "say", text: "말씀하신 것에 가까운 옷으로 골라 봤어요. 마음에 드는 옷이 있나요?" });
     else if (dropped === "price" && looking) turn.send({ type: "say", text: `지금 보시는 옷은 ${looking.price.toLocaleString("ko-KR")}원이에요.` });
-    else if (dropped === "size") turn.send({ type: "say", text: "어떤 옷의 사이즈가 궁금하세요? 옷을 열어 놓고 물어보시면 바로 재 드릴게요." });
+    else if (dropped === "size" && looking) {
+      turn.send({ type: "say", text: "사이즈가 궁금하시면 바로 재 드릴게요." });
+      turn.send({ type: "offer", offers: [{ kind: "say", label: "저한테 맞아요?" }] });
+    } else if (dropped === "size") turn.send({ type: "say", text: "어떤 옷의 사이즈가 궁금하세요? 옷을 열어 놓고 물어보시면 바로 재 드릴게요." });
     else if (dropped && dropped !== "price" && looking) notStated(looking, dropped.field, dropped.about, turn);
     else turn.send({ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." });
   }

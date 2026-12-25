@@ -7,6 +7,7 @@ import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { colors, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
+import { colorWords } from "./search/words.js";
 import type { Shopper } from "./shopper.js";
 
 /*
@@ -185,7 +186,7 @@ export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNa
   if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
 
   const { text: measured, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, askedSize(raw.size, garment, turn));
-  const text = page.productId === garment.id && !isNamed ? measured : `${garment.name} 치수로 재 봤어요. ${measured}`;
+  const text = `${page.productId === garment.id && !isNamed ? "" : `${garment.name} 치수로 재 봤어요. `}${measured}${garment.soldOut ? " 지금은 품절이라 담을 수 없어요." : ""}`;
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
@@ -193,21 +194,29 @@ export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNa
   return { content: text, ends: true };
 }
 
-/** 단추에 넣을 색. 손님이 말한 색, 상품 화면에서 고른 색 순서로 보고, 둘 다 없으면 이 옷의 모든 색에서 고르게 한다. */
+/** 색 이름 바로 뒤에 싫다는 말이 온다. "차콜이랑 블랙 말고"처럼 색을 나란히 말하면 하나를 건너뛰고 본다. */
+const refused = /^ ?(?:색|컬러)?(?: ?(?:이랑|랑|이나|나|하고|와|과|도|,) ?\S+)?(?:은|는|이|가|도|을|를)? ?(?:말고|빼고|제외|아닌|아니고|싫|별로|보다|안 ?(?:어울|좋아|입))/;
+/** 단추에 넣을 색. 싫다고 한 색은 빼고, 손님이 말한 색, 상품 화면에서 고른 색 순서로 본다. 둘 다 없으면 남은 색에서 고르게 한다. */
 function colorsToOffer({ id, colorNames }: Garment, { text, page }: Turn): string[] {
-  const said = colorNames.filter((name) => text.includes(name));
+  // 빈칸이 길게 이어지면 정규식이 오래 걸려서 하나로 줄이고 본다.
+  const spoken = text.replace(/\s+/g, " ");
+  const isRefused = (word: string) => spoken.split(word).slice(1).some((after) => refused.test(after));
+  // 색 이름이 "블랙"인 옷을 "검정 말고"라고도 한다. 이 옷의 다른 색 이름은 그 색만 가리키는 말이라 뺀다.
+  const alike = (name: string) => (Object.values(colorWords).find((words) => words.includes(name)) ?? []).filter((word) => !colorNames.includes(word));
+  const left = colorNames.filter((name) => ![name, ...alike(name)].some(isRefused));
+  const said = left.filter((name) => text.includes(name));
   if (said.length > 0) return said;
   // "검정"처럼 색 이름과 다르게 말했으면 어느 색인지 확실하지 않으니, 화면에서 고른 색으로 좁히지 않는다.
-  const isPicked = page.productId === id && !readQuery(text).conditions.colors && colorNames.some((name) => name === page.colorName);
-  return isPicked ? [page.colorName!] : colorNames;
+  const isPicked = page.productId === id && !readQuery(text).conditions.colors && left.some((name) => name === page.colorName);
+  return isPicked ? [page.colorName!] : left;
 }
 
 function cartOffers(garment: Garment, size: string, hemCutCm: number, turn: Turn): ClerkOffer[] {
   const { page } = turn;
   const path = `/products/${encodeURIComponent(garment.id)}`;
-  // 색 이름을 모르면 장바구니에 담을 수 없어서, 손님이 상품 화면에서 직접 고르게 한다.
-  if (garment.colorNames.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
-  const colors = colorsToOffer(garment, turn).slice(0, COLOR_BUTTONS);
+  const colors = garment.soldOut ? [] : colorsToOffer(garment, turn).slice(0, COLOR_BUTTONS);
+  // 품절이거나, 남은 색이 없거나, 색 이름을 모르면 담을 수 없다. 다른 옷을 찾거나 상품 화면에서 직접 고르게 한다.
+  if (colors.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
   const item = { productId: garment.id, size };
   // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [

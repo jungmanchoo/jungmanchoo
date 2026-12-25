@@ -14,7 +14,7 @@ const colorRules: [RegExp, Color][] = [
   [/브라운|러스트|brown/i, "brown"], [/레드|\bred\b/i, "red"], [/핑크|pink/i, "pink"], [/카키|올리브|khaki|olive/i, "khaki"], [/그린|멜론|green/i, "green"], [/옐로우|yellow/i, "yellow"], [/퍼플|purple/i, "purple"],
   [/네이비|다크 블루|인디고|navy/i, "navy"], [/중청|블루|\bblue|sky\b/i, "blue"],
 ];
-/** 코오롱스포츠와 시리즈는 상품 번호 끝에 색을 줄여 적는다. 뜻이 분명한 것만 읽는다. */
+/** 상품 번호 끝에 색을 줄여 적는 쇼핑몰이 있다. 뜻이 분명한 것만 읽는다. */
 const colorCodes: Record<string, Color> = { BLK: "black", BKX: "black", LGY: "gray", GYX: "gray", CHA: "gray", CHX: "gray", GRX: "gray", OWH: "white", CRE: "white", BEI: "beige", BEX: "beige", BED: "beige", CMX: "brown", REX: "red", KHX: "khaki", INX: "navy", NYD: "navy", BUX: "blue" };
 const targets: Record<string, Target> = { 남성: "남성", 여성: "여성", 우먼: "여성", 유니섹스: "유니섹스", 키즈: "키즈" };
 
@@ -111,7 +111,7 @@ export function readCrawl(path: string, photos: Record<string, SeenInPhoto> = {}
 }
 
 function toGarment(row: Row, sizeRows: SizeSource[], seen: SeenInPhoto | undefined): Garment {
-  // "[사나착용]"처럼 입은 연예인을 적은 말은 옷을 설명하지 않고, 남의 이름이라 우리 화면에 쓰지 않는다.
+  // "[아무개착용]"처럼 입은 연예인을 적은 말은 옷을 설명하지 않고, 남의 이름이라 우리 화면에 쓰지 않는다.
   const name = String(row.name).replace(/\[[^\]]*착용\]/g, "").replace(/\s+/g, " ").trim();
   const rule = typeRules.find(([word]) => word.test(name));
   const code = colorCodes[String(row.id).slice(-3)];

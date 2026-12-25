@@ -4,7 +4,9 @@
 
 ## 바꾼 것
 - `clerk/`: 손님의 말을 받아 옷을 찾고, 사이즈를 재고, 상품 정보를 읽어 SSE로 답하는 서버를 만들었습니다. 켜는 방법은 `clerk/README.md`, 지금 상태는 `clerk/HANDOFF.md`에 있습니다.
-- 담기와 입어 보기 단추가 손님이 말한 색, 상품 화면에서 고른 색(`colorName`) 순서로 나옵니다. 둘 다 없으면 색마다 담기 단추를 보여 줍니다.
+- 담기와 입어 보기 단추가 손님이 말한 색, 상품 화면에서 고른 색(`colorName`) 순서로 나옵니다. 둘 다 없으면 색마다 담기 단추를 보여 줍니다. "블랙 말고"처럼 싫다고 한 색은 뺍니다.
+- 품절인 옷은 사이즈는 재 주지만 담기 단추를 주지 않습니다.
+- 맞춤 추천을 끈 손님이 묻지 않았으면, AI가 사이즈를 지어내도 그 문장만 빼고 치수로 재지 않습니다.
 - 담기 단추는 밑단을 줄이지 않고 담습니다. 입어 보기는 줄인 모습으로 보여 줍니다.
 - GitHub Actions가 `clerk/`의 typecheck, test, build도 확인합니다.
 - `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/WORKFLOW.md`, `docs/HANDOFF.md`에 `clerk/`를 더했습니다.
@@ -15,7 +17,7 @@
 - 밑단을 줄이면 교환과 반품이 안 됩니다. 화면의 연습 규칙과 똑같이 줄이지 않고 담게 했습니다.
 
 ## 사람이 정한 것
-`clerk/HANDOFF.md`의 D-clerk-01부터 D-clerk-04까지입니다. 화면과 주고받는 값은 준호와 소망이 정했고 `web/src/features/clerk/agent-contract.ts`가 기준입니다.
+`clerk/HANDOFF.md`의 D-clerk-01부터 D-clerk-05까지입니다. 화면과 주고받는 값은 준호와 소망이 정했고 `web/src/features/clerk/agent-contract.ts`가 기준입니다.
 
 ## 확인
 - `clerk/`에서 `pnpm typecheck`, `pnpm test`, `pnpm build`가 통과했습니다.
