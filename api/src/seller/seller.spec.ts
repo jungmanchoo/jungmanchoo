@@ -27,6 +27,11 @@ const pants = {
   sizes: [size("S", 35), size("M", 37)],
   stock: ["S", "M"].flatMap((size) => ["검정", "베이지"].map((colorName) => ({ size, colorName, left: 10 }))),
 };
+/** 운영자가 지금의 옷을 보고 정한다. */
+async function decide(ops: Person, ids: string[], choice: { status: string; requestNote?: string }) {
+  const rows = await app.db.product.findMany({ where: { id: { in: ids } } });
+  return call(ops, "PATCH", "/ops/products", { items: rows.map(({ id, updatedAt }) => ({ id, updatedAt })), ...choice });
+}
 const upload = (person: Person, ...items: unknown[]) => call(person, "POST", "/seller/products", { items });
 
 test("입점을 신청하고 승인받아 올린 옷이 운영자가 확인한 뒤에 손님에게 보인다", async () => {
@@ -54,14 +59,14 @@ test("입점을 신청하고 승인받아 올린 옷이 운영자가 확인한 �
   expect(await inShop()).toEqual([]);
 
   expect((await call(ops, "GET", "/ops/products?status=review&limit=50")).body.items.map(({ id }: { id: string }) => id)).toContain(listing.id);
-  expect(await call(ops, "PATCH", "/ops/products", { ids: [listing.id], status: "selling" })).toMatchObject({ status: 200, body: { items: [{ id: listing.id, status: "selling" }] } });
+  expect(await decide(ops, [listing.id], { status: "selling" })).toMatchObject({ status: 200, body: { items: [{ id: listing.id, status: "selling" }] } });
   expect(await inShop()).toEqual([listing.id]);
 
   // 되돌렸다가 다시 승인해도 판매를 시작한 시각은 그대로다.
   const { listedAt } = await app.db.product.findUniqueOrThrow({ where: { id: listing.id } });
-  await call(ops, "PATCH", "/ops/products", { ids: [listing.id], status: "review" });
+  await decide(ops, [listing.id], { status: "review" });
   expect(await inShop()).toEqual([]);
-  await call(ops, "PATCH", "/ops/products", { ids: [listing.id], status: "selling" });
+  await decide(ops, [listing.id], { status: "selling" });
   expect((await app.db.product.findUniqueOrThrow({ where: { id: listing.id } })).listedAt).toEqual(listedAt);
 });
 
@@ -74,6 +79,10 @@ test("가게 이름은 겹칠 수 없고, 고쳐 달라는 말을 받으면 다�
   // 두 사람이 같은 이름을 동시에 보내거나, 한 사람이 두 번 눌러도 하나만 된다.
   const both = await Promise.all([me, other].map((person) => call(person, "POST", "/seller/shop", { name: "별가게" })));
   expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+  // 대소문자만 다른 이름을 동시에 보내도 하나만 된다.
+  const people = await Promise.all(Array.from({ length: 6 }, () => join(app)));
+  const similar = await Promise.all(people.map((person, index) => call(person, "POST", "/seller/shop", { name: index % 2 ? "Same Shop" : "sameshop" })));
+  expect(similar.filter(({ status }) => status === 201)).toHaveLength(1);
   const [mine, late] = both[0].status === 201 ? [me, other] : [other, me];
   expect((await Promise.all([1, 2].map(() => call(late, "POST", "/seller/shop", { name: "달가게" })))).map(({ status }) => status).sort()).toEqual([201, 409]);
   expect(await call(mine, "POST", "/seller/shop", { name: "새 이름" })).toMatchObject({ status: 409, body: { code: "ALREADY_APPLIED" } });
@@ -98,7 +107,7 @@ test("운영자 주소는 운영자만 부르고, 주인 없는 브랜드는 나
   const [listing] = (await upload(me, pants)).body.items;
   expect((await call(ops, "GET", "/ops/products?limit=50")).body.items.map(({ id }: { id: string }) => id)).not.toContain(crawled.id);
   // 한 벌이라도 확인할 수 없는 옷이면 나머지도 그대로 둔다.
-  expect(await call(ops, "PATCH", "/ops/products", { ids: [listing.id, crawled.id], status: "selling" })).toMatchObject({ status: 404 });
+  expect(await decide(ops, [listing.id, crawled.id], { status: "selling" })).toMatchObject({ status: 404 });
   expect((await call(me, "GET", "/seller/products")).body.items[0].status).toBe("review");
   expect((await call(ops, "PATCH", `/ops/shops/${crawled.brandId}`, { status: "review" })).status).toBe(404);
 });
@@ -124,7 +133,7 @@ test("판매자는 자기 가게의 옷만 보고 고친다", async () => {
 test("고친 옷은 다시 확인받고, 재고만 고치면 계속 팔린다", async () => {
   const [me, ops, buyer] = [await seller("고치는가게"), await operator(), await join(app)];
   const [{ id }] = (await upload(me, pants)).body.items;
-  await call(ops, "PATCH", "/ops/products", { ids: [id], status: "selling" });
+  await decide(ops, [id], { status: "selling" });
   expect((await call(buyer, "POST", "/cart/items", { productId: id, size: "M", colorName: "검정", hemCutCm: 0 })).status).toBe(201);
 
   const changed = await call(me, "PATCH", `/seller/products/${id}/stock`, { size: "M", colorName: "검정", left: 3 });
@@ -134,23 +143,57 @@ test("고친 옷은 다시 확인받고, 재고만 고치면 계속 팔린다", 
   expect((await call(me, "PATCH", `/seller/products/${id}/stock`, { size: "M", colorName: "검정", left: -1 })).status).toBe(400);
 
   // 고쳐 달라고 할 때는 무엇을 고칠지 꼭 적고, 고쳐서 다시 보내면 그 말은 지워진다.
-  expect((await call(ops, "PATCH", "/ops/products", { ids: [id], status: "fix" })).status).toBe(400);
-  await call(ops, "PATCH", "/ops/products", { ids: [id], status: "fix", requestNote: "총장을 다시 재 주세요." });
+  expect((await decide(ops, [id], { status: "fix" })).status).toBe(400);
+  await decide(ops, [id], { status: "fix", requestNote: "총장을 다시 재 주세요." });
   expect((await call(me, "GET", "/seller/products")).body.items[0]).toMatchObject({ status: "fix", requestNote: "총장을 다시 재 주세요." });
 
-  // 사이즈 순서를 바꾸고 L을 더하고 베이지를 뺀다. 담아 둔 검정 M은 장바구니에 남는다.
+  // 사이즈 순서를 바꾸고 L을 더하고 베이지를 뺀다. 담아 둔 검정 M은 장바구니에 남고, 재고도 지금 값 그대로다.
   const next = { ...pants, price: 42000, colors: [pants.colors[0]], sizes: [size("L", 39), size("M", 38)], stock: ["L", "M"].map((size) => ({ size, colorName: "검정", left: 5 })) };
-  expect((await call(me, "PUT", `/seller/products/${id}`, next)).body).toMatchObject({ id, status: "review", requestNote: null, stock: next.stock, product: { price: 42000, salePrice: 42000, colors: [{ name: "검정" }], sizes: [{ size: "L" }, { size: "M", waistFlatCm: 38 }] } });
+  expect((await call(me, "PUT", `/seller/products/${id}`, next)).body).toMatchObject({ id, status: "review", requestNote: null, stock: [next.stock[0], { size: "M", colorName: "검정", left: 3 }], product: { price: 42000, salePrice: 42000, colors: [{ name: "검정" }], sizes: [{ size: "L" }, { size: "M", waistFlatCm: 38 }] } });
   expect((await call(buyer, "GET", "/cart")).body.items).toMatchObject([{ size: "M", left: 0 }]);
 
-  await call(ops, "PATCH", "/ops/products", { ids: [id], status: "selling" });
+  await decide(ops, [id], { status: "selling" });
   const receiver = { name: "민준", phone: "010-0000-0000", address: "가짜 주소", addressDetail: "", memo: "" };
   const bought = await app.ask("POST", "/orders", { cookie: buyer.cookie, headers: { "Idempotency-Key": "a" }, body: { couponId: null, repairShopId: null, receiver, payWay: "card", expectedTotal: 42000 } });
   expect(bought.status).toBe(201);
   const without = { ...next, sizes: [next.sizes[0]], stock: [next.stock[0]] };
   expect(await call(me, "PUT", `/seller/products/${id}`, without)).toMatchObject({ status: 409, body: { code: "ALREADY_SOLD" } });
   // 거절하면 아무것도 바뀌지 않는다.
-  expect((await call(me, "GET", "/seller/products")).body.items[0]).toMatchObject({ status: "selling", stock: [{ size: "L", left: 5 }, { size: "M", left: 4 }] });
+  expect((await call(me, "GET", "/seller/products")).body.items[0]).toMatchObject({ status: "selling", stock: [{ size: "L", left: 5 }, { size: "M", left: 2 }] });
+});
+
+test("운영자가 본 뒤에 바뀐 옷은 판매를 시작하지 않는다", async () => {
+  const [me, ops] = [await seller("바꾸는가게"), await operator()];
+  const [seen, other] = (await upload(me, pants, { ...pants, name: "다른 바지" })).body.items;
+  await call(me, "PUT", `/seller/products/${seen.id}`, { ...pants, price: 990000 });
+  const items = [seen, other].map(({ id, updatedAt }) => ({ id, updatedAt }));
+  expect(await call(ops, "PATCH", "/ops/products", { items, status: "selling" })).toMatchObject({ status: 409, body: { code: "LISTING_CHANGED" } });
+  const now = (await call(me, "GET", "/seller/products")).body.items;
+  expect(now.map(({ status }: { status: string }) => status)).toEqual(["review", "review"]);
+  expect((await call(ops, "PATCH", "/ops/products", { items: now.map(({ id, updatedAt }: typeof seen) => ({ id, updatedAt })), status: "selling" })).status).toBe(200);
+  // 파는 동안 재고가 바뀌어도 판매를 멈추는 것은 바로 된다.
+  await call(me, "PATCH", `/seller/products/${seen.id}/stock`, { size: "M", colorName: "검정", left: 3 });
+  expect((await call(ops, "PATCH", "/ops/products", { items, status: "review" })).status).toBe(200);
+});
+
+test("가게의 승인을 되돌리면 옷도 멈추고, 다시 승인하면 그대로 팔린다", async () => {
+  const [me, ops, buyer] = [await seller("멈추는가게"), await operator(), await join(app)];
+  const [{ id }] = (await upload(me, pants)).body.items;
+  await decide(ops, [id], { status: "selling" });
+  const item = { productId: id, size: "M", colorName: "검정", hemCutCm: 0 };
+  await call(buyer, "POST", "/cart/items", item);
+  await call(buyer, "PUT", `/me/wishes/${id}`);
+  const shop = (await call(me, "GET", "/seller/shop")).body.id;
+  const seen = async () => [
+    (await app.ask("GET", `/products?brand=${encodeURIComponent("멈추는가게")}`)).body.total, (await app.ask("GET", `/products/${id}`)).status,
+    (await call(buyer, "GET", "/cart")).body.items[0].left, (await call(buyer, "GET", "/me/wishes")).body.total,
+  ];
+  expect(await seen()).toEqual([1, 200, 10, 1]);
+  await call(ops, "PATCH", `/ops/shops/${shop}`, { status: "review" });
+  expect(await seen()).toEqual([0, 404, 0, 0]);
+  expect((await call(buyer, "POST", "/cart/items", item)).status).toBe(404);
+  await call(ops, "PATCH", `/ops/shops/${shop}`, { status: "approved" });
+  expect(await seen()).toEqual([1, 200, 10, 1]);
 });
 
 test("틀린 옷이 하나라도 있으면 모두 올리지 않는다", async () => {

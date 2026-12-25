@@ -140,7 +140,7 @@ export type ReturnDecision = { status: "accepted" | "asked" } | { status: "quest
 export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & { gender: NonNullable<Product["gender"]>; stock: (Stock & { left: number })[] };
 export type ListingStatus = "review" | "fix" | "selling";
 /** 판매자와 운영자가 보는 옷. risk, evidence, model은 서버가 아직 채우지 않아 적지 않았다. */
-export type ServerListing = { id: string; shopName: string; product: Product; stock: Stock[]; status: ListingStatus; /** 운영자가 고쳐 달라고 적은 말 */ requestNote: string | null };
+export type ServerListing = { id: string; shopName: string; product: Product; stock: Stock[]; status: ListingStatus; /** 운영자가 고쳐 달라고 적은 말 */ requestNote: string | null; /** 옷이나 재고가 마지막으로 바뀐 시각 */ updatedAt: string };
 /** PATCH /me. 답은 Me */
 export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;
 
