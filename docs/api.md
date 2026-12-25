@@ -117,12 +117,15 @@ DELETE /me/memories/:id    204
 
 ```ts
 type MemoryInput = {
-  text: string;     // 손님에게 보여 주는 말. "치마는 안 입어요"
+  text: string;     // 손님에게 보여 주는 말. "치마는 안 입어요". 100자까지
   likes: boolean;   // 좋아하면 true, 피하면 false
   conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[] }; // 추천 계산에 씀. 조건으로 못 바꾸는 말이면 {}
 };
 type Memory = MemoryInput & { id: string; createdAt: string };
 ```
+
+- 취향은 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
+- `types`에 쓸 낱말은 아직 정하지 않았습니다. 14번에 있습니다.
 
 ### 찜과 알림
 
@@ -1027,6 +1030,8 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 급상승 검색어 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
 | 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
+| `types`에 쓸 옷 종류 낱말 | 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
+| 한 손님이 저장할 수 있는 취향의 수 | 적지 않음 | 준호, 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
