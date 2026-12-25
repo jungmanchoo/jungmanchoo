@@ -28,7 +28,7 @@ curl -o models/pose_landmarker_heavy.task https://storage.googleapis.com/mediapi
 python -m uvicorn main:app --port 8000
 ```
 
-- 관절 모델(약 31MB)은 위 명령으로 받고, 윤곽 모델(약 424MB)은 처음 켤 때 자동으로 받습니다.
+- 관절 모델(약 31MB)은 위 명령으로 받고, 윤곽 모델(약 170MB)은 처음 켤 때 자동으로 받습니다.
 - 켤 때 두 모델을 한 번씩 돌려 보므로 준비에 10초에서 1분쯤 걸립니다. `Application startup complete`가 나오면 됩니다.
 - 로그인을 확인하지 않는 서버입니다. `--host 0.0.0.0`으로 밖에 열지 않습니다.
 
@@ -48,7 +48,7 @@ print(urllib.request.urlopen(urllib.request.Request('http://localhost:8000/measu
 머리부터 발까지 나오게 단순한 배경 앞에서 찍습니다. 앞모습은 팔을 몸에서 조금 벌리고, 옆모습은 완전히 옆으로 섭니다. 몸에 붙는 옷일수록 정확합니다.
 
 ## 확인
-PR을 올리기 전에 테스트가 통과하는지 봅니다. 모델, torch, 그래픽카드 없이도 돌아갑니다. 관절 모델이 없으면 "사람 없음" 테스트 하나를 건너뜁니다.
+PR을 올리기 전에 테스트가 통과하는지 봅니다. 모델, torch, 그래픽카드 없이도 돌아갑니다. 관절 모델이 없으면 "사람 없음" 테스트 하나를, torch가 없으면 윤곽 계산을 견주는 테스트를 건너뜁니다.
 
 ```bash
 pip install -r requirements-test.txt
@@ -58,12 +58,12 @@ python -m pytest -q
 `requirements.txt`를 이미 설치했으면 OpenCV가 겹치지 않게 `pip install pytest httpx`만 합니다.
 
 ## 재는 방법
-1. MediaPipe로 관절을 찾고 BiRefNet으로 몸의 윤곽을 땁니다(`photo.py`).
+1. MediaPipe로 관절을 찾고 BiRefNet_lite로 몸의 윤곽을 땁니다(`photo.py`).
 2. 어깨에서 골반 아래까지 20개 높이에서 앞모습의 너비와 옆모습의 두께를 잽니다.
 3. 키, 몸무게, 나이, 성별로 둘레를 짐작하고(`size_model.json`), 사진의 값으로 고칩니다(`photo_model.json`). 어깨너비는 사진 속 두 어깨 관절 사이를 함께 씁니다(`shoulder_model.json`).
 4. 짐작한 값과 7cm 넘게 다르면 사진을 버리고 짐작한 값을 줍니다(`sizes.py`). 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 쓰고 `photoParts`에서 뺍니다.
 
-계산식은 `jungmanchoo/body-type-analysis` 레포에서 만들었습니다. `photo.py`의 `WIDTHS`를 바꾸면 그 레포에서 식을 다시 만들어야 합니다.
+계산식은 `jungmanchoo/body-type-analysis` 레포에서 만들었습니다. `photo.py`의 `WIDTHS`를 바꾸면 그 레포에서 식을 다시 만들어야 합니다. 식은 BiRefNet으로 딴 윤곽으로 만들었고, 지금 쓰는 BiRefNet_lite와의 치수 차이는 1cm 안입니다(`docs/progress/2026-12-25-body-cpu-speed.md`).
 
 ## 자료 출처
 - 사진 보정식과 어깨 식은 한국지능정보사회진흥원(NIA)의 사업결과인 [AI-Hub 자료](https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=560)로 학습했습니다. 이 출처를 함께 밝혀야 합니다.
