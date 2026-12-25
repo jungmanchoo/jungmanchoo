@@ -30,12 +30,14 @@ function Hub({ member }: { member: Member }) {
   const set = useShop((state) => state.set);
   const orders = useOrders().data;
   const logout = useLogout();
+  // 로그아웃하면 이 화면이 바로 사라져서 mutate의 onSuccess는 불리지 않는다. 실패하면 아래에 logout.error를 보여 준다.
+  const leave = async () => { try { await logout.mutateAsync(); } catch { return; } router.push("/"); };
   const hasBody = useShop((state) => !!state.member);
   const { taste, friends, repairs, gifts, marks, reviews, posts } = useLife();
   const questions = useWork((state) => state.questions).filter((item) => item.isMine);
   const row = (href: string, Icon: typeof Bell, title: string, note?: ReactNode) => <LinkRow key={href} href={href} icon={<Icon size={23} />} title={title} note={note} />;
   return (
-    <Page title={`${member.name} 님`} action={<button type="button" disabled={logout.isPending} onClick={() => logout.mutate(undefined, { onSuccess: () => router.push("/") })} className="min-h-11 text-stone-600 underline underline-offset-4">로그아웃</button>}>
+    <Page title={`${member.name} 님`} action={<button type="button" disabled={logout.isPending} onClick={() => void leave()} className="min-h-11 text-stone-600 underline underline-offset-4">로그아웃</button>}>
       {logout.error && <p role="alert" className="mb-5 rounded-xl border-2 border-alert px-4 py-3 font-bold">로그아웃하지 못했어요. {logout.error.message}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {!hasBody ? <Link href="/join" onClick={() => set({ returnTo: "/me" })} className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Ruler size={44} /><span><b className="block text-xl font-black">체형 입력</b>키와 몸무게로 내 마네킹 만들기</span></Link>

@@ -15,6 +15,7 @@ import { bestChoice, Worn } from "@/features/shell/parts";
 import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
+import { NoRealInfo } from "@/features/shell/no-real-info";
 import { AccountFields, checkAccount } from "./account-fields";
 
 const steps = ["회원", "추구미", "체형", "내 마네킹"];
@@ -111,6 +112,7 @@ export function JoinPage() {
             ))}
           </div>
           <form noValidate onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) { signup.reset(); setStep(1); window.scrollTo(0, 0); } }}>
+            {role === "buyer" && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
             {role === "buyer" && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
             {role === "buyer" && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
             {problem}

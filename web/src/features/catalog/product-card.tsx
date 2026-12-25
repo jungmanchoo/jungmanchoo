@@ -6,7 +6,7 @@ import { Heart } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { estimateBody } from "@/features/fit/body";
-import { bestFit, fitLabel } from "@/features/fit/fit-rules";
+import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
 import { isUpper } from "@/features/fit/shapes";
 import { useShop } from "@/features/shell/shop-store";
@@ -68,7 +68,7 @@ export function ProductCard({ product, rank, worn, families = [] }: { product: P
       <Link href={`/products/${product.id}`} className="press-card block rounded-xl">
         <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5">
           {worn && member && fit?.known
-            ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: fit.hemCutCm }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
+            ? <Mannequin body={member.body} items={[{ garment: fit.garment, colorHex: color.hex, detail: product.detail, hemCutCm: hemToSuggest(fit) }]} label={`${product.name}, 내가 입은 모습`} className="size-full" />
             : <ProductPicture product={product} color={color} className="size-full transition-transform duration-300 group-hover:scale-[1.04]" />}
           {rank && <span className="absolute left-2.5 top-2.5 grid size-11 place-items-center rounded-full border-2 border-ink bg-white text-lg font-black tabular-nums">{rank}</span>}
           {!rank && isNew(product) && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}

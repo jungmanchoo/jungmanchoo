@@ -1,5 +1,5 @@
 import type { Size } from "@/features/catalog/catalog-types";
-import { MAX_HEM_CUT_CM, UNKNOWN_FIT, UNKNOWN_PART, type FitLine, type SizeFit } from "./fit-rules";
+import { guessesLength, MAX_HEM_CUT_CM, UNKNOWN_FIT, UNKNOWN_PART, type FitLine, type SizeFit } from "./fit-rules";
 
 /* 핏 결과를 손님과 판매자가 읽는 문장으로 바꾼다. 결과 낱말은 fit-rules.ts에서 온다. */
 
@@ -31,6 +31,7 @@ const together = (word: string) => word + (hasFinal(word) ? "과" : "와");
 export const sizeSubject = (size: Size) => size + (/[LMN013678]\)?$/.test(size) ? "이" : "가");
 
 function lengthWords(fit: SizeFit, line: FitLine): string {
+  if (guessesLength(fit)) return `길이는 ${fit.hemCutCm > 0 ? `약 ${fit.tooLongCm}cm 길어요` : say(line.text, "end")}. 추정한 치수라서, 줄이려면 먼저 입어 보세요`;
   if (fit.tooLongCm > MAX_HEM_CUT_CM) return `길이는 ${fit.tooLongCm}cm 길어서 ${MAX_HEM_CUT_CM}cm를 줄여도 조금 길어요`;
   if (fit.hemCutCm > 0) return `길이는 ${fit.tooLongCm}cm 길어서 줄이면 돼요`;
   return `${line.text === "딱 맞음" ? "길이도" : "길이는"} ${say(line.text, "end")}`;

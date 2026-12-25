@@ -2,7 +2,7 @@ import type { NewMemory } from "@/api/contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { allProducts, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit } from "@/features/fit/fit-rules";
+import { bestFit, hemToSuggest } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
 import { useWork } from "@/features/seller/work-store";
 import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
@@ -27,6 +27,8 @@ let wish: Wish = {};
 let shown: Product[] = [];
 /** 이번 대화에서 들은 취향. 손님이 "기억해 줘"를 누르지 않아도 이 창에서는 지킨다. */
 let heard: NewMemory[] = [];
+/** 위의 기억이 어느 대화의 것인지. 로그아웃하면 대화 번호가 바뀐다. */
+let talk = "";
 
 function buyOffers(product: Product, colorName = product.colors[0].name): ClerkOffer[] {
   const { member } = useShop.getState();
@@ -36,7 +38,7 @@ function buyOffers(product: Product, colorName = product.colors[0].name): ClerkO
   const { size } = fit.garment;
   // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [
-    { kind: "wear", label: `${colorName} ${size} 입어 보기`, item: { productId: product.id, size, colorName, hemCutCm: fit.hemCutCm } },
+    { kind: "wear", label: `${colorName} ${size} 입어 보기`, item: { productId: product.id, size, colorName, hemCutCm: hemToSuggest(fit) } },
     { kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId: product.id, size, colorName, hemCutCm: 0 } },
   ];
 }
@@ -65,7 +67,8 @@ function wishAbout(text: string, product: Product): Wish {
   return isInstead ? readWish(rest, { kind: product.kind }, [product]) : readWish(rest, wish, shown);
 }
 
-export async function* practiceAgent({ text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
+export async function* practiceAgent({ conversationId, text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
+  if (conversationId !== talk) { talk = conversationId; wish = {}; shown = []; heard = []; }
   const { member, account, personalized, memories: saved } = useShop.getState();
   const product = page.productId ? findProduct(page.productId) : undefined;
   await pause(350);

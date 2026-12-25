@@ -15,6 +15,7 @@ import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
+import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
@@ -43,7 +44,7 @@ function FitLines({ fit }: { fit: SizeFit }) {
       {fit.lines.map((line) => (
         <div key={line.label} className="flex justify-between gap-2 border-t border-black/10 py-1.5 text-[15px] sm:text-base">
           <dt>{line.label}</dt>
-          <dd className={`font-bold ${line.warn ? "text-alert" : ""}`}>{line.text}</dd>
+          <dd className={`font-bold ${line.warn ? "text-alert" : ""}`}>{line.text}{line.guessed && <GuessMark />}</dd>
         </div>
       ))}
     </dl>
@@ -245,7 +246,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         <div className="min-w-0">
           <PartTabs reviewCount={reviews.length} />
           <section id="sizes" className="scroll-mt-16 pt-8">
-            <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm</span></h2>
+            <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm{product.sizes.some(({ estimated }) => knownColumns(product).some(([key]) => estimated.includes(key))) && ", '약'은 추정한 치수"}</span></h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[420px] border-collapse text-center tabular-nums">
                 <thead><tr className="border-y-2 border-ink"><th scope="col" className="py-3">사이즈</th>{knownColumns(product).map(([key, label]) => <th key={key} scope="col" className="py-3">{label}</th>)}</tr></thead>
@@ -253,7 +254,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
                   {product.sizes.map((garment) => (
                     <tr key={garment.size} className={`border-b border-stone-200 ${garment.size === size ? "bg-sunlight font-bold" : ""}`}>
                       <th scope="row" className="py-2.5">{garment.size}</th>
-                      {knownColumns(product).map(([key]) => <td key={key}>{cmOf(garment, key) ?? "모름"}</td>)}
+                      {knownColumns(product).map(([key]) => <td key={key}>{cmOf(garment, key) === null ? "모름" : `${garment.estimated.includes(key) ? "약 " : ""}${cmOf(garment, key)}`}</td>)}
                     </tr>
                   ))}
                 </tbody>

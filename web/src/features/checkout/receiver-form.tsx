@@ -1,5 +1,6 @@
 "use client";
 import type { Receiver } from "@/api/contract";
+import { NoRealInfo } from "@/features/shell/no-real-info";
 import { Button } from "@/features/shell/ui";
 
 export const emptyReceiver: Receiver = { name: "", phone: "", address: "", addressDetail: "", memo: "" };
@@ -35,6 +36,7 @@ export function ReceiverForm({ value, errors, hasSaved = true, onChange }: { val
     <section aria-labelledby="receiver-title">
       <div className="flex min-h-11 items-center justify-between"><h2 id="receiver-title" className="text-xl font-black">받을 곳</h2>{hasSaved && !value.name && !value.address && <Button tone="line" className="!min-h-11" onClick={() => onChange(sampleReceiver)}>기본 배송지 쓰기</Button>}</div>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <div className="empty:hidden sm:col-span-2"><NoRealInfo>실제 이름, 전화번호, 주소는</NoRealInfo></div>
         {field("name", "받는 사람", "name", { maxLength: 20 })}
         {field("phone", "휴대폰 번호", "tel", { type: "tel", maxLength: 13 })}
         <div className="sm:col-span-2">{field("address", "주소", "street-address", { maxLength: 80 })}</div>
