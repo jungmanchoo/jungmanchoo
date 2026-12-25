@@ -117,12 +117,13 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   if (short.length > 0) refuse(409, "OUT_OF_STOCK", "그사이 다 팔린 옷이 있어요.", { itemIds: short.map(({ id }) => id) });
   if (now.total !== body.expectedTotal) refuse(409, "PRICE_CHANGED", "그사이 금액이 바뀌었어요. 새 금액을 확인하고 다시 눌러 주세요.");
   const { mark, put, repairs } = useLife.getState();
+  mark("address", body.receiver.address);
   if (now.discount > 0) mark(`usedCoupon:${body.couponId}`, "yes");
   const shop = repairShops.find(({ id }) => id === body.repairShopId) ?? repairShops[0];
   const hemItems = now.items.filter(({ hemCutCm }) => hemCutCm > 0);
   if (hemItems.length) put({ repairs: [...hemItems.map((item) => ({ id: item.id, title: item.product.name, detail: `밑단 ${item.hemCutCm}cm 줄이기`, shop: shop.name, price: HEM_PRICE * item.quantity })), ...repairs] });
   const order: Order = {
-    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay,
+    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined,
     lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: salePrice(product) })),
   };
   useShop.getState().addOrder(order);

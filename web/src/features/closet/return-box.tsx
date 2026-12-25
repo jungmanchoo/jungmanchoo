@@ -15,7 +15,7 @@ export function ReturnBox({ choice, fit }: { choice: Choice; fit: SizeFit }) {
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
-  const line = orders.filter((order) => !order.isSample).flatMap((order) => order.lines).find((item) => sameChoice(item, choice));
+  const line = orders.filter((order) => !order.isSample && !order.canceled).flatMap((order) => order.lines).find((item) => sameChoice(item, choice));
   if (!line || !member || choice.hemCutCm > 0) return null;
 
   const request = returns.find((item) => item.line.id === line.id);
