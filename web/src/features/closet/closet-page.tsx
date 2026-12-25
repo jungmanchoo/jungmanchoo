@@ -19,7 +19,6 @@ import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
 import { FriendPicker } from "./friend-picker";
-import { ReturnBox } from "./return-box";
 
 const poses = { stand: "서기", walk: "걷기", sit: "앉기" };
 const lists = { wishes: "찜한 옷", owned: "가진 옷", recent: "최근 본 옷" };
@@ -190,7 +189,7 @@ export function ClosetPage() {
                 {choice.hemCutCm > 0 && <p className="mt-3 rounded-lg border-2 border-stone-300 px-4 py-3"><b>수선한 옷은 교환과 반품이 안 돼요.</b></p>}
               </div>
             )}
-            {isOwned(choice) && <ReturnBox key={`${choice.productId}${choice.size}${choice.colorName}`} choice={choice} fit={fit} />}
+            {owned.some((item) => item.fromOrder && sameChoice(item, choice)) && <Link href="/me/orders" className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">주문 내역에서 반품하기</Link>}
           </>}
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>

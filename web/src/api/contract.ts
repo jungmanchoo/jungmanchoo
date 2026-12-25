@@ -90,6 +90,28 @@ export type BodyProfileInput = {
   preference: FitPreference;
 };
 export type BodyProfile = BodyProfileInput & { /** body의 값이 사진으로 잰 값인 부위 */ photoParts: BodyPart[]; updatedAt: string };
+/** 사이즈가 안 맞음, 마음이 바뀜, 불량, 다른 옷이 옴 */
+export type ReturnReason = "misfit" | "changed" | "defect" | "wrong";
+/** POST /returns. 교환은 없다. 반품하고 다시 주문한다. */
+export type NewReturn = {
+  orderItemId: string;
+  quantity: number;
+  reason: ReturnReason;
+  /** 안 맞은 곳. reason이 misfit일 때만 */
+  misfit: string | null;
+  /** 떼껄룩에서 입어 봤을 때 그곳의 결과. 예: "4cm 김" */
+  triedFit: string | null;
+};
+/** GET /returns의 답은 Page<ReturnView>. 판매자의 질문에는 PATCH /returns/:id로 답하고, DELETE로 신청을 취소한다. */
+export type ReturnView = Omit<NewReturn, "orderItemId"> & {
+  id: string;
+  item: OrderItem;
+  buyerName: string;
+  status: "asked" | "question" | "accepted";
+  question: string | null;
+  answer: string | null;
+  createdAt: string;
+};
 /** POST /auth/login. 답은 Me */
 export type LoginInput = { email: string; password: string };
 /** POST /auth/signup. 가입하고 바로 로그인한다. 답은 Me */
