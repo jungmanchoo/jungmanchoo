@@ -1,0 +1,34 @@
+# 지금 상태 (HANDOFF)
+
+팀 전체의 상태입니다. 폴더 하나의 자세한 상태는 그 폴더의 `HANDOFF.md`에 있습니다.
+
+- **기준:** 2026-12-25, `develop`의 `fb15244`
+- **확인:** `fb15244`의 GitHub Actions에서 `web`과 `api`의 typecheck와 build, `api`의 test가 통과했습니다. [V] (실행 번호 51728607075)
+- **목표:** 여러 브랜드의 옷을 팔고, 3D로 옷이 몸에 맞는지 보여 주는 패션 플랫폼
+
+## 폴더별 상태
+| 폴더 | 지금 | 자세히 |
+|---|---|---|
+| `web/` 화면 | 손님, 판매자, 운영자 화면이 있고, 연습 서버로 움직임 | [`web/HANDOFF.md`](../web/HANDOFF.md) |
+| `api/` 쇼핑몰 서버 | 상태 확인 주소만 있음. API 명세와 DB 표는 초안 | [`api/HANDOFF.md`](../api/HANDOFF.md) |
+| `clerk/` 껄룩이 서버 | `feature/llm-start` 브랜치에 있고 아직 push하지 않음 | 이슈 #40 |
+| `deploy/` 배포 | `feature/deploy` 브랜치에 있고 PR은 아직 없음 | 이슈 #41 |
+| `body-3d/` 체형 분석과 3D | 아직 없음 | |
+
+새 폴더를 `develop`에 올릴 때 그 폴더의 `HANDOFF.md`도 함께 만듭니다.
+
+## 정한 것
+| 번호 | 내용 | 날짜 |
+|---|---|---|
+| D-team-01 | 문서를 코드와 함께 고친다. 규칙은 `AGENTS.md`의 "문서"를 따른다. | 2026-12-25 |
+
+이 문서가 생기기 전에 정한 것은 `AGENTS.md`의 "지킬 것", `CONTRIBUTING.md`, [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/categories/회의록)에 있습니다.
+
+## 다음 할 일
+1. 열린 PR을 검토하고 합칩니다. 목록은 `gh pr list`로 봅니다.
+2. 나머지는 [이슈](https://github.com/jungmanchoo/jungmanchoo/issues)에 있습니다. `gh issue list`로 봅니다. 아직 껄룩이와 배포(#40~#43)만 이슈로 만들었습니다.
+
+## 여러 폴더에 걸친 문제
+- 껄룩이만 따로 연결할 수 없습니다. `NEXT_PUBLIC_API_URL`을 넣으면 상품과 주문도 같은 주소로 요청하는데, `api`에는 아직 그 기능이 없습니다. [V] (`web/src/api/client.ts:6`, `web/src/features/clerk/agent-client.ts:5`)
+- 아직 정하지 않은 것은 `docs/api.md` 14번에 모여 있습니다.
+- ADR-001(3D 결정 기록)이 이 레포에 없습니다. 3D 작업을 시작하기 전에 필요합니다. [V] (`git grep ADR-001`)
