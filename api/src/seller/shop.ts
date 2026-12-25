@@ -18,6 +18,8 @@ const nameTaken = () => new HttpException({ code: "SHOP_NAME_TAKEN", message: "�
 
 /** 손님이 헷갈리지 않게, 띄어쓰기나 대소문자만 다른 이름도 겹친 것으로 본다. */
 export async function checkName(tx: Connection, name: string, ownerId: string) {
+  // 비슷한 이름을 동시에 보내면 한 사람씩 확인한다. DB의 규칙은 글자가 똑같은 이름만 막는다.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(lower(replace(${name}, ' ', '')), 0))`;
   const [same] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM brands WHERE lower(replace(name, ' ', '')) = lower(replace(${name}, ' ', '')) AND owner_id IS DISTINCT FROM ${ownerId}::uuid LIMIT 1`;
   if (same) throw nameTaken();
@@ -43,5 +45,19 @@ export class SellerGuard implements CanActivate {
   }
 }
 
-/** SellerGuard를 붙인 주소에서 내 가게의 번호를 받는다. */
+/** 가게가 있으면 승인과 상관없이 부를 수 있다. 운영자가 가게를 멈춰도 이미 받은 주문은 보내고 반품을 처리해야 한다. LoginGuard 뒤에 적는다. */
+@Injectable()
+export class ShopOwnerGuard implements CanActivate {
+  constructor(private readonly db: Db) {}
+
+  async canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<SellerRequest>();
+    const shop = await this.db.brand.findUnique({ where: { ownerId: request.userId } });
+    if (!shop) throw new HttpException({ code: "SHOP_NOT_FOUND", message: "아직 입점을 신청하지 않았어요." }, 404);
+    request.shopId = shop.id;
+    return true;
+  }
+}
+
+/** SellerGuard나 ShopOwnerGuard를 붙인 주소에서 내 가게의 번호를 받는다. */
 export const ShopId = createParamDecorator((_: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<SellerRequest>().shopId);

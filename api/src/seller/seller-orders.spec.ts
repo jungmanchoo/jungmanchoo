@@ -37,6 +37,9 @@ test("준비하고 보내면 손님의 주문도 바뀌고, 같은 주문의 다
   expect(mine).toMatchObject({ orderId: order.id, orderNumber: order.orderNumber, buyerName: "민준", receiver, status: "paid", canceledAt: null, repairShop: null, items: [{ productId: me.productId }] });
   expect(mine.items).toHaveLength(1);
 
+  // 운영자가 가게를 멈춰도 이미 받은 주문은 보낼 수 있다.
+  await app.db.brand.updateMany({ where: { ownerId: me.id }, data: { status: "review" } });
+
   const step = (name: string, body?: object) => call(me, "POST", `/seller/shipments/${mine.id}/${name}`, body);
   expect(await step("send", parcel)).toMatchObject({ status: 409, body: { code: "NOT_PREPARING" } });
   expect(await step("prepare")).toMatchObject({ status: 200, body: { status: "preparing" } });
@@ -124,7 +127,7 @@ test("이유를 적어 거절하면 손님이 운영자에게 부탁하고, 운�
   expect(await call(me, "GET", "/ops/returns")).toMatchObject({ status: 403, body: { code: "FORBIDDEN" } });
 });
 
-test("남의 가게 주문과 반품은 없는 것으로 답하고, 승인된 가게만 부른다", async () => {
+test("남의 가게 주문과 반품은 없는 것으로 답하고, 가게가 없으면 부르지 못한다", async () => {
   const [me, other] = [await seller(), await seller()];
   const { buyer, order } = await buy(me);
   const { id: shipmentId } = order.shipments[0];
@@ -134,7 +137,7 @@ test("남의 가게 주문과 반품은 없는 것으로 답하고, 승인된 �
   for (const each of [id, "abc"]) expect(await call(other, "PATCH", `/seller/returns/${each}`, { status: "accepted" })).toMatchObject({ status: 404, body: { code: "RETURN_NOT_FOUND" } });
   expect((await call(other, "GET", "/seller/returns")).body.items).toEqual([]);
   for (const path of ["/seller/shipments", "/seller/returns"]) {
-    expect(await call(buyer, "GET", path)).toMatchObject({ status: 403, body: { code: "SHOP_NOT_APPROVED" } });
+    expect(await call(buyer, "GET", path)).toMatchObject({ status: 404, body: { code: "SHOP_NOT_FOUND" } });
     expect((await app.ask("GET", path)).status).toBe(401);
   }
 });

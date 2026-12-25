@@ -4,7 +4,7 @@ import { LoginGuard } from "../auth/login.guard.js";
 import { Db } from "../db.js";
 import type { Page } from "../page.js";
 import { decideReturn, readReturns, type ReturnView, wordsSchema } from "../returns/return.js";
-import { SellerGuard, ShopId } from "./shop.js";
+import { ShopId, ShopOwnerGuard } from "./shop.js";
 
 const decideSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("question"), question: wordsSchema("물어볼 말을 적어 주세요.") }),
@@ -13,7 +13,7 @@ const decideSchema = z.discriminatedUnion("status", [
 ], "status는 question, accepted, refused, asked 가운데 하나예요.");
 
 @Controller("seller/returns")
-@UseGuards(LoginGuard, SellerGuard)
+@UseGuards(LoginGuard, ShopOwnerGuard)
 export class SellerReturnsController {
   constructor(private readonly db: Db) {}
 
