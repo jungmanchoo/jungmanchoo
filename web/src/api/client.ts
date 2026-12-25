@@ -1,4 +1,4 @@
-import type { ApiErrorBody, CartItem, CartItemChange, NewCartItem, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, Suggestions } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { answer } from "./mock-server";
 
@@ -47,5 +47,8 @@ export const api = {
   removeCartItem: (id: string) => request<CartItem[]>("DELETE", `/cart/items/${id}`),
   quote: (body: QuoteRequest) => request<Quote>("POST", "/orders/quote", body),
   order: (body: OrderRequest, key: string) => request<OrderView>("POST", "/orders", body, { "Idempotency-Key": key }),
+  memories: () => request<Page<Memory>>("GET", "/me/memories"),
+  remember: (memory: NewMemory) => request<Memory>("POST", "/me/memories", memory),
+  forget: (id: string) => request<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
   orderById: (id: string) => request<OrderView>("GET", `/orders/${encodeURIComponent(id)}`),
 };

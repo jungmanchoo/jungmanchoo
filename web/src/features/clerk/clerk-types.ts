@@ -20,5 +20,7 @@ export type Wish = {
   detail?: { label: string; value: Product["detail"] };
   maxPrice?: number;
   color?: string;
+  /** "저렴한 코트"처럼 얼마까지인지 말하지 않았으면 싼 것부터 보여 준다. */
+  cheapFirst?: boolean;
   mood?: { label: string; style: "neat" | "easy" };
 };

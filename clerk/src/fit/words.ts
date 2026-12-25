@@ -1,0 +1,116 @@
+import type { Basis } from "../contract.js";
+import type { BodyPart, BodyProfile, Garment, SizePart } from "../garment.js";
+import { bestOf, blockerOf, fitSizes, mainPart, MAX_HEM_CUT_CM, type RoomPart, type SizeFit } from "./room.js";
+
+export type SizeAnswer = { text: string; basis?: Basis; /** 맞는 사이즈. 없거나 모르면 null */ size: string | null; /** 입어 볼 때 줄여서 보여 줄 길이 */ hemCutCm: number };
+
+const partNames: Record<RoomPart, string> = { waist: "허리", hip: "엉덩이", chest: "가슴", shoulder: "어깨" };
+const flatOf: Partial<Record<RoomPart, SizePart>> = { waist: "waistFlatCm", hip: "hipFlatCm", chest: "chestFlatCm" };
+/* 모두 받침이 없어 뒤에 "와", "는"을 그대로 붙인다. */
+const bodyNames = { waist: ["waistGirthCm", "허리둘레"], hip: ["hipGirthCm", "엉덩이둘레"], chest: ["chestGirthCm", "가슴둘레"], length: ["inseamCm", "다리 길이"] } satisfies Record<string, [BodyPart, string]>;
+
+/* 사이즈는 읽는 소리로 조사를 고른다. 영문은 엘, 엠, 엔, 알만, 숫자는 이, 사, 오, 구를 뺀 나머지가 받침이 있다. */
+function hasFinal(word: string): boolean {
+  const last = word.match(/[0-9a-z가-힣](?=[^0-9a-z가-힣]*$)/i)?.[0] ?? "";
+  return /[가-힣]/.test(last) ? (last.charCodeAt(0) - 0xac00) % 28 > 0 : /[013678lmnr]/i.test(last);
+}
+const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
+const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
+
+/** "M(30)"을 손님은 M이라고 부른다. */
+const plainSize = (size: string) => size.replace(/\(.*$/, "").trim().toUpperCase();
+export const findSize = (garment: Garment, asked = "") =>
+  asked.trim() ? garment.sizes.find((row) => row.size.toUpperCase() === asked.trim().toUpperCase()) ?? garment.sizes.find((row) => plainSize(row.size) === plainSize(asked)) : undefined;
+
+const roomOf = (fit: SizeFit, part: RoomPart) => fit.rooms.find((room) => room.part === part)!.cm;
+function amount(cm: number, form: "고" | "아요"): string {
+  if (cm === 0) return `딱 맞${form}`;
+  return cm > 0 ? `${cm}cm 남${form}` : `${-cm}cm 작${form}`;
+}
+
+export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: string): SizeAnswer {
+  const fits = fitSizes(profile.body, garment, profile.preference);
+  const best = bestOf(fits);
+  if (!best) return { text: "이 옷은 치수가 적혀 있지 않아서 맞는 사이즈를 알 수 없어요.", size: null, hemCutCm: 0 };
+
+  const main = mainPart(garment.kind);
+  const { waistBanding } = garment.facts;
+  /** 고무줄 허리는 적힌 치수보다 늘어나므로, 작다고만 하면 입을 수 있는 옷을 못 입는다고 알게 된다. */
+  const bandNote = (part: RoomPart, shown: SizeFit[]) =>
+    waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < 0) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
+  const basisOf = (part: RoomPart, shown: SizeFit[]): Basis => ({ label: `${partNames[part]} 여유`, value: shown.map((fit) => `${fit.size} ${roomOf(fit, part)}cm`).join(", ") });
+  const measureNote = (part: RoomPart, shown: SizeFit[]) =>
+    garment.sizes.some((row) => shown.some((fit) => fit.size === row.size) && row.guessed?.includes(flatOf[part]!)) ? [`${partNames[part]} 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.`] : [];
+  const guessNote = (used: (keyof typeof bodyNames)[]) => {
+    const guessed = used.map((key) => bodyNames[key]).filter(([part]) => !profile.measuredParts.includes(part as BodyPart)).map(([, name]) => name);
+    return guessed.length > 0 ? [`${guessed.join("와 ")}는 짐작한 치수라 조금 다를 수 있어요.`] : [];
+  };
+
+  /** 이 사이즈를 못 입는 까닭. 옷이 몸보다 커도 여유가 모자라면 못 입으므로, 그때는 "남아요"라고 하지 않는다. */
+  const problemOf = (fit: SizeFit): { part: "waist" | "hip" | "chest"; problem: string; isPlain: boolean } | null => {
+    const part = blockerOf(profile.body, garment.sizes.find((row) => row.size === fit.size)!, garment.kind);
+    if (!part) return null;
+    const cm = roomOf(fit, part);
+    const problem =
+      cm < 0 ? `${subject(partNames[part])} ${-cm}cm 작아요`
+      : part === "waist" ? `허리가 ${cm}cm 남아요`
+      : (garment.kind === "outer" ? "겹쳐 입기에는 " : "") + (cm === 0 ? `${partNames[part]}에 여유가 없어요` : `${partNames[part]} 여유가 ${cm}cm뿐이에요`);
+    return { part, problem, isPlain: part === main && (cm < 0 || part === "waist") };
+  };
+
+  const blocked = problemOf(best);
+  if (blocked) {
+    const { part, problem } = blocked;
+    const text = [`맞는 사이즈가 없어요. 가장 가까운 ${best.size}도 ${problem}.`, ...bandNote(part, [best]), ...measureNote(part, [best]), ...guessNote([part])].join(" ");
+    return { text, basis: basisOf(part, [best]), size: null, hemCutCm: 0 };
+  }
+
+  const said: string[] = [];
+  let shown: SizeFit[];
+  /** 물어본 사이즈를 못 입게 하는 부위. 근거에 허리나 가슴 대신 이 부위를 보여 준다. */
+  let blockedPart: RoomPart = main;
+  /** 문장에서 말한 부위. 짐작한 치수면 그렇다고 덧붙인다. */
+  const named = new Set<"waist" | "hip" | "chest">([main]);
+  const wanted = asked?.trim();
+  const onSale = findSize(garment, wanted)?.size;
+  if (onSale !== undefined && onSale !== best.size) {
+    const other = fits.find((fit) => fit.size === onSale);
+    shown = other ? [other] : [];
+    const problem = other && problemOf(other);
+    if (problem) { blockedPart = problem.part; named.add(problem.part); }
+    said.push(problem ? `${topic(onSale)} ${problem.problem}.` : other ? `${topic(onSale)} ${subject(partNames[main])} ${amount(roomOf(other, main), "아요")}.` : `${topic(onSale)} ${partNames[main]} 치수가 적혀 있지 않아요.`);
+    said.push(`손님에게는 ${subject(best.size)} 맞아요.`);
+  } else {
+    const at = fits.indexOf(best);
+    const next = fits[at + 1] ?? fits[at - 1];
+    shown = next ? [best, next] : [best];
+    if (wanted && onSale === undefined) said.push(`이 옷에는 ${wanted} 사이즈가 없어요.`);
+    said.push(`${subject(best.size)} 맞아요.`);
+    const own = `${subject(partNames[main])} ${amount(roomOf(best, main), next ? "고" : "아요")}`;
+    // 바로 앞에서 말한 부위(허리, 가슴)가 문제면 줄여 말하고, 다른 부위가 문제면 어디가 왜 안 맞는지 말한다.
+    const problem = next && problemOf(next);
+    if (problem && !problem.isPlain) named.add(problem.part);
+    said.push(next ? `${own}, ${topic(next.size)} ${problem && !problem.isPlain ? problem.problem : amount(roomOf(next, main), "아요")}.` : `${own}.`);
+  }
+
+  said.push(...bandNote(main, shown));
+
+  const about = best.lengthIsEstimate ? "약 " : "";
+  const length =
+    best.tooLongCm > MAX_HEM_CUT_CM ? `길이는 ${about}${best.tooLongCm}cm 길어서 ${MAX_HEM_CUT_CM}cm를 줄여도 조금 길어요.`
+    : best.hemCutCm > 0 ? `길이는 ${about}${best.hemCutCm}cm 줄이면 돼요.`
+    : null;
+  if (length) said.push(length);
+
+  const unstated = [best.missing.includes("hip") && "엉덩이", best.missing.includes("length") && "길이"].filter(Boolean);
+  if (unstated.length > 0) said.push(`${unstated.join("와 ")} 치수는 적혀 있지 않아요.`);
+  said.push(...[...named].flatMap((part) => measureNote(part, shown)), ...guessNote([...named, ...(length ? ["length" as const] : [])]));
+
+  return {
+    text: said.join(" "),
+    basis: shown.length > 0 ? basisOf(blockedPart, shown) : undefined,
+    size: best.size,
+    // 어림한 안쪽 길이로는 줄인 모습을 보여 주지 않는다.
+    hemCutCm: best.lengthIsEstimate ? 0 : best.hemCutCm,
+  };
+}
