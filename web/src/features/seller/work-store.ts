@@ -17,6 +17,8 @@ type WorkState = {
   editing: Draft | null;
   applicants: Record<string, string>;
   paid: boolean;
+  /** 정산을 확정한 때의 우리 가게 금액. 그 뒤에 들어온 주문은 다음 정산으로 남긴다. */
+  paidOwn: Payout | null;
   returns: ReturnRequest[];
   questions: QuestionGroup[];
   askSeller: (productId: string, topic: string, title: string, phrase: string) => void;
@@ -33,11 +35,11 @@ type WorkState = {
   submit: (drafts: Draft[]) => void;
   setStatus: (ids: string[], status: ListingStatus) => void;
   decideApplicant: (id: string, decision: string | null) => void;
-  setPaid: (paid: boolean) => void;
+  setPaid: (paid: boolean, own?: Payout | null) => void;
   reset: () => void;
 };
 
-const empty = () => ({ shop: null, listings: sampleListings(), batch: [], editing: null, applicants: {}, paid: false, returns: [], questions: [] });
+const empty = () => ({ shop: null, listings: sampleListings(), batch: [], editing: null, applicants: {}, paid: false, paidOwn: null, returns: [], questions: [] });
 
 export const useWork = create<WorkState>()(
   persist(
@@ -78,7 +80,7 @@ export const useWork = create<WorkState>()(
         }),
       setStatus: (ids, status) => set((state) => ({ listings: state.listings.map((listing) => (ids.includes(listing.id) ? { ...listing, status } : listing)) })),
       decideApplicant: (id, decision) => set((state) => ({ applicants: { ...state.applicants, [id]: decision ?? "" } })),
-      setPaid: (paid) => set({ paid }),
+      setPaid: (paid, own = null) => set({ paid, paidOwn: paid ? own : null }),
       reset: () => set(empty()),
     }),
     { name: "takealook-work-v2", storage: createJSONStorage(() => localStorage) },
@@ -101,4 +103,10 @@ export function ownPayout(shop: Shop | null, orders: Order[], listings: Listing[
   const sumOf = (isIncluded: (item: ReturnRequest) => boolean) =>
     returns.filter(isIncluded).reduce((sum, { line }) => sum + amountOf(line), 0);
   return { shopName: shop.name, sales, returned: sumOf((item) => item.status === "accepted"), held: sumOf((item) => item.status !== "accepted") };
+}
+
+/** 확정한 정산과 그 뒤에 남은 돈으로 나눈다. 확정할 때 미뤄 둔 반품 금액은 남은 돈에 다시 넣는다. */
+export function splitPayout(own: Payout | null, confirmed: Payout | null): { sent: Payout | null; next: Payout | null } {
+  if (!own || confirmed?.shopName !== own.shopName) return { sent: null, next: own };
+  return { sent: confirmed, next: { shopName: own.shopName, sales: own.sales - confirmed.sales + confirmed.held, returned: own.returned - confirmed.returned, held: own.held } };
 }
