@@ -17,7 +17,12 @@ export async function startApp() {
     async ask(method: string, path: string, { body, cookie = "", headers = {} }: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) {
       const response = await fetch(url + path, { method, headers: { "Content-Type": "application/json", cookie, ...headers }, body: JSON.stringify(body) });
       const text = await response.text();
-      return { status: response.status, body: text ? JSON.parse(text) : null, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
+      return {
+        status: response.status,
+        body: text ? JSON.parse(text) : null,
+        /** 받은 쿠키들. 그대로 다음 요청의 cookie에 넣는다. */
+        cookie: response.headers.getSetCookie().map((each) => each.split(";")[0]).join("; "),
+      };
     },
 
     /** 브랜드 하나와 그 옷들. 테스트마다 이름이 다른 브랜드를 만들어서 서로의 옷이 섞이지 않게 한다. */

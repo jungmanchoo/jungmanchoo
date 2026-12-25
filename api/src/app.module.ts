@@ -2,23 +2,28 @@ import { type MiddlewareConsumer, Module, type NestModule, StandardSchemaValidat
 import { APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller.js";
 import { Sessions } from "./auth/sessions.js";
+import { CartController } from "./cart/cart.controller.js";
+import { Guests } from "./cart/guests.js";
 import { Db } from "./db.js";
 import { Env, readEnv } from "./env.js";
 import { ErrorFilter } from "./error.filter.js";
 import { HealthController } from "./health.controller.js";
 import { jsonOnly } from "./json-only.js";
 import { MeController } from "./me/me.controller.js";
+import { OrdersController } from "./orders/orders.controller.js";
+import { RepairShopsController } from "./orders/repair-shops.controller.js";
 import { ProductsController } from "./products/products.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
     { provide: Env, useFactory: () => readEnv(process.env) },
     Db,
     Sessions,
+    Guests,
   ],
 })
 export class AppModule implements NestModule {
