@@ -131,7 +131,7 @@ type Memory = MemoryInput & { id: string; createdAt: string };
 
 ### 찜과 알림
 
-모두 로그인이 필요합니다. `PUT`과 `DELETE`는 두 번 보내도 결과가 같습니다.
+모두 로그인이 필요합니다. `PUT`과 `DELETE`는 두 번 보내도 결과가 같습니다. 찜 목록은 나중에 찜한 옷부터이고, 그만 파는 옷은 빠집니다.
 
 ```
 GET    /me/wishes                    Page<Product>
@@ -184,6 +184,10 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 손님이 옷을 보고, 입어 보고, 담고, 사고, 반품할 때마다 서버가 한 줄씩 남깁니다(`view`, `try`, `cart`, `buy`, `return`). 화면이 따로 보내는 것은 위의 `views`와 `tries`뿐이고, 나머지는 장바구니, 주문, 반품 주소에서 서버가 남깁니다.
 - 이 기록은 로그인한 손님만 남깁니다. `personalized`가 `false`면 추천에 쓰지 않습니다. 취소한 주문의 `buy`도 추천에 세지 않습니다.
 - 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
+- 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
+- `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
+- `cursor`는 받을 때와 같은 `sort`로 보내야 합니다. 다르면 400입니다.
+- `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다.
 
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 
@@ -255,7 +259,7 @@ type Stock = { size: Size; colorName: string; left: number | null }; // 0은 품
 type ProductDetail = {
   product: Product;
   stock: Stock[];
-  viewerCount: number; // 지금 보는 사람
+  viewerCount: number | null; // 지금 보는 사람. 서버가 세기 전까지 null
   similarBodies: { total: number; size: Size; count: number } | null; // 비슷한 몸 total명 중 count명이 size를 삼
 };
 
@@ -301,11 +305,20 @@ type Brand = {
 
 장바구니는 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
 
-- 담을 때 품절이면 409 `OUT_OF_STOCK`
+- 로그인하지 않은 손님은 서버가 `guest` 쿠키로 기억합니다. 처음 담을 때 쿠키를 주고, 마지막으로 담은 때부터 30일 동안 둡니다.
+- 가입하거나 로그인하면 담아 둔 옷을 회원의 장바구니에 합치고 쿠키를 지웁니다. 같은 줄이 있으면 수량을 더합니다. 화면은 로그인한 뒤 `GET /cart`를 다시 부릅니다.
+- 담을 때 품절이면 409 `OUT_OF_STOCK`. 그 상품에 없는 사이즈나 색이면 400
+- `quantity`는 1부터 99까지, `hemCutCm`은 0부터 6까지의 정수입니다. 밑단은 바지만 줄일 수 있습니다.
+- 수선 길이를 고쳐서 다른 줄과 같아지면 한 줄로 합칩니다.
+- 담아 둔 뒤에 그만 파는 옷은 `left`가 0입니다.
 - 같은 상품, 사이즈, 색, 수선 길이를 또 담으면 줄을 늘리지 않고 `quantity`를 1 올립니다.
 - 금액은 서버가 계산합니다. 화면은 받은 값을 보여 주기만 합니다.
 
 `POST /orders`에는 `Idempotency-Key` 헤더를 붙입니다. 같은 키가 또 오면 새로 만들지 않고 처음 주문을 돌려줍니다. 거절된 키는 저장하지 않습니다.
+
+- 헤더가 없으면 400입니다. 밑단을 줄일 옷이 있는데 수선집을 고르지 않아도 400입니다.
+- 취소하면 재고와 쿠폰이 돌아옵니다. 이미 취소한 주문을 또 취소하면 그 주문을 그대로 돌려줍니다.
+- `coupons`에는 쓸 수 있는 것과 조건이 안 맞는 것만 있고, 이미 쓴 쿠폰은 없습니다.
 
 | 상태 | code | 언제 |
 |---|---|---|
@@ -1008,7 +1021,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 | 정할 것 | 우선 이렇게 | 같이 정할 사람 |
 |---|---|---|
-| 로그인하지 않은 손님의 장바구니를 기억하는 방법 | 서버가 쿠키로 기억하고, 로그인하면 합침 | 소망 |
 | 간편 로그인 | 주소를 적지 않음 | 소망 |
 | 결제 방식 | 화면의 "결제하기"를 누르면 바로 결제된 것으로 봄 | 팀 |
 | ~~껄룩이 서버의 주소~~ | 정함(2026-12-25). 화면이 `NEXT_PUBLIC_CLERK_URL`로 따로 부름 | 준호 |
