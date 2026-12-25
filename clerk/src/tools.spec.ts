@@ -15,7 +15,7 @@ function turnOf(text: string) {
   const asked: ReadQuery[] = [];
   const events: ClerkEvent[] = [];
   const turn: Turn = {
-    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [] },
+    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [], storedMeaning: async () => null },
     shopper: { kind: "guest" }, page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [] },
     text, signal: new AbortController().signal, send: (event) => { events.push(event); },
   };
@@ -36,12 +36,47 @@ test("사이즈가 애매하면 두 사이즈의 단추를 주고, 뚜렷하면 
   expect(await labels(43, "블랙")).toEqual(["블랙 M 담기", "블랙 M 입어 보기"]);
 });
 
-test("모델이 짐작한 대상에 맞는 옷이 없으면 풀고 찾고, 풀었다고 모델에게 알린다", async () => {
+test("모델이 짐작한 대상에 맞는 옷이 없으면 풀고 찾고, 풀었다고 손님에게 말한다", async () => {
   const { turn, asked, events } = turnOf("원피스 있어요?");
-  const { content } = await runTool("find_clothes", { kinds: ["dress"], target: "남성" }, turn);
+  await runTool("find_clothes", { kinds: ["dress"], target: "남성" }, turn);
   expect(asked.map(({ conditions }) => conditions.target)).toEqual(["남성", undefined]);
-  expect(events).toEqual([{ type: "products", productIds: ["dress"] }]);
-  expect(content).toMatchObject({ note: "남성 옷 가운데는 없어서 대상을 가리지 않고 찾았음. 그렇다고 말할 것" });
+  expect(events).toEqual([{ type: "say", text: "남성 옷 가운데는 없어서 모든 옷에서 찾았어요. 원피스 조건으로 1벌 골라 왔어요." }, { type: "products", productIds: ["dress"] }]);
+});
+
+test("찾은 옷을 말할 때 실제로 쓴 조건만 말한다", async () => {
+  const saidFor = async (raw: Record<string, unknown>, over: Partial<Turn> = {}, text = "골라 주세요") => {
+    const { turn, events } = turnOf(text);
+    await runTool("find_clothes", raw, { ...turn, store: { ...turn.store, byIds: async () => [dress] }, ...over });
+    return events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" ");
+  };
+  expect(await saidFor({ target: "여성", season: "summer", colors: ["black", "red"], notColors: ["blue"], minPrice: 30_000, maxPrice: 39_999, types: ["니트"] }))
+    .toBe("여성, 여름, 검은색, 빨간색, 파란색 빼고, 30,000원에서 39,999원, 니트 조건으로 1벌 골라 왔어요.");
+  expect(await saidFor({ kinds: ["top", "outer"], minPrice: 30_000, rest: "단정한" }, {}, "3만원 넘는 단정한 상의나 겉옷")).toBe("30,000원 이상, 상의, 겉옷 조건에서 말씀하신 것에 가까운 옷으로 1벌 골라 왔어요.");
+  expect(await saidFor({ rest: "후리스" })).toBe("말씀하신 것에 가까운 옷으로 1벌 골라 왔어요.");
+  // 함께 입을 옷의 종류와 색은 모델이 골랐을 수 있어 말하지 않는다.
+  const page = { path: "/products/dress", productId: "dress", visibleProductIds: ["dress"] };
+  expect(await saidFor({ goesWith: "dress", colors: ["black"], maxPrice: 50_000, rest: "단정한" }, { page })).toBe(`${dress.name}에 어울리는 50,000원 이하 옷으로 1벌 골라 왔어요.`);
+  expect(await saidFor({ among: "visible", cheapestFirst: true }, { page })).toBe("화면에 있는 옷 가운데 말씀하신 것에 가까운 옷으로 1벌 골라 왔어요. 싼 것부터 보여 드릴게요.");
+  for (const [who, why] of [["guest", "로그인하지 않으셔서"], ["noBody", "치수를 아직 몰라서"]] as const) {
+    expect(await saidFor({ kinds: ["pants"], fitsMe: true }, { shopper: readShopper(exampleShoppers[who]) })).toBe(`${why} 몸에 맞는지는 거르지 못했어요. 바지 조건으로 1벌 골라 왔어요.`);
+  }
+  expect(await saidFor({ kinds: ["pants"], fitsMe: true }, { shopper: { kind: "unknown" } })).toContain("치수를 불러오지 못해서");
+});
+
+test("짧은 상품 정보는 적힌 그대로 말하고, 짐작한 값은 짐작이라고 말하고, 길면 모델에게 맡긴다", async () => {
+  const read = async (field: string, value: string) => {
+    const { turn, events } = turnOf("궁금해요");
+    const store = { ...turn.store, byIds: async () => [{ ...dress, facts: { [field]: value } }] };
+    const { ends } = await runTool("read_product", { field, about: "그것" }, { ...turn, store, page: { path: "/", productId: "dress", visibleProductIds: [] } });
+    return { ends, said: events.flatMap((event) => (event.type === "say" ? [event.text] : [])) };
+  };
+  expect(await read("thickness", "보통")).toEqual({ ends: true, said: ["두께는 '보통'이라고 적혀 있어요."] });
+  expect(await read("material", "면 100%")).toEqual({ ends: true, said: ["소재는 '면 100%'라고 적혀 있어요."] });
+  expect(await read("waistBanding", "전체 (사진을 보고 짐작함)")).toEqual({ ends: true, said: ["허리 밴딩은 있는 것으로 보여요. 사진을 보고 짐작한 거예요."] });
+  expect(await read("waistBanding", "없음 (사진을 보고 짐작함)")).toEqual({ ends: true, said: ["허리 밴딩은 없는 것으로 보여요. 사진을 보고 짐작한 거예요."] });
+  expect(await read("material", "면".repeat(120))).toMatchObject({ ends: true });
+  expect(await read("material", "면".repeat(121))).toEqual({ ends: undefined, said: [] });
+  expect(await read("reviews", "좋아요")).toEqual({ ends: undefined, said: [] });
 });
 
 test("손님이 말한 대상과 아이 옷은 풀지 않는다", async () => {
