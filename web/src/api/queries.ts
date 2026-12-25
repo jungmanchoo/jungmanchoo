@@ -183,6 +183,7 @@ function useReturnChange<T>(change: (value: T) => Promise<unknown>) {
 }
 export const useAskReturn = () => useReturnChange(api.askReturn);
 export const useAnswerReturn = () => useReturnChange(({ id, answer }: { id: string; answer: string }) => api.answerReturn(id, answer));
+export const useDisputeReturn = () => useReturnChange(({ id, dispute }: { id: string; dispute: string }) => api.disputeReturn(id, dispute));
 export const useCancelReturn = () => useReturnChange(api.cancelReturn);
 
 export const useCancelOrder = () => useOrderChange(api.cancelOrder);
@@ -213,6 +214,7 @@ export const useMyListings = () => useQuery({ queryKey: myListingsKey, queryFn: 
 export const useShipments = (tab: ShipmentTab) => useQuery({ queryKey: ["seller", "shipments", tab], queryFn: () => api.shipments(tab), ...live });
 export const useSellerReturns = () => useQuery({ queryKey: ["seller", "returns"], queryFn: api.sellerReturns, select: (page) => page.items, ...live });
 export const useWaitingShops = () => useQuery({ queryKey: ["ops", "shops"], queryFn: api.waitingShops, ...live });
+export const useDisputes = () => useQuery({ queryKey: ["ops", "returns"], queryFn: api.disputes, select: (page) => page.items, ...live });
 export const useWaitingListings = () => useQuery({ queryKey: ["ops", "listings"], queryFn: api.waitingListings, ...live });
 
 /** 판매자나 운영자가 바꾸면 손님 화면까지 새로 받는다. */
@@ -231,4 +233,5 @@ export const usePrepareShipment = () => useWorkChange(api.prepareShipment);
 export const useSendShipment = () => useWorkChange(api.sendShipment);
 export const useDecideReturn = () => useWorkChange(api.decideReturn);
 export const useDecideShop = () => useWorkChange(api.decideShop);
+export const useSettleReturn = () => useWorkChange(api.settleReturn);
 export const useDecideListings = () => useWorkChange(api.decideListings);

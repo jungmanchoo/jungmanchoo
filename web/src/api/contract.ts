@@ -107,9 +107,16 @@ export type ReturnView = Omit<NewReturn, "orderItemId"> & {
   id: string;
   item: OrderItem;
   buyerName: string;
-  status: "asked" | "question" | "accepted";
+  /** disputed는 거절당한 손님이 부탁해서 운영자가 볼 차례 */
+  status: "asked" | "question" | "accepted" | "refused" | "disputed";
   question: string | null;
   answer: string | null;
+  /** 판매자가 적은 거절한 이유 */
+  refusal: string | null;
+  /** 손님이 운영자에게 부탁하며 적은 말 */
+  dispute: string | null;
+  /** 운영자가 정한 시각. 있으면 아무도 바꾸지 못한다. */
+  settledAt: string | null;
   createdAt: string;
 };
 /** POST /auth/login. 답은 Me */
@@ -135,7 +142,9 @@ export type SellerShop = { id: string; name: string; status: ShopStatus; request
 export type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[]; /** 밑단을 줄일 수선집. 줄일 옷이 없으면 null */ repairShop: string | null };
 export type ShipmentTab = "new" | "sent" | "canceled";
 /** PATCH /seller/returns/:id. asked는 되돌리기 */
-export type ReturnDecision = { status: "accepted" | "asked" } | { status: "question"; question: string };
+export type ReturnDecision = { status: "accepted" | "asked" } | { status: "question"; question: string } | { status: "refused"; refusal: string };
+/** PATCH /ops/returns/:id */
+export type Settlement = "accepted" | "refused";
 /** POST /seller/products에 { items }로, PUT /seller/products/:id에 그대로 보낸다. */
 export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & { gender: NonNullable<Product["gender"]>; stock: (Stock & { left: number })[] };
 export type ListingStatus = "review" | "fix" | "selling";

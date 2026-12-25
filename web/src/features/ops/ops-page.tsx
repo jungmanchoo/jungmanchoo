@@ -10,12 +10,14 @@ import { useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
 import type { EvidenceSide } from "@/features/seller/seller-types";
 import { Button, ButtonLink } from "@/features/shell/ui";
-import { Actions, Card, Done } from "./ops-parts";
+import { findProduct } from "@/features/catalog/products";
+import { reasonOf } from "@/features/seller/seller-types";
+import { Actions, Card, DisputeCard, Done } from "./ops-parts";
 import { useOtherWork } from "./more-pages";
 import { ServerOps } from "./server-ops";
 
-type Tab = "shops" | "products" | "payouts";
-const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", payouts: "정산" };
+type Tab = "shops" | "products" | "returns" | "payouts";
+const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", returns: "반품 다툼", payouts: "정산" };
 
 const Side = ({ side, isRight, product }: { side: EvidenceSide; isRight?: boolean; product: Product }) => (
   <div className={`rounded-lg border-2 bg-white px-4 py-3 ${isRight ? "border-alert" : "border-stone-300"}`}>
@@ -27,7 +29,7 @@ const Side = ({ side, isRight, product }: { side: EvidenceSide; isRight?: boolea
 export const OpsPage = () => (SERVER ? <ServerOps /> : <PracticeOps />);
 
 function PracticeOps() {
-  const { shop, listings, applicants, paid, paidOwn, returns, setShop, setStatus, decideApplicant, setPaid } = useWork();
+  const { shop, listings, applicants, paid, paidOwn, returns, updateReturn, setShop, setStatus, decideApplicant, setPaid } = useWork();
   const orders = useShop((state) => state.orders);
   const [tab, setTab] = useState<Tab>("shops");
   // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다.
@@ -47,13 +49,15 @@ function PracticeOps() {
   const current = paid ? sent : own;
   const payouts = current && current.sales > 0 ? [current, ...samplePayouts] : samplePayouts;
   const later = paid && next && payoutBase(next) !== 0 ? next : null;
+  const disputes = returns.filter(({ status }) => status === "disputed");
   const left: Record<Tab, number> = {
     shops: sampleApplicants.filter(({ id }) => !applicants[id]).length + (shop?.status === "review" ? 1 : 0),
     products: waiting.filter((listing) => listing.risk).length + (clean.length > 0 ? 1 : 0),
+    returns: disputes.length,
     payouts: paid ? 0 : 1,
   };
   const others = useOtherWork();
-  const total = left.shops + left.products + left.payouts + others.reduce((sum, { left }) => sum + left, 0);
+  const total = left.shops + left.products + left.returns + left.payouts + others.reduce((sum, { left }) => sum + left, 0);
 
   return (
     <div className="wrap max-w-5xl pt-10">
@@ -111,6 +115,16 @@ function PracticeOps() {
           )}
           {cleanDone.length > 0 && <Card done><Done text={`${cleanDone.length}벌이 판매를 시작했어요.`} onUndo={() => undo(cleanDone.map(({ id }) => id))} /><ButtonLink href="/" tone="yellow" className="mt-2">손님 홈에서 보기</ButtonLink></Card>}
           {risky.length + clean.length + cleanDone.length === 0 && <li className="py-10 text-center text-lg">확인할 상품이 없어요.</li>}
+        </ul>
+      )}
+
+      {tab === "returns" && (
+        <ul className="grid gap-4">
+          {disputes.map((item) => {
+            const product = findProduct(item.line.productId);
+            return product && <DisputeCard key={item.id} item={{ ...item, reason: reasonOf(item), refusal: item.refusal ?? null, dispute: item.dispute ?? null, quantity: item.line.quantity, name: `${product.name} ${item.line.size}`, shopName: product.brand }} onSettle={(status) => updateReturn(item.id, { status, settledAt: new Date().toISOString() })} />;
+          })}
+          {disputes.length === 0 && <li className="py-10 text-center text-lg">확인할 반품이 없어요.</li>}
         </ul>
       )}
 

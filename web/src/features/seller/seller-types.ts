@@ -1,5 +1,5 @@
 import type { CartLine } from "@/features/shell/shop-store";
-import type { ReturnReason } from "@/api/contract";
+import type { ReturnReason, ReturnView } from "@/api/contract";
 import type { GarmentKind, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
 
 export type DraftRow = { size: Size; values: Record<string, string>; stock: string[] };
@@ -56,9 +56,12 @@ export type ReturnRequest = {
   misfit: string | null;
   /** 떼껄룩에서 입어 봤을 때 그곳의 결과. 예: "4cm 김" */
   triedFit: string | null;
-  status: "asked" | "question" | "accepted";
+  status: ReturnView["status"];
   question: string;
   answer: string;
+  refusal?: string;
+  dispute?: string;
+  settledAt?: string;
 };
 
 export const reasonOf = ({ reason, misfit }: ReturnRequest): ReturnReason => reason ?? (misfit ? "misfit" : "changed");

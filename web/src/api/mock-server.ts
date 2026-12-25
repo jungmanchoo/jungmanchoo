@@ -160,7 +160,7 @@ function myReturns(): ReturnView[] {
     const { id, line, buyerName, misfit, triedFit, status, question, answer } = request;
     const order = orders.find(({ items }) => items.some((item) => item.id === line.id));
     const item = order?.items.find((one) => one.id === line.id);
-    return order && item ? [{ id, item, quantity: line.quantity, buyerName, reason: reasonOf(request), misfit, triedFit, status, question: question || null, answer: answer || null, createdAt: order.orderedAt }] : [];
+    return order && item ? [{ id, item, quantity: line.quantity, buyerName, reason: reasonOf(request), misfit, triedFit, status, question: question || null, answer: answer || null, refusal: request.refusal || null, dispute: request.dispute ?? null, settledAt: request.settledAt ?? null, createdAt: order.orderedAt }] : [];
   });
 }
 function askReturn({ orderItemId, quantity, reason, misfit, triedFit }: NewReturn): ReturnView {
@@ -241,12 +241,20 @@ async function route(method: string, path: string, body: unknown, headers: Recor
       return { status: 200, data: id ? orderView(orderOf(id)) : pageOf(myOrders().map(orderView)) };
     }
     case "GET returns": return { status: 200, data: pageOf(myReturns()) };
-    case "POST returns": return { status: 201, data: askReturn(body as NewReturn) };
+    case "POST returns":
+      if (child === "dispute") {
+        const refused = myReturns().find((one) => one.id === id) ?? refuse(404, "RETURN_NOT_FOUND", "없는 반품 신청이에요.");
+        if (refused.status !== "refused" || refused.settledAt) refuse(409, "NOT_REFUSED", "판매자가 거절한 반품만 운영자에게 부탁할 수 있어요.");
+        useWork.getState().updateReturn(id, { status: "disputed", dispute: (body as { dispute: string }).dispute });
+        return { status: 200, data: myReturns().find((one) => one.id === id) };
+      }
+      return { status: 201, data: askReturn(body as NewReturn) };
     case "PATCH returns": case "DELETE returns": {
       const found = myReturns().find((one) => one.id === id) ?? refuse(404, "RETURN_NOT_FOUND", "없는 반품 신청이에요.");
       const { cancelReturn, updateReturn } = useWork.getState();
       if (method === "DELETE") {
         if (found.status === "accepted") refuse(409, "ALREADY_ACCEPTED", "판매자가 반품을 받기로 해서 취소할 수 없어요.");
+        if (found.status === "refused" || found.status === "disputed") refuse(409, "ALREADY_REFUSED", "판매자가 거절한 신청이라 취소할 수 없어요.");
         cancelReturn(id);
         return { status: 204 };
       }

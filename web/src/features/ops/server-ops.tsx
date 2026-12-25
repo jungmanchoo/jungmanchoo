@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
 import type { SellerShop, ServerListing } from "@/api/contract";
-import { useDecideListings, useDecideShop, useMe, useWaitingListings, useWaitingShops } from "@/api/queries";
+import { useDecideListings, useDecideShop, useDisputes, useMe, useSettleReturn, useWaitingListings, useWaitingShops } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { won } from "@/features/catalog/sample-products";
 import { LoginGate } from "@/features/seller/seller-gate";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
-import { Actions, Card, Done } from "./ops-parts";
+import { Actions, Card, DisputeCard, Done } from "./ops-parts";
 
 /** 서버가 한 번에 받는 수 */
 const MAX_AT_ONCE = 50;
@@ -38,11 +38,12 @@ function ShopCard({ shop, onDecided }: { shop: SellerShop; onDecided: (shop: Sel
   );
 }
 
-type Tab = "shops" | "products";
-const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인" };
+type Tab = "shops" | "products" | "returns";
+const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", returns: "반품 다툼" };
 
 function Todo() {
-  const [shops, listings] = [useWaitingShops(), useWaitingListings()];
+  const [shops, listings, disputes] = [useWaitingShops(), useWaitingListings(), useDisputes()];
+  const settle = useSettleReturn();
   const decide = useDecideListings();
   const [tab, setTab] = useState<Tab>("shops");
   // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다.
@@ -52,21 +53,26 @@ function Todo() {
   const started = decided.filter(({ status }) => status === "selling");
   const sentBack = decided.filter(({ status }) => status === "fix");
   const undo = (ids: string[]) => decide.mutate({ ids, status: "review" }, { onSuccess: () => setDecided((old) => old.filter(({ id }) => !ids.includes(id))) });
-  const failed = shops.error ? shops : listings.error ? listings : null;
-  if (!shops.data || !listings.data) return failed ? <LoadFailed what="할 일을" error={failed.error} onRetry={() => { void shops.refetch(); void listings.refetch(); }} /> : <BoxLoading />;
+  const failed = shops.error ? shops : listings.error ? listings : disputes.error ? disputes : null;
+  if (!shops.data || !listings.data || !disputes.data) return failed ? <LoadFailed what="할 일을" error={failed.error} onRetry={() => { void shops.refetch(); void listings.refetch(); void disputes.refetch(); }} /> : <BoxLoading />;
 
   const shownShops = [...decidedShops, ...shops.data.filter(({ id }) => !decidedShops.some((shop) => shop.id === id))];
   const waiting = listings.data.filter(({ id }) => !decided.some((listing) => listing.id === id));
   const next = waiting.slice(0, MAX_AT_ONCE);
-  const left: Record<Tab, number> = { shops: shownShops.filter(({ status }) => status === "review").length, products: waiting.length };
-  const total = left.shops + (left.products > 0 ? 1 : 0);
+  const left: Record<Tab, number> = { shops: shownShops.filter(({ status }) => status === "review").length, products: waiting.length, returns: disputes.data.length };
+  const total = left.shops + (left.products > 0 ? 1 : 0) + left.returns;
   return (
     <>
       <h1 className="title">{total > 0 ? `오늘 할 일 ${total}개` : "오늘 할 일을 다 했어요"}</h1>
       <div role="tablist" aria-label="할 일" className="mb-6 mt-5 flex flex-wrap gap-2 border-b-2 border-ink pb-4">
         {(Object.keys(tabNames) as Tab[]).map((key) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="min-h-11 rounded-lg border-2 border-ink px-4 font-bold aria-selected:bg-ink aria-selected:text-white">{tabNames[key]} {left[key] || "끝"}</button>)}
       </div>
-      {tab === "shops" ? (
+      {tab === "returns" ? (
+        <ul className="grid gap-4">
+          {disputes.data.map(({ item, ...request }) => <DisputeCard key={request.id} item={{ ...request, name: `${item.name} ${item.size}`, shopName: item.product.brand }} isPending={settle.isPending} error={settle.variables?.id === request.id ? settle.error : null} onSettle={(status) => settle.mutate({ id: request.id, status })} />)}
+          {disputes.data.length === 0 && <li className="py-10 text-center text-lg">확인할 반품이 없어요.</li>}
+        </ul>
+      ) : tab === "shops" ? (
         <ul className="grid gap-4">
           {shownShops.map((shop) => <ShopCard key={shop.id} shop={shop} onDecided={(changed) => setDecidedShops((old) => [changed, ...old.filter(({ id }) => id !== changed.id)])} />)}
           {shownShops.length === 0 && <li className="py-10 text-center text-lg">확인할 가게가 없어요.</li>}

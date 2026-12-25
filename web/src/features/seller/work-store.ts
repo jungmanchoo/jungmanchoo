@@ -103,7 +103,7 @@ export function ownPayout(shop: Shop | null, orders: Order[], listings: Listing[
   const sales = orders.filter((order) => !order.canceled).flatMap((order) => order.lines).reduce((sum, line) => sum + amountOf(line), 0);
   const sumOf = (isIncluded: (item: ReturnRequest) => boolean) =>
     returns.filter(isIncluded).reduce((sum, { line }) => sum + amountOf(line), 0);
-  return { shopName: shop.name, sales, returned: sumOf((item) => item.status === "accepted"), held: sumOf((item) => item.status !== "accepted") };
+  return { shopName: shop.name, sales, returned: sumOf((item) => item.status === "accepted"), held: sumOf((item) => item.status !== "accepted" && item.status !== "refused") };
 }
 
 /** 확정한 정산과 그 뒤에 남은 돈으로 나눈다. 확정할 때 미뤄 둔 반품 금액은 남은 돈에 다시 넣는다. */
