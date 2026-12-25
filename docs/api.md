@@ -185,7 +185,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 ```
 q                    검색어
 kind                 top, outer, pants, skirt, dress
-gender               female, male, unisex. female과 male에는 unisex도 나옴
+gender               female, male, unisex. female과 male에는 unisex와 성별을 모르는 옷(null)도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
 color                ColorFamily. 여러 개면 하나라도 있는 옷
 minPrice, maxPrice   salePrice 기준
@@ -784,6 +784,8 @@ DELETE /ops/new-shops/:shopId      204
 GET   /new-shops                   Page<NewShop>     홈에서 씀. 로그인 필요 없음
 ```
 
+승인된 가게가 고친 `pendingInput`을 받아들이면 `status`를 `approved`로 보냅니다. 받아들이지 않으면 `status`는 `approved`로 두고 `requestNote`를 함께 보냅니다. 이때 `pendingInput`은 그대로 남고, 판매자가 고쳐서 다시 보냅니다.
+
 `decision`을 `null`로 보내면 되돌리기입니다. 상품과 입점은 `status`를 `review`로 보내면 됩니다.
 
 ```ts
@@ -1046,10 +1048,9 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 - 로그인하지 않아도 주문이 됩니다. 장바구니에서 "주문하기"를 누르면 로그인 화면으로 보내고, 로그인하면 주문 화면으로 돌아오게 합니다.
 - 가입 화면에 이메일과 비밀번호 칸이 없습니다.
 - 주문번호를 보여 주는 곳이 없습니다. 주문 완료, 내 주문, 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
-- 주문의 배송 상태가 주문마다 하나입니다. `shipments`로 나눠 보여 줍니다.
+- 배송 상태를 화면이 스스로 가게마다 나눠 셉니다. 서버의 `shipments`를 씁니다.
 - 재입고 알림이 사이즈만 기억합니다. 재고는 색마다 다르므로 `colorName`도 보냅니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
 - 판매자가 옷을 올릴 때 누가 입는 옷인지 묻지 않습니다. `gender`를 고르는 칸을 만듭니다. 껄룩이가 옷을 찾을 때와 3D를 만들 때 씁니다.
 - 정산 화면에 쿠폰으로 깎아 준 돈이 없습니다. `coupons`를 보여 줍니다.
-- 판매자 쿠폰을 다른 브랜드의 옷에도 쓸 수 있습니다. `brand`의 옷에만 쓰게 합니다.
 - 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다. 치마 밑단도 묻지 않고 엉덩이 단면에 1.35를 곱해 채웁니다. 판매자에게 묻는 칸을 만들고, 답이 없으면 지어낸 값 대신 `null`을 보냅니다.
