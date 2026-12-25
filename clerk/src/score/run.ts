@@ -38,6 +38,8 @@ const clerk = new Clerk(ai, store, []);
 const shopper = readShopper(exampleShoppers.body);
 if (shopper.kind !== "member" || !shopper.bodyProfile) throw new Error("예시 손님에게 치수가 없습니다.");
 const { bodyProfile } = shopper;
+/** 성별을 알면 껄룩이가 그 성별의 옷만 찾는다. 정답에는 모든 옷이 있으므로 옷 찾기는 성별을 모르는 손님으로 잰다. */
+const anyone = readShopper(exampleShoppers.noBody);
 
 type Row = { name: string; result: string; line: string; passed: boolean | null };
 const rows: Row[] = [];
@@ -61,14 +63,14 @@ if (wrong.length > 0) console.log(`틀린 것\n${wrong.map((one) => `- ${one}`).
 process.exitCode = rows.some(({ passed }) => passed === false) ? 1 : rows.some(({ passed }) => passed === null) ? 2 : 0;
 
 type Talk = { events: ClerkEvent[]; said: string; shown: Garment[]; firstSayMs: number; /** 오류로 끝난 답. 그 전에 맞는 옷을 보여 줬어도 틀린 것으로 센다. */ failed: boolean };
-async function talk(text: string, productId?: string): Promise<Talk> {
+async function talk(text: string, productId?: string, who = shopper): Promise<Talk> {
   const events: ClerkEvent[] = [];
   const started = performance.now();
   let firstSayMs = Infinity;
   let failed = false;
   const request = { conversationId: "score", text, imageUrls: [], page: { path: productId ? `/products/${productId}` : "/", productId, visibleProductIds: [] } };
   try {
-    await clerk.answer(request, shopper, { turns: [], shownIds: [], known: [] }, AbortSignal.timeout(60_000), (event) => {
+    await clerk.answer(request, who, { turns: [], shownIds: [], known: [] }, AbortSignal.timeout(60_000), (event) => {
       events.push(event);
       if (event.type === "say") firstSayMs = Math.min(firstSayMs, performance.now() - started);
     });
@@ -96,7 +98,7 @@ async function search() {
   const scoreOf = (found: Garment[], right: (garment: Garment) => boolean) => found.slice(0, SHOWN).filter(right).length / Math.min(SHOWN, garments.filter(right).length);
   let [mine, rules, top5, broken] = [0, 0, 0, 0];
   await each(asked, async ({ text, right, must }) => {
-    const [{ shown, failed }, byRules] = await Promise.all([talk(text), store.find(readQuery(text), { count: SHOWN })]);
+    const [{ shown, failed }, byRules] = await Promise.all([talk(text, undefined, anyone), store.find(readQuery(text), { count: SHOWN })]);
     const score = scoreOf(shown, right);
     mine += score;
     rules += scoreOf(byRules, right);

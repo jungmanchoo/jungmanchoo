@@ -31,7 +31,7 @@ export const typeWords: { type: string; kind: Kind; words: string[] }[] = [
 export const kindWords: { kind: Kind; words: string[] }[] = [
   { kind: "pants", words: ["바지", "팬츠", "하의"] },
   { kind: "skirt", words: ["치마", "스커트"] },
-  { kind: "outer", words: ["겉옷", "아우터", "외투", "재킷", "자켓"] },
+  { kind: "outer", words: ["겉옷", "아우터", "외투", "재킷", "자켓", "잠바"] },
   { kind: "top", words: ["상의", "윗옷", "윗도리"] },
 ];
 export const colorWords: Record<Color, string[]> = {

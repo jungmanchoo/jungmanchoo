@@ -53,6 +53,33 @@ test("손님이 말한 대상과 아이 옷은 풀지 않는다", async () => {
   }
 });
 
+test("손님이 종류를 말하지 않았고 다른 단서도 없으면 모델이 짐작한 종류로 좁히지 않는다", async () => {
+  const kindsFor = async (text: string, over: Partial<Turn> = {}, rest = "후리스, 플리스") => {
+    const { turn, asked } = turnOf(text);
+    await runTool("find_clothes", { kinds: ["outer"], rest }, { ...turn, ...over });
+    return asked[0]!.conditions.kinds;
+  };
+  expect(await kindsFor("후리스")).toBeUndefined();
+  for (const text of ["후리스 자켓", "후리스 잠바"]) expect(await kindsFor(text), text).toEqual(["outer"]);
+  // 보던 옷, 앞의 대화, 사진에서 종류를 알았을 수 있다. 찾을 말이 없으면 종류라도 있어야 한다.
+  const { conversation } = turnOf("").turn;
+  expect(await kindsFor("비슷한 거", { page: { path: "/products/coat", productId: "coat", visibleProductIds: [] } })).toEqual(["outer"]);
+  expect(await kindsFor("더 따뜻한 거", { conversation: { ...conversation, turns: [[{ role: "user", content: "겉옷 보여 줘" }]] } })).toEqual(["outer"]);
+  expect(await kindsFor("이런 거", { hasPhoto: true })).toEqual(["outer"]);
+  expect(await kindsFor("아무거나", {}, "")).toEqual(["outer"]);
+});
+
+test("모델이 종류를 빠뜨리면 손님이 말한 종류로 채우고, 빼 달라고 한 종류는 채우지 않는다", async () => {
+  const conditionsFor = async (text: string, raw: Record<string, unknown> = {}) => {
+    const { turn, asked } = turnOf(text);
+    await runTool("find_clothes", { rest: "힙한", ...raw }, turn);
+    return asked[0]!.conditions;
+  };
+  expect(await conditionsFor("힙한 바지")).toEqual({ kinds: ["pants"] });
+  expect(await conditionsFor("힙한 바지", { types: ["카고팬츠"] })).toEqual({ types: ["카고팬츠"] });
+  expect(await conditionsFor("바지 말고 힙한 거")).toEqual({});
+});
+
 /** 치수를 넣은 손님이 슬랙스(차콜, 블랙, 베이지)의 사이즈를 물었을 때 */
 async function measure(text: string, page: Partial<PageView> = {}, over: Partial<Garment> = {}) {
   const slacks = { ...samples.find(({ id }) => id === "slacks")!, ...over };
