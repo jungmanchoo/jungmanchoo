@@ -1,6 +1,6 @@
 # 2026-12-25 상품 화면에 옷 사진 보여 주기
 
-브랜치: `feature/web-product-photos`
+브랜치: `feature/web-product-photos`, 이슈 #90
 
 ## 바꾼 것
 - 서버가 준 `imageUrls`의 첫 사진을 목록, 장바구니, 주문처럼 그림이 나오던 곳에 보여 줍니다.
