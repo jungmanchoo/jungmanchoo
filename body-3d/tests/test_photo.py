@@ -191,3 +191,24 @@ def test_measure_wrong_pose(monkeypatch, front_half, side_half):
     msg = str(e.value)
     assert e.value.code == "WRONG_POSE" and e.value.view is None
     assert "앞모습과 옆모습" in msg and "정면" not in msg and "옆면" not in msg
+
+
+def test_decode_keeps_one_pixel_of_a_thin_image():
+    assert photo.decode(_b64(np.zeros((1, 4000, 3), np.uint8)), "front").shape == (1, 1600, 3)
+
+
+def test_silhouette_refuses_a_sliver(monkeypatch):
+    points = np.full((33, 2), 100.)
+    points[:, 1] = 200
+    points[0, 1], points[31, 1] = 20, 370  # 관절은 넓게 퍼졌지만 윤곽은 한 줄뿐이다
+    monkeypatch.setattr(photo, "_detect", lambda im: type("R", (), {"pose_landmarks": [
+        [type("P", (), {"x": x / 200, "y": y / 400}) for x, y in points]]}))
+
+    def line(im):
+        prob = np.zeros(im.shape[:2], np.float32)
+        prob[199:202] = 1
+        return prob
+    monkeypatch.setattr(photo, "_mask_prob", line)
+    with pytest.raises(photo.PhotoError) as e:
+        photo.silhouette(np.zeros((400, 200, 3), np.uint8), "side")
+    assert (e.value.code, e.value.view) == ("OUTLINE_NOT_FOUND", "side")

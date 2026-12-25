@@ -1,5 +1,5 @@
 """앞모습·옆모습 사진에서 몸의 너비와 두께를 재고 타원 둘레를 계산한다. 사진은 메모리에서만 다루고 저장하지 않는다."""
-import base64, binascii, functools, os, threading
+import base64, binascii, functools, os
 from pathlib import Path
 
 # 작은 파일이 아주 큰 그림으로 풀려 메모리를 다 쓰지 않게 한다
@@ -10,7 +10,6 @@ import numpy as np
 
 POSE_MODEL = Path(__file__).resolve().parent / "models" / "pose_landmarker_heavy.task"
 SEG_MODEL, SEG_REV = "ZhengPeng7/BiRefNet", "ee8863f3d5a45cee9a24359528309b5b8b8ced06"
-LOCK = threading.Lock()  # 모델은 한 번에 한 요청만 쓴다
 # 어깨(0)와 골반(1) 관절 사이의 높이. 허리는 가장 가는 곳, 엉덩이는 가장 굵은 곳을 고른다.
 LEVELS = {"bust": (np.array([.32]), np.argmin), "waist": (np.arange(.5, .86, .05), np.argmin),
           "hips": (np.arange(.9, 1.16, .05), np.argmax)}
@@ -58,7 +57,11 @@ def decode(data, view):
     if im is None:
         raise PhotoError(f"{VIEW[view]} 사진을 읽지 못했어요. JPG나 PNG 사진을 올려 주세요.", "PHOTO_UNREADABLE", view)
     scale = 1600 / max(im.shape[:2])
-    return cv2.resize(im, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else im
+    if scale >= 1:
+        return im
+    h, w = im.shape[:2]
+    # 아주 가늘고 긴 그림은 줄이면 0픽셀이 되므로 1픽셀은 남긴다
+    return cv2.resize(im, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
 
 
 def _detect(im):
@@ -79,9 +82,8 @@ def _mask_prob(im):
 def warm():
     """처음 요청을 받기 전에 두 모델을 한 번씩 불러 둔다."""
     dummy = np.zeros((64, 64, 3), np.uint8)
-    with LOCK:
-        _detect(dummy)
-        _mask_prob(dummy)
+    _detect(dummy)
+    _mask_prob(dummy)
 
 
 def silhouette(im, view):
@@ -103,7 +105,7 @@ def silhouette(im, view):
     _, lab, st, _ = cv2.connectedComponentsWithStats(mask)
     mid = p[[11, 12, 23, 24]].mean(0).round().astype(int)
     k = lab[min(max(mid[1], 0), h - 1), min(max(mid[0], 0), w - 1)]
-    if k == 0:
+    if k == 0 or np.ptp(np.where((lab == k).any(1))[0]) < 100:  # 100픽셀보다 낮은 조각은 몸이 아니다
         raise PhotoError(f"{VIEW[view]} 사진에서 몸의 윤곽을 따지 못했어요. 단순한 배경 앞에서 다시 찍어 주세요.", "OUTLINE_NOT_FOUND", view)
     mask = lab == k
     rows = np.where(mask.any(1))[0]

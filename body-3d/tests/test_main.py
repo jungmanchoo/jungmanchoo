@@ -1,8 +1,10 @@
 import asyncio
 import base64
 import json
+import time
 
 import cv2
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -360,8 +362,41 @@ def test_500_hides_exception(monkeypatch):
 
 @pytest.mark.skipif(not photo.POSE_MODEL.exists(), reason="관절 모델 파일이 없음")
 def test_no_person_with_model():
+    pytest.importorskip("mediapipe")
     r = _post({"info": INFO, "front": PNG_BLANK, "side": PNG_BLANK})
     assert r.status_code == 422, r.text
     data = r.json()
     assert data["code"] == "PERSON_NOT_FOUND" and data["details"] == {"view": "front"}
     assert "사람을 찾지 못했어요" in data["message"]
+
+
+def test_one_measure_at_a_time_and_health_answers(monkeypatch):
+    running, peak = [], []
+
+    def slow(*args):
+        running.append(1)
+        peak.append(len(running))
+        time.sleep(.05)
+        running.pop()
+        raise photo.PhotoError("다시 찍어 주세요.", "WRONG_POSE")
+    monkeypatch.setattr(main, "_decode_and_measure", slow)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://test") as c:
+            posts = [asyncio.create_task(c.post("/measure", json=BODY)) for _ in range(5)]
+            await asyncio.sleep(.02)
+            health = await c.get("/health")
+            waiting = sum(not t.done() for t in posts)
+            return health, waiting, await asyncio.gather(*posts)
+    health, waiting, done = asyncio.run(run())
+    assert health.status_code == 200 and waiting >= 4
+    assert [r.status_code for r in done] == [422] * 5
+    assert len(peak) == 5 and max(peak) == 1
+
+
+def test_disconnected_request_is_not_measured(monkeypatch):
+    async def gone(self):
+        return True
+    monkeypatch.setattr(main.Request, "is_disconnected", gone)
+    monkeypatch.setattr(main, "_decode_and_measure", lambda *args: pytest.fail("끊긴 요청을 쟀다"))
+    assert _post(BODY).status_code == 499

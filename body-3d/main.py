@@ -1,9 +1,10 @@
 """체형 분석 서버: 사진 두 장과 기본 정보로 몸 치수를 잰다."""
+import asyncio
 import json
 import math
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -14,6 +15,9 @@ import sizes
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 MAX_BODY_BYTES = 28 * 1024 * 1024
+# 모델과 메모리를 아끼려고 사진을 푸는 것부터 한 번에 한 요청만 한다.
+# shortcut: 기다리는 요청 수를 막지 않는다. 쇼핑몰 서버 말고 다른 곳에서도 부르게 되면 막는다.
+MEASURE_LOCK = asyncio.Lock()
 
 
 def _error(status, code, message, details=None):
@@ -166,12 +170,11 @@ def _photo_error(e):
 def _decode_and_measure(front, side, height):
     front_im = photo.decode(front, "front")
     side_im = photo.decode(side, "side")
-    with photo.LOCK:
-        return photo.measure(front_im, side_im, height)
+    return photo.measure(front_im, side_im, height)
 
 
 @app.get("/health")
-def health():
+async def health():
     return {"ok": True}
 
 
@@ -193,8 +196,11 @@ async def measure(request: Request):
         if _photo_too_large(req[view]):
             return _error(413, "PAYLOAD_TOO_LARGE", "사진은 한 장에 10MB까지 올릴 수 있어요.", {"view": view})
     try:
-        girths, widths, shoulder_joint = await run_in_threadpool(
-            _decode_and_measure, req["front"], req["side"], req["height_f"])
+        async with MEASURE_LOCK:
+            if await request.is_disconnected():  # 기다리다 끊긴 요청은 재지 않는다
+                return Response(status_code=499)
+            girths, widths, shoulder_joint = await run_in_threadpool(
+                _decode_and_measure, req["front"], req["side"], req["height_f"])
     except photo.PhotoError as e:
         return _photo_error(e)
     reason, final = sizes.blend(girths, widths, req["basic"], req["guess"])
