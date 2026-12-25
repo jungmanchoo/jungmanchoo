@@ -42,6 +42,25 @@ jobs:
       - run: pnpm run --if-present test
       - run: pnpm build
 
+  # 모델과 torch가 없어도 도는 테스트만 합니다. 진짜 사진으로 재는 것은 body-3d/README.md대로 직접 확인합니다.
+  body-3d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: body-3d
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: body-3d/requirements-test.txt
+      - run: pip install -r requirements-test.txt
+      - run: python -m pytest -q
+
   deploy-scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 5

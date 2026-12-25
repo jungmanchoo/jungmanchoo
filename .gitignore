@@ -10,6 +10,7 @@ dist/
 __pycache__/
 .venv/
 .pytest_cache/
+body-3d/models/
 
 # 개인 도구
 .omc/

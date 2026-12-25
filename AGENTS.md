@@ -23,7 +23,7 @@ git switch -c feature/짧은-설명 --no-track origin/develop   # 버그는 fix/
 - `web/`: 화면 (Next.js, TypeScript, Tailwind. shadcn/ui는 아직 설치하지 않음)
 - `api/`: 쇼핑몰 서버 (NestJS, TypeScript, PostgreSQL)
 - `clerk/`: 껄룩이(AI 점원) 서버 (NestJS, TypeScript, PostgreSQL과 pgvector)
-- `body-3d/`: 체형 분석과 3D 변환 (Python, FastAPI). 아직 없음
+- `body-3d/`: 체형 분석과 3D 변환 (Python, FastAPI). 지금은 체형 분석만 있음
 - `deploy/`: 팀 서버 배포와 DB 백업 (Docker, Bash, systemd)
 - 실행과 테스트 명령은 각 폴더의 README에 적습니다.
 

@@ -1,0 +1,70 @@
+# 체형 분석 서버 (body-3d)
+
+앞모습과 옆모습 사진 두 장과 키, 몸무게, 나이, 성별로 몸 치수를 재는 서버입니다. Python과 FastAPI를 씁니다. 주고받는 값과 오류는 [`docs/api.md` 11번](../docs/api.md#11-체형-분석)에 있습니다. 치수를 저장하는 일은 쇼핑몰 서버(`api/`)의 일입니다.
+
+## 실행
+Python 3.12가 필요합니다. 아래 명령은 `body-3d/` 폴더에서 실행합니다.
+
+Windows(PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+# NVIDIA 그래픽카드가 있을 때만. 없으면 이 줄을 건너뜁니다.
+pip install torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132
+pip install -r requirements.txt
+New-Item -ItemType Directory -Force models
+Invoke-WebRequest https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task -OutFile models\pose_landmarker_heavy.task
+python -m uvicorn main:app --port 8000
+```
+
+맥이나 리눅스:
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+mkdir -p models
+curl -o models/pose_landmarker_heavy.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task
+python -m uvicorn main:app --port 8000
+```
+
+- 관절 모델(약 31MB)은 위 명령으로 받고, 윤곽 모델(약 424MB)은 처음 켤 때 자동으로 받습니다.
+- 켤 때 두 모델을 한 번씩 돌려 보므로 준비에 10초에서 1분쯤 걸립니다. `Application startup complete`가 나오면 됩니다.
+- 로그인을 확인하지 않는 서버입니다. `--host 0.0.0.0`으로 밖에 열지 않습니다.
+
+사진을 보내 봅니다. 사진은 레포 밖에 두고 커밋하지 않습니다.
+
+```bash
+python -c "
+import base64, json, sys, urllib.request
+photo = lambda path: base64.b64encode(open(path, 'rb').read()).decode()
+info = {'sex': 'female', 'heightCm': 163, 'weightKg': 55, 'age': 28}
+data = json.dumps({'info': info, 'front': photo(sys.argv[1]), 'side': photo(sys.argv[2])}).encode()
+print(urllib.request.urlopen(urllib.request.Request('http://localhost:8000/measure', data, {'content-type': 'application/json'})).read().decode())
+" 앞모습.jpg 옆모습.jpg
+```
+
+## 사진 찍는 방법
+머리부터 발까지 나오게 단순한 배경 앞에서 찍습니다. 앞모습은 팔을 몸에서 조금 벌리고, 옆모습은 완전히 옆으로 섭니다. 몸에 붙는 옷일수록 정확합니다.
+
+## 확인
+PR을 올리기 전에 테스트가 통과하는지 봅니다. 모델, torch, 그래픽카드 없이도 돌아갑니다. 관절 모델이 없으면 "사람 없음" 테스트 하나를 건너뜁니다.
+
+```bash
+pip install -r requirements-test.txt
+python -m pytest -q
+```
+
+`requirements.txt`를 이미 설치했으면 OpenCV가 겹치지 않게 `pip install pytest httpx`만 합니다.
+
+## 재는 방법
+1. MediaPipe로 관절을 찾고 BiRefNet으로 몸의 윤곽을 땁니다(`photo.py`).
+2. 어깨에서 골반 아래까지 20개 높이에서 앞모습의 너비와 옆모습의 두께를 잽니다.
+3. 키, 몸무게, 나이, 성별로 둘레를 짐작하고(`size_model.json`), 사진의 값으로 고칩니다(`photo_model.json`). 어깨너비는 사진 속 두 어깨 관절 사이를 함께 씁니다(`shoulder_model.json`).
+4. 짐작한 값과 7cm 넘게 다르면 사진을 버리고 짐작한 값을 줍니다(`sizes.py`). 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 쓰고 `photoParts`에서 뺍니다.
+
+계산식은 `jungmanchoo/body-type-analysis` 레포에서 만들었습니다. `photo.py`의 `WIDTHS`를 바꾸면 그 레포에서 식을 다시 만들어야 합니다.
+
+## 자료 출처
+- 사진 보정식과 어깨 식은 한국지능정보사회진흥원(NIA)의 사업결과인 [AI-Hub 자료](https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=560)로 학습했습니다. 이 출처를 함께 밝혀야 합니다.
+- 기본 정보로 둘레를 짐작하는 식은 [사이즈코리아](https://sizekorea.kr/) 8차 조사로 만들었습니다.
