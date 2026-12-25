@@ -85,4 +85,13 @@ INSERT INTO repair_shops (id, name, stars, days, extra_price) VALUES
   ('00000000-0000-7000-8000-000000000042', '고운수선', 4, 1, 2000)
 ON CONFLICT DO NOTHING;
 
+-- 민준은 일자 슬랙스를 보고 입어 봤고, 껄룩이에게 치마는 안 입는다고 기억해 달라고 했습니다.
+INSERT INTO product_actions (id, user_id, product_id, action, size_label, color_name, hem_cut_cm) VALUES
+  ('00000000-0000-7000-8000-000000000051', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000021', 'view', NULL, NULL, NULL),
+  ('00000000-0000-7000-8000-000000000052', '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000021', 'try', 'M', '차콜', 4)
+ON CONFLICT DO NOTHING;
+INSERT INTO memories (user_id, text, likes, conditions) VALUES
+  ('00000000-0000-7000-8000-000000000001', '치마는 안 입어요', false, '{"kinds": ["skirt"]}')
+ON CONFLICT DO NOTHING;
+
 COMMIT;
