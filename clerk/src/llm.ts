@@ -14,12 +14,15 @@ export type Tool = ChatCompletionTool;
 export type Chat = (messages: Message[], tools: Tool[], signal: AbortSignal) => Promise<Answer>;
 /** 사진(data URL)을 옷을 찾는 말로 바꾼다. */
 export type See = (photos: string[], signal: AbortSignal) => Promise<string>;
-export type Embed = (texts: string[], signal?: AbortSignal) => Promise<number[][]>;
+/** isQuery는 옷의 설명이 아니라 손님의 말을 바꿀 때 켠다. */
+export type Embed = (texts: string[], signal?: AbortSignal, isQuery?: boolean) => Promise<number[][]>;
 
 const CHAT_WAIT_MS = 30_000;
 const EMBED_WAIT_MS = 5_000;
 /** DB의 meaning 칸 크기와 같아야 한다. */
 export const MEANING_SIZE = 1024;
+/** Qwen3 임베딩은 손님의 말에 이 지시문을 붙여야 제대로 찾는다. 옷의 설명에는 붙이지 않는다. */
+const QWEN_QUERY = "Instruct: Given a customer's words in a Korean clothing shop, retrieve the garments that fit them\nQuery: ";
 
 export const seeInstruction = `너는 옷 가게 점원이다. 사진에서 가장 눈에 띄는 옷을 손님이 말로 찾듯 한국어 한 줄로 적는다.
 색, 품, 옷 종류, 느낌 순서로 적고 30자를 넘기지 않는다. 예: 검정 와이드 슬랙스, 단정한 느낌
@@ -45,8 +48,10 @@ export function makeChat({ baseUrl, apiKey, model, visionModel, extraBody }: Cha
 
 export function makeEmbed({ baseUrl, apiKey, model }: EmbedSettings): Embed {
   const client = new OpenAI({ baseURL: baseUrl, apiKey, timeout: EMBED_WAIT_MS, maxRetries: 1 });
-  return async (texts, signal) => {
-    const { data } = await client.embeddings.create({ model, input: texts, encoding_format: "float" }, { signal });
+  const instruction = /qwen3-embedding/i.test(model) ? QWEN_QUERY : "";
+  return async (texts, signal, isQuery) => {
+    const input = isQuery ? texts.map((text) => instruction + text) : texts;
+    const { data } = await client.embeddings.create({ model, input, encoding_format: "float", dimensions: MEANING_SIZE }, { signal });
     const meanings = [...data].sort((a, b) => a.index - b.index).map(({ embedding }) => embedding);
     if (meanings.length !== texts.length || meanings.some((one) => one.length !== MEANING_SIZE || !one.every(Number.isFinite))) {
       throw new Error(`${model}의 답이 숫자 ${MEANING_SIZE}개씩 ${texts.length}줄이 아님`);

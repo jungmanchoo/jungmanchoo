@@ -48,7 +48,7 @@ export class GarmentStore {
   private async meaningOf(rest: string, signal?: AbortSignal): Promise<number[] | null> {
     if (!rest || !this.embed) return null;
     try {
-      const [meaning] = await this.embed([rest], signal);
+      const [meaning] = await this.embed([rest], signal, true);
       return meaning ?? null;
     } catch (error) {
       signal?.throwIfAborted();
