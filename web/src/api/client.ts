@@ -1,5 +1,5 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
-import type { Product } from "@/features/catalog/catalog-types";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
+import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
 import { useShop } from "@/features/shell/shop-store";
@@ -91,6 +91,7 @@ export const api = {
   logout: () => request<void>("POST", "/auth/logout"),
   products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
   product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
+  productModel: (id: string, size: Size, colorName: string) => request<ProductModel>("GET", `/products/${encodeURIComponent(id)}/model${queryOf({ size, colorName })}`),
   wishes: () => keeping(everyItem<Product>("/me/wishes"), (products) => products),
   wish: (id: string, on: boolean) => request<void>(on ? "PUT" : "DELETE", `/me/wishes/${encodeURIComponent(id)}`),
   cart: () => inCart(request("GET", "/cart")),

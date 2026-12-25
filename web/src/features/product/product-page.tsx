@@ -3,12 +3,12 @@ import { Check, ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
+import type { Garment, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
 import { kindNames } from "@/features/catalog/listing";
 import { PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail as Detail } from "@/api/contract";
-import { useAddToCart, useCart, useProduct, useProductList } from "@/api/queries";
+import { useAddToCart, useCart, useProduct, useProductList, useProductModels } from "@/api/queries";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
@@ -18,6 +18,7 @@ import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/f
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
+import { WornView } from "@/features/fit/worn-view";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { usePlace } from "@/features/shell/place";
 import { useMark } from "@/features/shell/life-store";
@@ -55,25 +56,31 @@ function FitLines({ fit }: { fit: SizeFit }) {
 /** 치수를 모르는 사이즈는 입은 모습을 그리지 않는다. 짐작한 그림이 내 몸에 맞춘 것처럼 보이기 때문이다. */
 const NoFit = () => <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>;
 
-function Compare({ product, wearer, colorHex, pair, size }: { product: Product; wearer: Member; colorHex: string; pair: Size[]; size: Size | null }) {
+const wornHeight = "h-[clamp(270px,38vw,500px)] w-full";
+
+function Compare({ product, wearer, color, pair, size }: { product: Product; wearer: Member; color: ProductColor; pair: Size[]; size: Size | null }) {
+  const models = useProductModels(product.id, pair, color.name);
+  const [angle, setAngle] = useState(0);
   const partnerId = slotOf(product.kind) === "bottom" ? "knit" : "slacks";
   // 마네킹이 늘 받쳐 입는 기본 옷
   const partner = sampleProducts.find((item) => item.id === partnerId)!;
   const partnerFit = bestFit(wearer.body, partner, wearer.preference);
-  return (
+  const shown = (
     <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
       <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400">
         {pair.map((shownSize, index) => {
           const garment = product.sizes.find((item) => item.size === shownSize)!;
           const fit = measureFit(wearer.body, garment, wearer.preference);
+          const label = `${product.name} ${shownSize} 사이즈를 입은 모습`;
           return (
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
               <p className="text-center"><b className={`inline-block rounded-full px-4 text-lg ${shownSize === size ? "bg-ink text-white" : "text-stone-600"}`}>{shownSize}</b></p>
-              {!fit.known ? <NoFit /> : <Mannequin body={wearer.body} label={`${product.name} ${shownSize} 사이즈를 입은 모습`} className="h-[clamp(270px,38vw,500px)] w-full"
-                items={[
-                  { garment: partnerFit.garment, colorHex: partnerId === "knit" ? "#f4f3f0" : "#8b8d92", detail: partner.detail, hemCutCm: partnerFit.hemCutCm },
-                  { garment, colorHex, detail: product.detail },
-                ]} />}
+              <WornView model={models[index]} label={label} className={wornHeight} angle={angle} onTurn={(by) => setAngle((now) => now + by)}
+                instead={!fit.known ? <NoFit /> : <Mannequin body={wearer.body} label={label} className={wornHeight}
+                  items={[
+                    { garment: partnerFit.garment, colorHex: partnerId === "knit" ? "#f4f3f0" : "#8b8d92", detail: partner.detail, hemCutCm: partnerFit.hemCutCm },
+                    { garment, colorHex: color.hex, detail: product.detail },
+                  ]} />} />
               <FitLines fit={fit} />
             </div>
           );
@@ -81,6 +88,8 @@ function Compare({ product, wearer, colorHex, pair, size }: { product: Product; 
       </div>
     </div>
   );
+  // 돋보기는 그림을 한 벌 더 그려서 키우므로 3D에는 쓰지 않는다. 끌어서 돌리는 손짓과도 겹친다.
+  return models.some((model) => model?.files) ? shown : <Magnifier>{shown}</Magnifier>;
 }
 
 export function ProductPage({ id }: { id: string }) {
@@ -225,7 +234,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           </div>
           {shown === "picture"
             ? <ProductPhotos product={product} color={color} />
-            : <Magnifier key="fit"><Compare product={product} wearer={wearer} colorHex={color.hex} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} /></Magnifier>}
+            : <Compare product={product} wearer={wearer} color={color} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} />}
         </div>
 
         {/* 휴대폰에서는 사이즈를 바꾸며 입은 모습을 볼 수 있게 사이즈 단추를 그림 바로 아래로 올린다. */}

@@ -1,10 +1,10 @@
 "use client";
-import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
 import { type Member, useShop } from "@/features/shell/shop-store";
-import type { Product } from "@/features/catalog/catalog-types";
+import type { Product, Size } from "@/features/catalog/catalog-types";
 import { ApiError, api } from "./client";
 import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, SignupInput } from "./contract";
 import { SERVER } from "./server";
@@ -29,7 +29,7 @@ export function followStores(client: QueryClient) {
   const refresh = (...keys: string[]) => keys.forEach((key) => client.invalidateQueries({ queryKey: [key] }));
   const stops = [
     useShop.subscribe((now, old) => {
-      if (now.member !== old.member || now.personalized !== old.personalized) refresh("products", "product", "recent");
+      if (now.member !== old.member || now.personalized !== old.personalized) refresh("products", "product", "recent", "model");
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
@@ -115,6 +115,12 @@ export const useBrands = () => useQuery({ queryKey: ["brands"], queryFn: api.bra
 export const useSuggestions = (q: string) => useQuery({ queryKey: ["suggestions", q], queryFn: () => api.suggestions(q), enabled: q !== "", placeholderData: keepPreviousData });
 export const useRecentProducts = () => useQuery({ queryKey: ["recent"], queryFn: api.recentProducts });
 export const useProduct = (id: string) => useQuery({ queryKey: ["product", id], queryFn: () => api.product(id) });
+
+/** 비슷한 체형에 입힌 3D를 사이즈마다 받는다. 체형을 넣지 않은 손님은 비슷한 체형을 고를 수 없어서 묻지 않는다. */
+export function useProductModels(id: string, sizes: Size[], colorName: string) {
+  const hasBody = useShop((state) => !!state.member);
+  return useQueries({ queries: hasBody ? sizes.map((size) => ({ queryKey: ["model", id, size, colorName], queryFn: () => api.productModel(id, size, colorName) })) : [] }).map(({ data }) => data);
+}
 
 const cartKey = ["cart"];
 export const useCart = () => useQuery({ queryKey: cartKey, queryFn: api.cart, select: (page) => page.items });
