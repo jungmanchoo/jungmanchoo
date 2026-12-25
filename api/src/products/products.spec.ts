@@ -1,44 +1,27 @@
-import type { INestApplication } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { AppModule } from "../app.module.js";
-import { Db } from "../db.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import type { Db } from "../db.js";
+import { startApp, type TestApp } from "../testing.js";
 
-let app: INestApplication;
+let app: TestApp;
 let db: Db;
-let url: string;
+let shop: TestApp["shop"];
 beforeAll(async () => {
-  app = await NestFactory.create(AppModule, { logger: false });
-  await app.listen(0, "127.0.0.1");
-  url = await app.getUrl();
-  db = app.get(Db);
+  app = await startApp();
+  ({ db, shop } = app);
 });
 afterAll(() => app?.close());
 
 async function ask(path: string, query: Record<string, string | string[]> = {}) {
   const params = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => [value].flat().map((each) => [key, each])));
-  const response = await fetch(`${url}${path}?${params}`);
-  return { status: response.status, body: await response.json() };
+  const { status, body } = await app.ask("GET", `${path}?${params}`);
+  return { status, body };
 }
 const names = async (query: Record<string, string | string[]>) => (await ask("/products", query)).body.items.map(({ name }: { name: string }) => name);
-
-/** 테스트마다 다른 브랜드를 만들어서 서로의 옷이 섞이지 않게 한다. */
-async function shop(brand: string, products: Partial<Prisma.ProductUncheckedCreateInput>[]) {
-  const { id: brandId } = await db.brand.create({ data: { name: brand } });
-  const made = [];
-  for (const product of products) {
-    made.push(await db.product.create({ data: { brandId, name: "옷", kind: "top", price: 10000, salePrice: product.price ?? 10000, status: "selling", listedAt: new Date(), ...product } }));
-  }
-  return made;
-}
 
 /** 옷을 사고 후기를 남긴다. */
 async function buy(productId: string, quantity: number, { stars, canceled = false }: { stars?: number; canceled?: boolean } = {}) {
   const { brandId } = await db.product.findUniqueOrThrow({ where: { id: productId } });
-  const color = await db.productColor.upsert({ where: { productId_name: { productId, name: "검정" } }, update: {}, create: { productId, name: "검정", hex: "#000000", family: "black" } });
-  const size = await db.productSize.upsert({ where: { productId_label: { productId, label: "M" } }, update: {}, create: { productId, label: "M" } });
-  const variant = await db.productVariant.upsert({ where: { colorId_sizeId: { colorId: color.id, sizeId: size.id } }, update: {}, create: { productId, colorId: color.id, sizeId: size.id } });
+  const variant = (await db.productVariant.findFirst({ where: { productId } })) ?? (await app.stock(productId, null));
   const user = await db.user.create({ data: { name: "손님" } });
   const order = await db.order.create({
     data: { userId: user.id, idempotencyKey: "key", goods: 0, hems: 0, discount: 0, shipping: 0, total: 0, payWay: "card", receiverName: "", receiverPhone: "", address: "", canceledAt: canceled ? new Date() : null },

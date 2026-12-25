@@ -2,10 +2,10 @@ import { Controller, Get, HttpException, Param, Query } from "@nestjs/common";
 import { z } from "zod";
 import { Db } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { type Page, writeCursor } from "../page.js";
 import { type Product, readProducts } from "./product.js";
-import { matching, type ProductQuery, productQuerySchema, writeCursor } from "./product-query.js";
+import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
 
-type Page<T> = { items: T[]; nextCursor: string | null; total: number };
 type ProductDetail = {
   product: Product;
   stock: { size: string; colorName: string; left: number | null }[];
@@ -30,7 +30,7 @@ export class ProductsController {
     const last = shown.at(-1);
     return {
       items: await readProducts(this.db, shown.map(({ id }) => id)),
-      nextCursor: last && rows.length > shown.length ? writeCursor([query.sort, last.key, last.id]) : null,
+      nextCursor: last && rows.length > shown.length ? writeCursor([query.sort, last.key, last.id] satisfies ProductCursor) : null,
       total,
     };
   }

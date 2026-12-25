@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
 import { ColorFamily, GarmentGender, GarmentKind } from "../generated/prisma/enums.js";
+import { limitSchema, readCursor } from "../page.js";
 import { counts } from "./product.js";
 
 const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
@@ -27,15 +28,7 @@ const many = <T extends z.ZodType>(each: T) => z.preprocess((value) => (typeof v
 const notYet = z.undefined("아직 만들지 않은 조건이에요.").optional();
 
 const cursorSchema = z.tuple([z.enum(Object.keys(sortKeys) as Sort[]), z.number(), z.uuid()]);
-type Cursor = z.infer<typeof cursorSchema>;
-export const writeCursor = (cursor: Cursor) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
-function readCursor(value: string) {
-  try {
-    return cursorSchema.safeParse(JSON.parse(Buffer.from(value, "base64url").toString())).data;
-  } catch {
-    return undefined;
-  }
-}
+export type ProductCursor = z.infer<typeof cursorSchema>;
 
 /** GET /products의 조건. docs/api.md 3번 */
 export const productQuerySchema = z
@@ -57,11 +50,11 @@ export const productQuerySchema = z
   .partial()
   .extend({
     sort: z.enum(Object.keys(sortKeys) as Sort[], { error: ({ input }) => (input === "fitting" ? "아직 만들지 않은 순서예요." : undefined) }).default("popular"),
-    limit: z.string().regex(/^([1-9]|[1-4]\d|50)$/, "1부터 50까지의 정수로 적어 주세요.").default("12").transform(Number),
+    limit: limitSchema,
   })
   .transform(({ cursor, ...query }, context) => {
     if (cursor === undefined) return { ...query, after: undefined };
-    const after = readCursor(cursor);
+    const after = readCursor(cursorSchema, cursor);
     if (after?.[0] === query.sort) return { ...query, after };
     context.addIssue({ code: "custom", path: ["cursor"], message: "같은 조건으로 받은 nextCursor를 그대로 보내 주세요." });
     return z.NEVER;
