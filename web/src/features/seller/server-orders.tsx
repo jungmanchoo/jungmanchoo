@@ -6,7 +6,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { Page, Tag } from "@/features/shell/parts";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
-import { ApprovedGate } from "./seller-gate";
+import { OwnerGate } from "./seller-gate";
 
 /** 택배사와 잇기 전이라 판매자가 송장 번호를 직접 적는다. 이으면 지운다. */
 function ParcelForm({ shipment, onDone }: { shipment: SellerShipment; onDone?: () => void }) {
@@ -64,4 +64,4 @@ function Orders() {
   );
 }
 /** 쇼핑몰 서버에 이은 판매자의 주문과 배송 */
-export const ServerOrders = () => <ApprovedGate><Orders /></ApprovedGate>;
+export const ServerOrders = () => <OwnerGate><Orders /></OwnerGate>;
