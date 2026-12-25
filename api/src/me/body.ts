@@ -4,7 +4,7 @@ import type { BodyMeasurement, BodyProfile as SavedProfile } from "../generated/
 import { FitPreference, Sex } from "../generated/prisma/enums.js";
 
 /** docs/api.md의 이름과 DB의 이름 */
-const partNames = { shoulderCm: "shoulder", chestGirthCm: "chest_girth", waistGirthCm: "waist_girth", hipGirthCm: "hip_girth", inseamCm: "inseam" } as const;
+export const partNames = { shoulderCm: "shoulder", chestGirthCm: "chest_girth", waistGirthCm: "waist_girth", hipGirthCm: "hip_girth", inseamCm: "inseam" } as const;
 type BodyPart = keyof typeof partNames;
 const parts = Object.keys(partNames) as BodyPart[];
 

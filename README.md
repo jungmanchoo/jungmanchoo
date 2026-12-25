@@ -25,4 +25,4 @@ pnpm dev
 브라우저에서 http://localhost:3000 을 엽니다. 확인 명령은 각 폴더의 README에 있습니다.
 
 ## 협업
-브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다. PR을 올리면 GitHub Actions가 `web/`, `api/`, `clerk/`의 typecheck와 build, `api/`, `clerk/`, `body-3d/`의 test를 확인합니다. `web/`에는 아직 테스트가 없습니다.
+브랜치, PR, 코드 약속은 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다. PR을 올리면 GitHub Actions가 `web/`, `api/`, `clerk/`의 typecheck와 build, `api/`, `clerk/`, `body-3d/`의 test, `web/`과 `api/`의 Docker 이미지가 켜지는지를 확인합니다. `web/`에는 아직 테스트가 없습니다.

@@ -1,5 +1,5 @@
 """앞모습·옆모습 사진에서 몸의 너비와 두께를 재고 타원 둘레를 계산한다. 사진은 메모리에서만 다루고 저장하지 않는다."""
-import base64, binascii, functools, os
+import base64, binascii, functools, os, sys
 from pathlib import Path
 
 # 작은 파일이 아주 큰 그림으로 풀려 메모리를 다 쓰지 않게 한다
@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 POSE_MODEL = Path(__file__).resolve().parent / "models" / "pose_landmarker_heavy.task"
-SEG_MODEL, SEG_REV = "ZhengPeng7/BiRefNet", "ee8863f3d5a45cee9a24359528309b5b8b8ced06"
+SEG_MODEL, SEG_REV = "ZhengPeng7/BiRefNet_lite", "2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc"
 # 어깨(0)와 골반(1) 관절 사이의 높이. 허리는 가장 가는 곳, 엉덩이는 가장 굵은 곳을 고른다.
 LEVELS = {"bust": (np.array([.32]), np.argmin), "waist": (np.arange(.5, .86, .05), np.argmin),
           "hips": (np.arange(.9, 1.16, .05), np.argmax)}
@@ -34,14 +34,39 @@ def _pose():
         base_options=BaseOptions(model_asset_buffer=POSE_MODEL.read_bytes()), running_mode=vision.RunningMode.IMAGE))
 
 
+def _deform_conv2d(input, offset, weight, bias=None, stride=(1, 1), padding=0, mask=None):
+    """torchvision의 deform_conv2d와 같은 값을 낸다. 그쪽은 CPU에서 코어를 하나만 써서 윤곽 따기 시간의 80%를 차지했다.
+    shortcut: 윤곽 모델이 쓰는 경우(사진 한 장, 정사각형 여백, 묶음 없음)만 된다. SEG_REV를 바꾸면 다시 견준다."""
+    import torch
+    import torch.nn.functional as F
+    _, c, h, w = input.shape
+    out, _, kh, kw = weight.shape
+    oh, ow = offset.shape[2:]
+    ky, kx = torch.meshgrid(torch.arange(kh), torch.arange(kw), indexing="ij")
+    at = offset[0].view(kh * kw, 2, oh, ow)
+    y = at[:, 0] + ky.reshape(-1, 1, 1) + torch.arange(oh).view(-1, 1) * stride[0] - padding
+    x = at[:, 1] + kx.reshape(-1, 1, 1) + torch.arange(ow) * stride[1] - padding
+    grid = torch.stack([(2 * x + 1) / w - 1, (2 * y + 1) / h - 1], -1)
+    # 커널의 점마다 한 묶음으로 두면 grid_sample이 코어를 모두 쓴다
+    seen = F.grid_sample(input.expand(kh * kw, -1, -1, -1), grid, align_corners=False)
+    if mask is not None:
+        seen *= mask[0].unsqueeze(1)
+    y = weight.permute(0, 2, 3, 1).reshape(out, -1) @ seen.view(kh * kw * c, -1)
+    if bias is not None:
+        y += bias[:, None]
+    return y.view(1, out, oh, ow)
+
+
 @functools.cache
 def _seg():
     import torch
     from transformers import AutoModelForImageSegmentation
     net = AutoModelForImageSegmentation.from_pretrained(SEG_MODEL, revision=SEG_REV, code_revision=SEG_REV,
                                                          trust_remote_code=True).eval()
-    # GPU가 없으면 CPU로 돌지만 사진 두 장에 25초쯤 걸린다 (PR #92 검토자가 한 번 잼)
-    return net.half().cuda() if torch.cuda.is_available() else net.float()
+    if torch.cuda.is_available():
+        return net.half().cuda()
+    sys.modules[type(net).__module__].deform_conv2d = _deform_conv2d
+    return net.float()
 
 
 def decode(data, view):

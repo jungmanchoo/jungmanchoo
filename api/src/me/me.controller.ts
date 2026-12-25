@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Patch, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Patch, Post, Put, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { LoginGuard, UserId } from "../auth/login.guard.js";
 import { changeAlone } from "../cart/cart.js";
 import { Db } from "../db.js";
+import { Env } from "../env.js";
 import { type BodyProfile, type BodyProfileInput, bodySchema, saveBody, toBodyProfile } from "./body.js";
+import { type PhotoInput, photoSchema, savePhotos } from "./body-photos.js";
 import { type Me, nameSchema, tasteSchema, toMe, withBody } from "./me.js";
 
 const changeSchema = z.object({ name: nameSchema, taste: tasteSchema, personalized: z.boolean("personalized는 true나 false예요.") }).partial();
@@ -11,7 +13,10 @@ const changeSchema = z.object({ name: nameSchema, taste: tasteSchema, personaliz
 @Controller("me")
 @UseGuards(LoginGuard)
 export class MeController {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly env: Env,
+  ) {}
 
   @Get()
   async read(@UserId() id: string): Promise<Me> {
@@ -30,5 +35,11 @@ export class MeController {
       const { bodyProfile, measurements } = await tx.user.findUniqueOrThrow({ where: { id }, include: withBody });
       return toBodyProfile(bodyProfile!, measurements);
     });
+  }
+
+  @Post("body/photos")
+  @HttpCode(200)
+  saveBodyPhotos(@UserId() id: string, @Body({ schema: photoSchema }) input: PhotoInput): Promise<BodyProfile> {
+    return savePhotos(this.db, this.env, id, input);
   }
 }

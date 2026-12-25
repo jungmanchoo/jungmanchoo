@@ -71,11 +71,10 @@ jobs:
       - run: bash deploy/deploy.test.sh
       - run: bash deploy/db.test.sh
 
-  # develop에 합쳐진 코드만 이미지로 올립니다. 서버는 이 이미지를 1분마다 확인해서 가져갑니다.
+  # 이미지가 만들어지고 켜지는지는 PR에서도 확인하고, develop에 합쳐진 것만 올립니다. 서버는 올라간 이미지를 1분마다 확인해서 가져갑니다.
   image:
     name: image (${{ matrix.folder }})
     needs: [check, deploy-scripts]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -84,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        folder: [web, api]
+        folder: [web, api, clerk]
     env:
       IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.folder }}
       FOLDER: ${{ matrix.folder }}
@@ -94,7 +93,52 @@ jobs:
           persist-credentials: false
       - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:develop" -t "$IMAGE:$GITHUB_SHA" "$FOLDER"
       - run: bash deploy/smoke.sh "$FOLDER" "$IMAGE:develop"
-      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - if: github.ref == 'refs/heads/develop'
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: docker push --all-tags "$IMAGE"
+      - if: github.ref == 'refs/heads/develop'
+        run: docker push --all-tags "$IMAGE"
+
+  # GitHub 보호 규칙에는 이 검사 하나만 필수로 지정합니다. 새 작업을 만들면 needs에 더해야 합치기를 막습니다.
+  # GitHub는 건너뛴 작업을 통과로 치므로, 앞 작업이 실패하거나 취소돼도 always()로 돌려서 실패로 끝냅니다.
+  all-checks:
+    needs: [check, body-3d, deploy-scripts, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
+
+  # PR에서 통과해도 합친 뒤 develop에서 실패할 수 있습니다. 그러면 배포가 말없이 멈추므로 합쳐진 PR에 댓글로 알립니다.
+  alert:
+    needs: all-checks
+    if: failure() && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pull=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merge_commit_sha == env.GITHUB_SHA) | "\(.number) \(.user.login)"')
+          [[ -n $pull ]] || { echo "이 커밋을 합친 PR을 찾지 못했습니다: $GITHUB_SHA"; exit 1; }
+          read -r number author <<< "$pull"
+
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[] | select(.name != "all-checks" and (.conclusion | IN(null, "success", "skipped") | not)) | .name] | join(", ")')
+
+          # develop에 push한 사람이 곧 PR을 합친 사람입니다.
+          people="@$author"
+          if [[ $GITHUB_ACTOR != "$author" ]]; then people+=" @$GITHUB_ACTOR"; fi
+
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" --jq .html_url -f body="$people 이 PR을 합친 뒤 \`develop\`의 CI가 실패했습니다. 새 버전이 배포되지 않았을 수 있습니다. 바로 앞에 합친 PR이 원인일 수도 있습니다.
+
+          - 실패한 작업: $failed
+          - 실행 기록: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

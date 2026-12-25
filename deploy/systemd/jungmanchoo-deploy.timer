@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for new web and api images every minute
+Description=Check for new web, api and clerk images every minute
 
 [Timer]
 OnBootSec=2min
