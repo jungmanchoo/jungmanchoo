@@ -6,7 +6,10 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 # public 폴더가 아직 없어도 아래 COPY가 실패하지 않게 만들어 둔다.
-RUN mkdir -p public && pnpm build
+RUN mkdir -p public
+# 화면은 빌드할 때의 주소를 쓴다. 비어 있으면 팀 서버에서도 브라우저 안의 연습 서버가 답한다.
+ARG NEXT_PUBLIC_API_URL=/api
+RUN NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL" pnpm build
 
 FROM node:22-slim
 WORKDIR /app
