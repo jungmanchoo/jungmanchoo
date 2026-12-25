@@ -32,6 +32,8 @@ type Result = { content: unknown; ends?: true };
 
 const SHOWN = 6;
 const COLOR_BUTTONS = 3;
+/** 두 사이즈를 함께 권하면 단추가 두 배가 되어 색을 줄인다. */
+const COLOR_BUTTONS_FOR_TWO = 2;
 /** 이 옷에 받쳐 입는 옷의 종류 */
 const partners: Record<Kind, Kind[]> = { pants: ["top", "outer"], skirt: ["top", "outer"], top: ["pants", "skirt", "outer"], outer: ["top", "pants", "skirt", "dress"], dress: ["outer"] };
 const readable = [...(Object.keys(factNames) as FactField[]), "sizeChart"] as const;
@@ -185,12 +187,12 @@ export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNa
   if (shopper.kind === "guest") return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 로그인해 주시면 바로 재 드릴게요.", [{ kind: "open", label: "로그인", path: "/login" }]);
   if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
 
-  const { text: measured, basis, size, hemCutCm } = sizeAnswer(shopper.bodyProfile, garment, askedSize(raw.size, garment, turn));
+  const { text: measured, basis, size, hemCutCm, second } = sizeAnswer(shopper.bodyProfile, garment, askedSize(raw.size, garment, turn));
   const text = `${page.productId === garment.id && !isNamed ? "" : `${garment.name} 치수로 재 봤어요. `}${measured}${garment.soldOut ? " 지금은 품절이라 담을 수 없어요." : ""}`;
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
-  if (size) send({ type: "offer", offers: cartOffers(garment, size, hemCutCm, turn) });
+  if (size) send({ type: "offer", offers: cartOffers(garment, [{ size, hemCutCm }, ...(second ? [second] : [])], turn) });
   return { content: text, ends: true };
 }
 
@@ -211,17 +213,17 @@ function colorsToOffer({ id, colorNames }: Garment, { text, page }: Turn): strin
   return isPicked ? [page.colorName!] : left;
 }
 
-function cartOffers(garment: Garment, size: string, hemCutCm: number, turn: Turn): ClerkOffer[] {
+function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[], turn: Turn): ClerkOffer[] {
   const { page } = turn;
   const path = `/products/${encodeURIComponent(garment.id)}`;
-  const colors = garment.soldOut ? [] : colorsToOffer(garment, turn).slice(0, COLOR_BUTTONS);
+  const colors = garment.soldOut ? [] : colorsToOffer(garment, turn).slice(0, picks.length > 1 ? COLOR_BUTTONS_FOR_TWO : COLOR_BUTTONS);
   // 품절이거나, 남은 색이 없거나, 색 이름을 모르면 담을 수 없다. 다른 옷을 찾거나 상품 화면에서 직접 고르게 한다.
   if (colors.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
-  const item = { productId: garment.id, size };
+  const productId = garment.id;
   // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [
-    ...colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { ...item, colorName, hemCutCm: 0 } })),
-    { kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { ...item, colorName: colors[0]!, hemCutCm } },
+    ...picks.flatMap(({ size }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
+    ...picks.map(({ size, hemCutCm }): ClerkOffer => ({ kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
   ];
 }
 

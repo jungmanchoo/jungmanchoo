@@ -16,6 +16,8 @@ const chestTarget: Record<FitPreference, number> = { snug: 7, relaxed: 14, overs
 const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversized: 16 };
 /** 겉옷은 안에 옷을 껴입으므로 고를 때만 이만큼 더 본다. */
 const OUTER_EXTRA_CM = 8;
+/** 점수 차이가 이만큼까지면 어느 사이즈가 맞는지 애매하다고 본다. 허리를 1cm 잘못 재면 답이 바뀔 수 있는 차이다. 임시 값이고, 화면에는 아직 없는 규칙이다. */
+const UNSURE_SCORE = 3;
 
 const partsOf: Record<Kind, RoomPart[]> = { pants: ["waist", "hip"], skirt: ["waist", "hip"], top: ["chest", "shoulder"], outer: ["chest", "shoulder"], dress: ["chest", "hip"] };
 export const mainPart = (kind: Kind): "waist" | "chest" => (kind === "pants" || kind === "skirt" ? "waist" : "chest");
@@ -73,4 +75,10 @@ export function fitSizes(body: Body, garment: Garment, preference: FitPreference
 
 export function bestOf(fits: SizeFit[]): SizeFit | null {
   return fits.reduce<SizeFit | null>((best, next) => (best === null || next.score < best.score ? next : best), null);
+}
+
+/** best만큼 잘 맞아서 함께 권할 사이즈. best가 뚜렷하게 맞으면 null */
+export function rivalOf(fits: SizeFit[], best: SizeFit): SizeFit | null {
+  const rival = bestOf(fits.filter((fit) => fit !== best && fit.wearable));
+  return rival && rival.score - best.score <= UNSURE_SCORE ? rival : null;
 }
