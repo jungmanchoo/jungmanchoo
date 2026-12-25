@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Pa
 import type { Request } from "express";
 import { z } from "zod";
 import { Sessions } from "../auth/sessions.js";
-import { hemSchema } from "../cart/cart.controller.js";
+import { hemSchema, onlyPants } from "../cart/cart.controller.js";
 import { Db } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { type Page, textSchema, writeCursor } from "../page.js";
@@ -81,11 +81,12 @@ export class ProductsController {
   async try(@Req() request: Request, @Param("id") id: string, @Body({ schema: trySchema }) { size, colorName, hemCutCm }: z.infer<typeof trySchema>) {
     const [product, userId] = await Promise.all([this.selling(id), this.sessions.userIdOf(request)]);
     if (!product.sizes.some(({ label }) => label === size) || !product.colors.some(({ name }) => name === colorName)) throw new BadRequestException(["size, colorName: 이 상품에 없는 사이즈나 색이에요."]);
+    if (hemCutCm > 0 && product.kind !== "pants") throw onlyPants();
     if (userId) await this.db.productAction.create({ data: { userId, productId: product.id, action: "try", sizeLabel: size, colorName, hemCutCm } });
   }
 
   private async selling(id: string) {
-    const product = z.uuid().safeParse(id).success && (await this.db.product.findUnique({ where: { id, status: "selling" }, select: { id: true, sizes: { select: { label: true } }, colors: { select: { name: true } } } }));
+    const product = z.uuid().safeParse(id).success && (await this.db.product.findUnique({ where: { id, status: "selling" }, select: { id: true, kind: true, sizes: { select: { label: true } }, colors: { select: { name: true } } } }));
     if (!product) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." }, 404);
     return product;
   }

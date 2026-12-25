@@ -22,7 +22,7 @@ test("취소하거나 반품한 옷은 취향으로 세지 않고, 닮은 데가
   expect(pick(pair, [])).toBe("");
 });
 
-test("담거나 산 옷, 살 수 없는 옷, 다른 성별의 옷은 권하지 않는다", () => {
+test("뺄 옷, 살 수 없는 옷, 다른 성별의 옷은 권하지 않는다", () => {
   const knits = [garment("본 옷", ["니트"]), garment("담은 옷", ["니트"]), garment("품절", ["니트"], { canBuy: false }), garment("남성", ["니트"], { gender: "male" }), garment("여성", ["니트"], { gender: "female" })];
   const actions = [did("본 옷", "view"), did("담은 옷", "cart")];
   expect(pick(knits, actions, { sex: "female" })).toBe("여성");
@@ -70,12 +70,24 @@ test("본 옷과 입어 본 옷에 맞춰 추천이 바뀌고, 추천을 끄면 
   expect(await names()).toEqual({ seen: "케이블 니트,와이드 데님", alike: "" });
 });
 
+test("담은 뒤에 다른 옷을 많이 봐도 담은 옷은 권하지 않는다", async () => {
+  const [seen, carted, other] = await app.shop("많이본가게", [{ name: "울 니트" }, { name: "브이넥 니트" }, { name: "라운드 니트" }]);
+  const { id: userId, cookie } = await join(app);
+  await app.db.productAction.create({ data: { userId, productId: carted.id, action: "cart", createdAt: new Date(Date.now() - 60_000) } });
+  await app.db.productAction.createMany({ data: Array.from({ length: 1000 }, () => ({ userId, productId: seen.id, action: "view" as const })) });
+  const { body } = await app.ask("GET", "/products/recent", { cookie });
+  const ids = body.alike.map(({ id }: { id: string }) => id);
+  expect(ids).toContain(other.id);
+  expect(ids).not.toContain(carted.id);
+});
+
 test("로그인하지 않은 손님의 기록은 남기지 않고, 없는 옷과 없는 사이즈는 거절한다", async () => {
   const [shirt] = await app.shop("기록가게", [{}]);
-  const before = await app.db.productAction.count();
   expect((await app.ask("POST", `/products/${shirt.id}/views`)).status).toBe(204);
-  expect(await app.db.productAction.count()).toBe(before);
+  expect(await app.db.productAction.count({ where: { productId: shirt.id } })).toBe(0);
   expect((await app.ask("GET", "/products/recent")).body).toEqual({ seen: [], alike: [] });
   for (const id of ["knit", "00000000-0000-7000-8000-00000000ffff"]) expect((await app.ask("POST", `/products/${id}/views`)).status).toBe(404);
   expect((await app.ask("POST", `/products/${shirt.id}/tries`, { body: { size: "M", colorName: "검정", hemCutCm: 0 } })).status).toBe(400);
+  // 밑단은 장바구니와 같이 바지만 줄일 수 있다.
+  expect((await app.ask("POST", `/products/${shirt.id}/tries`, { body: { size: "M", colorName: "검정", hemCutCm: 3 } })).status).toBe(400);
 });

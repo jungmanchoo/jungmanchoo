@@ -45,7 +45,7 @@ export function pickAlike({ clothes, actions, sex, skip, count, now }: {
   actions: Action[];
   /** 체형을 적지 않은 손님이면 null */
   sex: "female" | "male" | null;
-  /** 이미 다른 자리에 보여 주는 옷 */
+  /** 이미 다른 자리에 보여 주는 옷과 담거나 산 옷 */
   skip: string[];
   count: number;
   now: number;
@@ -64,7 +64,7 @@ export function pickAlike({ clothes, actions, sex, skip, count, now }: {
   const genders = new Set<string | null>([sex, ...liked.map(({ gender }) => gender)].filter((gender) => gender === "female" || gender === "male"));
   const isWorn = ({ gender }: Clothes) => gender === null || gender === "unisex" || genders.size === 0 || genders.has(gender);
 
-  const done = new Set([...skip, ...actions.filter(({ action }) => action === "cart" || action === "buy").map(({ productId }) => productId)]);
+  const done = new Set(skip);
   const left = clothes.filter((each) => each.canBuy && !done.has(each.id) && isWorn(each)).map((each) => ({
     ...each,
     // 특징이 많은 옷이 그 까닭만으로 앞에 나오지 않게 특징의 크기로 나눈다.
@@ -90,6 +90,8 @@ export async function alikeFor(db: Connection, userId: string, { skip, count }: 
     include: { orderItem: { select: { shipment: { select: { order: { select: { canceledAt: true } } } }, actions: { where: { action: "return" }, select: { id: true }, take: 1 } } } },
   });
   if (rows.length === 0) return [];
+  // 오래전에 담거나 산 옷도 권하지 않도록 개수 제한 없이 따로 읽는다.
+  const owned = await db.productAction.findMany({ where: { userId, action: { in: ["cart", "buy"] } }, distinct: "productId", select: { productId: true } });
   // 지금은 팔지 않는 옷도 취향을 알려 준다. 파는 옷이 수천 벌로 늘면 특징을 미리 계산해 둔다.
   const products = await db.product.findMany({
     where: { OR: [{ status: "selling" }, { id: { in: rows.map(({ productId }) => productId) } }] },
@@ -103,6 +105,7 @@ export async function alikeFor(db: Connection, userId: string, { skip, count }: 
     })),
     actions: rows.map(({ productId, action, createdAt, orderItem }) => ({ productId, action, createdAt, undone: !!orderItem && (orderItem.shipment.order.canceledAt !== null || orderItem.actions.length > 0) })),
     sex: bodyProfile?.sex ?? null,
-    skip, count, now: Date.now(),
+    skip: [...skip, ...owned.map(({ productId }) => productId)],
+    count, now: Date.now(),
   });
 }

@@ -23,7 +23,7 @@ const changeSchema = z.object({
 }).partial();
 
 const EMPTY: Page<CartItem> = { items: [], nextCursor: null, total: 0 };
-const onlyPants = () => new BadRequestException(["hemCutCm: 밑단은 바지만 줄일 수 있어요."]);
+export const onlyPants = () => new BadRequestException(["hemCutCm: 밑단은 바지만 줄일 수 있어요."]);
 const noItem = () => new HttpException({ code: "NOT_FOUND", message: "장바구니에 없는 옷이에요." }, 404);
 
 /** 로그인하지 않아도 쓴다. 주인이 누구인지는 Guests가 쿠키로 찾는다. */
