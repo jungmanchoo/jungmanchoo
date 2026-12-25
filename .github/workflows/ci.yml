@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        folder: [web, api]
+        folder: [web, api, clerk]
     env:
       IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.folder }}
       FOLDER: ${{ matrix.folder }}

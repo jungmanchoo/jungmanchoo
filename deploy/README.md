@@ -3,7 +3,7 @@
 `develop`에 합쳐진 코드를 팀 서버에 올리는 파일입니다. 서버는 Tailscale로만 접속합니다. 이 레포는 공개되어 있으니 서버 주소, 계정 이름, 비밀번호를 여기에 적지 않습니다.
 
 ## 배포되는 순서
-1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`과 `api`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
+1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
 2. 앱 서버가 1분마다 새 이미지를 확인해서 바꿔 켭니다. 합친 뒤 10분 안에 반영됩니다.
 3. 새 버전이 90초 안에 켜지지 않으면 이전 버전으로 되돌립니다. 그동안 화면이 최대 2분쯤 멈출 수 있습니다.
 
@@ -14,7 +14,7 @@
 ## 팀원이 할 수 있는 일
 - **화면 보기:** 공유받은 앱 서버의 HTTPS 주소를 엽니다.
 - **DB 접속:** 공유받은 DB 서버의 5432 포트로 접속합니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 표를 바꿀 권한이 있지만, 표는 [`api/prisma/README.md`](../api/prisma/README.md)의 순서대로 PR로만 바꾸고 연습은 내 컴퓨터의 DB에서 합니다.
-- **로그 보기:** 앱 서버에 SSH로 들어가 `tail -f /var/log/jungmanchoo/jungmanchoo-web.log`처럼 봅니다. `web`, `api`, `deploy`, `backup`이 있습니다.
+- **로그 보기:** 앱 서버에 SSH로 들어가 `tail -f /var/log/jungmanchoo/jungmanchoo-web.log`처럼 봅니다. `web`, `api`, `clerk`, `deploy`, `backup`이 있습니다.
 
 공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다. SSH 계정은 한 사람당 메모리 100MB까지 쓸 수 있어서 VS Code Remote는 켜지지 않습니다.
 
@@ -26,14 +26,34 @@
 | 배포 상태 보기 | `systemctl list-timers 'jungmanchoo-*'`, `sudo docker ps` |
 | 이전 버전으로 돌아가기 | `sudo /srv/jungmanchoo/deploy.sh rollback web` |
 | 실패한 버전 다시 시도 | `sudo /srv/jungmanchoo/deploy.sh retry web` |
-| `compose.yml`이나 `api.env`를 고친 뒤 반영 | `sudo /srv/jungmanchoo/deploy.sh restart api` |
+| `compose.yml`, `api.env`, `clerk.env`를 고친 뒤 반영 | `sudo /srv/jungmanchoo/deploy.sh restart api` |
 | 지금 백업하기 | `sudo systemctl start jungmanchoo-backup` |
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
 - 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
+- 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 처음에 한 번 실패하면 그 뒤로는 로그에 아무것도 남지 않으니 `docker ps`에 있는지 봅니다.
+- `clerk.env`를 고쳤으면 바로 `restart clerk`를 실행합니다. 파일이 없으면 껄룩이만 켜지지 않지만, `KEY = 값`처럼 이름 뒤에 빈칸이 있으면 `web`과 `api`의 배포까지 멈춥니다.
 - **앱 서버에서 배포나 백업이 실패해도 알림이 오지 않습니다.** `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
 - `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
+
+### 껄룩이만 끄고 켜기
+껄룩이가 메모리를 많이 쓰거나 잘못된 답을 하면 껄룩이만 끕니다. `web`과 `api`는 계속 자동으로 배포됩니다. `docker stop`만 하면 1분 안에 다시 켜집니다.
+
+```bash
+# 끄기
+sudo mkdir -p /etc/systemd/system/jungmanchoo-deploy.service.d
+printf '[Service]\nEnvironment="SERVICES=web api"\n' | sudo tee /etc/systemd/system/jungmanchoo-deploy.service.d/no-clerk.conf
+sudo systemctl daemon-reload
+sudo flock /srv/jungmanchoo/state/lock true  # 돌고 있는 배포가 껄룩이를 다시 켜지 않게, 끝날 때까지 기다립니다
+sudo docker stop jungmanchoo-clerk-1
+
+# 다시 켜기. 1분 안에 켜집니다
+sudo rm /etc/systemd/system/jungmanchoo-deploy.service.d/no-clerk.conf
+sudo systemctl daemon-reload
+```
+
+끄는 파일이 남아 있으면 껄룩이가 새 버전으로 바뀌지 않는데 알림은 없습니다. 꺼 둔 동안 `deploy.sh`를 직접 실행하면 껄룩이도 켜집니다.
 
 ### 서버에 설치하기
 서버의 파일은 자동으로 바뀌지 않습니다. 합쳐진 코드가 서버의 관리자 권한으로 바로 실행되지 않게 하려는 것입니다. 이 폴더를 고쳤으면 앱 서버로 복사한 뒤 다시 설치합니다.
@@ -43,7 +63,7 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다. `clerk`는 화면과 이을 때까지 내보내지 않습니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
 
 ```bash
 sudo tailscale serve --bg --https=443 http://127.0.0.1:300
@@ -53,10 +73,23 @@ sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
 
 처음 접속할 때는 HTTPS 인증서를 받느라 1분 가까이 걸릴 수 있습니다.
 
+`/etc/jungmanchoo/clerk.env`는 새 `compose.yml`을 설치하기 전에 만듭니다. 뜻은 [`clerk/.env.example`](../clerk/.env.example)에 있습니다.
+
+| 이름 | 값 |
+|---|---|
+| `PORT` | `4100` |
+| `WEB_ORIGIN` | `api.env`와 같은 값 |
+| `DATABASE_URL` | 공유 DB의 `clerk` 계정 주소 |
+| `SHOP_API_URL` | `http://api:4000` |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_EXTRA_BODY` | 말하는 AI |
+| `EMBED_BASE_URL`, `EMBED_API_KEY`, `EMBED_MODEL` | 뜻으로 옷을 찾는 모델. 옷을 넣을 때와 같아야 합니다 |
+
 DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
+껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣고, 상품이 바뀌면 다시 넣습니다.
+
 ### 백업 되돌리기
-백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
+백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
 
 ```bash
 sudo docker exec jungmanchoo-db createdb -U postgres -O team restore_test
@@ -64,6 +97,17 @@ sudo docker exec jungmanchoo-db psql -U postgres -d restore_test -c 'CREATE EXTE
 sudo docker exec -i jungmanchoo-db pg_restore -U api -d restore_test --no-owner --no-acl --exit-on-error < db-날짜.dump
 sudo docker exec jungmanchoo-db dropdb -U postgres restore_test  # 확인이 끝나면 지웁니다
 ```
+
+확인이 끝났고 쓰던 DB를 되돌려야 하면 아래를 실행합니다. 백업한 뒤에 바뀐 값은 사라집니다.
+
+```bash
+sudo docker exec -i jungmanchoo-db pg_restore -U api -d jungmanchoo --clean --if-exists --single-transaction --no-owner --no-acl --exit-on-error < db-날짜.dump
+sudo db/roles.sh clerk  # 껄룩이가 상품을 읽는 권한을 되살립니다
+```
+
+`--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 복원으로 상품이 바뀌었으면 껄룩이의 옷을 다시 넣습니다.
+
+백업한 뒤에 만든 표가 있으면 `because other objects depend on it`이라며 멈출 수 있습니다. 오류의 `DETAIL`에 나온 새 표를 지우고 다시 실행합니다. 그 표에 든 값도 사라지니 지우기 전에 확인합니다. 복원한 뒤에는 `api/`에서 `pnpm db:deploy`로 표를 다시 만듭니다.
 
 복원할 때 `-U postgres`를 쓰지 않습니다. 백업에는 팀원이 만든 함수도 들어 있어서, 관리자로 복원하면 그 함수가 관리자 권한으로 실행됩니다.
 
