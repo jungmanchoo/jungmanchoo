@@ -51,8 +51,9 @@ export function JoinPage() {
   const signup = useSignup();
   const saveBody = useSaveBody();
   const isBusy = signup.isPending || saveBody.isPending;
-  // 가입은 됐는데 체형을 저장하지 못했으면, 다시 누를 때 체형만 보낸다.
-  const hasAccount = isLate || (SERVER !== "" && !!account);
+  // 가입은 됐는데 체형을 저장하지 못했으면, 다시 누를 때 체형만 보낸다. 이미 로그인한 손님이 다른 이메일로 가입하면 새로 가입한다.
+  const [signedEmail, setSignedEmail] = useState("");
+  const hasAccount = isLate || (signedEmail !== "" && signedEmail === login.email.trim());
   const accountErrors = SERVER ? checkAccount(login) : {};
   const [taste, setTaste] = useState<Taste | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
@@ -81,7 +82,7 @@ export function JoinPage() {
     const saveAndFinish = () => { if (member) saveBody.mutate(member, { onSuccess: () => finish(member) }); else finish(null); };
     if (!SERVER || hasAccount) { saveAndFinish(); return; }
     signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste }, {
-      onSuccess: saveAndFinish,
+      onSuccess: () => { setSignedEmail(login.email.trim()); saveAndFinish(); },
       // 이미 가입한 이메일이면 고칠 수 있게 첫 단계로 돌아간다.
       onError: (error) => { if (error instanceof ApiError && error.status < 500 && error.status >= 400) { setStep(0); window.scrollTo(0, 0); } },
     });
