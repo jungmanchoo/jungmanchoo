@@ -45,7 +45,7 @@ export function readMaterials(chosen: MaterialKey[]): Draft {
   const paperOnly = !chosen.includes("message") && !chosen.includes("link");
   const row = (size: "S" | "M" | "L", waist: string, hip: string, length: string): DraftRow => ({ size, values: { waist, hip, length }, stock: ["10", "10"] });
   return {
-    id: `cotton-pants-${Date.now()}`, name: "일자 면바지", kind: "pants", detail: "plain", price: isFound(chosen, "판매가") ? "39,000" : "", fabric: isFound(chosen, "옷감") ? "면 100%" : "",
+    id: `cotton-pants-${Date.now()}`, name: "일자 면바지", kind: "pants", detail: "plain", price: isFound(chosen, "판매가") ? "39000" : "", fabric: isFound(chosen, "옷감") ? "면 100%" : "",
     note: "군더더기 없이 곧게 떨어지는 면바지예요. 허리부터 밑단까지 폭이 고르게 이어져 어떤 상의와도 잘 어울려요.",
     colors: [color("검정"), color("베이지")], rows: [row("S", "35", "49", "98"), row("M", "37", "51.5", "100"), row("L", paperOnly ? "390" : "39", "54", "102")], confirmed: [],
   };
@@ -70,11 +70,10 @@ export function readBatch(): BatchItem[] {
   });
 }
 
-/** 판매자 사이트에서 읽은 옷. 두 벌은 되물을 것이 있게 둔다. 재고는 사이트에 안 나와서 판매자가 적은 값을 쓴다. */
-export function readSite(stock: string): BatchItem[] {
-  const stamp = Date.now();
+/** 판매자 사이트에서 읽은 옷. 두 벌은 되물을 것이 있게 둔다. 재고는 사이트에 안 나와서 판매자가 적은 값을 쓴다. 같은 사이트를 다시 읽으면 번호도 같다. */
+export function readSite(site: string, stock: string): BatchItem[] {
   return batchSource.slice(4).filter(([, , , price]) => price > 0).slice(0, 18).map(([name, shape, colorName, price], index) => {
-    const draft = makeDraft(`site-${stamp}-${index}`, name, shape, colorName, price);
+    const draft = makeDraft(`site-${site}-${index}`, name, shape, colorName, price);
     const ask: BatchAsk | null = name === "골덴 바지" ? "size" : name === "기모 바지" ? "fabric" : null;
     if (ask === "size") draft.rows[2].values.waist = "420";
     if (ask === "fabric") draft.fabric = "";
