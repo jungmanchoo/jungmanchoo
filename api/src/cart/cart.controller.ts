@@ -9,7 +9,7 @@ import { Guests } from "./guests.js";
 /** 화면의 MAX_HEM_CUT_CM(web/src/features/fit/fit-rules.ts)과 같아야 한다. */
 const MAX_HEM_CUT_CM = 6;
 
-const hemSchema = z.int("줄일 길이는 정수로 적어 주세요.").min(0, "줄일 길이는 0부터예요.").max(MAX_HEM_CUT_CM, `밑단은 ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요.`);
+export const hemSchema = z.int("줄일 길이는 정수로 적어 주세요.").min(0, "줄일 길이는 0부터예요.").max(MAX_HEM_CUT_CM, `밑단은 ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요.`);
 const newItemSchema = z.object({
   productId: z.uuid("상품 번호가 아니에요."),
   size: textSchema("사이즈를 골라 주세요."),
