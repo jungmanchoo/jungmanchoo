@@ -52,7 +52,8 @@ export type NewCartItem = { productId: string; size: Size; colorName: string; he
 export type CartItemChange = Partial<Pick<CartItem, "quantity" | "checked" | "hemCutCm">>;
 
 /** over는 이 금액부터 쓸 수 있다는 뜻, usable은 지금 주문에 쓸 수 있는지 */
-export type Coupon = { id: string; name: string; minus: number; over: number; usable: boolean };
+/** brand가 있으면 그 가게의 옷에만 쓴다. */
+export type Coupon = { id: string; name: string; minus: number; over: number; usable: boolean; brand?: string };
 export type QuoteRequest = { couponId: string | null; repairShopId: string };
 /** POST /orders/quote. 화면이 아니라 서버가 계산한 금액 */
 export type Quote = { items: CartItem[]; goods: number; hems: number; discount: number; shipping: number; total: number; coupons: Coupon[] };

@@ -11,7 +11,10 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:setup": "prisma migrate deploy && prisma db execute --file prisma/seed.sql",
+    "db:change": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",
@@ -24,6 +27,7 @@
     "@nestjs/cli": "^12.1.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "prisma": "7.10.1",
     "typescript": "6.0.3",
     "vitest": "^5.1.2"
   }

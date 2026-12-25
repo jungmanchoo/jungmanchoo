@@ -1,0 +1,541 @@
+// 쇼핑몰 DB의 표를 적는 곳입니다. 고치는 순서는 api/prisma/README.md의 "표를 바꾸는 방법"에 있습니다.
+// 이름은 여기서 camelCase, DB 안에서 snake_case로 씁니다. 번호는 UUID, 돈은 원 단위 정수, 길이는 cm, 시간은 UTC입니다.
+// 값의 범위(재고는 0 이상 등)는 Prisma로 적을 수 없어 migrations 폴더의 SQL에 있습니다.
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- 회원과 체형 ----------
+
+/// 회원. 이메일과 로그인 칸은 로그인 방식을 정한 뒤에 더합니다.
+model User {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name         String
+  taste        Taste?
+  /// false면 추천에 체형 치수를 쓰지 않습니다.
+  personalized Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  bodyProfile  BodyProfile?
+  measurements BodyMeasurement[]
+  cartItems    CartItem[]
+  wishes       Wish[]
+  views        ProductView[]
+  coupons      UserCoupon[]
+  orders       Order[]
+  reviews      Review[]
+
+  @@map("users")
+}
+
+/// 손님이 직접 적은 기본 정보. 체형 입력을 건너뛴 회원은 줄이 없습니다.
+model BodyProfile {
+  userId     String        @id @map("user_id") @db.Uuid
+  sex        Sex
+  heightCm   Float         @map("height_cm")
+  weightKg   Float         @map("weight_kg")
+  age        Int
+  preference FitPreference
+  updatedAt  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("body_profiles")
+}
+
+/// 몸 치수. 한 부위라도 알아낸 방법(source)마다 한 줄씩 있어서, 사진으로 잰 값이 줄자로 잰 값을 덮어쓰지 않습니다.
+/// 핏을 계산할 때는 tape, photo, estimated 순서로 먼저 있는 값을 씁니다.
+model BodyMeasurement {
+  userId     String     @map("user_id") @db.Uuid
+  part       BodyPart
+  source     BodySource
+  cm         Float
+  measuredAt DateTime   @default(now()) @map("measured_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, part, source])
+  @@map("body_measurements")
+}
+
+// ---------- 상품 ----------
+
+model Brand {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  products  Product[]
+  shipments Shipment[]
+
+  @@map("brands")
+}
+
+model Product {
+  id              String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  brandId         String         @map("brand_id") @db.Uuid
+  name            String
+  kind            GarmentKind
+  /// 누가 입는 옷인지. 모르면 비웁니다.
+  gender          GarmentGender?
+  /// 그림 마네킹이 옷을 그리는 모양. plain, knit, shirt, jacket, coat, crease, pleats, denim
+  detail          String         @default("plain")
+  /// 할인 전 가격
+  price           Int
+  /// 지금 파는 가격. 할인하지 않으면 price와 같습니다.
+  salePrice       Int            @map("sale_price")
+  fabric          String         @default("")
+  note            String         @default("")
+  status          ProductStatus  @default(review)
+  /// 예약 판매면 보내는 날
+  reserveShipDate DateTime?      @map("reserve_ship_date") @db.Date
+  /// 판매를 시작한 시각
+  listedAt        DateTime?      @map("listed_at") @db.Timestamptz(3)
+  /// 크롤링한 옷이면 원래 쇼핑몰과 그곳의 상품 번호. 다시 크롤링했을 때 같은 옷을 찾습니다.
+  sourceMall      String?        @map("source_mall")
+  sourceProductId String?        @map("source_product_id")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  brand      Brand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  colors     ProductColor[]
+  sizes      ProductSize[]
+  variants   ProductVariant[]
+  images     ProductImage[]
+  wishes     Wish[]
+  views      ProductView[]
+  reviews    Review[]
+  orderItems OrderItem[]
+
+  @@unique([sourceMall, sourceProductId])
+  @@index([brandId])
+  @@index([status, listedAt])
+  @@map("products")
+}
+
+model ProductColor {
+  id        String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  productId String      @map("product_id") @db.Uuid
+  name      String
+  hex       String
+  /// 색으로 찾을 때 쓰는 묶음
+  family    ColorFamily
+  sortOrder Int         @default(0) @map("sort_order")
+
+  product  Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variants ProductVariant[]
+  images   ProductImage[]
+
+  @@unique([productId, name])
+  @@unique([productId, id])
+  @@map("product_colors")
+}
+
+model ProductSize {
+  id        String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  /// M, 95, XL(34), FREE처럼 쇼핑몰마다 달라서 글자로 둡니다.
+  label     String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  product      Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  measurements GarmentMeasurement[]
+  variants     ProductVariant[]
+
+  @@unique([productId, label])
+  @@unique([productId, id])
+  @@map("product_sizes")
+}
+
+/// 옷 치수. 모르는 치수는 0이나 빈 값을 넣지 않고 줄을 만들지 않습니다.
+/// _flat은 옷을 펴 놓고 잰 단면입니다. 둘레로 받은 값은 2로 나눠서 넣습니다.
+model GarmentMeasurement {
+  sizeId      String      @map("size_id") @db.Uuid
+  part        GarmentPart
+  cm          Float
+  /// true면 재지 않고 사진이나 AI로 추정한 값입니다.
+  isEstimated Boolean     @default(false) @map("is_estimated")
+
+  size ProductSize @relation(fields: [sizeId], references: [id], onDelete: Cascade)
+
+  @@id([sizeId, part])
+  @@map("garment_measurements")
+}
+
+/// 손님이 실제로 담는 단위. 색 하나와 사이즈 하나의 조합마다 한 줄이고 재고가 여기 있습니다.
+model ProductVariant {
+  id        String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  colorId   String @map("color_id") @db.Uuid
+  sizeId    String @map("size_id") @db.Uuid
+  /// 0은 품절, 빈 값(null)은 재고를 모르는 옷
+  stock     Int?
+
+  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // product_id까지 함께 이어서 다른 상품의 색이나 사이즈가 섞이지 못하게 합니다.
+  color      ProductColor @relation(fields: [productId, colorId], references: [productId, id], onDelete: Cascade)
+  size       ProductSize  @relation(fields: [productId, sizeId], references: [productId, id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([colorId, sizeId])
+  @@unique([productId, id])
+  @@index([productId])
+  @@map("product_variants")
+}
+
+/// 사진 파일은 파일 저장소에 두고 주소만 적습니다.
+model ProductImage {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  productId String    @map("product_id") @db.Uuid
+  /// 어느 색의 사진인지 모르면 비웁니다.
+  colorId   String?   @map("color_id") @db.Uuid
+  kind      ImageKind
+  url       String
+  sortOrder Int       @default(0) @map("sort_order")
+
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // 다른 상품의 색을 연결하지 못하게 합니다.
+  color   ProductColor? @relation(fields: [productId, colorId], references: [productId, id], onDelete: Cascade)
+
+  @@unique([productId, url])
+  @@map("product_images")
+}
+
+/// 찜
+model Wish {
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@map("wishes")
+}
+
+/// 최근 본 옷. 같은 옷을 다시 보면 줄을 늘리지 않고 viewed_at만 바꿉니다.
+model ProductView {
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  viewedAt  DateTime @default(now()) @map("viewed_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([userId, viewedAt])
+  @@map("product_views")
+}
+
+// ---------- 장바구니와 주문 ----------
+
+model CartItem {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  variantId String   @map("variant_id") @db.Uuid
+  /// 밑단을 줄일 길이. 줄이지 않으면 0
+  hemCutCm  Float    @default(0) @map("hem_cut_cm")
+  quantity  Int      @default(1)
+  /// 이번에 주문할 옷인지
+  checked   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, variantId, hemCutCm])
+  @@map("cart_items")
+}
+
+model Coupon {
+  id       String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name     String
+  /// 깎아 주는 금액
+  minus    Int
+  /// 옷값이 이 금액 이상일 때 쓸 수 있습니다.
+  over     Int     @default(0)
+  /// true면 밑단 수선이 있는 주문에만 쓸 수 있습니다.
+  needsHem Boolean @default(false) @map("needs_hem")
+
+  users UserCoupon[]
+
+  @@map("coupons")
+}
+
+/// 손님이 받은 쿠폰. 썼는지는 이 줄을 가리키는 주문이 있는지로 압니다.
+model UserCoupon {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  couponId   String   @map("coupon_id") @db.Uuid
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coupon Coupon  @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  orders Order[]
+
+  @@unique([userId, couponId])
+  @@unique([userId, id])
+  @@map("user_coupons")
+}
+
+/// 밑단을 줄여 주는 수선집
+model RepairShop {
+  id         String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name       String
+  stars      Int
+  /// 수선에 걸리는 날 수
+  days       Int
+  /// 기본 수선비에 더 받는 금액
+  extraPrice Int    @default(0) @map("extra_price")
+
+  orders Order[]
+
+  @@map("repair_shops")
+}
+
+/// 주문. 나중에 가격이나 주소가 바뀌어도 그대로 남도록 주문한 때의 값을 복사해 둡니다.
+model Order {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 사람이 읽고 말하는 주문번호. 예: 20261225-0013. 앞은 한국 날짜이고 뒤는 날이 바뀌어도 계속 늘어납니다.
+  /// 표를 잇거나 주소에 쓰는 번호는 id입니다. 이 값은 DB가 만드니 직접 넣지 않습니다.
+  orderNumber    String    @unique @default(dbgenerated("((to_char((now() AT TIME ZONE 'Asia/Seoul'::text), 'YYYYMMDD'::text) || '-'::text) || to_char(nextval('order_number_seq'::regclass), 'FM999999990000'::text))")) @map("order_number")
+  userId         String    @map("user_id") @db.Uuid
+  /// 화면이 보낸 Idempotency-Key. 결제를 두 번 눌러도 주문이 하나만 생깁니다.
+  idempotencyKey String    @map("idempotency_key")
+  goods          Int
+  hems           Int
+  discount       Int
+  shipping       Int
+  total          Int
+  payWay         PayWay    @map("pay_way")
+  userCouponId   String?   @map("user_coupon_id") @db.Uuid
+  repairShopId   String?   @map("repair_shop_id") @db.Uuid
+  receiverName   String    @map("receiver_name")
+  receiverPhone  String    @map("receiver_phone")
+  address        String
+  addressDetail  String    @default("") @map("address_detail")
+  memo           String    @default("")
+  orderedAt      DateTime  @default(now()) @map("ordered_at") @db.Timestamptz(3)
+  /// 취소하지 않았으면 비웁니다.
+  canceledAt     DateTime? @map("canceled_at") @db.Timestamptz(3)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // 남의 쿠폰을 쓰지 못하게 합니다.
+  userCoupon UserCoupon? @relation(fields: [userId, userCouponId], references: [userId, id], onDelete: Restrict)
+  repairShop RepairShop? @relation(fields: [repairShopId], references: [id], onDelete: Restrict)
+  shipments  Shipment[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, orderedAt])
+  @@map("orders")
+}
+
+/// 배송 한 건. 두 브랜드의 옷을 한 번에 주문하면 판매자가 따로 보내므로 두 줄이 됩니다.
+model Shipment {
+  id             String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId        String         @map("order_id") @db.Uuid
+  brandId        String         @map("brand_id") @db.Uuid
+  status         ShipmentStatus @default(paid)
+  carrier        String?
+  trackingNumber String?        @map("tracking_number")
+
+  order Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  brand Brand       @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  items OrderItem[]
+
+  @@unique([orderId, brandId])
+  @@index([brandId, status])
+  @@map("shipments")
+}
+
+/// 주문한 옷. 이름, 색, 값은 주문한 때의 값입니다. 어느 주문인지는 shipments를 거쳐 압니다.
+model OrderItem {
+  id         String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  shipmentId String @map("shipment_id") @db.Uuid
+  productId  String @map("product_id") @db.Uuid
+  variantId  String @map("variant_id") @db.Uuid
+  name       String
+  colorName  String @map("color_name")
+  colorHex   String @map("color_hex")
+  sizeLabel  String @map("size_label")
+  hemCutCm   Float  @default(0) @map("hem_cut_cm")
+  quantity   Int
+  /// 주문한 때의 한 벌 값
+  price      Int
+
+  shipment Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  product  Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  // 다른 상품의 색과 사이즈를 연결하지 못하게 합니다.
+  variant  ProductVariant @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
+  review   Review?
+
+  @@index([shipmentId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+/// 산 옷 한 벌에 후기 하나
+model Review {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderItemId String    @unique @map("order_item_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  stars       Int
+  /// 사이즈가 작았는지, 맞았는지, 컸는지
+  fit         ReviewFit
+  text        String
+  /// 판매자 답글
+  answer      String?
+  /// 후기를 쓴 때의 키. 공개하지 않으면 비웁니다.
+  heightCm    Float?    @map("height_cm")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@map("reviews")
+}
+
+// ---------- 정해진 값만 들어가는 칸 ----------
+
+enum Taste {
+  neat
+  easy
+  bold
+
+  @@map("taste")
+}
+
+enum Sex {
+  female
+  male
+
+  @@map("sex")
+}
+
+enum FitPreference {
+  snug
+  relaxed
+  oversized
+
+  @@map("fit_preference")
+}
+
+enum BodyPart {
+  shoulder
+  chest_girth
+  waist_girth
+  hip_girth
+  inseam
+
+  @@map("body_part")
+}
+
+/// tape는 손님이 줄자로 잰 값, photo는 사진으로 잰 값, estimated는 키와 몸무게로 짐작한 값
+enum BodySource {
+  tape
+  photo
+  estimated
+
+  @@map("body_source")
+}
+
+enum GarmentKind {
+  top
+  outer
+  pants
+  skirt
+  dress
+
+  @@map("garment_kind")
+}
+
+enum GarmentGender {
+  female
+  male
+  unisex
+
+  @@map("garment_gender")
+}
+
+enum GarmentPart {
+  length
+  shoulder
+  chest_flat
+  sleeve
+  waist_flat
+  hip_flat
+  thigh_flat
+  hem_flat
+  front_rise
+  back_rise
+  inseam
+
+  @@map("garment_part")
+}
+
+enum ColorFamily {
+  black
+  gray
+  white
+  beige
+  brown
+  red
+  pink
+  khaki
+  blue
+  navy
+  yellow
+  green
+  purple
+
+  @@map("color_family")
+}
+
+/// review는 운영자가 확인하는 중, fix는 판매자에게 고쳐 달라고 한 것, selling은 판매 중
+enum ProductStatus {
+  review
+  fix
+  selling
+
+  @@map("product_status")
+}
+
+enum ImageKind {
+  front
+  back
+  worn
+  detail
+
+  @@map("image_kind")
+}
+
+enum PayWay {
+  card
+  bank
+  easy
+
+  @@map("pay_way")
+}
+
+enum ShipmentStatus {
+  paid
+  preparing
+  shipped
+  delivered
+
+  @@map("shipment_status")
+}
+
+enum ReviewFit {
+  small
+  right
+  large
+
+  @@map("review_fit")
+}
