@@ -12,7 +12,7 @@
 | `web/` 화면 | 손님, 판매자, 운영자 화면이 있고, 연습 서버로 움직임 | [`web/HANDOFF.md`](../web/HANDOFF.md) |
 | `api/` 쇼핑몰 서버 | DB에 연결됐고 가입, 로그인, 내 정보가 됨. 상품과 주문 주소는 아직 없음 | [`api/HANDOFF.md`](../api/HANDOFF.md) |
 | `clerk/` 껄룩이 서버 | 켜서 말을 걸면 답함. 화면, 쇼핑몰 서버와는 아직 잇지 않음 | [`clerk/HANDOFF.md`](../clerk/HANDOFF.md) |
-| `deploy/` 배포 | `develop`에 합치면 `web`과 `api`가 팀 서버에 자동으로 올라감. 공유 DB에 옷 149벌이 있지만 화면은 아직 연습 서버를 씀(#55) | [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) |
+| `deploy/` 배포 | `develop`에 합치면 `web`과 `api`가 팀 서버에 자동으로 올라감. 공유 DB에 옷 149벌이 있고 화면은 `/api`로 쇼핑몰 서버를 부름 | [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) |
 | `body-3d/` 체형 분석과 3D | 사진 두 장으로 치수를 잼. 쇼핑몰 서버, 화면과는 아직 잇지 않음. 3D는 아직 없음 | [`body-3d/HANDOFF.md`](../body-3d/HANDOFF.md) |
 
 새 폴더를 `develop`에 올릴 때 그 폴더의 `HANDOFF.md`도 함께 만듭니다.
