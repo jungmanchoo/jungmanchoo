@@ -91,3 +91,21 @@ html[data-away] .clerk-dots::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .clerk-blink { animation: none; } }
 .clerk-dots::after { content: "..."; display: inline-block; overflow: hidden; vertical-align: bottom; width: 0; animation: clerk-dots 1.2s steps(4) infinite; }
 @keyframes clerk-dots { to { width: 1.2em; } }
+
+/* 목록에서 누른 옷의 사진이 상세 화면의 그림 자리로 커지며 옮겨 가고, 글은 뒤이어 나타난다. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.product-photo) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+::view-transition-image-pair(.product-photo) { overflow: clip; border-radius: 16px; background: #f1efec; }
+::view-transition-old(.product-photo) { height: 100%; object-fit: cover; animation: 0.25s ease-in 0.3s both fade-out; }
+::view-transition-new(.after-photo), ::view-transition-new(wear-button) { animation: 0.3s ease-out 0.25s both fade-in; }
+::view-transition-new(.product-photo) { animation: 0.25s ease-in 0.3s both fade-in; }
+/* 새로 나타난 본문이 맨 위에 그려지므로, 화면에서 늘 위에 있는 것을 다시 위로 올린다. */
+::view-transition-group(.product-photo) { z-index: 1; }
+::view-transition-group(wear-button), ::view-transition-group(bottom-bar) { z-index: 2; }
+::view-transition-group(clerk), ::view-transition-group(clerk-talk) { z-index: 3; }
+/* 상세 화면에도 같은 사진이 나오면, 옮겨 가는 동안 카드의 사진을 상세 화면의 사진으로 바꾼다. */
+::view-transition-image-pair(.photo-stays) { background: none; }
+::view-transition-old(.photo-stays) { object-fit: contain; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
