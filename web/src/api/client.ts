@@ -82,6 +82,10 @@ async function serverProducts({ fit, similarTo, boughtWith, sort, ...query }: Pr
   return { ...page, items: others.slice(0, limit) };
 }
 
+type Recent = { seen: Product[]; alike: Product[] };
+/** 서버가 누구인지 아는 손님 */
+const isKnown = () => !!SERVER && !!useShop.getState().account;
+
 export const api = {
   me: () => request<Me>("GET", "/me"),
   changeMe: (change: MeChange) => request<Me>("PATCH", "/me", change),
@@ -109,9 +113,15 @@ export const api = {
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
   suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
-  recentProducts: () => askPractice<{ seen: Product[]; alike: Product[] }>("GET", "/products/recent"),
-  viewProduct: (id: string) => askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`),
   memories: () => askPractice<Page<Memory>>("GET", "/me/memories"),
   remember: (memory: NewMemory) => askPractice<Memory>("POST", "/me/memories", memory),
   forget: (id: string) => askPractice<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
+
+  /* 본 옷과 입어 본 옷. 로그인하지 않은 손님의 것은 이 브라우저에만 둔다. */
+  recentProducts: () => (isKnown() ? keeping(request<Recent>("GET", "/products/recent"), ({ seen, alike }) => [...seen, ...alike]) : askPractice<Recent>("GET", "/products/recent")),
+  viewProduct: async (id: string) => {
+    // 옷장의 "최근 본 옷"은 브라우저에 적힌 것을 쓴다. 여기 적으면 홈이 추천을 새로 받으므로 서버에 먼저 알린다.
+    try { if (isKnown()) await request<void>("POST", `/products/${encodeURIComponent(id)}/views`); } finally { await askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`); }
+  },
+  tryProduct: async ({ productId, ...tried }: NewCartItem) => { if (isKnown()) await request<void>("POST", `/products/${encodeURIComponent(productId)}/tries`, tried); },
 };

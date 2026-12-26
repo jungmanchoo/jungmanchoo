@@ -2,13 +2,14 @@
 import { Check, ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "react";
 import type { Garment, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
 import { kindNames } from "@/features/catalog/listing";
-import { PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
+import { photoName, PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail as Detail } from "@/api/contract";
 import { useAddToCart, useCart, useProduct, useProductList, useProductModels } from "@/api/queries";
+import { forgetOpenedView, openedProduct, type ProductView } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
@@ -20,7 +21,7 @@ import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { WornView } from "@/features/fit/worn-view";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
-import { usePlace } from "@/features/shell/place";
+import { useKept, usePlace } from "@/features/shell/place";
 import { useMark } from "@/features/shell/life-store";
 import { BottomBar } from "@/features/shell/bottom-bar";
 import { exampleGuest, type Member, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
@@ -99,15 +100,17 @@ export function ProductPage({ id }: { id: string }) {
   return <ProductDetail key={id} {...data} />;
 }
 
-function Answer({ member, best, product, hasFitting }: { member: Member | null; best: SizeFit; product: Product; /** 비슷한 옷 가운데 이 손님에게 맞는 옷이 있는지 */ hasFitting: boolean }) {
+function Answer({ member, best, product, hasFitting, shown }: { shown: ProductView; member: Member | null; best: SizeFit; product: Product; /** 비슷한 옷 가운데 이 손님에게 맞는 옷이 있는지 */ hasFitting: boolean }) {
   const setShop = useShop((state) => state.set);
   if (!member) {
     const { heightCm, weightKg } = exampleGuest.info;
     return (
       <div className="rounded-xl bg-sunlight px-5 py-4">
-        <p className="text-xl font-black">마네킹이 입은 모습이에요</p>
-        <p className="mt-1">키 {heightCm}cm, 몸무게 {weightKg}kg이에요. 내 키와 몸무게를 적으면 내 몸으로 바뀌어요.</p>
-        <Link href="/join" onClick={() => setShop({ returnTo: `/products/${product.id}` })} className="press mt-1 inline-flex min-h-11 items-center font-bold underline underline-offset-4">내 몸으로 바꿔 보기</Link>
+        {shown === "fit" ? <>
+          <p className="text-xl font-black">마네킹이 입은 모습이에요</p>
+          <p className="mt-1">키 {heightCm}cm, 몸무게 {weightKg}kg이에요. 내 키와 몸무게를 적으면 내 몸으로 바뀌어요.</p>
+        </> : <p className="text-xl font-black">내 키와 몸무게를 적으면 맞는 사이즈를 알려 드려요</p>}
+        <Link href="/join" onClick={() => setShop({ returnTo: `/products/${product.id}` })} className="press mt-1 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{shown === "fit" ? "내 몸으로 바꿔 보기" : "내 몸에 입혀 보기"}</Link>
       </div>
     );
   }
@@ -144,7 +147,7 @@ function PartTabs({ reviewCount }: { reviewCount: number }) {
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex gap-5 py-2.5"><dt className="w-14 shrink-0 text-stone-600">{label}</dt><dd>{children}</dd></div>;
 
 function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
-  usePlace();
+  const place = usePlace();
   const router = useRouter();
   const { member, personalized, wear, set } = useShop();
   const cart = useCart().data;
@@ -165,7 +168,10 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const shownAt = sizes.indexOf(shownSize);
   const other = lastSize ?? sizes[shownAt + 1] ?? sizes[shownAt - 1];
   const [colorName, setColorName] = useState(product.colors[0].name);
-  const [shown, setShown] = useState<"fit" | "picture">("fit");
+  // 카드를 눌러 왔으면 카드에 보이던 그림을 그대로 보여 주고, 다른 길로 왔으면 입은 모습을 먼저 보여 준다.
+  const [shown, setShown] = useKept<ProductView>(place, "shown", openedProduct(product.id)?.view ?? "fit");
+  // 뒤로 왔을 때도 같은 그림이 보이게 처음 고른 그림을 적어 둔다.
+  useEffect(() => { place.shown ??= shown; forgetOpenedView(); }, []);
   const reviews = useReviews(product);
   const reserve = useReserveDate(product);
   const myName = useMyName();
@@ -228,14 +234,16 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         <Link href={`/list/${kind}`} className="inline-flex min-h-11 items-center hover:underline">{kindNames[kind]}</Link><ChevronRight size={15} className="lg:hidden" /><span className="truncate lg:hidden">{product.brand} {product.name}</span>
       </nav>
       <div className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-        <div className="relative min-w-0">
-          <div className="absolute inset-x-4 top-4 z-1 flex justify-center">
-            <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
+        <ViewTransition name={shown === "fit" ? photoName(product.id) : undefined} share="product-photo" default="none">
+          <div className="relative min-w-0">
+            <div className="absolute inset-x-4 top-4 z-1 flex justify-center">
+              <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
+            </div>
+            {shown === "picture"
+              ? <ProductPhotos product={product} color={color} onWear={() => setShown("fit")} />
+              : <Compare product={product} wearer={wearer} color={color} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} />}
           </div>
-          {shown === "picture"
-            ? <ProductPhotos product={product} color={color} />
-            : <Compare product={product} wearer={wearer} color={color} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} />}
-        </div>
+        </ViewTransition>
 
         {/* 휴대폰에서는 사이즈를 바꾸며 입은 모습을 볼 수 있게 사이즈 단추를 그림 바로 아래로 올린다. */}
         <div className="flex min-w-0 flex-col lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -248,8 +256,8 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
               <Star size={18} className="fill-sun" /> {reviews.length > 0 && <b>{stars.toFixed(1)}</b>} 후기 {reviews.length}개
             </button>
           </div>
-          <LiveCount product={product} viewerCount={viewerCount} left={left} size={shownSize} />
-          <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} /></div>
+          <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
+          <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} /></div>
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, sizes.length)}, minmax(0, 1fr))` }}>
