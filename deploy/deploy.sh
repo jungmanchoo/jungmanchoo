@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # develop의 새 이미지를 받아 web, api, clerk를 바꿔 켜고, 안 켜지면 이전 이미지로 되돌립니다.
+# 새 api가 바뀐 표를 쓰면 켜기 전에 백업하고 공유 DB의 표를 바꿉니다. 이전 이미지로 되돌려도 표는 되돌리지 않습니다.
 # 사용법: deploy.sh | deploy.sh rollback web | deploy.sh retry web | deploy.sh restart web
 set -euo pipefail
 
@@ -7,7 +8,9 @@ IMAGE_PREFIX=${IMAGE_PREFIX:-ghcr.io/jungmanchoo/jungmanchoo}
 STATE_DIR=${STATE_DIR:-/srv/jungmanchoo/state}
 # clerk가 늦게 켜져도 web과 api가 기다리지 않게 clerk를 마지막에 둔다.
 SERVICES=${SERVICES:-web api clerk}
-COMPOSE_FILE=${COMPOSE_FILE:-$(dirname "$(readlink -f "$0")")/compose.yml}
+here=$(dirname "$(readlink -f "$0")")
+COMPOSE_FILE=${COMPOSE_FILE:-$here/compose.yml}
+BACKUP=${BACKUP:-$here/backup.sh}
 COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-jungmanchoo}
 export COMPOSE_FILE COMPOSE_PROJECT_NAME
 
@@ -54,6 +57,32 @@ restore() {
   fi
 }
 
+# 새 api 이미지로 명령 하나를 실행한다. 켜져 있는 api는 그대로 둔다.
+in_new_api() {
+  local image=$1; shift
+  API_IMAGE=$image docker compose run --rm -T --no-deps api "$@" < /dev/null
+}
+
+# 새 api가 읽을 표를 먼저 바꾼다. 실패하면 새 api를 켜지 않고, 지금 api가 옛 표로 계속 답한다.
+migrate() {
+  local new=$1 code=0
+  in_new_api "$new" node prisma/pending.mjs || code=$?
+  case $code in
+    0) return 0 ;;
+    10) ;;
+    11)
+      echo "api: 값이 사라지거나 지금 버전이 멈출 수 있는 표 변경이 있어 멈춥니다. 직접 반영한 뒤 $0 retry api 를 실행하세요."
+      mark_failed api "$new"
+      return 1 ;;
+    *) echo "api: 바꿀 표가 있는지 확인하지 못했습니다. 지금 버전을 그대로 둡니다."; return 1 ;;
+  esac
+  "$BACKUP" || { echo "api: 백업하지 못해 표를 바꾸지 않습니다. 지금 버전을 그대로 둡니다."; return 1; }
+  # 다시 시도하면 1분마다 백업이 쌓이므로 실패로 적는다.
+  in_new_api "$new" node_modules/.bin/prisma migrate deploy ||
+    { echo "api: 표를 바꾸지 못했습니다. api/prisma/README.md의 '자동으로 반영하지 못했을 때'를 보세요."; mark_failed api "$new"; return 1; }
+  echo "api: 표를 바꿨습니다."
+}
+
 remove_old_images() {
   local image
   docker image ls --digests --format '{{.Repository}}@{{.Digest}}' | sort -u | while read -r image; do
@@ -89,6 +118,7 @@ deploy() {
   # 태그가 다음 버전으로 옮겨 가도 이 이미지가 남도록 번호로 한 번 더 받는다.
   docker pull -q "$new" >/dev/null || { echo "$s: 이미지를 받지 못했습니다. 지금 버전을 그대로 둡니다."; return 1; }
   ready "$s" || return 1
+  if [[ $s == api ]]; then migrate "$new" || return 1; fi
 
   echo "$s: 새 버전을 켭니다: $new"
   if switch_to "$s" "$new"; then
