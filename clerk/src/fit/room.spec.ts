@@ -70,4 +70,10 @@ describe("화면의 fit-rules.ts와 같다", () => {
     }
     expect(different.slice(0, 3)).toEqual([]);
   });
+  // 어깨는 점수에 들어가지 않아 위에서 견주지 못한다.
+  it("어깨에 더하는 값도", async () => {
+    const { SHOULDER_EASE_CM } = (await import(web("fit/fit-rules.ts"))) as { SHOULDER_EASE_CM: number };
+    const [fit] = fitSizes(body, garment("top", [row("M", { chestFlatCm: 52, shoulderCm: 50 })]), "snug");
+    expect(fit.rooms).toContainEqual({ part: "shoulder", cm: 50 - body.shoulderCm - SHOULDER_EASE_CM });
+  });
 });
