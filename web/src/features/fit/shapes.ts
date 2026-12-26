@@ -1,5 +1,6 @@
 import type { Cm, Garment } from "@/features/catalog/catalog-types";
 import type { Body } from "./body";
+import { SHOULDER_EASE_CM } from "./fit-rules";
 
 /* 몸과 옷의 앞모습을 cm 단위 좌표로 그린다. 팀의 3D 컴포넌트가 오면 이 파일은 쓰지 않는다. */
 
@@ -29,7 +30,7 @@ export function landmarks(body: Body) {
     chin: height * 0.128, shoulder: height * 0.182, chest: height * 0.275, waist: height * 0.395,
     hip: height * 0.495, crotch: height * 0.53, knee: height * 0.735, ankle: height * 0.95, floor: height,
     chestHalf: body.chestGirthCm * HALF_WIDTH, waistHalf: body.waistGirthCm * HALF_WIDTH, hipHalf: body.hipGirthCm * HALF_WIDTH,
-    shoulderHalf: body.shoulderCm / 2,
+    shoulderHalf: (body.shoulderCm + SHOULDER_EASE_CM) / 2,
   };
 }
 
@@ -107,7 +108,7 @@ export function garmentShape(body: Body, garment: DrawnGarment, hemCutCm = 0): G
     const torso = `${curve([...right].reverse())}${neck}${curve([...left].reverse(), false)}Z`;
     const looseness = garment.chestFlatCm * 2 - body.chestGirthCm;
     const armWidth = 5.4 + lift + Math.max(0, looseness) * 0.09;
-    const reach = Math.min(1.04, (garment.sleeveCm + (garment.shoulderCm - body.shoulderCm) / 2) / (body.heightCm * 0.345));
+    const reach = Math.min(1.04, (garment.sleeveCm + (garment.shoulderCm - body.shoulderCm - SHOULDER_EASE_CM) / 2) / (body.heightCm * 0.345));
     const sleeves = [1, -1].map((side) => armLine(body, side, 0, reach, [armWidth + 0.6, armWidth * 0.72]));
     const folds = looseness > 5
       ? [1, -1].flatMap((side) => [

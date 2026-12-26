@@ -7,7 +7,7 @@ const member = {
   personalized: true,
   bodyProfile: {
     info: { sex: "male", heightCm: 176, weightKg: 70, age: 27 },
-    body: { heightCm: 176, shoulderCm: 45, chestGirthCm: 96, waistGirthCm: 80, hipGirthCm: 97, inseamCm: 79 },
+    body: { heightCm: 176, shoulderCm: 40, chestGirthCm: 93, waistGirthCm: 80, hipGirthCm: 95, inseamCm: 79 },
     measuredParts: ["waistGirthCm"],
     preference: "snug",
     updatedAt: "2026-12-24T11:20:00Z",
