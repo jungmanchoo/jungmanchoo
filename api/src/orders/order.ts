@@ -44,7 +44,7 @@ export async function readOrders(db: Connection, where: Prisma.OrderWhereInput, 
 }
 
 /**
- * 재고를 change만큼 더한다. 모르는 재고(null)는 그대로 둔다. 모자라서 줄이지 못한 variantId를 돌려준다.
+ * 재고를 change만큼 더한다. 모르는 재고(null)는 그대로 둔다. short는 모자라서 줄이지 못한 variantId, unknown은 재고를 모르는 variantId다.
  * 모두가 product_id, id 순서로 고쳐야 두 주문이 서로를 기다리다 멈추지 않는다(prisma/README.md).
  */
 export async function changeStock(tx: Connection, lines: { productId: string; variantId: string; change: number }[]) {
@@ -53,10 +53,14 @@ export async function changeStock(tx: Connection, lines: { productId: string; va
     const key = `${productId} ${variantId}`;
     totals.set(key, { variantId, change: (totals.get(key)?.change ?? 0) + change });
   }
+  // 재고를 고치면 DB가 상품도 잡으므로, 고칠 줄을 먼저 모두 잡는다. 한 줄씩 잡으면 같은 옷의 다른 사이즈를 사는 주문과 서로 기다린다.
+  await tx.$queryRaw`SELECT id FROM product_variants WHERE id = ANY(${[...totals.values()].map(({ variantId }) => variantId)}::uuid[]) ORDER BY product_id, id FOR UPDATE`;
   const short: string[] = [];
+  const unknown: string[] = [];
   for (const [, { variantId, change }] of [...totals].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const changed = await tx.$executeRaw`UPDATE product_variants SET stock = stock + ${change}::int WHERE id = ${variantId}::uuid AND (stock IS NULL OR stock + ${change}::int >= 0)`;
-    if (changed === 0) short.push(variantId);
+    const [changed] = await tx.$queryRaw<{ stock: number | null }[]>`UPDATE product_variants SET stock = stock + ${change}::int WHERE id = ${variantId}::uuid AND (stock IS NULL OR stock + ${change}::int >= 0) RETURNING stock`;
+    if (!changed) short.push(variantId);
+    else if (changed.stock === null) unknown.push(variantId);
   }
-  return short;
+  return { short, unknown };
 }
