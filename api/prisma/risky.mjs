@@ -7,8 +7,8 @@ const RISKY = [
   /\bALTER\s+(COLUMN\s+)?\S+\s+TYPE\b/i,
 ];
 
-/** 더하는 칸 하나씩. DECIMAL(10, 2)의 쉼표에서 끊지 않는다. */
-const NEW_COLUMN = /\bADD\s+COLUMN\b(\([^)]*\)|[^,;(])*/gi;
+/** 더하는 칸 하나씩. COLUMN은 빼고 쓸 수 있다. DECIMAL(10, 2)의 쉼표에서 끊지 않는다. */
+const NEW_COLUMN = /\bADD\s+(?!(CONSTRAINT|CHECK|FOREIGN|PRIMARY|UNIQUE|VALUE)\b)(\([^)]*\)|[^,;(])*/gi;
 
 /** @param {string} sql migration 파일 하나의 내용 */
 export function isRisky(sql) {

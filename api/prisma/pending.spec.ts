@@ -10,6 +10,7 @@ test.each([
   'CREATE TYPE "sex" AS ENUM (\'female\'); ALTER TYPE "sex" ADD VALUE \'male\';',
   'CREATE TABLE "returns" ("id" UUID NOT NULL, "note" TEXT NOT NULL);',
   'ALTER TABLE "a" ADD CONSTRAINT "a_fkey" FOREIGN KEY ("b_id") REFERENCES "b"("id") ON DELETE CASCADE ON UPDATE CASCADE;',
+  'ALTER TABLE "a" ADD CONSTRAINT "a_note" CHECK ("note" IS NOT NULL OR "kind" = \'x\');',
   'CREATE TRIGGER "touch" AFTER INSERT OR UPDATE OR DELETE ON "a" EXECUTE FUNCTION touch();',
 ])("더하기만 하는 SQL은 자동으로 반영한다: %s", (sql) => expect(isRisky(sql)).toBe(false));
 
@@ -23,6 +24,7 @@ test.each([
   'ALTER TABLE "users" ALTER COLUMN "age" SET DATA TYPE TEXT;',
   'ALTER TABLE "users" ALTER COLUMN "age" TYPE text;',
   'ALTER TABLE "users" ADD COLUMN "email" TEXT NOT NULL;',
+  'ALTER TABLE "users" ADD "email" TEXT NOT NULL;',
   'ALTER TABLE "orders" ADD COLUMN "note" TEXT DEFAULT \'\',\nADD COLUMN "fee" DECIMAL(10,2) NOT NULL;',
 ])("값이 사라지거나 옛 서버가 멈출 수 있는 SQL은 사람에게 맡긴다: %s", (sql) => expect(isRisky(sql)).toBe(true));
 
