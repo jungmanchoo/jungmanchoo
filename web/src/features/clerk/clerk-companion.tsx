@@ -10,6 +10,7 @@ import { findProduct, useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { fitLabel, bestFit } from "@/features/fit/fit-rules";
 import { useWork } from "@/features/seller/work-store";
+import { useAway } from "@/features/shell/away";
 import { slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
@@ -71,7 +72,7 @@ function hiddenButtons(side: Side, top: number) {
 }
 
 /** 움직임 계산(ClerkMotion)을 화면에 잇는다. spot은 껄룩이가 가려는 자리로, 말풍선이 이 자리를 보고 놓인다. */
-function useWalker(isWide: boolean, canWander: boolean) {
+function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
   const width = isWide ? 136 : 108;
   const button = useRef<HTMLButtonElement>(null);
   const picture = useRef<SVGSVGElement>(null);
@@ -104,6 +105,8 @@ function useWalker(isWide: boolean, canWander: boolean) {
   }, [motion, floor, move, place, width, height]);
 
   useEffect(() => {
+    // 다시 켤 때 시각을 새로 재므로, 돌아오면 멈춘 자세에서 그대로 이어진다.
+    if (away) return;
     const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let before = performance.now();
@@ -119,7 +122,7 @@ function useWalker(isWide: boolean, canWander: boolean) {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [motion, height]);
+  }, [motion, height, away]);
 
   // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다.
   useEffect(() => {
@@ -155,10 +158,11 @@ export function ClerkCompanion() {
   const { lines, open, resting, working, target, request, sizes, shooed, add, set } = clerk;
   const isQuiet = quietPlaces.includes(path);
   const [isWide, setIsWide] = useState(true);
+  const away = useAway();
   const [nudge, setNudge] = useState<{ text: string; offers: ClerkOffer[] } | null>(null);
   /** 업무 모드. 손님이 물어보면 화면 구석으로 가서 일하고, 말풍선을 닫으면 끝난다. */
   const [desk, setDesk] = useState(false);
-  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !nudge && !target);
+  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !nudge && !target, away);
   const pathNow = useRef(path);
   pathNow.current = path;
 
@@ -273,14 +277,14 @@ export function ClerkCompanion() {
   const productId = path.match(/^\/products\/(.+)/)?.[1];
   const canSpeak = !resting && !isQuiet && shooed < 2;
   useEffect(() => {
-    if (!canSpeak || !productId || open || spoken.current.has(productId)) return;
+    if (!canSpeak || !productId || open || away || spoken.current.has(productId)) return;
     const timer = setTimeout(() => {
       const words = firstWords(findProduct(productId), readPage(path).colorName);
       spoken.current.add(productId);
       if (words) setNudge(words);
     }, 6000);
     return () => clearTimeout(timer);
-  }, [canSpeak, productId, open]);
+  }, [canSpeak, productId, open, away]);
   useEffect(() => {
     if (!canSpeak || !sizes || sizes.productId !== productId || open) return;
     const [a, b, c] = sizes.picked.slice(-3);
