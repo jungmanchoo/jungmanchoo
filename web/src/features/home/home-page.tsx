@@ -70,10 +70,10 @@ function RankingList({ products }: { products: Product[] }) {
   const product = products[picked];
   if (!product) return null;
   return (
-    <div ref={box} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
+    <div ref={box} className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
       <Link href={`/products/${product.id}`} className="press-card flex items-center gap-5 rounded-2xl bg-[#f1efec] p-5">
         <ProductPicture key={product.id} product={product} className="enter h-52 w-2/5 shrink-0 sm:h-64" />
-        <span className="min-w-0"><span className="block text-stone-600">{product.brand}</span><b className="mb-1 block text-xl">{product.name}</b><PriceLine product={product} /></span>
+        <span className="min-w-0"><span className="block text-stone-600">{product.brand}</span><b className="mb-1 line-clamp-3 text-xl">{product.name}</b><PriceLine product={product} /></span>
       </Link>
       <ol>
         {products.map((item, index) => (
