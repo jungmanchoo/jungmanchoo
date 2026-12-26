@@ -9,6 +9,7 @@ import type { Review } from "@/features/catalog/sample-products";
 import { ProductRow } from "@/features/catalog/product-card";
 import { useProductList } from "@/api/queries";
 import { PostCard } from "@/features/community/community-page";
+import { useAway } from "@/features/shell/away";
 import { useLife } from "@/features/shell/life-store";
 import { Bar, Stars, Tag } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
@@ -27,11 +28,12 @@ export function useReviews(product: Product): (Review & { fit?: string })[] {
 export function LiveCount({ product, viewerCount, left, size }: { product: Product; viewerCount: number | null; left: number | null; size: string }) {
   const reserve = useReserveDate(product);
   const [count, setCount] = useState(viewerCount);
+  const away = useAway();
   useEffect(() => {
-    if (viewerCount === null) return;
+    if (viewerCount === null || away) return;
     const timer = window.setInterval(() => setCount((now) => now && Math.max(2, now + (Math.random() > 0.5 ? 1 : -1))), 2600);
     return () => window.clearInterval(timer);
-  }, [viewerCount]);
+  }, [viewerCount, away]);
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1">{count !== null && <span className="inline-flex items-center gap-1.5"><Eye size={18} /><span><b className="tabular-nums">{count}명</b>이 보고 있어요</span></span>}
       {left !== null && left > 0 && left <= 3 && <Tag tone="alert">{size} {left}벌 남음</Tag>}{reserve && <Tag tone="sun">예약 판매, {reserve}에 보내요</Tag>}</p>

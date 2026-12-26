@@ -2,7 +2,7 @@
 import { Bell, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
 import { useCart } from "@/api/queries";
 import { ClerkCompanion } from "@/features/clerk/clerk-companion";
 import { SearchBox } from "@/features/find/search-box";
@@ -67,6 +67,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
     document.addEventListener("touchstart", listen, { passive: true });
     return () => document.removeEventListener("touchstart", listen);
   }, []);
+  // 카드를 눌러 상품 화면에 오면 사진이 먼저 자리를 잡고 나머지는 뒤이어 나타난다(globals.css의 after-photo).
+  const page = <main key={path} className="enter flex-1">{ready ? children : null}</main>;
   const navLink = "press inline-flex min-h-11 items-center whitespace-nowrap hover:underline hover:underline-offset-4";
 
   return (
@@ -83,7 +85,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         </div>
         <MenuRow path={path} />
       </header>}
-      <main key={path} className="enter flex-1">{ready ? children : null}</main>
+      {isProduct ? <ViewTransition key={path} enter={{ "from-card": "after-photo", default: "none" }} default="none">{page}</ViewTransition> : page}
       {ready && hasMenuBar && <BottomNav path={path} />}
       {ready && current === "/" && <WishAlert />}
       {ready && current === "/" && <ClerkCompanion />}
