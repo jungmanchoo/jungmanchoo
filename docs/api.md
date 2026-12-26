@@ -662,7 +662,12 @@ PATCH /seller/partners        { carrierId?, repairShopIds? }   Partners
 POST  /seller/partners/storage-request     창고 상담 신청 (204)
 ```
 
-승인된 가게가 서류나 계좌를 고쳐도 `status`는 `approved` 그대로라서 계속 팔 수 있습니다. 고친 값은 `pendingInput`에 두고, 운영자가 확인하면 바뀝니다. 그때까지는 앞의 계좌로 정산합니다.
+지금 서버에는 `GET`, `POST`, `PUT /seller/shop`만 있고, `name`만 받아 `{ id, name, status, requestNote }`를 답합니다. 사업자 번호, 서류, 계좌, 반품 주소는 암호화와 파일 올리기(13번)를 정한 뒤에 받습니다.
+- 이름은 16자까지이고, 띄어쓰기나 대소문자만 다른 이름도 겹친 것으로 봅니다.
+- 이미 신청했는데 또 `POST`하면 409 `ALREADY_APPLIED`
+- 승인된 가게의 이름은 아직 바꿀 수 없습니다. `PUT`은 409 `ALREADY_APPROVED`
+
+아래는 나머지 값도 받게 된 뒤의 약속입니다. 승인된 가게가 서류나 계좌를 고쳐도 `status`는 `approved` 그대로라서 계속 팔 수 있습니다. 고친 값은 `pendingInput`에 두고, 운영자가 확인하면 바뀝니다. 그때까지는 앞의 계좌로 정산합니다.
 
 ```ts
 type ShopStatus = "review" | "needsInfo" | "approved";
@@ -728,7 +733,13 @@ POST   /seller/imports/:id/verify      확인 코드 검사 후 읽기 시작. J
 GET    /seller/jobs/:id                Job
 ```
 
-- 한 벌을 올릴 때도 `items`에 하나만 넣어 보냅니다.
+지금 서버에는 `/seller/products`의 `GET`, `POST`, `PUT /:id`, `PATCH /:id/stock`이 있습니다.
+
+- 한 벌을 올릴 때도 `items`에 하나만 넣어 보냅니다. 한 번에 50벌까지이고, 한 벌이라도 틀리면 모두 올리지 않습니다.
+- `sizes`에는 옷 종류의 치수 칸이 모두 있어야 합니다. 모르는 치수는 `null`로 보냅니다. `stock`에는 사이즈와 색의 조합이 모두 있어야 합니다.
+- `imageUrls`는 파일 올리기(13번)가 생길 때까지 빈 목록으로 보냅니다. 고칠 때는 이미 있던 사진의 주소만 남길 수 있습니다.
+- `confirmed`는 아직 쓰지 않습니다(#57). 답의 `risk`, `evidence`, `model`은 아직 `null`입니다.
+- `PUT /:id`로 고치면 팔던 옷도 `review`로 돌아갑니다. 이미 팔린 색이나 사이즈를 빼면 409 `ALREADY_SOLD`입니다. 재고만 고치면 `status`는 그대로입니다.
 - 판매자가 할인율을 정하면 서버가 `salePrice`를 계산합니다(10원 단위 반올림).
 - 올리면 상태가 `review`이고, 운영자가 확인하면 `selling`이 됩니다.
 - 자료를 읽는 일은 오래 걸리므로 `Job`을 먼저 주고, 화면이 2초마다 `GET /seller/jobs/:id`로 확인합니다. 읽은 옷은 `drafts`에 들어갑니다.
@@ -757,9 +768,10 @@ type Listing = {
   product: Product;
   stock: Stock[];
   status: "review" | "fix" | "selling";
+  requestNote: string | null; // 운영자가 고쳐 달라고 적은 말
   risk: string | null; // 운영자가 먼저 봐야 하는 이유
   evidence: { left: Evidence; right: Evidence } | null;
-  model: ModelState;   // 12번
+  model: ModelState | null;   // 12번. 3D 서버를 잇기 전이면 null
 };
 type Evidence = { label: string; value: string; imageUrl: string | null };
 
@@ -805,14 +817,20 @@ type Insights = {
 
 ## 9. 운영자
 
-`role`이 `operator`인 사람만 부를 수 있습니다. 아니면 403 `FORBIDDEN`입니다.
+`role`이 `operator`인 사람만 부를 수 있습니다. 아니면 403 `FORBIDDEN`입니다. 운영자로 바꾸는 주소는 없고, DB를 관리하는 사람이 직접 바꿉니다(`api/prisma/README.md`).
+
+지금 서버에는 `/ops/shops`와 `/ops/products`가 있습니다.
+- 먼저 신청하거나 올린 것부터 나옵니다. 크롤링한 옷처럼 주인이 없는 브랜드와 그 옷은 나오지 않습니다.
+- 가게를 `needsInfo`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
+- 옷을 `fix`로 바꿀 때도 `requestNote`가 꼭 있어야 하고, 판매자가 받는 `Listing`의 `requestNote`에 나옵니다. 고쳐서 다시 올리면 지워집니다.
+- `PATCH /ops/products`는 50벌까지이고, 한 벌이라도 없으면 404 `PRODUCT_NOT_FOUND`이고 모두 그대로 둡니다.
 
 ```
 GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
 GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
 PATCH /ops/shops/:id               { status, requestNote? }   Shop
 GET   /ops/products?status=review  Page<Listing>
-PATCH /ops/products                { ids, status }   Page<Listing>
+PATCH /ops/products                { ids, status, requestNote? }   Page<Listing>
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래

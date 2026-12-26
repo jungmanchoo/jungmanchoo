@@ -24,8 +24,11 @@ model User {
   taste        Taste?
   /// false면 추천에 체형 치수를 쓰지 않습니다.
   personalized Boolean  @default(true)
+  /// 운영자로 바꾸는 주소는 없습니다. DB를 관리하는 사람이 직접 바꿉니다(prisma/README.md).
+  role         UserRole @default(member)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  shop         Brand?
   sessions     Session[]
   bodyProfile  BodyProfile?
   measurements BodyMeasurement[]
@@ -87,11 +90,19 @@ model BodyMeasurement {
 
 // ---------- 상품 ----------
 
+/// 브랜드이면서 판매자의 가게입니다. 한 사람이 가게 하나를 가집니다.
 model Brand {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String   @unique
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id          String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String     @unique
+  /// 가게 주인. 크롤링한 옷의 브랜드처럼 주인이 없으면 비웁니다.
+  ownerId     String?    @unique @map("owner_id") @db.Uuid
+  /// 입점 상태. 주인이 없는 브랜드는 확인할 것이 없어서 approved입니다.
+  status      ShopStatus @default(approved)
+  /// 운영자가 고쳐 달라고 적은 말
+  requestNote String?    @map("request_note")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  owner     User?      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   products  Product[]
   shipments Shipment[]
 
@@ -114,6 +125,8 @@ model Product {
   fabric          String         @default("")
   note            String         @default("")
   status          ProductStatus  @default(review)
+  /// 운영자가 고쳐 달라고 적은 말. status가 fix일 때만 있습니다.
+  requestNote     String?        @map("request_note")
   /// 예약 판매면 보내는 날
   reserveShipDate DateTime?      @map("reserve_ship_date") @db.Date
   /// 판매를 시작한 시각
@@ -460,6 +473,8 @@ model OrderItem {
   quantity   Int
   /// 주문한 때의 한 벌 값
   price      Int
+  /// 주문할 때 재고를 줄였는지. 재고를 모르는 옷은 줄이지 않으므로 취소해도 늘리지 않습니다.
+  stockTaken Boolean @default(true) @map("stock_taken")
 
   shipment Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
   product  Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -499,6 +514,23 @@ model Review {
 }
 
 // ---------- 정해진 값만 들어가는 칸 ----------
+
+/// operator는 입점과 상품을 확인하는 운영자
+enum UserRole {
+  member
+  operator
+
+  @@map("user_role")
+}
+
+/// review는 운영자가 확인하는 중, needsInfo는 판매자에게 고쳐 달라고 한 것, approved는 옷을 팔 수 있는 가게
+enum ShopStatus {
+  review
+  needsInfo
+  approved
+
+  @@map("shop_status")
+}
 
 enum Taste {
   neat

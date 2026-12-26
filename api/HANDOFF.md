@@ -5,7 +5,7 @@
 
 ## 상태
 - DB에 연결되어 있고 가입, 로그인, 로그아웃, 내 정보(`/me`)가 됩니다. [V] (`src/auth/auth.controller.ts`, `src/me/me.controller.ts`)
-- `/me`의 `role`, `shop`, `bodyProfile`은 저장하는 주소가 없어서 기본값만 줍니다. [V] (`README.md`)
+- 입점 신청, 옷 올리기, 운영자 확인이 됩니다. 사업자 서류, 계좌, 옷 사진은 아직 받지 않습니다. [V] (`src/seller/seller.spec.ts`)
 - 손님의 행동 기록(`product_actions`)과 기억하는 취향(`memories`)은 DB 표만 있고 주소는 없습니다. [V] (`prisma/schema.prisma`)
 - 화면은 아직 이 서버에 연결하지 않았습니다. 이슈 #55에서 합니다.
 
