@@ -53,6 +53,8 @@ export async function changeStock(tx: Connection, lines: { productId: string; va
     const key = `${productId} ${variantId}`;
     totals.set(key, { variantId, change: (totals.get(key)?.change ?? 0) + change });
   }
+  // 재고를 고치면 DB가 상품도 잡으므로, 고칠 줄을 먼저 모두 잡는다. 한 줄씩 잡으면 같은 옷의 다른 사이즈를 사는 주문과 서로 기다린다.
+  await tx.$queryRaw`SELECT id FROM product_variants WHERE id = ANY(${[...totals.values()].map(({ variantId }) => variantId)}::uuid[]) ORDER BY product_id, id FOR UPDATE`;
   const short: string[] = [];
   const unknown: string[] = [];
   for (const [, { variantId, change }] of [...totals].sort(([a], [b]) => (a < b ? -1 : 1))) {

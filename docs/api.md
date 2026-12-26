@@ -740,6 +740,7 @@ GET    /seller/jobs/:id                Job
 - `imageUrls`는 파일 올리기(13번)가 생길 때까지 빈 목록으로 보냅니다. 고칠 때는 이미 있던 사진의 주소만 남길 수 있습니다.
 - `confirmed`는 아직 쓰지 않습니다(#57). 답의 `risk`, `evidence`, `model`은 아직 `null`입니다.
 - `PUT /:id`로 고치면 팔던 옷도 `review`로 돌아갑니다. 이미 팔린 색이나 사이즈를 빼면 409 `ALREADY_SOLD`입니다. 재고만 고치면 `status`는 그대로입니다.
+- `PUT /:id`는 이미 있던 색과 사이즈의 재고를 바꾸지 않습니다. 고치는 사이에 팔린 옷이 되살아나지 않게 하려는 것입니다. 재고는 `PATCH /:id/stock`으로 고칩니다.
 - 판매자가 할인율을 정하면 서버가 `salePrice`를 계산합니다(10원 단위 반올림).
 - 올리면 상태가 `review`이고, 운영자가 확인하면 `selling`이 됩니다.
 - 자료를 읽는 일은 오래 걸리므로 `Job`을 먼저 주고, 화면이 2초마다 `GET /seller/jobs/:id`로 확인합니다. 읽은 옷은 `drafts`에 들어갑니다.
@@ -769,6 +770,7 @@ type Listing = {
   stock: Stock[];
   status: "review" | "fix" | "selling";
   requestNote: string | null; // 운영자가 고쳐 달라고 적은 말
+  updatedAt: string; // 옷이나 재고가 마지막으로 바뀐 시각
   risk: string | null; // 운영자가 먼저 봐야 하는 이유
   evidence: { left: Evidence; right: Evidence } | null;
   model: ModelState | null;   // 12번. 3D 서버를 잇기 전이면 null
@@ -824,13 +826,15 @@ type Insights = {
 - 가게를 `needsInfo`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
 - 옷을 `fix`로 바꿀 때도 `requestNote`가 꼭 있어야 하고, 판매자가 받는 `Listing`의 `requestNote`에 나옵니다. 고쳐서 다시 올리면 지워집니다.
 - `PATCH /ops/products`는 50벌까지이고, 한 벌이라도 없으면 404 `PRODUCT_NOT_FOUND`이고 모두 그대로 둡니다.
+- `updatedAt`은 운영자가 본 `Listing`의 값을 그대로 보냅니다. `selling`으로 바꿀 때 그사이 옷이나 재고가 바뀌었으면 409 `LISTING_CHANGED`이고 모두 그대로 둡니다. 새로 받아 다시 확인합니다.
+- 승인한 가게를 다른 상태로 되돌리면 그 가게의 옷은 손님에게 보이지 않고 살 수도 없습니다. 다시 승인하면 그대로 나옵니다.
 
 ```
 GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
 GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
 PATCH /ops/shops/:id               { status, requestNote? }   Shop
 GET   /ops/products?status=review  Page<Listing>
-PATCH /ops/products                { ids, status, requestNote? }   Page<Listing>
+PATCH /ops/products                { items: { id, updatedAt }[], status, requestNote? }   Page<Listing>
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래
