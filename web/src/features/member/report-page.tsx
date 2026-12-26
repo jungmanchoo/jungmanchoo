@@ -13,7 +13,9 @@ import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
 import { useMark } from "@/features/shell/life-store";
+import { NoRealInfo } from "@/features/shell/no-real-info";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
+import { type BodyDraft, BodyFields, bodyFrom, draftOf, infoOf } from "./body-fields";
 
 const parts: { key: BodyPart; label: string }[] = [{ key: "shoulderCm", label: "어깨너비" }, { key: "chestGirthCm", label: "가슴둘레" }, { key: "waistGirthCm", label: "허리둘레" }, { key: "hipGirthCm", label: "엉덩이둘레" }, { key: "inseamCm", label: "다리 안쪽 길이" }];
 
@@ -30,12 +32,25 @@ function Report({ member: saved }: { member: Member }) {
   const products = useProducts();
   const [photos, setPhotos] = useMark("bodyPhotos");
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
-  const [draft, setDraft] = useState<Pick<Member, "body" | "measuredParts"> | null>(null);
+  const [draft, setDraft] = useState<Pick<Member, "info" | "body" | "measuredParts"> | null>(null);
+  const [basics, setBasics] = useState<BodyDraft>(() => draftOf(saved.info));
+  const [tried, setTried] = useState(false);
   const editing = draft !== null;
   // 좋아하는 핏은 누르는 즉시 바꿔 보여 주고, 저장하지 못하면 저절로 돌아온다.
   const member = { ...saved, ...draft, ...(savePreference.isPending && savePreference.variables) };
   const { body, preference, info, measuredParts = [] } = member;
-  const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])] });
+  const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])] });
+  const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts }); };
+  /** 네 칸이 모두 맞을 때마다 짐작한 치수와 아바타를 새로 맞춘다. */
+  const changeBasics = (next: BodyDraft) => {
+    setBasics(next);
+    const nextInfo = infoOf(next);
+    if (nextInfo) setDraft({ info: nextInfo, body: bodyFrom(nextInfo, body, measuredParts), measuredParts });
+  };
+  const save = () => {
+    setTried(true);
+    if (draft && infoOf(basics)) saveBody.mutate(draft, { onSuccess: () => setDraft(null) });
+  };
   const sizeOf = (kind: GarmentKind) => {
     const sizes = sampleProducts.filter((product) => product.kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
     return sizes.sort((a, b) => sizes.filter((size) => size === b).length - sizes.filter((size) => size === a).length)[0] ?? "없음";
@@ -53,11 +68,12 @@ function Report({ member: saved }: { member: Member }) {
           <dl className="mt-6 grid grid-cols-4 gap-2 text-center">{kinds.map((kind) => <div key={kind} className="rounded-xl bg-stone-100 py-3"><dt>{kindNames[kind]}</dt><dd className="text-2xl font-black">{sizeOf(kind)}</dd></div>)}</dl>
           <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={(value) => savePreference.mutate({ preference: value })} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} />{savePreference.error && <p role="alert" className="error">바꾸지 못했어요. {savePreference.error.message}</p>}</div>
           <div className="mt-6 flex items-center justify-between"><h2 className="text-xl font-black">내 치수</h2>{editing
-            ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" disabled={saveBody.isPending} onClick={() => { saveBody.reset(); setDraft(null); }}>취소</Button><Button className="!min-h-11" disabled={saveBody.isPending} onClick={() => draft && saveBody.mutate(draft, { onSuccess: () => setDraft(null) })}>저장</Button></div>
-            : <button type="button" onClick={() => setDraft({ body, measuredParts })} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
+            ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" disabled={saveBody.isPending} onClick={() => { saveBody.reset(); setDraft(null); }}>취소</Button><Button className="!min-h-11" disabled={saveBody.isPending} onClick={save}>저장</Button></div>
+            : <button type="button" onClick={startEditing} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
           {saveBody.error && <p role="alert" className="error mb-3">저장하지 못했어요. {saveBody.error.message}</p>}
+          {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} /><p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
           <dl className="divide-y divide-stone-200 border-y border-stone-200">
-            <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>
+            {!editing && <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>}
             {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
           </dl>
         </div>
