@@ -5,7 +5,7 @@ import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
 import { type Member, useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
-import { canBuy } from "@/features/catalog/products";
+import { canBuy, openedProduct } from "@/features/catalog/products";
 import { ApiError, api } from "./client";
 import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, SignupInput } from "./contract";
 import { SERVER } from "./server";
@@ -124,7 +124,11 @@ export const useProductPages = (query: ProductQuery) => useInfiniteQuery({
 export const useBrands = () => useQuery({ queryKey: ["brands"], queryFn: api.brands });
 export const useSuggestions = (q: string) => useQuery({ queryKey: ["suggestions", q], queryFn: () => api.suggestions(q), enabled: q !== "", placeholderData: keepPreviousData });
 export const useRecentProducts = () => useQuery({ queryKey: ["recent"], queryFn: api.recentProducts });
-export const useProduct = (id: string) => useQuery({ queryKey: ["product", id], queryFn: () => api.product(id) });
+export const useProduct = (id: string) => useQuery({
+  queryKey: ["product", id], queryFn: () => api.product(id),
+  // 카드를 눌러 왔으면 카드에 있던 상품을 먼저 보여 준다. 재고처럼 아직 받지 못한 값은 모르는 것으로 둔다.
+  placeholderData: () => { const product = openedProduct(id)?.product; return product && { product, stock: [], viewerCount: null, similarBodies: null }; },
+});
 
 const cartKey = ["cart"];
 export const useCart = () => useQuery({ queryKey: cartKey, queryFn: api.cart, select: (page) => page.items });
