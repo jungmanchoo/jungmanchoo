@@ -101,7 +101,7 @@ export type Me = {
   role: "member" | "operator";
   shop: { id: string; name: string; status: "review" | "needsInfo" | "approved" } | null;
   taste: "neat" | "easy" | "bold" | null;
-  /** 내 몸에 맞는 옷 추천받기. 꺼져 있으면 추천에 치수를 쓰지 않는다. */
+  /** 맞춤 추천받기. 꺼져 있으면 추천에 치수와 본 옷을 쓰지 않는다. */
   personalized: boolean;
   /** 체형을 건너뛴 손님은 null */
   bodyProfile: BodyProfile | null;

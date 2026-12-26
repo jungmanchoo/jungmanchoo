@@ -7,7 +7,7 @@ import type { BodyPart } from "@/api/contract";
 import { useSaveBody, useSignup } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { findProduct } from "@/features/catalog/products";
-import { type Body, type FitPreference, type Sex, estimateBody, stepCm } from "@/features/fit/body";
+import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
 import { useLife } from "@/features/shell/life-store";
@@ -17,15 +17,10 @@ import { Button, Choices } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { NoRealInfo } from "@/features/shell/no-real-info";
 import { AccountFields, checkAccount } from "./account-fields";
+import { BodyFields, bodyFrom, emptyDraft, infoOf } from "./body-fields";
 
 const steps = ["회원", "추구미", "체형", "내 마네킹"];
 const tasteOutfits: Record<Taste, string[]> = { neat: ["vneck", "tapered", "long-coat"], easy: ["knit", "wide-denim", "shirt-jacket"], bold: ["oxford", "wide-slacks", "crop-jacket"] };
-const limits = { heightCm: [130, 210], weightKg: [30, 180], age: [14, 100] } as const;
-const fields = [
-  { key: "heightCm", label: "키", unit: "cm" },
-  { key: "weightKg", label: "몸무게", unit: "kg" },
-  { key: "age", label: "나이", unit: "세" },
-] as const;
 const adjustable = [
   { key: "chestGirthCm", label: "가슴둘레" },
   { key: "waistGirthCm", label: "허리둘레" },
@@ -56,19 +51,13 @@ export function JoinPage() {
   const hasAccount = isLate || (signedEmail !== "" && signedEmail === login.email.trim());
   const accountErrors = SERVER ? checkAccount(login) : {};
   const [taste, setTaste] = useState<Taste | null>(null);
-  const [sex, setSex] = useState<Sex | null>(null);
-  const [numbers, setNumbers] = useState({ heightCm: "", weightKg: "", age: "" });
+  const [draft, setDraft] = useState(emptyDraft);
   const [body, setBody] = useState<Body | null>(null);
   const [measuredParts, setMeasuredParts] = useState<BodyPart[]>([]);
   const [preference, setPreference] = useState<FitPreference>("snug");
   const [tried, setTried] = useState(false);
 
-  const isValid = (key: keyof typeof limits) => {
-    const value = Number(numbers[key]);
-    return numbers[key] !== "" && value >= limits[key][0] && value <= limits[key][1];
-  };
-  const info = { sex: sex ?? "female", heightCm: Number(numbers.heightCm), weightKg: Number(numbers.weightKg), age: Number(numbers.age) };
-  const complete = sex !== null && fields.every(({ key }) => isValid(key));
+  const info = infoOf(draft);
 
   const adjust = (part: BodyPart, by: 1 | -1) => {
     if (!body) return;
@@ -150,32 +139,16 @@ export function JoinPage() {
         <form className="mt-10 max-w-2xl" onSubmit={(event) => {
           event.preventDefault();
           setTried(true);
-          if (!complete) return;
+          if (!info) return;
           // 앞 단계로 돌아왔다가 다시 와도 직접 고친 치수는 그대로 둔다.
-          setBody({ ...estimateBody(info), ...(body && Object.fromEntries(measuredParts.map((part) => [part, body[part]]))) });
+          setBody(bodyFrom(info, body, measuredParts));
           setStep(3);
           window.scrollTo(0, 0);
         }}>
           <h1 className="title">내 마네킹을 만들어 볼까요?</h1>
           <p className="mt-3 text-[17px] text-stone-700">줄자가 없어도 괜찮아요. 가슴, 허리, 엉덩이 둘레는 저희가 짐작해서 채워 드려요.</p>
           <div className="mt-6 max-w-md empty:hidden"><NoRealInfo>실제 키와 몸무게는</NoRealInfo></div>
-          <div className="mt-8 grid gap-6">
-            <div>
-              <Choices legend="성별" options={[{ value: "female", label: "여성" }, { value: "male", label: "남성" }]} value={sex} onChange={setSex} />
-              {tried && !sex && <span className="error">성별을 골라 주세요.</span>}
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {fields.map(({ key, label, unit }) => (
-                <label key={key} htmlFor={`join-${key}`} className="font-bold">{label}
-                  <span className="relative mt-2 block">
-                    <input id={`join-${key}`} inputMode="numeric" value={numbers[key]} onChange={(event) => setNumbers({ ...numbers, [key]: event.target.value.replace(key === "age" ? /\D/g : /[^\d.]/g, "").slice(0, 5) })} className="field pr-12" />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-normal text-stone-600">{unit}</span>
-                  </span>
-                  {tried && !isValid(key) && <span className="error">{limits[key][0]}에서 {limits[key][1]} 사이로 적어 주세요.</span>}
-                </label>
-              ))}
-            </div>
-          </div>
+          <div className="mt-8"><BodyFields value={draft} showErrors={tried} onChange={setDraft} /></div>
           {problem}
           <div className="mt-9 flex gap-3">
             {!hasAccount && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
@@ -185,7 +158,7 @@ export function JoinPage() {
         </form>
       )}
 
-      {step === 3 && body && (
+      {step === 3 && body && info && (
         <section className="mt-10 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div className="rounded-2xl bg-sunlight p-5">
             <Mannequin body={body} label="내 몸 치수로 그린 마네킹" className="h-[clamp(340px,62vh,600px)] w-full"

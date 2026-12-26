@@ -32,6 +32,8 @@ curl -b cookie.txt http://localhost:4000/me
 curl "http://localhost:4000/products?kind=pants&sort=cheap"
 ```
 
+로그인한 손님이 본 옷과 입어 본 옷은 `POST /products/:id/views`와 `/tries`로 남기고, `GET /products/recent`가 그 기록과 닮은 옷을 골라 줍니다. 고르는 식은 `src/products/recommend.ts`에 있습니다.
+
 `fit`, `similarTo`, `boughtWith` 조건과 `sort=fitting`은 아직 만들지 않아서 400을 답합니다. 상세의 `viewerCount`와 `similarBodies`는 아직 세지 않아서 늘 `null`입니다.
 
 사진으로 체형을 재려면 체형 분석 서버가 필요합니다. 주소는 `BODY_SERVER_URL`로 정하고(기본값 `http://localhost:8000`), 서버를 켜는 방법은 [body-3d/README.md](../body-3d/README.md)에 있습니다.

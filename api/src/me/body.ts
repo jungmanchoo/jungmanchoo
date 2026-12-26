@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Connection } from "../db.js";
 import type { BodyMeasurement, BodyProfile as SavedProfile } from "../generated/prisma/client.js";
 import { FitPreference, Sex } from "../generated/prisma/enums.js";
+import { type GuessedPart, guessCm } from "./size-model.js";
 
 /** docs/api.md의 이름과 DB의 이름 */
 export const partNames = { shoulderCm: "shoulder", chestGirthCm: "chest_girth", waistGirthCm: "waist_girth", hipGirthCm: "hip_girth", inseamCm: "inseam" } as const;
@@ -33,23 +34,22 @@ export type BodyProfileInput = z.infer<typeof bodySchema>;
 export type BodyProfile = BodyProfileInput & { photoParts: BodyPart[]; updatedAt: string };
 
 /** 키와 몸무게로 짐작한 치수. 화면이 보여 준 값과 같게 web/src/features/fit/body.ts의 estimateBody와 같은 식을 쓴다. 고칠 때 함께 고친다. */
-function estimate({ sex, heightCm, weightKg, age }: BodyProfileInput["info"]): Record<BodyPart, number> {
-  const bmiGap = weightKg / (heightCm / 100) ** 2 - 22.6;
-  const heightGap = heightCm - 176;
-  const isFemale = sex === "female";
-  const ageGap = Math.max(0, age - 27) * 0.08;
+function estimate(info: BodyProfileInput["info"]): Record<BodyPart, number> {
+  const guess = (part: GuessedPart) => Math.round(guessCm(part, info));
   return {
-    shoulderCm: Math.round(45 + heightGap * 0.12 + bmiGap * 0.3 - (isFemale ? 4.5 : 0)),
-    chestGirthCm: Math.round(96 + bmiGap * 2.2 + heightGap * 0.2 - (isFemale ? 5 : 0)),
-    waistGirthCm: Math.round(78 + bmiGap * 2.6 + heightGap * 0.1 + ageGap - (isFemale ? 6 : 0)),
-    hipGirthCm: Math.round(97 + bmiGap * 1.9 + heightGap * 0.15 + (isFemale ? 1 : 0)),
-    inseamCm: Math.round(heightCm * 0.45),
+    shoulderCm: guess("shoulderCm"), chestGirthCm: guess("chestGirthCm"), waistGirthCm: guess("waistGirthCm"), hipGirthCm: guess("hipGirthCm"),
+    inseamCm: Math.round(info.heightCm * 0.45),
   };
 }
 
-/** 직접 잰 값을 새로 적는다. 사진으로 잰 값은 건드리지 않는다. 짐작한 값은 식을 고치면 바로 바뀌도록 저장하지 않고 줄 때마다 계산한다. 한 손님의 저장이 겹치지 않게 changeAlone 안에서 부른다. */
+/** 직접 잰 값을 새로 적는다. 사진으로 잰 값은 info가 바뀔 때만 지운다. 짐작한 값은 식을 고치면 바로 바뀌도록 저장하지 않고 줄 때마다 계산한다. 한 손님의 저장이 겹치지 않게 changeAlone 안에서 부른다. */
 export async function saveBody(tx: Connection, userId: string, { info, body, measuredParts, preference }: BodyProfileInput) {
   const profile = { ...info, preference };
+  const old = await tx.bodyProfile.findUnique({ where: { userId } });
+  // 사진 치수는 그때의 성별, 키, 몸무게, 나이를 함께 써서 구한 값이라, 하나라도 바뀌면 맞지 않는다.
+  if (old && (Object.keys(info) as (keyof typeof info)[]).some((key) => old[key] !== info[key])) {
+    await tx.bodyMeasurement.deleteMany({ where: { userId, source: "photo" } });
+  }
   await tx.bodyProfile.upsert({ where: { userId }, create: { userId, ...profile }, update: profile });
 
   const next = [...new Set(measuredParts)].map((part) => ({ userId, part: partNames[part], source: "tape" as const, cm: body[part] }));
