@@ -175,6 +175,17 @@ test("취소하면 재고가 한 번만 돌아오고, 한 곳이라도 준비를
   expect([await left(shirt.id), await left(coat.id)]).toEqual([4, 4]);
 });
 
+test("재고를 모를 때 판 옷은 판매자가 재고를 적은 뒤에 취소해도 재고가 늘지 않는다", async () => {
+  const [shirt] = await app.shop("모르는재고가게", [{}]);
+  await app.stock(shirt.id, null);
+  const { cookie } = await join(app);
+  await add(cookie, shirt.id);
+  const { body } = await order(cookie, 10000);
+  await app.db.productVariant.updateMany({ where: { productId: shirt.id }, data: { stock: 7 } });
+  expect((await cancel(cookie, body.id)).status).toBe(200);
+  expect(await left(shirt.id)).toBe(7);
+});
+
 test("내 주문만 최근 것부터 나오고, 남의 주문은 404다", async () => {
   const [shirt] = await app.shop("목록가게", [{}]);
   await app.stock(shirt.id, 10);

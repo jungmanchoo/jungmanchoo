@@ -1,6 +1,7 @@
 import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
+import { bestFit } from "@/features/fit/fit-rules";
 import { useShop } from "@/features/shell/shop-store";
 import { answer } from "./mock-server";
 import { SERVER } from "./server";
@@ -67,12 +68,23 @@ async function everyItem<T>(path: string): Promise<T[]> {
 }
 
 /** 몸에 맞는 옷, 비슷한 옷, 함께 산 옷은 서버가 아직 찾지 못한다(docs/api.md 3번). 비슷한 옷은 같은 종류의 옷으로 대신한다. */
-async function serverProducts({ fit: _fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
+async function serverProducts({ fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
   if (boughtWith) return { items: [], nextCursor: null, total: 0 };
   const limit = query.limit ?? 12;
-  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: limit + 1 }) })}`);
-  return similarTo ? { ...page, items: page.items.filter(({ id }) => id !== similarTo).slice(0, limit) } : page;
+  const { member } = useShop.getState();
+  // 비슷한 옷은 한 번에 받을 수 있는 만큼 받아서, 맞는 옷을 앞에 둔다.
+  const picksFit = !!similarTo && fit === "first" && !!member;
+  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: picksFit ? 50 : limit + 1 }) })}`);
+  if (!similarTo) return page;
+  const others = page.items.filter(({ id }) => id !== similarTo);
+  const fits = (product: Product) => Number(bestFit(member!.body, product, member!.preference).wearable);
+  if (picksFit) others.sort((a, b) => fits(b) - fits(a));
+  return { ...page, items: others.slice(0, limit) };
 }
+
+type Recent = { seen: Product[]; alike: Product[] };
+/** 서버가 누구인지 아는 손님 */
+const isKnown = () => !!SERVER && !!useShop.getState().account;
 
 export const api = {
   me: () => request<Me>("GET", "/me"),
@@ -100,9 +112,15 @@ export const api = {
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
   suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
-  recentProducts: () => askPractice<{ seen: Product[]; alike: Product[] }>("GET", "/products/recent"),
-  viewProduct: (id: string) => askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`),
   memories: () => askPractice<Page<Memory>>("GET", "/me/memories"),
   remember: (memory: NewMemory) => askPractice<Memory>("POST", "/me/memories", memory),
   forget: (id: string) => askPractice<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
+
+  /* 본 옷과 입어 본 옷. 로그인하지 않은 손님의 것은 이 브라우저에만 둔다. */
+  recentProducts: () => (isKnown() ? keeping(request<Recent>("GET", "/products/recent"), ({ seen, alike }) => [...seen, ...alike]) : askPractice<Recent>("GET", "/products/recent")),
+  viewProduct: async (id: string) => {
+    // 옷장의 "최근 본 옷"은 브라우저에 적힌 것을 쓴다. 여기 적으면 홈이 추천을 새로 받으므로 서버에 먼저 알린다.
+    try { if (isKnown()) await request<void>("POST", `/products/${encodeURIComponent(id)}/views`); } finally { await askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`); }
+  },
+  tryProduct: async ({ productId, ...tried }: NewCartItem) => { if (isKnown()) await request<void>("POST", `/products/${encodeURIComponent(productId)}/tries`, tried); },
 };
