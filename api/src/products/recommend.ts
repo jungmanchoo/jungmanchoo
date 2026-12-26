@@ -1,5 +1,6 @@
 import type { Connection } from "../db.js";
 import type { GarmentGender, ProductActionKind } from "../generated/prisma/enums.js";
+import { isOnSale, onSale } from "./product.js";
 
 /* 손님이 본 옷, 입어 본 옷, 담은 옷, 산 옷과 닮은 옷을 고른다. 언어 모델 없이 계산만 한다. */
 
@@ -94,14 +95,14 @@ export async function alikeFor(db: Connection, userId: string, { skip, count }: 
   const owned = await db.productAction.findMany({ where: { userId, action: { in: ["cart", "buy"] } }, distinct: "productId", select: { productId: true } });
   // 지금은 팔지 않는 옷도 취향을 알려 준다. 파는 옷이 수천 벌로 늘면 특징을 미리 계산해 둔다.
   const products = await db.product.findMany({
-    where: { OR: [{ status: "selling" }, { id: { in: rows.map(({ productId }) => productId) } }] },
-    select: { id: true, name: true, kind: true, brandId: true, gender: true, detail: true, status: true, colors: { select: { family: true } }, variants: { select: { stock: true } } },
+    where: { OR: [onSale, { id: { in: rows.map(({ productId }) => productId) } }] },
+    select: { id: true, name: true, kind: true, brandId: true, gender: true, detail: true, status: true, brand: { select: { status: true } }, colors: { select: { family: true } }, variants: { select: { stock: true } } },
   });
   return pickAlike({
     clothes: products.map((product) => ({
       id: product.id, kind: product.kind, brandId: product.brandId, gender: product.gender, tags: tagsOf(product),
       // 재고가 null이면 품절이 아니라 모르는 것이다.
-      canBuy: product.status === "selling" && (product.variants.length === 0 || product.variants.some(({ stock }) => stock !== 0)),
+      canBuy: isOnSale(product) && (product.variants.length === 0 || product.variants.some(({ stock }) => stock !== 0)),
     })),
     actions: rows.map(({ productId, action, createdAt, orderItem }) => ({ productId, action, createdAt, undone: !!orderItem && (orderItem.shipment.order.canceledAt !== null || orderItem.actions.length > 0) })),
     sex: bodyProfile?.sex ?? null,
