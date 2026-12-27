@@ -19,7 +19,7 @@ import { Choices, Toggle } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
-import { mixed, PhotoWall, type RowShape, SplitPhotos, wallSize } from "./photo-wall";
+import { mixed, PhotoWall, type RowShape, SplitPhotos, WallLoading, wallSize } from "./photo-wall";
 import { NewShopStrip, useNewShop } from "./new-shop";
 
 function Section({ title, more, children }: { title: string; more?: string; children: ReactNode }) {
@@ -45,9 +45,10 @@ function Loaded({ query, loading = <ProductsLoading />, children }: { query: Ret
 function WallSection({ title, more, query, shapes, beside }: { title: string; more: string; query: ReturnType<typeof useProductList>; shapes: RowShape[]; beside?: ReturnType<typeof useProductList> }) {
   const [page, setPage] = useState(0);
   const size = wallSize(shapes);
+  const loading = <WallLoading shapes={shapes} hasMore />;
   return (
     <Section title={title} more={more}>
-      {beside?.isPending ? <ProductsLoading /> : <Loaded query={query}>{(all) => {
+      {beside?.isPending ? loading : <Loaded query={query} loading={loading}>{(all) => {
         const others = all.filter(({ id }) => !beside?.data?.items.some((product) => product.id === id));
         // 옷이 몇 벌 없는 가게에서는 빈칸보다 겹치는 편이 낫다.
         const products = mixed(others.length < size ? all : others);
@@ -102,7 +103,8 @@ function Brands() {
     </>
   );
 }
-const OnSale = () => <Loaded query={useProductList({ onSale: true, sort: "sale", limit: 24 })}>{(products) => <PhotoWall products={mixed(products)} shapes={["four", "wideFirst"]} />}</Loaded>;
+const saleShapes: RowShape[] = ["four", "wideFirst"];
+const OnSale = () => <Loaded query={useProductList({ onSale: true, sort: "sale", limit: 24 })} loading={<WallLoading shapes={saleShapes} />}>{(products) => <PhotoWall products={mixed(products)} shapes={saleShapes} />}</Loaded>;
 
 const pictureOf = (id: string) => sampleProducts.find((product) => product.id === id)!;
 

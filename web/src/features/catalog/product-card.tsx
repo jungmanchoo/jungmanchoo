@@ -88,7 +88,8 @@ export function ProductCard({ product, rank, worn, families = [], photo, box = "
           </ViewTransition>
           {rank && <span className="absolute left-2.5 top-2.5 grid size-11 place-items-center rounded-full border-2 border-ink bg-white text-lg font-black tabular-nums">{rank}</span>}
           {!rank && isNew(product) && <span className="absolute left-3 top-3 rounded-full border-2 border-ink bg-sun px-3 text-sm font-bold leading-6">신상</span>}
-          {badge && <span className="absolute bottom-2 left-2">{badge}</span>}
+          {/* 좁은 칸에서는 찜 단추와 겹치지 않게 표시를 위쪽에 둔다. */}
+          {badge && <span className={`absolute left-2 ${compact ? `${isNew(product) ? "top-10.5" : "top-2"} lg:bottom-2 lg:top-auto` : "bottom-2"}`}>{badge}</span>}
         </div>
         <p className={`text-stone-600 ${compact ? "mt-2 text-[13px] lg:text-[15px]" : "mt-3 text-[15px]"}`}>{product.brand}</p>
         <h3 className={photo ? `truncate font-medium ${compact ? "text-[14px] lg:text-[17px]" : "text-[17px]"}` : "text-[17px] font-medium"}>{product.name}</h3>
