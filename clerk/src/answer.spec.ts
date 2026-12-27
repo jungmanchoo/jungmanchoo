@@ -22,8 +22,26 @@ test("옷을 못 찾으면 AI가 조건을 바꿔 다시 찾고, 그렇다고 �
   expect(saidIn(events)).toEqual(["말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. 바지 조건으로 6벌 골라 왔어요."]);
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), saying("그 값에는 바지가 없어요. 값을 조금 올려 볼까요?")];
   expect(await clerk.talk("10원짜리 바지")).toEqual([
-    { type: "working", text: "옷을 찾아보고 있어요" }, { type: "say", text: "그 값에는 바지가 없어요. 값을 조금 올려 볼까요?" }, { type: "done" },
+    { type: "working", text: "옷을 찾아보고 있어요" }, { type: "say", text: "그 값에는 바지가 없어요. 값을 조금 올려 볼까요?" }, { type: "notFound", conditions: ["10원 이하", "바지"] }, { type: "done" },
   ]);
+});
+
+test("못 찾았을 때 보내는 조건은 손님이 말한 것이고, 옷을 찾았으면 보내지 않는다", async () => {
+  const notFoundIn = (events: ClerkEvent[]) => events.filter(({ type }) => type === "notFound");
+  // AI가 다른 조건으로 다시 찾아도 없으면, AI가 바꾼 조건이 아니라 처음 조건을 보낸다.
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["skirt"], maxPrice: 20 }]), saying("그 값에는 옷이 없어요.")];
+  expect(notFoundIn(await clerk.talk("10원짜리 바지"))).toEqual([{ type: "notFound", conditions: ["10원 이하", "바지"] }]);
+  // 다시 찾아서 나왔거나, 함께 찾은 것 가운데 하나라도 나왔으면 보내지 않는다.
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
+  expect(notFoundIn(await clerk.talk("10원짜리 바지"))).toEqual([]);
+  clerk.state.script = [calling(["find_clothes", { kinds: ["top"] }], ["find_clothes", { kinds: ["pants"], maxPrice: 10 }])];
+  expect(notFoundIn(await clerk.talk("윗옷이랑 10원짜리 바지"))).toEqual([]);
+  // 보던 옷에 어울리는 옷은 조건만 떼어 다시 찾을 수 없다.
+  clerk.state.script = [calling(["find_clothes", { goesWith: "slacks", maxPrice: 10 }]), saying("그 값에는 어울리는 옷이 없어요.")];
+  expect(notFoundIn(await clerk.talk("이거에 어울리는 10원짜리 옷", { page: slacks }))).toEqual([]);
+  // 그 뒤에 AI가 조건을 바꿔 다시 찾아도 없으면, 그 조건도 손님이 말한 것이 아니다.
+  clerk.state.script = [calling(["find_clothes", { goesWith: "slacks", maxPrice: 10 }]), calling(["find_clothes", { kinds: ["skirt"], maxPrice: 20 }]), saying("그 값에는 어울리는 옷이 없어요.")];
+  expect(notFoundIn(await clerk.talk("이거에 어울리는 10원짜리 옷", { page: slacks }))).toEqual([]);
 });
 
 test("한 번에 여러 가지를 부탁하면 모두 답하고, 단추는 하나로 모아 맨 끝에 준다", async () => {
