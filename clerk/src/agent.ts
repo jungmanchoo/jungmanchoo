@@ -67,9 +67,10 @@ export class Clerk {
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
-    // 글이 정해진 단추는 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
-    turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? undefined;
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
+    // 글이 정해진 단추와 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
+    // 이어지는 말은 "치마"처럼 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
+    turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? (conversation.turns.length === 0 ? plain : null) ?? undefined;
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {
       let answer: Answer;
@@ -79,7 +80,7 @@ export class Clerk {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
         this.logger.error(`AI 없이 답함: ${nameOf(error)}`);
-        if (plain) { Object.assign(turn, { prepared: plain, unsaid: [], missed: undefined }); continue; }
+        if (plain) { Object.assign(turn, { prepared: { ...plain, isGuess: true }, unsaid: [], missed: undefined }); continue; }
         if (turn.unsaid?.length) { turn.unsaid.splice(0).forEach(turn.send); break; }
         turn.send({ type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." });
         turn.send({ type: "offer", offers: sureOffers(looking) });

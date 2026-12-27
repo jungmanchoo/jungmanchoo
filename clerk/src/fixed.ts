@@ -8,7 +8,7 @@ import { type Shopper, wearerOf } from "./shopper.js";
  */
 
 /** AI 대신 코드가 정한 도구 부름 */
-export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** AI가 답하지 못해 규칙으로 읽은 말. 손님에게 그렇다고 알린다. */ isGuess?: true };
+export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 규칙으로 다 읽은 말. 남은 말은 옷 종류뿐이라 뜻을 AI에게 묻지 않는다. */ byRules?: true; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true };
 
 const measure: Prepared = { name: "measure_size", args: {} };
 const read = (field: string, about: string): Prepared => ({ name: "read_product", args: { field, about } });
@@ -32,8 +32,8 @@ const onProduct = new Map<string, (looking: Garment, shopper: Shopper) => Prepar
 /** 어느 화면에서나 누르는 말. "단정하고 깔끔한"은 소개팅에 입을 옷의 설명에 나올 말이다. */
 const anywhere = new Map<string, Prepared["args"]>([
   ["소개팅 때 입을 바지", { kinds: ["pants"], rest: "단정하고 깔끔한" }],
-  ["5만 원 아래 니트", { types: ["니트"], maxPrice: 50_000 }],
-  ["검정 코트 추천해 줘", { types: ["코트"], colors: ["black"] }],
+  ["5만 원 아래 바지", { kinds: ["pants"], maxPrice: 50_000 }],
+  ["검정 겉옷 추천해 줘", { kinds: ["outer"], colors: ["black"] }],
 ]);
 
 /** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */
