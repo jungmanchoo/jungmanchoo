@@ -16,6 +16,7 @@ import { OrdersController } from "./orders/orders.controller.js";
 import { RepairShopsController } from "./orders/repair-shops.controller.js";
 import { ProductsController } from "./products/products.controller.js";
 import { ReturnsController } from "./returns/returns.controller.js";
+import { SearchesController } from "./searches/searches.controller.js";
 import { SellerProductsController } from "./seller/seller-products.controller.js";
 import { SellerReturnsController } from "./seller/seller-returns.controller.js";
 import { SellerShipmentsController } from "./seller/seller-shipments.controller.js";
@@ -23,7 +24,7 @@ import { ShopController } from "./seller/shop.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ReturnsController, ShopController, SellerProductsController, SellerShipmentsController, SellerReturnsController, OpsController, OpsReturnsController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ReturnsController, SearchesController, ShopController, SellerProductsController, SellerShipmentsController, SellerReturnsController, OpsController, OpsReturnsController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
