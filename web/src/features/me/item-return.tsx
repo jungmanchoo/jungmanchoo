@@ -20,16 +20,16 @@ function Request({ request }: { request: ReturnView }) {
   const canDispute = request.status === "refused" && !request.settledAt;
   const inputId = `answer-${request.id}`;
   return (
-    <div className="w-full rounded-lg border-2 border-stone-300 px-4 py-3">
+    <div className="w-full rounded-lg border-2 border-stone-300 px-4 py-3 wrap-anywhere">
       <b>{{ asked: "판매자가 반품 신청을 보고 있어요", question: "판매자가 물어봤어요", accepted: request.settledAt ? "운영자가 확인하고 반품을 받기로 정했어요" : "판매자가 반품을 받기로 했어요", refused: request.settledAt ? "운영자가 확인했지만 반품할 수 없어요" : "판매자가 반품을 거절했어요", disputed: "운영자가 반품을 확인하고 있어요" }[request.status]}</b>
       <p className="text-stone-600">{request.quantity}벌, {reasons[request.reason]}</p>
       {request.status === "question" && (
         <form onSubmit={(event) => { event.preventDefault(); if (text.trim() && !answer.isPending) answer.mutate({ id: request.id, answer: text.trim() }); }}>
-          <label htmlFor={inputId}>{request.question}<textarea id={inputId} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
+          <label htmlFor={inputId}><span className="whitespace-pre-line">{request.question}</span><textarea id={inputId} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
           <div className="mt-2 flex justify-end"><Button type="submit" disabled={!text.trim() || answer.isPending}>답 보내기</Button></div>
         </form>
       )}
-      {request.refusal && request.status !== "accepted" && <p className="mt-1">판매자가 적은 이유: {request.refusal}</p>}
+      {request.refusal && request.status !== "accepted" && <p className="mt-1">판매자가 적은 이유: <span className="whitespace-pre-line">{request.refusal}</span></p>}
       {canDispute && (
         <form className="mt-3" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !dispute.isPending) dispute.mutate({ id: request.id, dispute: text.trim() }); }}>
           <label htmlFor={inputId}>받아들일 수 없으면 까닭을 적어 운영자에게 한 번 부탁할 수 있어요.<textarea id={inputId} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
