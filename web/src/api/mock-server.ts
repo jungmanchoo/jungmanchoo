@@ -9,7 +9,7 @@ import { reasonOf } from "@/features/seller/seller-types";
 import { useWork } from "@/features/seller/work-store";
 import { fakeNumber, shipKey, useLife } from "@/features/shell/life-store";
 import { type CartLine, exampleGuest, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, Quote, QuoteRequest, ReturnView, Shipment } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, ReturnView, Shipment } from "./contract";
 
 /* NEXT_PUBLIC_API_URL이 비어 있을 때 쇼핑몰 서버와 같은 주소, 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. */
 
@@ -107,6 +107,16 @@ function detailOf(product: Product): ProductDetail {
   return {
     product, viewerCount: fakeNumber(product.id, 4, 38), similarBodies: { total, count: Math.round(total * 0.78), size: bestFit(body, product, preference).garment.size },
     stock: product.sizes.flatMap(({ size }) => product.colors.map((color) => ({ size, colorName: color.name, left: stockLeftOf(product.id, size, color.name) }))),
+  };
+}
+
+/** 임시: 3D 자리를 켜 보려고 도형으로 만든 일자 슬랙스(차콜)뿐이다. 진짜 3D 파일을 주는 서버가 생기면 public/practice-3d와 함께 지운다. */
+function modelOf(product: Product, params: URLSearchParams): ProductModel {
+  const size = params.get("size");
+  if (product.id !== "slacks" || params.get("colorName") !== "차콜") refuse(404, "MODEL_NOT_FOUND", "아직 3D로 만들지 않은 옷이에요.");
+  return {
+    status: "ready", reason: null, presetId: "practice", presetBody: exampleGuest.body,
+    files: { bodyUrl: "/practice-3d/body.glb", garmentUrl: `/practice-3d/slacks-${size}.glb`, pressureUrl: null },
   };
 }
 
@@ -214,6 +224,7 @@ async function route(method: string, path: string, body: unknown, headers: Recor
       if (!id) return { status: 200, data: listProducts(searchParams) };
       if (id === "suggestions") return { status: 200, data: suggest(searchParams.get("q") ?? "") };
       if (id === "recent") return { status: 200, data: recent() };
+      if (child === "model") return { status: 200, data: modelOf(known(id), searchParams) };
       return { status: 200, data: detailOf(known(id)) };
     }
     case "POST products": known(id); if (child === "views") shop.view(id); return { status: 204 };

@@ -6,8 +6,8 @@ import { type Brand, Prisma } from "../generated/prisma/client.js";
 import type { ShopStatus } from "../generated/prisma/enums.js";
 
 /** docs/api.md 8번의 Shop. 사업자 번호, 서류, 계좌, 반품 주소는 저장하는 방법을 정하기 전이라 아직 받지 않는다. */
-export type Shop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
-export const toShop = ({ id, name, status, requestNote }: Brand): Shop => ({ id, name, status, requestNote });
+export type Shop = { id: string; name: string; status: ShopStatus; requestNote: string | null; canReapply: boolean };
+export const toShop = ({ id, name, status, requestNote, reappliedAt }: Brand): Shop => ({ id, name, status, requestNote, canReapply: status === "refused" && !reappliedAt });
 
 export const shopSchema = z.object({
   name: z.string("가게 이름을 적어 주세요.").transform((name) => name.normalize("NFC").replace(/\s+/g, " ").trim())

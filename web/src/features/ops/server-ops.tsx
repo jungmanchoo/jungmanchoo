@@ -12,27 +12,29 @@ import { Actions, Card, Compare, DisputeCard, Done } from "./ops-parts";
 /** 서버가 한 번에 받는 수 */
 const MAX_AT_ONCE = 50;
 
-/** 판매자에게 보낼, 고칠 점을 적는 칸 */
-function NoteForm({ id, isPending, onSend, onCancel }: { id: string; isPending: boolean; onSend: (note: string) => void; onCancel: () => void }) {
+/** 판매자에게 보낼, 고칠 점이나 거절하는 이유를 적는 칸 */
+function NoteForm({ id, label = "무엇을 고칠까요?", isPending, onSend, onCancel }: { id: string; label?: string; isPending: boolean; onSend: (note: string) => void; onCancel: () => void }) {
   const [note, setNote] = useState("");
   return (
     <form className="mt-3" onSubmit={(event) => { event.preventDefault(); if (note.trim()) onSend(note); }}>
-      <label htmlFor={`note-${id}`} className="font-bold">무엇을 고칠까요?<input id={`note-${id}`} value={note} maxLength={100} onChange={(event) => setNote(event.target.value)} className="field mt-1" /></label>
+      <label htmlFor={`note-${id}`} className="font-bold">{label}<input id={`note-${id}`} value={note} maxLength={100} onChange={(event) => setNote(event.target.value)} className="field mt-1" /></label>
       <Actions><Button tone="line" onClick={onCancel}>그만두기</Button><Button type="submit" disabled={!note.trim() || isPending}>보내기</Button></Actions>
     </form>
   );
 }
 
+const decidedText = { approved: "입점을 승인했어요.", needsInfo: "고쳐 달라고 보냈어요.", refused: "입점을 거절했어요." };
+
 function ShopCard({ shop, onDecided }: { shop: SellerShop; onDecided: (shop: SellerShop) => void }) {
   const decide = useDecideShop();
-  const [isWriting, setIsWriting] = useState(false);
-  const send = (body: Pick<SellerShop, "status"> & { requestNote?: string }) => decide.mutate({ id: shop.id, ...body }, { onSuccess: onDecided });
+  const [writing, setWriting] = useState<"needsInfo" | "refused" | null>(null);
+  const send = (body: Pick<SellerShop, "status"> & { requestNote?: string }) => decide.mutate({ id: shop.id, name: shop.name, ...body }, { onSuccess: onDecided });
   return (
     <Card done={shop.status !== "review"}>
       <h2 className="text-xl font-black wrap-anywhere">{shop.name}</h2>
-      {shop.status !== "review" ? <Done text={shop.status === "approved" ? "입점을 승인했어요." : "고쳐 달라고 보냈어요."} onUndo={() => { setIsWriting(false); send({ status: "review" }); }} />
-        : !isWriting ? <Actions><Button tone="line" onClick={() => setIsWriting(true)}>고쳐 달라고 하기</Button><Button disabled={decide.isPending} onClick={() => send({ status: "approved" })}>입점 승인하기</Button></Actions>
-        : <NoteForm id={shop.id} isPending={decide.isPending} onSend={(requestNote) => send({ status: "needsInfo", requestNote })} onCancel={() => setIsWriting(false)} />}
+      {shop.status !== "review" ? <Done text={decidedText[shop.status]} onUndo={() => { setWriting(null); send({ status: "review" }); }} />
+        : !writing ? <Actions><Button tone="line" onClick={() => setWriting("needsInfo")}>고쳐 달라고 하기</Button><Button tone="line" onClick={() => setWriting("refused")}>거절하기</Button><Button disabled={decide.isPending} onClick={() => send({ status: "approved" })}>입점 승인하기</Button></Actions>
+        : <NoteForm id={shop.id} label={writing === "refused" ? "거절하는 이유" : undefined} isPending={decide.isPending} onSend={(requestNote) => send({ status: writing, requestNote })} onCancel={() => setWriting(null)} />}
       {decide.error && <p role="alert" className="error">{decide.error.message}</p>}
     </Card>
   );
@@ -54,7 +56,7 @@ function Todo() {
   const settle = useSettleReturn();
   const decide = useDecideListings();
   const [tab, setTab] = useState<Tab>("shops");
-  // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다.
+  // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다. 되돌린 것은 판매자가 또 고칠 수 있어서 빼고 새로 받는다.
   const [decidedShops, setDecidedShops] = useState<SellerShop[]>([]);
   const [decided, setDecided] = useState<ServerListing[]>([]);
   const [writingId, setWritingId] = useState<string | null>(null);
@@ -90,7 +92,7 @@ function Todo() {
         </ul>
       ) : tab === "shops" ? (
         <ul className="grid gap-4">
-          {shownShops.map((shop) => <ShopCard key={shop.id} shop={shop} onDecided={(changed) => setDecidedShops((old) => [changed, ...old.filter(({ id }) => id !== changed.id)])} />)}
+          {shownShops.map((shop) => <ShopCard key={shop.id} shop={shop} onDecided={(changed) => setDecidedShops((old) => [...(changed.status === "review" ? [] : [changed]), ...old.filter(({ id }) => id !== changed.id)])} />)}
           {shownShops.length === 0 && <li className="py-10 text-center text-lg">확인할 가게가 없어요.</li>}
         </ul>
       ) : (

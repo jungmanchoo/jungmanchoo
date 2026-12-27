@@ -74,9 +74,9 @@ test("비슷한 옷: 같은 종류에서 그 옷을 빼고 찾는다", async () 
 
 test("첫 화면의 단추로 찾은 옷도 이어서 물을 수 있다", async () => {
   const conversationId = crypto.randomUUID();
-  const first = await clerk.talk("5만 원 아래 니트", { conversationId });
-  expect(saidIn(first)[0]).toMatch(/50,000원 이하, 니트 조건으로 \d벌 골라 왔어요\. 짐작한 치수로 보면 모두 맞는 옷이에요\.$/);
-  for (const id of shownIn(first)) expect(garment(id)).toMatchObject({ type: "니트" });
+  const first = await clerk.talk("5만 원 아래 바지", { conversationId });
+  expect(saidIn(first)[0]).toMatch(/50,000원 이하, 바지 조건으로 6벌 골라 왔어요\. 모두 치수에 맞는 옷이에요\.$/);
+  for (const id of shownIn(first)) expect(garment(id)).toMatchObject({ kind: "pants" });
   for (const id of shownIn(first)) expect(garment(id).price).toBeLessThanOrEqual(50_000);
   expect(clerk.state.heard).toEqual([]);
 
@@ -87,12 +87,12 @@ test("첫 화면의 단추로 찾은 옷도 이어서 물을 수 있다", async 
   const heard = JSON.stringify(clerk.state.heard[0]);
   for (const id of shownIn(first)) expect(heard).toContain(`\\"id\\":\\"${id}\\"`);
 
-  expect(saidIn(await clerk.talk("검정 코트 추천해 줘"))[0]).toContain("검은색, 코트 조건으로");
+  expect(saidIn(await clerk.talk("검정 겉옷 추천해 줘"))[0]).toContain("검은색, 겉옷 조건으로");
   expect(saidIn(await clerk.talk("소개팅 때 입을 바지", { who: "guest" }))).toEqual(["바지 조건에서 말씀하신 것에 가까운 옷으로 6벌 골라 왔어요."]);
 });
 
 test("누가 입을지는 맞춤 추천을 켠 손님의 성별로만 정한다", () => {
-  const targetFor = (who: Parameters<typeof readShopper>[0]) => fixedCall("5만 원 아래 니트", undefined, readShopper(who))?.args.target;
+  const targetFor = (who: Parameters<typeof readShopper>[0]) => fixedCall("5만 원 아래 바지", undefined, readShopper(who))?.args.target;
   expect(targetFor(exampleShoppers.body)).toBe("남성");
   expect(targetFor({ status: 200, body: { ...exampleShoppers.body.body, personalized: false } })).toBeUndefined();
   expect(targetFor(exampleShoppers.guest)).toBeUndefined();

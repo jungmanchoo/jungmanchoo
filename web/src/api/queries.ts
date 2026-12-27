@@ -1,11 +1,11 @@
 "use client";
-import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
 import { type Member, useShop } from "@/features/shell/shop-store";
-import type { Product } from "@/features/catalog/catalog-types";
+import type { Product, Size } from "@/features/catalog/catalog-types";
 import { canBuy, openedProduct } from "@/features/catalog/products";
 import { ApiError, api } from "./client";
 import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, ServerListing, ShipmentTab, SignupInput } from "./contract";
@@ -33,7 +33,7 @@ export function followStores(client: QueryClient) {
     useShop.subscribe((now, old) => {
       // 로그인을 확인하면 값이 같아도 새 객체가 온다. 그때 목록을 다시 묻지 않게 내용을 견준다.
       const isSameBody = now.member === old.member || JSON.stringify(now.member) === JSON.stringify(old.member);
-      if (!isSameBody || now.personalized !== old.personalized) refresh("products", "product", "recent");
+      if (!isSameBody || now.personalized !== old.personalized) refresh("products", "product", "recent", "model");
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
@@ -155,6 +155,13 @@ export const useProduct = (id: string) => useQuery({
   placeholderData: () => { const product = openedProduct(id)?.product; return product && { product, stock: [], viewerCount: null, similarBodies: null }; },
 });
 
+/** 비슷한 체형에 입힌 3D를 사이즈마다 받는다. 체형을 넣지 않은 손님은 비슷한 체형을 고를 수 없어서 묻지 않는다. */
+export function useProductModels(id: string, sizes: Size[], colorName: string) {
+  const member = useShop((state) => state.member);
+  // 체형이 바뀌면 예전 체형의 3D를 이어 보여 주지 않게 체형도 열쇠에 넣는다.
+  return useQueries({ queries: member ? sizes.map((size) => ({ queryKey: ["model", id, size, colorName, member.info, member.body], queryFn: () => api.productModel(id, size, colorName) })) : [] }).map(({ data }) => data);
+}
+
 const cartKey = ["cart"];
 export const useCart = () => useQuery({ queryKey: cartKey, queryFn: api.cart, select: (page) => page.items });
 
@@ -265,7 +272,8 @@ function useWorkChange<Input, Output>(mutationFn: (input: Input) => Promise<Outp
     onSettled: () => { for (const name of ["me", "seller", "ops", "products", "product", "cart", "orders", "order", "returns"]) void client.invalidateQueries({ queryKey: [name] }); },
   });
 }
-export const useApplyShop = () => useWorkChange(api.applyShop);
+/** 새로 받기 전에 거절됐다는 화면이 다시 보이지 않도록 받은 가게를 바로 적는다. */
+export const useApplyShop = () => useWorkChange(api.applyShop, (shop, client) => client.setQueryData<Me>(["me"], (me) => me && { ...me, shop }));
 export const useWriteNote = () => useMutation({ mutationFn: api.writeNote });
 export const useSaveListing = () => useWorkChange(api.saveListing);
 export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
