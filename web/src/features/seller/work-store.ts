@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { discounted } from "@/features/catalog/sample-products";
-import { type Order, useShop } from "@/features/shell/shop-store";
+import { boughtLines, type Order, useShop } from "@/features/shell/shop-store";
 import type { QuestionGroup } from "@/features/clerk/clerk-types";
 import { toListing } from "./draft-rules";
 import { type Payout, sampleListings, sampleShopData } from "./sample-seller-data";
@@ -59,7 +59,9 @@ export const useWork = create<WorkState>()(
         const name = "하루바지";
         const { listings, orders, returns, questions } = sampleShopData(name);
         useShop.getState().addSampleOrders(orders);
-        set((state) => ({ shop: { name, documents: ["business", "account", "address"], status: "approved" }, listings: [...listings, ...state.listings], returns: [...returns, ...state.returns], questions: [...questions, ...state.questions] }));
+        // 로그아웃한 뒤 다시 열어도 같은 예시가 두 번 나오지 않게, 남아 있던 예시는 새것으로 바꾼다.
+        const renew = <T extends { id: string }>(fresh: T[], old: T[]) => [...fresh, ...old.filter(({ id }) => !fresh.some((item) => item.id === id))];
+        set((state) => ({ shop: { name, documents: ["business", "account", "address"], status: "approved" }, listings: renew(listings, state.listings), returns: renew(returns, state.returns), questions: renew(questions, state.questions) }));
       },
       setStock: (id, size, colorIndex, stock) =>
         set((state) => ({
@@ -100,10 +102,10 @@ export function ownPayout(shop: Shop | null, orders: Order[], listings: Listing[
   // 할인해서 판 옷은 손님이 낸 값으로 센다.
   const paidById = new Map(orders.flatMap(({ lines }) => lines).map(({ id, paidPrice }) => [id, paidPrice]));
   const amountOf = ({ id, productId, quantity }: { id: string; productId: string; quantity: number }) => (priceById.has(productId) ? (paidById.get(id) ?? priceById.get(productId)!) * quantity : 0);
-  const sales = orders.filter((order) => !order.canceled).flatMap((order) => order.lines).reduce((sum, line) => sum + amountOf(line), 0);
+  const sales = boughtLines(orders).reduce((sum, line) => sum + amountOf(line), 0);
   const sumOf = (isIncluded: (item: ReturnRequest) => boolean) =>
     returns.filter(isIncluded).reduce((sum, { line }) => sum + amountOf(line), 0);
-  return { shopName: shop.name, sales, returned: sumOf((item) => item.status === "accepted"), held: sumOf((item) => item.status !== "accepted") };
+  return { shopName: shop.name, sales, returned: sumOf((item) => item.status === "accepted"), held: sumOf((item) => item.status !== "accepted" && item.status !== "refused") };
 }
 
 /** 확정한 정산과 그 뒤에 남은 돈으로 나눈다. 확정할 때 미뤄 둔 반품 금액은 남은 돈에 다시 넣는다. */

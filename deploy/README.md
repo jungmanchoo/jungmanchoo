@@ -11,7 +11,7 @@
 
 이전 버전으로 돌아가도 표는 돌아가지 않습니다. 칸이나 표를 더하기만 했으면 이전 `api`도 그대로 됩니다. 정해진 값의 목록(enum)에 새 값을 더했고 그 값이 이미 저장됐으면, 이전 `api`는 그 줄이 든 목록을 읽을 때 500을 냅니다. 그때는 돌아가지 말고 고친 새 버전을 올립니다.
 
-배포된 화면은 같은 주소의 `/api`로 쇼핑몰 서버를 부릅니다. 이 주소는 이미지를 만들 때 `web/Dockerfile`의 `NEXT_PUBLIC_API_URL`로 정해지고, 앱 서버의 설정으로는 바꿀 수 없습니다. 껄룩이는 아직 연습 규칙이 답합니다(#72).
+배포된 화면은 같은 주소의 `/api`로 쇼핑몰 서버를, `/clerk`로 껄룩이 서버를 부릅니다. 두 주소는 이미지를 만들 때 `web/Dockerfile`의 `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`로 정해지고, 앱 서버의 설정으로는 바꿀 수 없습니다.
 
 ## 팀원이 할 수 있는 일
 - **화면 보기:** 공유받은 앱 서버의 HTTPS 주소를 엽니다.
@@ -65,11 +65,12 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로 내보냅니다. `clerk`는 화면과 이을 때까지 내보내지 않습니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
 
 ```bash
 sudo tailscale serve --bg --https=443 http://127.0.0.1:300
 sudo tailscale serve --bg --https=443 --set-path=/api http://127.0.0.1:400
+sudo tailscale serve --bg --https=443 --set-path=/clerk http://127.0.0.1:500
 sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
 ```
 

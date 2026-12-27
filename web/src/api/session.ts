@@ -4,10 +4,11 @@ import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
 import { type Member, useShop } from "@/features/shell/shop-store";
 import type { BodyProfile, Me } from "./contract";
+import { SERVER } from "./server";
 
 /* 로그인은 서버의 쿠키가 정한다. 화면은 이름과 체형을 브라우저에 적어 두고 쓰므로, 서버의 답이 올 때마다 여기서 맞춘다. */
 
-export const memberOf = (name: string, { info, body, preference, measuredParts }: BodyProfile): Member => ({ name, info, body, preference, measuredParts });
+export const memberOf = (name: string, { info, body, preference, measuredParts, photoParts }: BodyProfile): Member => ({ name, info, body, preference, measuredParts, photoParts });
 
 export function enter({ id, name, personalized, bodyProfile }: Me) {
   useShop.setState({ accountId: id, account: name, personalized, member: bodyProfile && memberOf(name, bodyProfile) });
@@ -19,7 +20,8 @@ export function leave(returnTo: string | null = null) {
   useShop.getState().set({ returnTo });
   useLife.getState().reset();
   // 질문은 판매자도 보는 값이라 지우지 않고, 내 것이라는 표시만 뺀다.
-  useWork.setState(({ questions }) => ({ questions: questions.map((question) => ({ ...question, isMine: false })) }));
+  // 서버에 올리려던 옷은 앞사람의 것이라 비운다. 예시 주문을 위에서 지웠으니 예시 가게도 닫아, 다음에 함께 다시 열리게 한다.
+  useWork.setState(({ questions, editing, shop }) => ({ editing: SERVER ? null : editing, shop: SERVER ? null : shop, questions: questions.map((question) => ({ ...question, isMine: false })) }));
   useClerk.setState({ lines: [], sizes: null, request: "" });
   endConversation();
 }

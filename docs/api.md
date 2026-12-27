@@ -22,7 +22,7 @@
 - 모르는 값은 `null`입니다. 0이나 빈 글자로 채우지 않습니다.
 - 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다. 쿠키에는 `HttpOnly`, `Secure`, `SameSite=Lax`를 붙입니다. 화면 주소가 `http`인 내 컴퓨터에서만 `Secure`를 뺍니다. 쿠키 이름은 `session`이고 30일 동안 로그인이 유지됩니다.
 - `GET`이 아닌 요청에는 보낼 값이 없어도 `Content-Type: application/json`을 붙입니다. 없으면 415입니다.
-- 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`, `/used/:id/buy`입니다. 없으면 400 `BAD_REQUEST`입니다.
+- 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`입니다. 없으면 400 `BAD_REQUEST`입니다.
 - 영어로 정한 값(`paid`, `snug` 등)은 화면에서 한국어로 바꿔 보여 줍니다.
 
 목록은 모두 이 모양입니다. `limit`은 안 보내면 12, 최대 50입니다. 다음 쪽은 받은 `nextCursor`를 `cursor`에 그대로 넣어 부릅니다. `null`이면 끝입니다.
@@ -273,6 +273,7 @@ type Product = {
   colors: ProductColor[];
   sizes: Garment[];    // 작은 사이즈부터
   imageUrls: string[]; // 첫 번째가 대표 사진
+  wornUrl: string | null; // 모델이 입은 사진. imageUrls에도 들어 있음. 없으면 null
   detail: "plain" | "knit" | "shirt" | "jacket" | "coat" | "crease" | "pleats" | "denim"; // 그림 마네킹의 옷 무늬
   createdAt: string;
   soldCount: number;
@@ -408,6 +409,8 @@ type Shipment = {
   status: "paid" | "preparing" | "shipped" | "delivered";
   carrier: string | null;
   trackingNumber: string | null;
+  canceledAt: string | null;   // 판매자가 보내지 못해 이 배송만 취소한 때. 손님이 주문을 취소한 때는 Order의 canceledAt
+  cancelReason: string | null; // 판매자가 손님에게 적은 까닭
 };
 type Order = {
   id: string;          // UUID. 주소와 요청에는 이것을 씀
@@ -437,6 +440,7 @@ GET    /returns                                                     Page<ReturnR
 POST   /returns                { orderItemId, quantity, reason, misfit, triedFit }    ReturnRequest (201)
 PATCH  /returns/:id            { answer }   판매자의 질문에 답하기       ReturnRequest
 DELETE /returns/:id            신청 취소 (204)
+POST   /returns/:id/dispute    { dispute }  거절당한 반품을 운영자에게 부탁하기   ReturnRequest
 
 GET    /me/reviews             Page<Review>
 POST   /reviews                { orderItemId, stars, fit, text }    Review (201)
@@ -451,7 +455,8 @@ POST   /questions              { productId, topic, title, question }  Question (
 - 판매자가 옷을 보낸 뒤(`shipped`, `delivered`)에 신청합니다. 보내기 전이거나, 취소한 주문이거나, 수선한 옷이면 409 `NOT_RETURNABLE`. 준비를 시작하기 전에는 주문을 취소합니다.
 - 산 옷이 아니면 404 `ORDER_ITEM_NOT_FOUND`, 없는 신청이면 404 `RETURN_NOT_FOUND`, 판매자가 묻지 않았는데 답하면 409 `NOT_ASKED`
 - `misfit`은 `reason`이 `misfit`일 때만, `triedFit`은 `misfit`이 있을 때만 보냅니다.
-- 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`
+- 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`, 거절한 뒤에 취소하면 409 `ALREADY_REFUSED`
+- 판매자가 이유를 적어 거절하면(`refused`) 손님은 운영자에게 한 번 부탁할 수 있습니다(`disputed`). 거절한 반품이 아니거나 운영자가 이미 정했으면 409 `NOT_REFUSED`(2026-12-26 소망)
 - 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
 
@@ -464,9 +469,12 @@ type ReturnRequest = {
   reason: "misfit" | "changed" | "defect" | "wrong"; // 사이즈가 안 맞음, 마음이 바뀜, 불량, 다른 옷이 옴
   misfit: string | null;   // 안 맞은 곳("허리", "길이"). 고르지 않았거나 다른 까닭이면 null
   triedFit: string | null; // 입어 봤을 때 그곳의 결과("4cm 김")
-  status: "asked" | "question" | "accepted";
+  status: "asked" | "question" | "accepted" | "refused" | "disputed";
   question: string | null;
   answer: string | null;
+  refusal: string | null;   // 판매자가 적은 거절한 이유
+  dispute: string | null;   // 손님이 운영자에게 부탁하며 적은 말
+  settledAt: string | null; // 운영자가 정한 시각. 있으면 아무도 바꾸지 못함
   createdAt: string;
 };
 
@@ -622,32 +630,6 @@ type ReceivedGift = {
 };
 ```
 
-### 또껄룩 (중고)
-
-```
-GET    /used               Page<UsedItem>   ?fit=only면 내 몸에 맞는 옷만
-POST   /used               { closetItemId, price, note }   UsedItem (201)
-DELETE /used/:id           그만 팔기 (204)
-POST   /used/:id/buy       { receiver, payWay, expectedTotal }   UsedItem
-```
-
-그사이 팔렸으면 409 `ALREADY_SOLD`입니다. `POST /used/:id/buy`에도 `Idempotency-Key`를 붙입니다.
-
-```ts
-type UsedItem = {
-  id: string;
-  product: Product;
-  size: Size;
-  colorName: string;
-  hemCutCm: number;
-  sellerName: string;
-  price: number;
-  note: string;
-  mine: boolean;
-  sold: boolean;
-};
-```
-
 ## 8. 판매자
 
 로그인이 필요합니다. 입점 신청 말고는 가게가 승인되어야 하고, 아니면 403 `SHOP_NOT_APPROVED`입니다. 판매자는 자기 가게의 값만 봅니다.
@@ -655,9 +637,9 @@ type UsedItem = {
 ### 가게
 
 ```
-GET   /seller/shop            Shop         신청한 적이 없으면 404 SHOP_NOT_FOUND
-POST  /seller/shop            ShopInput    입점 신청. Shop (201), 이름이 겹치면 409 SHOP_NAME_TAKEN
-PUT   /seller/shop            ShopInput    서류를 고쳐서 다시 신청. Shop
+* GET   /seller/shop            Shop         신청한 적이 없으면 404 SHOP_NOT_FOUND
+* POST  /seller/shop            ShopInput    입점 신청. Shop (201), 이름이 겹치면 409 SHOP_NAME_TAKEN
+* PUT   /seller/shop            ShopInput    서류를 고쳐서 다시 신청. Shop
 PATCH /seller/shop/page       { intro?, bannerUrl? }   브랜드 페이지 꾸미기. Shop
 GET   /seller/home            SellerHome   첫 화면의 할 일
 GET   /seller/payout?month=2026-12         Payout
@@ -721,10 +703,11 @@ type Partners = {
 ### 상품 올리기
 
 ```
-GET   /seller/products                 Page<Listing>   ?status=, ?q=
-POST  /seller/products                 { items: ListingInput[] }   Page<Listing> (201)
-PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
-PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
+* GET   /seller/products                 Page<Listing>   ?status=, ?q=
+* POST  /seller/products                 { items: ListingInput[] }   Page<Listing> (201)
+* POST  /seller/products/check           ListingCheck    올리기 전에 살펴보기. { odd: OddMeasure[], note: string | null }
+* PUT   /seller/products/:id             ListingInput    고쳐서 다시 확인받기. Listing
+* PATCH /seller/products/:id/stock       { size, colorName, left }   Listing
 PUT   /seller/products/sale            { productIds, salePercent }   0이면 할인 끝 (204)
 PUT   /seller/products/reserve         { productIds, shipDate }      null이면 예약 끝 (204)
 
@@ -737,12 +720,15 @@ POST   /seller/imports/:id/verify      확인 코드 검사 후 읽기 시작. J
 GET    /seller/jobs/:id                Job
 ```
 
-지금 서버에는 `/seller/products`의 `GET`, `POST`, `PUT /:id`, `PATCH /:id/stock`이 있습니다.
+지금 서버에는 `/seller/products`의 `GET`, `POST`, `POST /check`, `PUT /:id`, `PATCH /:id/stock`이 있습니다.
 
 - 한 벌을 올릴 때도 `items`에 하나만 넣어 보냅니다. 한 번에 50벌까지이고, 한 벌이라도 틀리면 모두 올리지 않습니다.
 - `sizes`에는 옷 종류의 치수 칸이 모두 있어야 합니다. 모르는 치수는 `null`로 보냅니다. `stock`에는 사이즈와 색의 조합이 모두 있어야 합니다.
 - `imageUrls`는 파일 올리기(13번)가 생길 때까지 빈 목록으로 보냅니다. 고칠 때는 이미 있던 사진의 주소만 남길 수 있습니다.
-- `confirmed`는 아직 쓰지 않습니다(#57). 답의 `risk`, `evidence`, `model`은 아직 `null`입니다.
+- 같은 치수를 다른 모든 사이즈와 견줘 20% 넘게 다르면 잘못 적은 값으로 봅니다. `POST /check`의 `odd`에 어느 칸이고 무엇과 다른지 담습니다. 소수점을 빠뜨린 것 같으면(39를 390으로) `suggestedCm`에 고칠 값을 줍니다. 추정한 치수(`estimated`)는 묻지 않습니다. `POST /check`는 아무것도 저장하지 않습니다.
+- 이상한 치수를 그대로 올리면 409 `ODD_MEASURES`이고, `details`에 칸마다 한 줄씩 적습니다. 판매자가 맞다고 한 칸을 `confirmed`에 넣어 보내면 다시 묻지 않고 올립니다. `confirmed`는 저장하지 않으므로 `PUT /:id`에도 다시 넣습니다.
+- 맞다고 해서 올라온 옷은 `risk`에 이유를, `evidence`에 견준 두 값을 담아 운영자가 먼저 보게 합니다. 이상한 값이 `right`입니다. `model`은 아직 `null`입니다.
+- `POST /check`의 `note`는 설명 초안입니다. 없는 내용을 지어내지 않도록 AI를 부르지 않고, 판매자가 넣은 이름, 옷감, 색만 잇습니다. 이름과 옷감이 모두 없으면 `null`입니다. 가격과 치수는 나중에 고치면 틀린 값이 남으므로 적지 않습니다.
 - `PUT /:id`로 고치면 팔던 옷도 `review`로 돌아갑니다. 이미 팔린 색이나 사이즈를 빼면 409 `ALREADY_SOLD`입니다. 재고만 고치면 `status`는 그대로입니다.
 - `PUT /:id`는 이미 있던 색과 사이즈의 재고를 바꾸지 않습니다. 고치는 사이에 팔린 옷이 되살아나지 않게 하려는 것입니다. 재고는 `PATCH /:id/stock`으로 고칩니다.
 - 판매자가 할인율을 정하면 서버가 `salePrice`를 계산합니다(10원 단위 반올림).
@@ -767,6 +753,9 @@ type ListingInput = {
   imageUrls: string[];
   confirmed: string[]; // 이상해 보이지만 판매자가 맞다고 한 칸. "L.waistFlatCm"
 };
+// 아직 적지 않은 이름과 옷감은 "", 모르는 치수는 null
+type ListingCheck = Pick<ListingInput, "name" | "kind" | "fabric" | "colors" | "sizes" | "confirmed">;
+type OddMeasure = { size: Size; part: string; label: string; cm: number; nearSize: Size; nearCm: number; suggestedCm: number | null }; // part는 "waistFlatCm"
 type Listing = {
   id: string;
   shopName: string;
@@ -790,11 +779,12 @@ type SiteImport = { id: string; address: string; code: string }; // code는 사�
 ### 주문, 반품, 질문, 후기
 
 ```
-GET   /seller/shipments                    Page<SellerShipment>   ?tab=new, sent, canceled
-POST  /seller/shipments/:id/prepare        준비 시작. SellerShipment
-POST  /seller/shipments/:id/send           택배사에 보내기. SellerShipment
-GET   /seller/returns                      Page<ReturnRequest>
-PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
+GET   /seller/shipments                  Page<SellerShipment>   ?tab=new, sent, canceled
+POST  /seller/shipments/:id/prepare      준비 시작. SellerShipment
+POST  /seller/shipments/:id/send         { carrier, trackingNumber }   보냈다고 알리기. SellerShipment
+POST  /seller/shipments/:id/cancel       { reason }   보내지 못하는 우리 가게 옷만 취소하기. SellerShipment
+GET   /seller/returns                    Page<ReturnRequest>
+PATCH /seller/returns/:id                  { status, question?, refusal? }   ReturnRequest
 GET   /seller/questions                    Page<Question>
 PUT   /seller/questions/:id/answer         { answer }   Question
 GET   /seller/reviews                      Page<Review>   ?tab=open, low, all
@@ -805,12 +795,20 @@ POST  /seller/coupons                      { minus }   Coupon (201)
 DELETE /seller/coupons/:id                 그만 주기 (204)
 ```
 
-- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. `asked`로 보내면 되돌리기입니다.
+지금 서버에는 `/seller/shipments`와 `/seller/returns`가 있습니다. 운영자가 멈춘 가게의 주인도 이미 받은 주문과 반품은 처리할 수 있습니다.
+
+- 택배사와 아직 잇지 않아서, 판매자가 택배사와 송장 번호를 직접 적습니다. 준비를 시작하지 않았으면 409 `NOT_PREPARING`입니다. 보낸 뒤에 `send`를 다시 부르면 잘못 적은 번호를 고칩니다.
+- 도착했는지는 택배사와 이어야 알 수 있어서, `delivered`로 바꾸는 주소는 아직 없습니다. 반품은 `shipped`부터 신청할 수 있습니다.
+- `PATCH /seller/returns/:id`에서 `status`를 `question`으로 보내면 `question`도 같이 보냅니다. 새로 물으면 지난 `answer`는 지웁니다. `refused`로 보내면 `refusal`도 같이 보냅니다. `asked`로 보내면 되돌리기입니다. 운영자가 보고 있거나 정한 반품이면 409 `WITH_OPERATOR`입니다.
+- 반품을 받아도 재고는 저절로 늘지 않습니다. 옷이 돌아온 뒤 판매자가 재고를 고칩니다.
+- 우리 가게의 주문이나 반품이 아니면 404 `SHIPMENT_NOT_FOUND`, `RETURN_NOT_FOUND`
 - 판매자 쿠폰으로 깎아 준 돈은 쿠폰을 만든 판매자가 냅니다. 떼껄룩 쿠폰은 떼껄룩이 냅니다.
-- 손님이 취소한 주문을 준비하거나 보내면 409 `ORDER_CANCELED`
+- 취소한 주문을 준비하거나 보내거나 다시 취소하면 409 `ORDER_CANCELED`
+- 판매자는 보내기 전까지 까닭을 적어 자기 가게의 옷만 취소합니다. 이미 보냈으면 409 `ALREADY_SENT`입니다. 같은 주문의 다른 가게 옷은 그대로 갑니다. 모든 가게가 취소하면 주문도 취소되어 쿠폰을 다시 쓸 수 있습니다. 팔 옷이 없어서 취소하는 일이 많으므로 재고는 돌려놓지 않습니다.
+- 취소한 주문의 `receiver`는 `null`입니다. 보낼 일이 없는 주문에는 받는 사람의 정보를 알려 주지 않습니다.
 
 ```ts
-type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[] };
+type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver | null; items: OrderItem[]; repairShop: string | null }; // repairShop은 밑단을 줄일 수선집. 줄일 옷이 없으면 null
 type Insights = {
   viewed: number; tried: number; carted: number; bought: number; // 사람 수
   sizes: { size: Size; count: number }[];
@@ -825,20 +823,23 @@ type Insights = {
 
 `role`이 `operator`인 사람만 부를 수 있습니다. 아니면 403 `FORBIDDEN`입니다. 운영자로 바꾸는 주소는 없고, DB를 관리하는 사람이 직접 바꿉니다(`api/prisma/README.md`).
 
-지금 서버에는 `/ops/shops`와 `/ops/products`가 있습니다.
+지금 서버에는 `/ops/shops`, `/ops/products`, `/ops/returns`가 있습니다.
 - 먼저 신청하거나 올린 것부터 나옵니다. 크롤링한 옷처럼 주인이 없는 브랜드와 그 옷은 나오지 않습니다.
 - 가게를 `needsInfo`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
 - 옷을 `fix`로 바꿀 때도 `requestNote`가 꼭 있어야 하고, 판매자가 받는 `Listing`의 `requestNote`에 나옵니다. 고쳐서 다시 올리면 지워집니다.
+- 운영자가 정한 반품은 되돌리지 못합니다. 손님이 부탁한 반품이 아니면 409 `NOT_DISPUTED`입니다.
 - `PATCH /ops/products`는 50벌까지이고, 한 벌이라도 없으면 404 `PRODUCT_NOT_FOUND`이고 모두 그대로 둡니다.
 - `updatedAt`은 운영자가 본 `Listing`의 값을 그대로 보냅니다. `selling`으로 바꿀 때 그사이 옷이나 재고가 바뀌었으면 409 `LISTING_CHANGED`이고 모두 그대로 둡니다. 새로 받아 다시 확인합니다.
 - 승인한 가게를 다른 상태로 되돌리면 그 가게의 옷은 손님에게 보이지 않고 살 수도 없습니다. 다시 승인하면 그대로 나옵니다.
 
 ```
 GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
-GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
-PATCH /ops/shops/:id               { status, requestNote? }   Shop
-GET   /ops/products?status=review  Page<Listing>
-PATCH /ops/products                { items: { id, updatedAt }[], status, requestNote? }   Page<Listing>
+* GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
+* PATCH /ops/shops/:id               { status, requestNote? }   Shop
+* GET   /ops/products?status=review  Page<Listing>
+* PATCH /ops/products                { items: { id, updatedAt }[], status, requestNote? }   Page<Listing>
+GET   /ops/returns                 Page<ReturnRequest>   손님이 확인을 부탁한 반품만
+PATCH /ops/returns/:id             { status }   accepted나 refused. ReturnRequest
 GET   /ops/payouts?month=2026-12   Page<Payout>
 PUT   /ops/payouts/:month/confirm  그달 정산 확정 (204)
 GET   /ops/trades                  Page<Trade>       이상 거래
@@ -898,7 +899,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 | 답하는 중 | `REPLACED` | 같은 대화에 새 말이 옴 |
 | 답하는 중 | `PHOTO_REFUSED` | 사진을 받을 수 없음 |
 | 답하는 중 | `TOO_SLOW` | 60초 안에 답하지 못함 |
-| 답하는 중 | `CLERK_FAILED` | AI나 DB가 답하지 않음 |
+| 답하는 중 | `CLERK_FAILED` | DB가 답하지 않음. AI가 답하지 않으면 오류 대신 `say`와 `offer`로 답함 |
 
 ```ts
 type ClerkRequest = {
@@ -918,6 +919,7 @@ type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  | { type: "notFound"; conditions: string[] } // 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. say 뒤에 한 번, 조건이 없으면 안 옴
   | { type: "go"; path: string }
   | { type: "point"; target: { kind: "product"; productId: string } | { kind: "size"; size: Size } | { kind: "sizeTable" } }
   | { type: "offer"; offers: ClerkOffer[] }
@@ -1121,8 +1123,8 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 파일의 최대 크기와 받는 형식 | `clerk`만 정함. 나머지도 정하면 13번에 `purpose`마다 적음 | 팀 |
 | 사진으로 찾기, 사진 속 옷 알아보기 | 쇼핑몰 서버가 받음. 사진을 읽는 AI는 준호 님 코드를 쓸지 정해야 함 | 준호 |
 | 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
-| 반품 거절 | 화면에 없어서 적지 않음 | 팀 |
 | 반품을 신청할 수 있는 기간, 돌려보내는 배송비를 누가 내는지 | 막지 않고 적지 않음 | 팀 |
+| 판매자가 주문의 일부만 취소했을 때 돌려주는 돈 | 결제를 붙이기 전이라 돌려줄 돈을 계산하지 않음. 주문의 금액은 주문한 때의 값 그대로임 | 팀 |
 | 수선한 옷이 불량이거나 다른 옷이 왔을 때 | 다른 수선한 옷처럼 반품을 받지 않음 | 팀 |
 | 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |
 | 수수료를 쿠폰 할인 전 값으로 셀지, 뒤 값으로 셀지 | 적지 않음 | 소망 |
@@ -1149,10 +1151,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 서버를 붙일 때 `web/`에서 같이 고칩니다.
 
-- 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 3D로 입혀 볼 때 "비슷한 체형에 입힌 모습"이라고 적습니다. 남는 cm는 손님의 치수로 계산한 값을 그대로 씁니다.
 - 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
-- 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
-- 판매자가 옷을 올릴 때 누가 입는 옷인지 묻지 않습니다. `gender`를 고르는 칸을 만듭니다. 껄룩이가 옷을 찾을 때와 3D를 만들 때 씁니다.
+- 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
 - 정산 화면에 쿠폰으로 깎아 준 돈이 없습니다. `coupons`를 보여 줍니다.
-- 판매자가 바지를 올릴 때 밑단, 허벅지, 밑위, 안쪽 기장을 묻지 않습니다. 지금은 밑단을 정해 둔 값으로, 안쪽 기장을 총장에서 24cm 뺀 값으로 채웁니다. 치마 밑단도 묻지 않고 엉덩이 단면에 1.35를 곱해 채웁니다. 판매자에게 묻는 칸을 만들고, 답이 없으면 지어낸 값 대신 `null`을 보냅니다.

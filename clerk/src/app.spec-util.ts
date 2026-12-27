@@ -54,7 +54,7 @@ export async function startClerk() {
     script: [] as Step[],
     /** AI가 받은 글 */
     heard: [] as Message[][],
-    seeing: "검정 슬랙스",
+    seeing: "검정 슬랙스" as string | Error,
     dbIsDown: false,
   };
   const db: Db = { query: async (sql, values) => { if (state.dbIsDown) throw new Error("DB가 꺼진 척"); return memory.query(sql, values as unknown[]); } };
@@ -69,7 +69,7 @@ export async function startClerk() {
         if (step instanceof Error) throw step;
         return typeof step === "function" ? step(messages, signal) : step;
       },
-      see: async () => state.seeing,
+      see: async () => { if (state.seeing instanceof Error) throw state.seeing; return state.seeing; },
     },
   }, { logger: false });
   await app.listen(0, "127.0.0.1");
@@ -85,5 +85,8 @@ export async function startClerk() {
   const stop = async () => { await app.close(); shop.server.close(); await memory.close(); };
   return { state, imageOrigins, url, send, talk, stop };
 }
+
+/** AI가 들은 말. 도구를 부른 번호는 무작위라 우연히 "176"이 들어갈 수 있어서 뺀다. 손님 번호는 글 안에 있으므로 그대로 남는다. */
+export const heardText = (heard: unknown) => JSON.stringify(heard).replace(/"(?:tool_call_)?id":"[0-9a-f-]{36}"/g, "");
 
 export const readEvents = (stream: string): ClerkEvent[] => stream.split("\n\n").filter(Boolean).map((part) => JSON.parse(part.replace(/^data: /, "")));

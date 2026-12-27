@@ -12,11 +12,13 @@ import { fitLabel, bestFit } from "@/features/fit/fit-rules";
 import { useWork } from "@/features/seller/work-store";
 import { useAway } from "@/features/shell/away";
 import { slotOf, useShop } from "@/features/shell/shop-store";
-import type { ClerkOffer, PageView, PointTarget } from "./agent-contract";
+import type { ClerkEvent, ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
 import { type Line, useClerk } from "./clerk-store";
+import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
+import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords, starters } from "./practice-agent";
 
@@ -98,15 +100,15 @@ function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
     measure();
     if (!isOut.current) motion.put(innerWidth, floor());
     const start = setTimeout(() => { isOut.current = true; move(freeSpot(innerWidth - width - 10, floor(), width, height), floor()); }, 60);
-    const settle = () => { measure(); const x = Math.min(motion.x, innerWidth - width - 10); motion.put(x, floor()); place(x, floor(), 0); };
+    const settle = () => { measure(); const x = Math.max(4, Math.min(motion.x, innerWidth - width - 10)); motion.put(x, floor()); place(x, floor(), 0); setHeld(false); };
     motion.onLand = () => { setHeld(false); if (!motion.isMoving || Math.abs(motion.y - floor()) < 2) place(motion.x, motion.y, 0); };
     window.addEventListener("resize", settle);
     return () => { clearTimeout(start); window.removeEventListener("resize", settle); };
   }, [motion, floor, move, place, width, height]);
 
   useEffect(() => {
-    // 다시 켤 때 시각을 새로 재므로, 돌아오면 멈춘 자세에서 그대로 이어진다.
-    if (away) return;
+    // 다시 켤 때 시각을 새로 재므로, 돌아오면 멈춘 자세에서 그대로 이어진다. 들려 있었으면 바닥에 내려온 다음에 멈춘다.
+    if (away && !held) return;
     const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let before = performance.now();
@@ -122,7 +124,7 @@ function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [motion, height, away]);
+  }, [motion, height, away, held]);
 
   // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다.
   useEffect(() => {
@@ -195,18 +197,17 @@ export function ClerkCompanion() {
 
   /** 지금 듣고 있는 답. 손님이 새로 말하면 멈춘다. */
   const listening = useRef<AbortController | null>(null);
-  const ask = useCallback(async (text: string) => {
-    if (!text.trim()) return;
+  const listen = useCallback(async (text: string, answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>) => {
     listening.current?.abort();
     const mine = new AbortController();
     listening.current = mine;
     setNudge(null);
     setDesk(true);
     set({ open: true, target: null, working: "듣고 있어요" });
-    add({ from: "guest", text: text.trim() });
+    add({ from: "guest", text });
     let said = null as Omit<Line, "id"> | null;
     try {
-      for await (const event of askAgent({ conversationId: conversationId(), text: text.trim(), imageUrls: [], page: readPage(pathNow.current) }, mine.signal)) {
+      for await (const event of answer(mine.signal)) {
         if (mine.signal.aborted) return;
         if (event.type === "working") set({ working: event.text });
         else if (event.type === "go") router.push(event.path);
@@ -217,6 +218,7 @@ export function ClerkCompanion() {
           said = { from: "clerk", text: "", ...said, productIds: event.productIds };
         }
         else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
+        else if (event.type === "notFound") said = { from: "clerk", text: "", ...said, drops: await dropsOf(event.conditions) };
       }
       if (mine.signal.aborted) return;
       if (said) add(said);
@@ -229,6 +231,11 @@ export function ClerkCompanion() {
       if (listening.current === mine) { listening.current = null; set({ working: "" }); }
     }
   }, [add, router, set]);
+  const ask = useCallback(async (words: string) => {
+    const text = words.trim();
+    if (text) await listen(text, (signal) => askAgent({ conversationId: conversationId(), text, imageUrls: [], page: readPage(pathNow.current) }, signal));
+  }, [listen]);
+  const dropCondition = ({ condition, left }: Drop) => void listen(`${dropWords(condition)} 찾아 줘`, (signal) => findWith(left, signal));
 
   // 다른 화면의 단추가 부탁한 말
   useEffect(() => { if (request) { set({ request: "" }); void ask(request); } }, [request, ask, set]);
@@ -338,15 +345,19 @@ export function ClerkCompanion() {
 
   // 끌어서 옮기기. 거의 움직이지 않았으면 누른 것으로 본다.
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drop = () => { if (drag.current?.moved) motion.release(); };
+  useEffect(() => { if (away) motion.release(); }, [away, motion]);
   const grab = (event: ReactPointerEvent) => { if (event.button !== 0) return; drag.current = { x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); };
   const pull = (event: ReactPointerEvent) => {
+    // 끄는 중에 오른쪽 단추를 누르거나 창 밖에서 놓으면 놓았다는 신호가 오지 않을 때가 있다. 왼쪽 단추만 눌린 상태가 아니면 놓은 것으로 본다.
+    if (event.buttons !== 1) drop();
+    if (!(event.buttons & 1)) drag.current = null;
     const start = drag.current;
     if (!start) return motion.pet(Math.hypot(event.movementX, event.movementY));
     if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
     if (!start.moved) { start.moved = true; setHeld(true); set({ target: null }); motion.grab(event.clientX, event.clientY); }
     motion.pull(event.clientX, event.clientY);
   };
-  const drop = () => { if (drag.current?.moved) motion.release(); };
   const press = () => {
     const moved = drag.current?.moved;
     drag.current = null;
@@ -359,7 +370,7 @@ export function ClerkCompanion() {
 
   return (
     <aside aria-label="점원 껄룩이">
-      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onClick={press}
+      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onLostPointerCapture={drop} onClick={press}
         className={`fixed left-0 top-0 [view-transition-name:clerk] touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
         style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
@@ -367,7 +378,7 @@ export function ClerkCompanion() {
       {(open || nudge) && !resting && !held && (
         <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk}>
           {open
-            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })} />
+            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })} />
             : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
         </Bubble>
       )}
@@ -406,7 +417,12 @@ const Offers = ({ offers, onTake }: { offers: ClerkOffer[]; onTake: (offer: Cler
   <div className="mt-3 flex flex-wrap gap-2">{offers.map((offer) => <button key={offer.label} type="button" onClick={() => onTake(offer)} className={`min-h-11 rounded-full border-2 border-ink px-4 font-bold ${offer.kind === "say" ? "bg-white hover:bg-stone-100" : "bg-sun hover:bg-[#ffcb2e]"}`}>{offer.label}</button>)}</div>
 );
 
-function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onClose: () => void; onRest: () => void }) {
+/** 누르면 그 조건을 빼고 다시 찾는다. */
+const Drops = ({ drops, onDrop }: { drops: Drop[]; onDrop: (drop: Drop) => void }) => (
+  <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${dropWords(drop.condition)} 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
+);
+
+function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void }) {
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -426,6 +442,7 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { 
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
               {line.productIds && <Found ids={line.productIds} isSmall={desk} />}
               {line.offers && index === lines.length - 1 && !working && <Offers offers={line.offers} onTake={onTake} />}
+              {!!line.drops?.length && index === lines.length - 1 && !working && <Drops drops={line.drops} onDrop={onDrop} />}
             </div>)}
         {working && <p className="text-[17px] text-stone-600">{working}<span aria-hidden className="clerk-dots" /></p>}
       </div>

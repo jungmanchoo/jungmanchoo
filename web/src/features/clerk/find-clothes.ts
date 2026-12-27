@@ -27,6 +27,13 @@ const colors: { words: RegExp; label: string; names: string[]; family: ColorFami
   { words: /남색|네이비/, label: "남색", names: ["남색", "네이비"], family: "navy" },
   { words: /회색|그레이|차콜/, label: "회색", names: ["회색", "차콜", "그레이"], family: "gray" },
   { words: /갈색|브라운|카멜/, label: "갈색", names: ["갈색", "브라운", "카멜"], family: "brown" },
+  { words: /빨간|빨강|레드|와인|버건디/, label: "빨간색", names: ["빨강", "레드", "와인", "버건디"], family: "red" },
+  { words: /분홍|핑크/, label: "분홍색", names: ["분홍", "핑크"], family: "pink" },
+  { words: /카키|올리브/, label: "카키", names: ["카키", "올리브"], family: "khaki" },
+  { words: /파란|파랑|하늘색|블루/, label: "파란색", names: ["파랑", "하늘", "블루"], family: "blue" },
+  { words: /노란|노랑|옐로/, label: "노란색", names: ["노랑", "옐로"], family: "yellow" },
+  { words: /초록|녹색|그린/, label: "초록색", names: ["초록", "그린"], family: "green" },
+  { words: /보라(?=색|빛|\s|$)|퍼플/, label: "보라색", names: ["보라", "퍼플"], family: "purple" },
 ];
 const moods: { words: RegExp; style: "neat" | "easy" }[] = [
   { words: /소개팅|면접|출근|회사|결혼식|하객|상견례|단정|깔끔/, style: "neat" },

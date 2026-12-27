@@ -24,6 +24,7 @@ export type Product = {
   colors: { name: string; hex: string }[];
   sizes: Garment[];
   imageUrls: string[];
+  wornUrl: string | null;
   detail: string;
   createdAt: string;
   soldCount: number;
@@ -41,12 +42,16 @@ export const partsOf: Record<GarmentKind, GarmentPart[]> = {
   skirt: ["waist_flat", "hip_flat", "hem_flat", "length"],
   pants: ["waist_flat", "hip_flat", "thigh_flat", "hem_flat", "front_rise", "back_rise", "inseam", "length"],
 };
+/** 판매자와 운영자에게 보여 주는 치수 이름 */
+export const partLabels: Record<GarmentPart, string> = {
+  shoulder: "어깨", chest_flat: "가슴", sleeve: "소매", length: "총장", hem_flat: "밑단", waist_flat: "허리", hip_flat: "엉덩이", thigh_flat: "허벅지", front_rise: "앞밑위", back_rise: "뒤밑위", inseam: "안쪽 기장",
+};
 /** waist_flat을 waistFlatCm으로 바꾼다. */
 export const cmName = (part: GarmentPart) => `${part.replace(/_(.)/g, (_, letter: string) => letter.toUpperCase())}Cm`;
 
 /** 상품 p가 팔린 수, 후기 수, 별점 평균. 취소한 주문은 세지 않는다. */
 export const counts = {
-  sold: Prisma.sql`(SELECT coalesce(sum(i.quantity), 0) FROM order_items i JOIN shipments s ON s.id = i.shipment_id JOIN orders o ON o.id = s.order_id WHERE i.product_id = p.id AND o.canceled_at IS NULL)`,
+  sold: Prisma.sql`(SELECT coalesce(sum(i.quantity), 0) FROM order_items i JOIN shipments s ON s.id = i.shipment_id JOIN orders o ON o.id = s.order_id WHERE i.product_id = p.id AND o.canceled_at IS NULL AND s.canceled_at IS NULL)`,
   reviews: Prisma.sql`(SELECT count(*) FROM reviews r WHERE r.product_id = p.id)`,
   stars: Prisma.sql`(SELECT avg(r.stars) FROM reviews r WHERE r.product_id = p.id)`,
 };
@@ -85,6 +90,7 @@ export async function readProducts(db: Connection, ids: string[]): Promise<Produ
         ...Object.fromEntries(partsOf[kind].map((part) => [cmName(part), measurements.find((each) => each.part === part)?.cm ?? null])),
       })),
       imageUrls: row.images.map(({ url }) => url),
+      wornUrl: row.images.find(({ kind }) => kind === "worn")?.url ?? null,
       createdAt: (row.listedAt ?? row.createdAt).toISOString(),
       soldCount: count.sold,
       reviewCount: count.reviews,
