@@ -150,8 +150,8 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
   return (isPrevious || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
 }
 
-/** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내"처럼 글자만 겹치는 말은 뺀다. */
-const namesOther = /남친|여친|친구|남편|(?<![가-힣])아내|아빠|아버지|엄마|어머니|할머니|오빠|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+/** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
+const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
 const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
   const wearer = wearerOf(shopper);
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
