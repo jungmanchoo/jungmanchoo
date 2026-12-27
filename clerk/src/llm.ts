@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import type { ChatCompletionMessage, ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources/chat/completions";
+import type { ChatCompletionMessage, ChatCompletionMessageFunctionToolCall, ChatCompletionMessageParam, ChatCompletionTool } from "openai/resources/chat/completions";
 import type { ChatSettings, EmbedSettings } from "./env.js";
 
 /*
@@ -10,6 +10,7 @@ import type { ChatSettings, EmbedSettings } from "./env.js";
 export type Message = ChatCompletionMessageParam;
 export type Answer = ChatCompletionMessage;
 export type Tool = ChatCompletionTool;
+export type ToolCall = ChatCompletionMessageFunctionToolCall;
 /** shortcut: 답을 다 쓸 때까지 기다렸다가 받는다. 답이 한두 문장보다 길어지면 스트리밍으로 바꾼다. */
 export type Chat = (messages: Message[], tools: Tool[], signal: AbortSignal) => Promise<Answer>;
 /** 사진(data URL)을 옷을 찾는 말로 바꾼다. */

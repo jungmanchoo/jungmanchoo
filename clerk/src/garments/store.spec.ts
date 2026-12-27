@@ -57,6 +57,20 @@ describe("find", () => {
     expect(asked).toEqual([[["면접"], true]]);
   });
 
+  it("저장한 뜻으로 견주면 AI를 부르지 않고 가까운 옷부터 준다", async () => {
+    const silent = new GarmentStore(db, async () => { throw new Error("부르면 안 됨"); });
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    const meaning = await silent.storedMeaning("b");
+    expect(meaning).toHaveLength(1024);
+    // 조건만 맞는 순서라면 a가 먼저다.
+    expect(idsOf(await silent.find(all, { count: 2, meaning }))).toEqual(["b", "a"]);
+    expect(idsOf(await silent.find(all, { count: 8, meaning, except: ["b"] }))).not.toContain("b");
+    expect(idsOf(await silent.find({ conditions: {}, rest: "패딩" }, { count: 1, meaning: null }))).toEqual(["c"]);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+    expect(await silent.storedMeaning("없음")).toBeNull();
+  });
+
   it("저장한 값을 그대로 돌려준다", async () => {
     expect((await store.find(all, { count: 1 }))[0]).toEqual(garments[0]);
   });

@@ -55,6 +55,8 @@ export const searchQuestions: SearchQuestion[] = [
 
 /** 정답이 사람마다 달라 점수를 매기지 않고, 찾은 옷을 보여 주기만 하는 질문 */
 export const judgedByPeople = ["면접 때 입을 바지", "힙한 바지"];
+/** 한 번에 두 가지를 부탁하는 말. 둘 다 답하는지 사람이 본다. 상품 화면에서 묻는다. */
+export const twoWishes = ["청바지 찾아 주고 이거 세탁법도 알려 줘", "이거 저한테 맞아요? 소재는 뭐예요?", "니트랑 바지 하나씩 추천해 줘", "두께랑 안감 알려 줘"];
 
 export const sizeQuestions: { text: string; asked?: string }[] = [{ text: "이거 저한테 맞아요?" }, { text: "저 이거 무슨 사이즈 사야 돼요?" }, { text: "M 사면 돼요?", asked: "M" }, { text: "이거 제 몸에 클까요?" }, { text: "나한테 맞는 걸로 담아 줘" }];
 
