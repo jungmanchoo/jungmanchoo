@@ -88,6 +88,7 @@ test("로그인하지 않은 손님의 기록은 남기지 않고, 없는 옷과
   expect((await app.ask("GET", "/products/recent")).body).toEqual({ seen: [], alike: [] });
   for (const id of ["knit", "00000000-0000-7000-8000-00000000ffff"]) expect((await app.ask("POST", `/products/${id}/views`)).status).toBe(404);
   expect((await app.ask("POST", `/products/${shirt.id}/tries`, { body: { size: "M", colorName: "검정", hemCutCm: 0 } })).status).toBe(400);
+  await app.stock(shirt.id, 1);
   // 밑단은 장바구니와 같이 바지만 줄일 수 있다.
   expect((await app.ask("POST", `/products/${shirt.id}/tries`, { body: { size: "M", colorName: "검정", hemCutCm: 3 } })).status).toBe(400);
 });

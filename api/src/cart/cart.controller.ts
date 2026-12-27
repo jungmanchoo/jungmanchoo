@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { Db } from "../db.js";
 import { type Page, textSchema } from "../page.js";
+import { onSale } from "../products/product.js";
 import { type CartItem, cartPage, changeAlone, MAX_QUANTITY } from "./cart.js";
 import { Guests } from "./guests.js";
 
@@ -44,7 +45,7 @@ export class CartController {
   async add(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body({ schema: newItemSchema }) { productId, size, colorName, hemCutCm }: z.infer<typeof newItemSchema>): Promise<Page<CartItem>> {
     return this.guests.welcome(request, response, async (tx, owner) => {
       const product = await tx.product.findUnique({
-        where: { id: productId, status: "selling" },
+        where: { id: productId, ...onSale },
         select: { kind: true, variants: { where: { size: { label: size }, color: { name: colorName } } } },
       });
       if (!product) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." }, 404);
