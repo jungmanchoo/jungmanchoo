@@ -11,7 +11,7 @@ import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
 import { isUpper } from "@/features/fit/shapes";
 import { useShop } from "@/features/shell/shop-store";
-import { familyOf } from "./color-family";
+import { familyOfColor } from "./color-family";
 import type { Product, ProductColor } from "./catalog-types";
 import { openProduct } from "./products";
 import { won } from "./sample-products";
@@ -69,7 +69,7 @@ export const photoName = (id: string) => `product-photo-${id}`;
 /** photo를 주면 대표 사진 대신 그것을 box 모양의 자리에 보여 준다. compact는 좁은 칸에 쓰는 작은 글씨, over는 글씨를 사진 위에 얹고 칸을 가득 채우는 카드 */
 export function ProductCard({ product, rank, worn, families = [], photo, box = "aspect-[4/5]", badge, compact, over }: { product: Product; rank?: number; worn?: boolean; families?: ColorFamily[]; photo?: ReactNode; box?: string; badge?: ReactNode; compact?: boolean; over?: boolean }) {
   // 색으로 찾았으면 그 색으로 보여 준다.
-  const color = product.colors.find(({ hex }) => families.includes(familyOf(hex))) ?? product.colors[0];
+  const color = product.colors.find((color) => families.includes(familyOfColor(color))) ?? product.colors[0];
   const member = useShop((state) => state.member);
   const fit = member && bestFit(member.body, product, member.preference);
   const showsWorn = !!(worn && fit?.known);

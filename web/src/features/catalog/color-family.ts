@@ -1,5 +1,6 @@
 import type { ColorFamily } from "@/api/contract";
 
+/* web/src/features/catalog/color-family.ts와 api/src/products/color-family.ts는 첫 줄 말고는 같아야 한다. 다르면 api의 products/color-family.spec.ts가 실패한다. */
 export const colorFamilies: Record<ColorFamily, { label: string; hex: string }> = {
   black: { label: "블랙", hex: "#26262a" }, gray: { label: "그레이", hex: "#8d9097" }, white: { label: "화이트", hex: "#fbfaf6" }, beige: { label: "베이지", hex: "#d8c4a4" }, brown: { label: "브라운", hex: "#86603f" },
   red: { label: "레드", hex: "#a8323c" }, pink: { label: "핑크", hex: "#dc93a2" }, khaki: { label: "카키", hex: "#7e8260" }, blue: { label: "블루", hex: "#7fa6d0" }, navy: { label: "네이비", hex: "#2f3f63" },
