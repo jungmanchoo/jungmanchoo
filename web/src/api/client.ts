@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -97,6 +97,7 @@ export const api = {
   products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
   product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
   productModel: (id: string, size: Size, colorName: string) => request<ProductModel>("GET", `/products/${encodeURIComponent(id)}/model${queryOf({ size, colorName })}`),
+  bodyModel: () => request<BodyModel>("GET", "/me/body/model"),
   wishes: () => keeping(everyItem<Product>("/me/wishes"), (products) => products),
   wish: (id: string, on: boolean) => request<void>(on ? "PUT" : "DELETE", `/me/wishes/${encodeURIComponent(id)}`),
   cart: () => inCart(request("GET", "/cart")),

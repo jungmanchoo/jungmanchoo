@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 import type { BodyPart } from "@/api/contract";
-import { useMeasureBody, useSaveBody } from "@/api/queries";
+import { useBodyModel, useMeasureBody, useSaveBody } from "@/api/queries";
 import { type BasicInfo, type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
@@ -10,12 +10,14 @@ import { ProductRow } from "@/features/catalog/product-card";
 import { useProducts } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
+import { WornView } from "@/features/fit/worn-view";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
 import { NoRealInfo } from "@/features/shell/no-real-info";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 import { type BodyDraft, BodyFields, bodyFrom, draftOf, infoOf } from "./body-fields";
 import { BodyPhotos } from "./body-photos";
+import { BodyTypeBar } from "./body-type-bar";
 
 const parts: { key: BodyPart; label: string }[] = [{ key: "shoulderCm", label: "어깨너비" }, { key: "chestGirthCm", label: "가슴둘레" }, { key: "waistGirthCm", label: "허리둘레" }, { key: "hipGirthCm", label: "엉덩이둘레" }, { key: "inseamCm", label: "다리 안쪽 길이" }];
 const sameInfo = (a: BasicInfo, b: BasicInfo) => a.sex === b.sex && a.heightCm === b.heightCm && a.weightKg === b.weightKg && a.age === b.age;
@@ -27,11 +29,16 @@ const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }:
   inseamCm / heightCm > 0.44 ? "다리 선이 길어서 와이드 바지도 멋지게 어울려요." : "발목이 보이는 길이가 산뜻해요.",
 ];
 
+/** 넓은 화면에서는 오른쪽 칸의 높이만큼 아바타를 크게 보여 준다. 치수를 고칠 때는 오른쪽이 길어져서 위의 max-h까지만 커진다. */
+const avatarBox = "h-[clamp(380px,62vh,620px)] w-full rounded-2xl bg-sunlight py-4 md:h-auto md:min-h-0 md:flex-[1_1_0]";
+
 function Report({ member: saved }: { member: Member }) {
   const saveBody = useSaveBody();
   const savePreference = useSaveBody();
   const measureBody = useMeasureBody();
+  const bodyModel = useBodyModel();
   const products = useProducts();
+  const [angle, setAngle] = useState(0);
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
   const [draft, setDraft] = useState<Pick<Member, "info" | "body" | "measuredParts" | "photoParts"> | null>(null);
   const [basics, setBasics] = useState<BodyDraft>(() => draftOf(saved.info));
@@ -42,6 +49,7 @@ function Report({ member: saved }: { member: Member }) {
   const { body, preference, info, measuredParts = [], photoParts = [] } = member;
   const savedPhotoParts = saved.photoParts ?? [];
   const sourceOf = (part: BodyPart) => (measuredParts.includes(part) ? "직접 잰 값" : photoParts.includes(part) ? "사진으로 잰 값" : "짐작한 값");
+  const guessed = (["chestGirthCm", "waistGirthCm", "hipGirthCm"] as const).some((part) => sourceOf(part) === "짐작한 값");
   const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])], photoParts });
   const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts, photoParts }); };
   /** 네 칸이 모두 맞을 때마다 짐작한 치수와 아바타를 새로 맞춘다. 저장된 값과 같으면 사진으로 잰 치수를 되살린다. */
@@ -69,11 +77,19 @@ function Report({ member: saved }: { member: Member }) {
   const wearable = products.filter((product) => bestFit(body, product, preference).wearable);
   // 한 브랜드만 몰리지 않게 브랜드마다 한 벌씩 먼저 보여 준다.
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
+  // 몸만 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
+  const body3d = bodyModel.data && { status: "ready" as const, reason: null, presetId: bodyModel.data.presetId, presetBody: bodyModel.data.presetBody, files: { bodyUrl: null, garmentUrl: bodyModel.data.bodyUrl, pressureUrl: null } };
   return (
     <Page title={`${member.name} 님의 체형 리포트`} back={{ href: "/me", label: "마이페이지" }}>
-      <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <Worn body={body} outfit={{ top: bestChoice(member, "knit"), bottom: bestChoice(member, "slacks") }} label="내 아바타" className="h-[clamp(380px,62vh,620px)] w-full rounded-2xl bg-sunlight py-4" />
+      <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="flex flex-col md:max-h-[860px]">
+          <WornView model={body3d} label="나와 비슷한 체형의 3D 몸" angle={angle} onTurn={(by) => setAngle((now) => now + by)} spins
+            className={avatarBox}
+            caption={(heightCm) => `비슷한 체형(키 ${heightCm}cm)의 3D 몸`}
+            instead={<Worn body={body} outfit={{ top: bestChoice(member, "knit"), bottom: bestChoice(member, "slacks") }} label="내 아바타" className={avatarBox} />} />
+        </div>
         <div>
+          {info.age >= 18 && <div className="mb-6"><BodyTypeBar sex={info.sex} body={body} guessed={guessed} /></div>}
           <ul className="grid gap-2 text-lg">{strengths(body).map((text) => <li key={text} className="flex items-start gap-3"><Check size={22} className="mt-1 shrink-0" />{text}</li>)}</ul>
           <dl className="mt-6 grid grid-cols-4 gap-2 text-center">{kinds.map((kind) => <div key={kind} className="rounded-xl bg-stone-100 py-3"><dt>{kindNames[kind]}</dt><dd className="text-2xl font-black">{sizeOf(kind)}</dd></div>)}</dl>
           <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={(value) => savePreference.mutate({ preference: value })} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} />{savePreference.error && <p role="alert" className="error">바꾸지 못했어요. {savePreference.error.message}</p>}</div>

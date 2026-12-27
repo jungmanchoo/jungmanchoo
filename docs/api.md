@@ -55,6 +55,7 @@ GET   /me                                                Me
 PATCH /me              { name?, taste?, personalized? }  Me
 PUT   /me/body         BodyProfileInput                  BodyProfile
 POST  /me/body/photos  { front, side }                   BodyProfile
+GET   /me/body/model                                     BodyModel
 GET   /me/settings                                       Settings
 PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 ```
@@ -1089,6 +1090,22 @@ type ProductModel = ModelState & {
 - 허리가 몇 cm 남는지 같은 숫자는 `presetBody`가 아니라 손님의 치수로 계산합니다.
 - 압력은 `presetBody`에서 계산한 값입니다. 손님의 값처럼 보여 주지 않습니다.
 
+### 비슷한 체형의 3D 몸
+
+`GET /me/body/model`은 손님과 비슷한 체형의 몸만 든 3D 파일의 주소를 답합니다. 로그인하지 않았으면 401, 체형을 넣지 않았으면 409 `BODY_REQUIRED`("체형을 먼저 넣어 주세요."), 그 체형의 몸 파일이 없으면 404 `MODEL_NOT_FOUND`("아직 3D로 만들지 않은 체형이에요.")입니다.
+
+```ts
+type BodyModel = {
+  presetId: string;   // 상품 3D와 같은 체형을 고름
+  presetBody: Body;   // 그 체형의 치수. 손님의 치수가 아님
+  bodyUrl: string;    // 그 체형의 몸만 든 GLB
+};
+```
+
+- 체형을 고르는 기준은 상품 3D와 같습니다. 같은 손님에게는 상품 3D와 이 주소가 같은 `presetId`를 줍니다.
+- 화면에는 "비슷한 체형(키 OOcm)의 3D 몸"이라고 적고, 옷은 입히지 않습니다.
+- 치수 숫자와 핏은 `presetBody`가 아니라 손님의 치수로 계산합니다.
+
 ### 3D 서버
 
 | 채울 것 | 답 |
@@ -1141,7 +1158,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 아동복 | `gender`에 넣지 않음. 모아 둔 옷에는 아동복도 있음 | 팀 |
 | 어느 사진이 앞면이고 뒷면인지 | 3D는 옷만 나온 앞면 사진이 꼭 필요함(12번). `imageUrls`는 주소만 있어서 구분할 수 없음 | 은기, 소망 |
 | 상의와 바지를 겹칠 때 서로 뚫고 나온 곳 | 적지 않음. 3D 파일에서 막을지 화면에서 가릴지 정해야 함 | 은기, 소망 |
-| 가까운 체형을 고르는 기준 | 적지 않음. 어느 치수를 얼마나 중요하게 볼지 정해야 함 | 은기, 무헌 |
+| 가까운 체형을 고르는 기준 | 성별이 같고 키가 범위에 드는 체형 가운데 치수 차이를 모두 더한 값이 가장 작은 체형. 부위마다 가중치를 둘지는 아직 정하지 않음 | 은기, 무헌 |
 | 손님 몸에 맞춰 3D를 새로 만드는 시기 | 30일 발표 뒤. 그때까지는 미리 만든 체형 10개 | 은기, 소망 |
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |

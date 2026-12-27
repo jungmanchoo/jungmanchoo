@@ -10,6 +10,8 @@ const presetSchema = z.object({
   /** 이 체형을 "비슷한 체형"으로 보여 줄 손님의 키. 양쪽 끝을 포함한다. */
   forHeightCm: z.tuple([cm, cm]),
   body: z.object({ heightCm: cm, shoulderCm: cm, chestGirthCm: cm, waistGirthCm: cm, hipGirthCm: cm, inseamCm: cm }),
+  /** 이 체형의 몸만 든 GLB. 없으면 null */
+  bodyUrl: z.string().min(1).nullable().default(null),
 });
 type Preset = z.infer<typeof presetSchema>;
 
@@ -36,6 +38,13 @@ export type ProductModel = {
   files: { bodyUrl: string | null; garmentUrl: string; pressureUrl: null };
 };
 
+/** docs/api.md 12번의 BodyModel. 이 체형의 몸만 든 파일 */
+export type BodyModel = {
+  presetId: string;
+  presetBody: Preset["body"];
+  bodyUrl: string;
+};
+
 /** 손님과 성별이 같고 키가 범위에 드는 체형 가운데, 치수의 차이를 모두 더한 값이 가장 작은 체형. 옷과 상관없이 골라야 상의와 바지의 체형이 같다. */
 function presetFor({ info, body }: BodyProfile, presets: Preset[]) {
   const gap = (preset: Preset) => (Object.keys(preset.body) as (keyof Preset["body"])[]).reduce((sum, part) => sum + Math.abs(preset.body[part] - body[part]), 0);
@@ -45,12 +54,28 @@ function presetFor({ info, body }: BodyProfile, presets: Preset[]) {
     .at(0);
 }
 
-/** 손님과 비슷한 체형에 입힌 3D 파일. 없으면 null. 서버를 다시 켜지 않고 옷을 더할 수 있게 부를 때마다 목록을 읽는다. */
-export async function findModel(file: string, profile: BodyProfile, wanted: { productId: string; size: string; colorName: string }): Promise<ProductModel | null> {
+/** 서버를 다시 켜지 않고 옷이나 체형을 더할 수 있게 부를 때마다 목록을 읽는다. */
+async function readList(file: string) {
   if (!file) return null;
-  const { presets, models } = listSchema.parse(JSON.parse(await readFile(file, "utf8")));
+  return listSchema.parse(JSON.parse(await readFile(file, "utf8")));
+}
+
+/** 손님과 비슷한 체형에 입힌 3D 파일. 없으면 null. */
+export async function findModel(file: string, profile: BodyProfile, wanted: { productId: string; size: string; colorName: string }): Promise<ProductModel | null> {
+  const list = await readList(file);
+  if (!list) return null;
+  const { presets, models } = list;
   const preset = presetFor(profile, presets);
   const model = preset && models.find((each) => each.presetId === preset.id && each.productId === wanted.productId && each.size === wanted.size && each.colorName === wanted.colorName);
   if (!model) return null;
   return { status: "ready", reason: null, presetId: preset.id, presetBody: preset.body, files: { bodyUrl: model.bodyUrl, garmentUrl: model.garmentUrl, pressureUrl: null } };
+}
+
+/** 손님과 비슷한 체형의 몸만 든 3D 파일. 없으면 null. */
+export async function findBodyModel(file: string, profile: BodyProfile): Promise<BodyModel | null> {
+  const list = await readList(file);
+  if (!list) return null;
+  const preset = presetFor(profile, list.presets);
+  if (!preset?.bodyUrl) return null;
+  return { presetId: preset.id, presetBody: preset.body, bodyUrl: preset.bodyUrl };
 }
