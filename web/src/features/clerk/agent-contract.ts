@@ -48,6 +48,8 @@ export type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  /** 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. 말(say) 뒤에 한 번 오고, 알아들은 조건이 없으면 오지 않는다. */
+  | { type: "notFound"; conditions: string[] }
   | { type: "go"; path: string }
   | { type: "point"; target: PointTarget }
   | { type: "offer"; offers: ClerkOffer[] }
