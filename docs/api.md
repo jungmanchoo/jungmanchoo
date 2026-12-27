@@ -952,6 +952,7 @@ data: {"type":"done"}
 ```
 GET  /me                       손님과 치수
 GET  /me/memories              기억하는 취향
+GET  /products/:id             ProductDetail            색 이름이 없는 옷의 색과 재고. 쿠키 없이 부름
 POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
 GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고
 ```
