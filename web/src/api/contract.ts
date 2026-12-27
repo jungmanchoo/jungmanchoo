@@ -43,6 +43,23 @@ export type ProductDetail = {
   /** 비슷한 몸 total명 가운데 count명이 size를 샀다. */
   similarBodies: { total: number; size: Size; count: number } | null;
 };
+export type ModelFiles = {
+  /** 옷을 입힌 체형의 GLB. 옷 파일과 같은 자리를 기준으로 만들어서 그대로 겹친다. 옷 파일에 몸이 함께 들어 있으면 null */
+  bodyUrl: string | null;
+  garmentUrl: string;
+  /** 압력 값(.bin). 화면은 아직 쓰지 않는다. */
+  pressureUrl: string | null;
+};
+/** GET /products/:id/model?size=&colorName=. 손님과 비슷한 체형에 입힌 3D. 서버에는 아직 없는 초안이다(docs/api.md 12번). */
+export type ProductModel = {
+  status: "making" | "ready" | "failed";
+  reason: string | null;
+  presetId: string;
+  /** 옷을 입힌 체형의 치수. 손님의 치수가 아니라서 핏을 계산할 때 쓰지 않는다. */
+  presetBody: Body;
+  /** ready가 아니면 null */
+  files: ModelFiles | null;
+};
 /** GET /products/suggestions?q= */
 export type Suggestions = { brands: string[]; names: string[] };
 
@@ -137,9 +154,9 @@ export type Me = {
   /** 체형을 건너뛴 손님은 null */
   bodyProfile: BodyProfile | null;
 };
-export type ShopStatus = "review" | "needsInfo" | "approved";
-/** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말 */
-export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
+export type ShopStatus = "review" | "needsInfo" | "approved" | "refused";
+/** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말이나 거절한 이유. canReapply는 거절됐지만 한 번 다시 신청할 수 있는지 */
+export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null; canReapply: boolean };
 /** GET /seller/shipments. 우리 가게가 보낼 주문. items에는 우리 가게의 옷만 있다. */
 export type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; /** 취소한 주문이면 null */ receiver: Receiver | null; items: OrderItem[]; /** 밑단을 줄일 수선집. 줄일 옷이 없으면 null */ repairShop: string | null };
 export type ShipmentTab = "new" | "sent" | "canceled";
