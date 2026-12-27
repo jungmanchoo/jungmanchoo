@@ -2,8 +2,8 @@
 
 팀 전체의 상태입니다. 폴더 하나의 자세한 상태는 그 폴더의 `HANDOFF.md`에 있습니다.
 
-- **기준:** 2026-12-27, `develop`의 `cb8ae86`
-- **확인:** `cb8ae86`의 GitHub Actions에서 모든 검사와 이미지 만들기가 통과했습니다. [V] (실행 번호 52064407941)
+- **기준:** 2026-12-27, `develop`의 `826ab73`
+- **확인:** `826ab73`의 GitHub Actions에서 모든 검사와 이미지 만들기가 통과했습니다. [V] (실행 번호 52075124170)
 - **목표:** 여러 브랜드의 옷을 팔고, 3D로 옷이 몸에 맞는지 보여 주는 패션 플랫폼
 
 ## 폴더별 상태
@@ -11,8 +11,8 @@
 |---|---|---|
 | `web/` 화면 | 손님, 판매자, 운영자 화면이 있음. 팀 서버에서는 쇼핑몰 서버를 부르고, `NEXT_PUBLIC_API_URL`이 비어 있으면 연습 서버로 움직임 | [`web/HANDOFF.md`](../web/HANDOFF.md) |
 | `api/` 쇼핑몰 서버 | 가입, 로그인, 체형, 상품, 찜, 장바구니, 주문, 반품, 판매자, 운영자 주소가 있음 | [`api/HANDOFF.md`](../api/HANDOFF.md) |
-| `clerk/` 껄룩이 서버 | 팀 서버에서 켜져 있고, 로그인한 손님의 치수를 쇼핑몰 서버에서 받아 사이즈를 잼. 팀 서버의 화면과는 아직 잇지 않음 | [`clerk/HANDOFF.md`](../clerk/HANDOFF.md) |
-| `deploy/` 배포 | `develop`에 합치면 `web`, `api`, `clerk`가 팀 서버에 자동으로 올라감. 공유 DB에 옷 149벌이 있고 화면은 `/api`로 쇼핑몰 서버를 부름 | [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) |
+| `clerk/` 껄룩이 서버 | 팀 서버에서 켜져 있고, 로그인한 손님의 치수를 쇼핑몰 서버에서 받아 사이즈를 잼. 팀 서버의 화면이 이 서버에 물음 | [`clerk/HANDOFF.md`](../clerk/HANDOFF.md) |
+| `deploy/` 배포 | `develop`에 합치면 `web`, `api`, `clerk`가 팀 서버에 자동으로 올라감. 공유 DB에 옷 149벌이 있고 화면은 `/api`로 쇼핑몰 서버를, `/clerk`로 껄룩이 서버를 부름 | [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) |
 | `body-3d/` 체형 분석과 3D | 사진 두 장으로 치수를 잼. 무헌의 노트북에서 돌고, 팀 서버의 `api`가 부름. 화면과는 아직 잇지 않음(#77). 3D는 아직 없음 | [`body-3d/HANDOFF.md`](../body-3d/HANDOFF.md) |
 
 새 폴더를 `develop`에 올릴 때 그 폴더의 `HANDOFF.md`도 함께 만듭니다.
@@ -29,6 +29,5 @@
 2. 나머지는 [이슈](https://github.com/jungmanchoo/jungmanchoo/issues)에 있습니다. `gh issue list`로 봅니다. 껄룩이와 배포는 #41~#43, 쇼핑몰 서버와 화면은 #50~#57입니다.
 
 ## 여러 폴더에 걸친 문제
-- 팀 서버의 화면은 아직 껄룩이 서버에 묻지 않고 연습 규칙으로 답합니다. 먼저 끝나야 했던 #99와 #114는 합쳐졌습니다. 앱 서버의 `/clerk` 길도 열려 있어서 #189를 합치면 이어집니다. [V] (`web/Dockerfile`, `deploy/HANDOFF.md`의 "다음 할 일")
 - 아직 정하지 않은 것은 `docs/api.md` 14번에 모여 있습니다.
 - ADR-001(3D 결정 기록)이 이 레포에 없습니다. 3D 작업을 시작하기 전에 필요합니다. [V] (`git grep ADR-001`)
