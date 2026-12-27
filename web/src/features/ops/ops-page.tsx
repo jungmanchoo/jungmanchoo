@@ -8,16 +8,19 @@ import { applicantFields, payoutAmount, payoutBase, sampleApplicants, samplePayo
 import { ownPayout, splitPayout, useWork } from "@/features/seller/work-store";
 import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink } from "@/features/shell/ui";
-import { Actions, Card, Compare, Done } from "./ops-parts";
+import { findProduct } from "@/features/catalog/products";
+import { reasonOf } from "@/features/seller/seller-types";
+import { useOtherWork } from "./more-pages";
+import { Actions, Card, Compare, DisputeCard, Done } from "./ops-parts";
 import { ServerOps } from "./server-ops";
 
-type Tab = "shops" | "products" | "payouts";
-const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", payouts: "정산" };
+type Tab = "shops" | "products" | "returns" | "payouts";
+const tabNames: Record<Tab, string> = { shops: "판매자 입점", products: "상품 확인", returns: "반품 다툼", payouts: "정산" };
 
 export const OpsPage = () => (SERVER ? <ServerOps /> : <PracticeOps />);
 
 function PracticeOps() {
-  const { shop, listings, applicants, paid, paidOwn, returns, setShop, setStatus, decideApplicant, setPaid } = useWork();
+  const { shop, listings, applicants, paid, paidOwn, returns, updateReturn, setShop, setStatus, decideApplicant, setPaid } = useWork();
   const orders = useShop((state) => state.orders);
   const [tab, setTab] = useState<Tab>("shops");
   // 방금 처리한 것은 되돌릴 수 있게 이 화면을 떠날 때까지 목록에 남긴다.
@@ -37,16 +40,20 @@ function PracticeOps() {
   const current = paid ? sent : own;
   const payouts = current && current.sales > 0 ? [current, ...samplePayouts] : samplePayouts;
   const later = paid && next && payoutBase(next) !== 0 ? next : null;
+  const disputes = returns.filter(({ status }) => status === "disputed");
   const left: Record<Tab, number> = {
     shops: sampleApplicants.filter(({ id }) => !applicants[id]).length + (shop?.status === "review" ? 1 : 0),
     products: waiting.filter((listing) => listing.risk).length + (clean.length > 0 ? 1 : 0),
+    returns: disputes.length,
     payouts: paid ? 0 : 1,
   };
-  const total = left.shops + left.products + left.payouts;
+  const others = useOtherWork();
+  const total = left.shops + left.products + left.returns + left.payouts + others.reduce((sum, { left }) => sum + left, 0);
 
   return (
     <div className="wrap max-w-5xl pt-10">
       <h1 className="title">{total > 0 ? `오늘 할 일 ${total}개` : "오늘 할 일을 다 했어요"}</h1>
+      {others.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{others.map(({ href, label, left }) => <ButtonLink key={href} href={href} tone="yellow">{label} {left}건 보기</ButtonLink>)}</div>}
       <div role="tablist" aria-label="할 일" className="mb-6 mt-5 flex flex-wrap gap-2 border-b-2 border-ink pb-4">
         {(Object.keys(tabNames) as Tab[]).map((key) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="min-h-11 rounded-lg border-2 border-ink px-4 font-bold aria-selected:bg-ink aria-selected:text-white">{tabNames[key]} {left[key] || "끝"}</button>)}
       </div>
@@ -99,6 +106,16 @@ function PracticeOps() {
           )}
           {cleanDone.length > 0 && <Card done><Done text={`${cleanDone.length}벌이 판매를 시작했어요.`} onUndo={() => undo(cleanDone.map(({ id }) => id))} /><ButtonLink href="/" tone="yellow" className="mt-2">손님 홈에서 보기</ButtonLink></Card>}
           {risky.length + clean.length + cleanDone.length === 0 && <li className="py-10 text-center text-lg">확인할 상품이 없어요.</li>}
+        </ul>
+      )}
+
+      {tab === "returns" && (
+        <ul className="grid gap-4">
+          {disputes.map((item) => {
+            const product = findProduct(item.line.productId);
+            return product && <DisputeCard key={item.id} item={{ ...item, reason: reasonOf(item), refusal: item.refusal ?? null, dispute: item.dispute ?? null, quantity: item.line.quantity, name: `${product.name} ${item.line.size}`, shopName: product.brand }} onSettle={(status) => updateReturn(item.id, { status, settledAt: new Date().toISOString() })} />;
+          })}
+          {disputes.length === 0 && <li className="py-10 text-center text-lg">확인할 반품이 없어요.</li>}
         </ul>
       )}
 

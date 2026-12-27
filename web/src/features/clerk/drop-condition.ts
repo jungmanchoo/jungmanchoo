@@ -3,33 +3,20 @@ import type { ColorFamily, ProductQuery } from "@/api/contract";
 import type { ClerkEvent } from "./agent-contract";
 import type { Drop } from "./clerk-types";
 import { askAgent, conversationId, endConversation } from "./agent-client";
-import { readsWhole, readWish, wishLabels } from "./find-clothes";
 
-/*
- * 옷을 못 찾았을 때, 껄룩이가 알아들은 조건을 하나씩 눌러서 뺄 수 있게 한다.
- * 껄룩이 서버는 조건을 따로 보내지 않아서 못 찾았다는 말에서 읽는다. 말의 모양은 clerk/src/tools.ts의 soughtWords가 정한다.
- * shortcut: 서버가 조건을 목록으로 보내면 conditionsIn과 conditionsSaid를 지운다.
- */
+/* 옷을 못 찾았을 때, 껄룩이가 알아들은 조건(notFound)을 하나씩 눌러서 뺄 수 있게 한다. */
 
-/** 껄룩이 서버가 옷을 찾기 시작했다고 알리는 말(clerk/src/tools.ts의 workingWords) */
-export const SEARCHING = "옷을 찾아보고 있어요";
-
-/** "검은색, 코트 조건에 맞는 옷을 못 찾았어요"에서 조건을 읽는다. 값의 쉼표(39,000원)에서는 나누지 않는다. */
-export function conditionsIn(said: string): string[] {
-  const found = said.match(/(?:^|[.!?] )([^.!?]+) 조건에 맞는 옷을 못 찾았어요/)?.[1].replace(/^.*옷 가운데 /, "");
-  return found?.split(", ") ?? [];
-}
-
-/** AI가 제 말로 못 찾았다고 하면 조건이 적혀 있지 않아서, 손님의 말에서 읽는다. 놓친 조건이 있으면 그것까지 말없이 빠지므로 읽지 않는다. */
-export function conditionsSaid(text: string): string[] {
-  return readsWhole(text) ? wishLabels(readWish(text, {}, [])).map(({ label }) => label) : [];
-}
+/** 조건을 뺀다는 말. "검은색 빼고"라는 조건을 빼면 검은색도 찾는다. */
+export const dropWords = (condition: string) => condition.endsWith(" 빼고") ? `${condition.slice(0, -" 빼고".length)}도 넣고` : `${condition} 빼고`;
 
 const plainWords: Record<string, string> = { "밝은 색": "흰색", "저렴한 순서": "저렴한" };
 /** 조건을 껄룩이가 다시 알아들을 수 있는 말로 바꾼다. 껄룩이의 규칙은 "39,000원"을 못 읽고 "3.9만원"은 읽는다. */
 const sayable = (condition: string) => (plainWords[condition] ?? condition)
   .replace(/([\d,]+)원에서 ([\d,]+)원/, "$1원 이상 $2원 이하")
   .replace(/([\d,]+)원/g, (_, price: string) => `${Number(price.replaceAll(",", "")) / 10_000}만원`);
+
+/** 껄룩이 서버는 "티셔츠"를 "반팔티", "긴팔티" 두 조건으로 말하는데, AI가 멈추면 옷 종류가 둘인 말에는 답하지 못한다. */
+const sayAll = (conditions: string[]) => conditions.map(sayable).join(" ").replace("반팔티 긴팔티", "티셔츠");
 
 /** 껄룩이 서버(clerk/src/search/words.ts의 colorWords)와 연습 규칙(find-clothes.ts)이 조건으로 말하는 색 이름 */
 const colorNames: Record<string, ColorFamily> = {
@@ -75,11 +62,14 @@ export async function* findWith(conditions: string[], signal: AbortSignal): Asyn
   endConversation();
   const query = shopQuery(conditions);
   // 껄룩이의 규칙은 옷 종류가 없는 말을 못 알아듣는다. AI가 멈춰도 답할 수 있게 쇼핑몰 서버에서 바로 찾는다.
-  if (!query) return yield* askAgent({ conversationId: conversationId(), text: `${conditions.map(sayable).join(" ")} 찾아줘`, imageUrls: [], page: { path: "/", visibleProductIds: [] } }, signal);
-  yield { type: "working", text: SEARCHING };
+  if (!query) return yield* askAgent({ conversationId: conversationId(), text: `${sayAll(conditions)} 찾아줘`, imageUrls: [], page: { path: "/", visibleProductIds: [] } }, signal);
+  yield { type: "working", text: "옷을 찾아보고 있어요" };
   const { items } = await api.products({ ...query, limit: 6 });
   const words = conditions.join(", ");
-  if (items.length === 0) return yield { type: "say", text: `${words} 조건에 맞는 옷을 못 찾았어요.` };
+  if (items.length === 0) {
+    yield { type: "say", text: `${words} 조건에 맞는 옷을 못 찾았어요.` };
+    return yield { type: "notFound", conditions };
+  }
   yield { type: "say", text: `${words} 조건으로 ${items.length}벌 골라 왔어요.` };
   yield { type: "products", productIds: items.map(({ id }) => id) };
 }
