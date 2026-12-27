@@ -117,8 +117,8 @@ test("이 중에 별로라며 다른 종류의 옷을 찾으면 보여 준 옷�
     await runTool("find_clothes", { colors: ["black"] }, { ...turn, conversation: { ...turn.conversation, shownIds: ["dress"] } });
     return events.some((event) => event.type === "say" && event.text.startsWith("보여 드린 옷 가운데"));
   };
-  for (const text of ["이 중에 검정 있어요?", "그중에 다른 코트보다 싼 거", "이 중에 다른 색 원피스 있어요?"]) expect(await isAmongShown(text), text).toBe(true);
-  for (const word of ["바지", "겉옷", "아우터", "치마", "스커트", "원피스", "재킷", "코트", "니트"]) expect(await isAmongShown(`이 중에 별로예요. 검정으로 다른 ${word}`), word).toBe(false);
+  for (const text of ["이 중에 검정 있어요?", "그중에 다른 코트보다 싼 거", "그중에 다른 검정 코트보다 싼 거", "그중에 다른 반팔티보다 싼 거", "이 중에 다른 색 원피스 있어요?", "그중에 색이 다른 겨울 코트"]) expect(await isAmongShown(text), text).toBe(true);
+  for (const word of ["바지", "겉옷", "아우터", "치마", "스커트", "원피스", "재킷", "코트", "니트", "검정 아우터", "겨울 검은색 코트"]) expect(await isAmongShown(`이 중에 별로예요. 검정으로 다른 ${word}`), word).toBe(false);
 });
 
 test("손님이 종류를 말하지 않았고 다른 단서도 없으면 모델이 짐작한 종류로 좁히지 않는다", async () => {
