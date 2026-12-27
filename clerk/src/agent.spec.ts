@@ -29,9 +29,9 @@ test("맞춤 추천을 끈 손님: 묻지 않았으면 지어낸 사이즈만 �
 
 test("단추로 찾은 옷이 없으면 AI가 이어받고, AI도 멈췄으면 못 찾았다고 말한다", async () => {
   const working = { type: "working", text: "옷을 찾아보고 있어요" };
-  const notFound = { type: "notFound", conditions: ["검은색", "코트"] };
-  expect(await heard("검정 코트 추천해 줘", "검정 코트는 없어요. 남색도 괜찮으세요?", true)).toEqual([working, { type: "say", text: "검정 코트는 없어요. 남색도 괜찮으세요?" }, notFound]);
-  expect(await heard("검정 코트 추천해 줘", null, true)).toEqual([working, { type: "say", text: "검은색, 코트 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?" }, notFound]);
+  const notFound = { type: "notFound", conditions: ["검은색", "겉옷"] };
+  expect(await heard("검정 겉옷 추천해 줘", "검정 겉옷은 없어요. 남색도 괜찮으세요?", true)).toEqual([working, { type: "say", text: "검정 겉옷은 없어요. 남색도 괜찮으세요?" }, notFound]);
+  expect(await heard("검정 겉옷 추천해 줘", null, true)).toEqual([working, { type: "say", text: "검은색, 겉옷 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?" }, notFound]);
   expect(await heard("비슷한 옷 보여 줘", null, true)).toEqual([working, { type: "say", text: "비슷한 옷을 못 찾았어요." }]);
 });
 

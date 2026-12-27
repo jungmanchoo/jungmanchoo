@@ -159,6 +159,10 @@ test("품절인 옷은 사이즈는 재 주지만 담기 단추를 주지 않는
   expect(events.at(-1)).toEqual({ type: "offer", offers: [{ kind: "say", label: "비슷한 옷 보여 줘" }] });
 });
 
+test("예시 손님으로 켜서 쇼핑몰 서버가 없으면 색 이름이 없는 옷은 담기 단추를 주지 않는다", async () => {
+  expect(await labels("담아 줘", {}, { colorNames: [] })).toEqual(["비슷한 옷 보여 줘"]);
+});
+
 test("판매자에게 묻는 질문을 화면과 같은 이름으로 묶는다", () => {
   const web = readFileSync(new URL("../../web/src/features/clerk/answer-question.ts", import.meta.url), "utf8");
   const topicOf = (...[field, about]: [Parameters<typeof notStated>[1], string]) => {

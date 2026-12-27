@@ -1,15 +1,16 @@
 import type { Basis, ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Prepared } from "./fixed.js";
-import { bestOf, fitSizes } from "./fit/room.js";
+import { bestOf, fitSizes, mainPart } from "./fit/room.js";
 import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
-import { type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
+import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { colorWords } from "./search/words.js";
-import type { Shopper } from "./shopper.js";
+import { findStock, type ShopStock } from "./shop-stock.js";
+import { type Shopper, wearerOf } from "./shopper.js";
 
 /*
  * AI가 부를 수 있는 도구. 도구는 화면에 이벤트를 보낼 뿐 장바구니나 주문을 바꾸지 않는다.
@@ -26,6 +27,8 @@ export type Turn = {
   hasPhoto?: boolean;
   signal: AbortSignal;
   send: (event: ClerkEvent) => void;
+  /** 색 이름이 없는 옷의 색과 재고를 물을 쇼핑몰 서버. 예시 손님으로 켰으면 없다. */
+  shopApiUrl?: string;
   /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
   basis?: Basis;
   /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
@@ -142,6 +145,24 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
   return (isPrevious || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
 }
 
+/** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내"처럼 글자만 겹치는 말은 뺀다. */
+const namesOther = /남친|여친|친구|남편|(?<![가-힣])아내|아빠|아버지|엄마|어머니|할머니|오빠|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
+  const wearer = wearerOf(shopper);
+  return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
+};
+
+/** 보여 준 옷 가운데 몇 벌이 치수에 맞는지. 견준 부위를 직접 재지 않았으면 짐작이라고 말한다. 치수는 말하지 않는다. */
+function fitNote(found: Garment[], fits: (garment: Garment) => boolean, { measuredParts }: BodyProfile, isByPrice: boolean): string {
+  const count = found.filter(fits).length;
+  const isGuessed = found.some(({ kind }) => !measuredParts.includes(mainPart(kind) === "waist" ? "waistGirthCm" : "chestGirthCm"));
+  const start = isGuessed ? "짐작한 치수로 보면 " : "";
+  const about = isGuessed ? "" : "치수에 ";
+  if (count === 0) return ` ${start}이 가운데 ${about}맞는 옷은 없어요.`;
+  if (count === found.length) return ` ${start}${count > 1 ? "모두 " : ""}${about}맞는 옷이에요.`;
+  return ` ${start}${isByPrice ? "이 가운데 " : "앞의 "}${count}벌이 ${about}맞아요.`;
+}
+
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
   const { similarTo, byRules } = turn.prepared ?? {};
@@ -163,26 +184,33 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (similarTo && !meaning) query.rest = similarTo.type;
 
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
-  const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
+  const profile = shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
+  const fits = profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined;
+  const onlyFitting = raw.fitsMe === true;
+  /** 맞는 옷만 달라고 하지 않았으면, 손님이 입을 옷을 찾을 때 맞는 옷을 앞에 놓는다. */
+  const putsFirst = (target: Conditions["target"]) => !onlyFitting && fits !== undefined && isForShopper(target, shopper, turn.text);
   const options = {
     count: SHOWN,
     among: amongOf(raw.among, turn),
     except: base ? [base.id] : similarTo ? [similarTo.id] : undefined,
-    keep: profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
+    keep: onlyFitting ? fits : undefined,
     cheapestFirst: raw.cheapestFirst === true,
     signal,
     meaning,
   };
-  let found = await store.find(query, options);
+  // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
+  const reach = similarTo || (query.rest && !byRules) ? SHOWN * 2 : undefined;
+  const find = (asked: ReadQuery) => store.find(asked, putsFirst(asked.conditions.target) ? { ...options, first: fits, reach } : options);
+  let found = await find(query);
   // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
   const { target, ...rest } = query.conditions;
   const isRelaxed = found.length === 0 && target !== undefined && target !== "키즈" && !said.target;
-  if (isRelaxed) found = await store.find({ ...query, conditions: rest }, options);
+  if (isRelaxed) found = await find({ ...query, conditions: rest });
 
   // 규칙으로 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
   const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: byRules ? "" : query.rest }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
-  const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
+  const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
     turn.missed ??= words.conditions ?? [];
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
@@ -193,7 +221,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     isRelaxed && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
-    profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
+    onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
+    putsFirst(isRelaxed ? undefined : target) && fitNote(found, fits!, profile!, options.cheapestFirst),
     options.cheapestFirst && " 싼 것부터 보여 드릴게요.",
   ].filter(Boolean).join("");
   // 화면은 옷을 바로 앞의 말 아래에 붙인다.
@@ -248,7 +277,11 @@ export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNa
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
-  if (size) send({ type: "offer", offers: cartOffers(garment, [{ size, hemCutCm }, ...(second ? [second] : [])], turn) });
+  if (size) {
+    // 크롤링한 옷은 색 이름이 없어 담을 색과 재고를 쇼핑몰 서버에 묻는다.
+    const shop = garment.colorNames.length === 0 && !garment.soldOut && turn.shopApiUrl ? await findStock(turn.shopApiUrl, garment.id, turn.signal) : null;
+    send({ type: "offer", offers: cartOffers(garment, [{ size, hemCutCm }, ...(second ? [second] : [])], turn, shop) });
+  }
   return { content: text, ends: true };
 }
 
@@ -269,17 +302,22 @@ function colorsToOffer({ id, colorNames }: Garment, { text, page }: Turn): strin
   return isPicked ? [page.colorName!] : left;
 }
 
-function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[], turn: Turn): ClerkOffer[] {
+/** shop은 쇼핑몰 서버에 물은 색과 재고. 있으면 그 사이즈에서 팔고 품절이 아닌 색만 준다. 남은 수를 모르면(null) 품절이 아니다. */
+function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[], turn: Turn, shop: ShopStock | null): ClerkOffer[] {
   const { page } = turn;
   const path = `/products/${encodeURIComponent(garment.id)}`;
-  const colors = garment.soldOut ? [] : colorsToOffer(garment, turn).slice(0, picks.length > 1 ? COLOR_BUTTONS_FOR_TWO : COLOR_BUTTONS);
+  const colors = garment.soldOut ? [] : colorsToOffer(shop ? { ...garment, colorNames: shop.colorNames } : garment, turn);
+  const canBuy = (size: string, colorName: string) => !shop || shop.stock.some((row) => row.size === size && row.colorName === colorName && row.left !== 0);
+  const offered = picks
+    .map((pick) => ({ ...pick, colors: colors.filter((colorName) => canBuy(pick.size, colorName)).slice(0, picks.length > 1 ? COLOR_BUTTONS_FOR_TWO : COLOR_BUTTONS) }))
+    .filter((pick) => pick.colors.length > 0);
   // 품절이거나, 남은 색이 없거나, 색 이름을 모르면 담을 수 없다. 다른 옷을 찾거나 상품 화면에서 직접 고르게 한다.
-  if (colors.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
+  if (offered.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
   const productId = garment.id;
   // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [
-    ...picks.flatMap(({ size }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
-    ...picks.map(({ size, hemCutCm }): ClerkOffer => ({ kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
+    ...offered.flatMap(({ size, colors }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
+    ...offered.map(({ size, hemCutCm, colors }): ClerkOffer => ({ kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
   ];
 }
 

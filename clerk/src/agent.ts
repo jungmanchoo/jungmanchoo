@@ -47,7 +47,7 @@ export type Trace = { by: "단추" | "규칙" | "AI" | "AI 대신 규칙"; /** A
 
 export class Clerk {
   private readonly logger = new Logger(Clerk.name);
-  constructor(private readonly ai: { chat: Chat; see: See }, private readonly store: Turn["store"], private readonly imageOrigins: string[]) {}
+  constructor(private readonly ai: { chat: Chat; see: See }, private readonly store: Turn["store"], private readonly imageOrigins: string[], private readonly shopApiUrl?: string) {}
 
   /** 답을 이벤트로 보내고, 다음 말을 알아듣는 데 쓸 대화 한 묶음을 돌려준다. 남길 것이 없으면 null. done과 error는 부르는 쪽이 보낸다. */
   async answer(request: ClerkRequest, shopper: Shopper, conversation: Conversation, signal: AbortSignal, send: (event: ClerkEvent) => void, trace: Trace = { by: "AI", calls: 0 }): Promise<Message[] | null> {
@@ -60,7 +60,7 @@ export class Clerk {
     }
 
     const said: string[] = [];
-    const turn: Turn = { store: this.store, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); if (event.type === "products") turn.missed = undefined; send(event); } };
+    const turn: Turn = { store: this.store, shopApiUrl: this.shopApiUrl, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); if (event.type === "products") turn.missed = undefined; send(event); } };
     const [looking, ...visible] = await this.seen(request);
     // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
     signal.throwIfAborted();

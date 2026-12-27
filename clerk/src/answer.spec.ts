@@ -19,7 +19,7 @@ test("옷을 못 찾으면 AI가 조건을 바꿔 다시 찾고, 그렇다고 �
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
   const events = await clerk.talk("10원짜리 바지");
   expect(clerk.state.heard).toHaveLength(2);
-  expect(saidIn(events)).toEqual(["말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. 바지 조건으로 6벌 골라 왔어요."]);
+  expect(saidIn(events)).toEqual(["말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. 바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), saying("그 값에는 바지가 없어요. 값을 조금 올려 볼까요?")];
   expect(await clerk.talk("10원짜리 바지")).toEqual([
     { type: "working", text: "옷을 찾아보고 있어요" }, { type: "say", text: "그 값에는 바지가 없어요. 값을 조금 올려 볼까요?" }, { type: "notFound", conditions: ["10원 이하", "바지"] }, { type: "done" },
@@ -53,7 +53,7 @@ test("한 번에 여러 가지를 부탁하면 모두 답하고, 단추는 하�
   clerk.state.script = [calling(["measure_size", { productId: first[0] }], ["find_clothes", { kinds: ["top"] }])];
   const both = await clerk.talk("첫 번째 거 저한테 맞아요? 상의도 보여 줘", { conversationId });
   expect(typesOf(both).filter((type) => type !== "working")).toEqual(["say", "products", "say", "offer", "done"]);
-  expect(saidIn(both)).toEqual(["상의 조건으로 6벌 골라 왔어요.", expect.stringContaining(`${garment(first[0]!).name} 치수로 재 봤어요.`)]);
+  expect(saidIn(both)).toEqual(["상의 조건으로 6벌 골라 왔어요. 짐작한 치수로 보면 모두 맞는 옷이에요.", expect.stringContaining(`${garment(first[0]!).name} 치수로 재 봤어요.`)]);
 
   // 옷마다 바로 앞의 말이 짝이고, "그중에"는 둘 다 가리킨다.
   clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["skirt"] }]), calling(["find_clothes", { among: "previous", cheapestFirst: true }])];
