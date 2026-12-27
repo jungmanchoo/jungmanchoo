@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { repairShops } from "@/features/checkout/order-rules";
@@ -8,6 +9,7 @@ import { Page, Tag } from "@/features/shell/parts";
 import { type Order, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { SellerGate } from "./seller-gate";
+import { ServerOrders } from "./server-orders";
 import { useWork } from "./work-store";
 
 /** 주문 가운데 우리 가게 옷이 든 것만 고른다. */
@@ -55,4 +57,4 @@ function Orders() {
     </Page>
   );
 }
-export const SellerOrdersPage = () => <SellerGate><Orders /></SellerGate>;
+export const SellerOrdersPage = () => SERVER ? <ServerOrders /> : <SellerGate><Orders /></SellerGate>;
