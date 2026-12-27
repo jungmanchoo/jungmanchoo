@@ -3,6 +3,7 @@ name: 버그 신고
 about: 기대한 대로 동작하지 않는 것
 title: "[버그] "
 labels: fix
+type: Bug
 ---
 
 ## 일어난 일

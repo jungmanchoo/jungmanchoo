@@ -3,6 +3,7 @@ name: 기능 추가
 about: 새로 만들거나 바꿀 일
 title: "[기능] "
 labels: feat
+type: Feature
 ---
 
 ## 만들 것
