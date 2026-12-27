@@ -21,7 +21,7 @@ const undoClass = "min-h-11 font-bold underline underline-offset-4";
 /** 연습 모드와 쇼핑몰 서버의 반품을 같은 카드로 보여 준다. */
 type Request = Pick<ReturnView, "id" | "quantity" | "buyerName" | "reason" | "misfit" | "triedFit" | "status" | "question" | "answer" | "refusal" | "dispute" | "settledAt"> & { product: Product; size: Size; color?: ProductColor; price: number };
 
-function ReturnCard({ item, acceptedNote, isPending, error, onDecide }: { item: Request; acceptedNote: string; isPending?: boolean; error?: Error | null; /** 저장까지 끝나면 onDone을 부른다. */ onDecide: (decision: ReturnDecision, onDone?: () => void) => void }) {
+function ReturnCard({ item, acceptedNote, isPending, error, onClose, onDecide }: { item: Request; acceptedNote: string; isPending?: boolean; error?: Error | null; /** 그만두면 지난 오류를 지운다. */ onClose?: () => void; /** 저장까지 끝나면 onDone을 부른다. */ onDecide: (decision: ReturnDecision, onDone?: () => void) => void }) {
   const [draft, setDraft] = useState<{ kind: "question" | "refusal"; text: string } | null>(null);
   const text = draft?.text.trim() ?? "";
   const { product, size, color, quantity, price } = item;
@@ -30,7 +30,7 @@ function ReturnCard({ item, acceptedNote, isPending, error, onDecide }: { item: 
     <li className={`grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-xl border-2 p-5 sm:grid-cols-[96px_minmax(0,1fr)] ${item.status === "asked" ? "border-ink bg-sunlight" : "border-stone-300"}`}>
       <div className="h-24 rounded-lg bg-white p-2 sm:h-32"><ProductPicture product={product} color={color} className="size-full" /></div>
       <div className="min-w-0">
-        <h2 className="text-xl font-black">{product.name} {size}, {whyOf(item)} 반품해요</h2>
+        <h2 className="text-xl font-black wrap-anywhere">{product.name} {size}, {whyOf(item)} 반품해요</h2>
         <p>{item.buyerName} 님, {color?.name} {quantity}벌, {won(price * quantity)}</p>
         {item.settledAt ? <p className="mt-2"><b>{item.status === "accepted" ? `운영자가 반품을 받으라고 정했어요. ${acceptedNote}` : "운영자도 거절이 맞다고 정했어요."}</b></p>
           : item.status === "disputed" ? <p className="mt-2"><b>손님이 운영자에게 확인을 부탁했어요. 운영자가 보고 있어요.</b><br />{item.dispute}</p>
@@ -50,7 +50,7 @@ function ReturnCard({ item, acceptedNote, isPending, error, onDecide }: { item: 
               <form className="mt-4" onSubmit={(event) => { event.preventDefault(); if (text) onDecide(draft.kind === "question" ? { status: "question", question: text } : { status: "refused", refusal: text }, () => setDraft(null)); }}>
                 <label htmlFor={`question-${item.id}`} className="font-bold">{draft.kind === "question" ? "물어볼 말" : "거절하는 이유"}<textarea id={`question-${item.id}`} maxLength={200} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} className="field mt-1 !h-24 py-3" /></label>
                 {draft.kind === "refusal" && <p className="mt-2">손님에게 그대로 보여요. 손님은 운영자에게 확인을 부탁할 수 있어요.</p>}
-                <div className="mt-3 flex justify-end gap-2"><Button tone="line" onClick={() => setDraft(null)}>그만두기</Button><Button type="submit" disabled={!text || isPending}>보내기</Button></div>
+                <div className="mt-3 flex justify-end gap-2"><Button tone="line" disabled={isPending} onClick={() => { setDraft(null); onClose?.(); }}>그만두기</Button><Button type="submit" disabled={!text || isPending}>보내기</Button></div>
               </form>
             )}
           </>}
@@ -96,7 +96,7 @@ function ServerReturns() {
     <ReturnList left={returns.filter(({ status }) => status === "asked").length}>
       {returns.map(({ item: { product, size, color, price }, ...request }) => (
         <ReturnCard key={request.id} item={{ ...request, product, size, color, price }} acceptedNote="옷이 돌아오면 판매자 홈에서 재고를 고쳐 주세요." isPending={decide.isPending}
-          error={decide.variables?.id === request.id ? decide.error : null} onDecide={(decision, onDone) => decide.mutate({ id: request.id, ...decision }, { onSuccess: onDone })} />
+          error={decide.variables?.id === request.id ? decide.error : null} onClose={decide.reset} onDecide={(decision, onDone) => decide.mutate({ id: request.id, ...decision }, { onSuccess: onDone })} />
       ))}
     </ReturnList>
   );

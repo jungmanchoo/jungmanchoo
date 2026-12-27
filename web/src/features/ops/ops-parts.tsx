@@ -23,7 +23,7 @@ const reasons: Record<ReturnView["reason"], string> = { misfit: "사이즈가 �
 /** 판매자가 거절한 반품을 손님의 말과 나란히 보고 정한다. 정하면 되돌릴 수 없다. */
 export const DisputeCard = ({ item, isPending, error, onSettle }: { item: Dispute; isPending?: boolean; error?: Error | null; onSettle: (status: Settlement) => void }) => (
   <Card urgent>
-    <h2 className="text-xl font-black">{item.name} {item.quantity}벌, 반품을 거절당했어요</h2>
+    <h2 className="text-xl font-black wrap-anywhere">{item.name} {item.quantity}벌, 반품을 거절당했어요</h2>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <div className="rounded-lg border-2 border-stone-300 bg-white px-4 py-3"><p className="text-[15px] text-stone-600">{item.buyerName} 님, {reasons[item.reason]}</p><b className="whitespace-pre-line">{item.dispute}</b></div>
       <div className="rounded-lg border-2 border-stone-300 bg-white px-4 py-3"><p className="text-[15px] text-stone-600">{item.shopName}, 거절한 이유</p><b className="whitespace-pre-line">{item.refusal}</b></div>
