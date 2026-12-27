@@ -1,6 +1,6 @@
 import type { Connection, Db } from "../db.js";
 import type { Page } from "../page.js";
-import { type Product, readProducts } from "../products/product.js";
+import { isOnSale, type Product, readProducts } from "../products/product.js";
 
 /** docs/api.md 4번의 CartItem */
 export type CartItem = {
@@ -31,7 +31,7 @@ export const changeAlone = <T>(db: Db, { userId, guestId }: Owner, change: (tx: 
 export async function readCart(db: Connection, owner: Owner, onlyChecked = false): Promise<(CartItem & { variantId: string })[]> {
   const lines = await db.cartItem.findMany({
     where: { ...owner, ...(onlyChecked && { checked: true }) },
-    include: { variant: { include: { size: true, color: true, product: { select: { status: true } } } } },
+    include: { variant: { include: { size: true, color: true, product: { select: { status: true, brand: { select: { status: true } } } } } } },
     orderBy: { id: "asc" },
   });
   const products = new Map((await readProducts(db, [...new Set(lines.map(({ variant }) => variant.productId))])).map((product) => [product.id, product]));
@@ -41,7 +41,7 @@ export async function readCart(db: Connection, owner: Owner, onlyChecked = false
     product: products.get(variant.productId)!,
     size: variant.size.label,
     colorName: variant.color.name,
-    left: variant.product.status === "selling" ? variant.stock : 0,
+    left: isOnSale(variant.product) ? variant.stock : 0,
   }));
 }
 

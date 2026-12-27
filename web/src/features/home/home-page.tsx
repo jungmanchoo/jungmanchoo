@@ -1,13 +1,14 @@
 "use client";
 import { Camera, ChevronRight, CloudSun, Gift, RotateCw, ScanFace, Shirt, Sparkles, Ticket } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { PriceLine, ProductCard, ProductGrid, ProductPicture, ProductRow } from "@/features/catalog/product-card";
 import { useBrands, usePersonalize, useProductList, useRecentProducts } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
+import { bestFit } from "@/features/fit/fit-rules";
 import { PostCard } from "@/features/community/community-page";
 import { useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
@@ -16,6 +17,7 @@ import { useShop } from "@/features/shell/shop-store";
 import { KindList, KindShortcuts } from "@/features/shell/site-nav";
 import { Choices, Toggle } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
+import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
 import { NewShopStrip, useNewShop } from "./new-shop";
 
@@ -63,13 +65,15 @@ function PairSection({ title, more, query, beside }: { title: string; more: stri
 
 function RankingList({ products }: { products: Product[] }) {
   const [picked, setPicked] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  useAutoNext(box, picked, () => setPicked((picked + 1) % products.length));
   const product = products[picked];
   if (!product) return null;
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
+    <div ref={box} className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10">
       <Link href={`/products/${product.id}`} className="press-card flex items-center gap-5 rounded-2xl bg-[#f1efec] p-5">
         <ProductPicture key={product.id} product={product} className="enter h-52 w-2/5 shrink-0 sm:h-64" />
-        <span className="min-w-0"><span className="block text-stone-600">{product.brand}</span><b className="mb-1 block text-xl">{product.name}</b><PriceLine product={product} /></span>
+        <span className="min-w-0"><span className="block text-stone-600">{product.brand}</span><b className="mb-1 line-clamp-3 text-xl">{product.name}</b><PriceLine product={product} /></span>
       </Link>
       <ol>
         {products.map((item, index) => (
@@ -113,7 +117,7 @@ export function HomePage() {
   const newShop = useNewShop();
   const posts = useLife((state) => state.posts);
   const taste = useLife((state) => state.taste);
-  const { member, personalized } = useShop();
+  const { member, account, personalized } = useShop();
   const personalize = usePersonalize();
   const wantsFit = !SERVER && !!member && personalized;
   // 몸에 맞는 옷이 한 벌도 없으면 빈칸 대신 인기 상품을 보여 준다.
@@ -121,7 +125,10 @@ export function HomePage() {
   const isPersonal = wantsFit && fitting.data?.items.length !== 0;
   const newest = useProductList({ sort: "new", limit: 24 });
   const chosen = useProductList({ sort: "popular", fit: isPersonal ? "only" : undefined, limit: 6 });
-  const { seen, alike } = useRecentProducts().data ?? { seen: [], alike: [] };
+  const { seen, alike: found } = useRecentProducts().data ?? { seen: [], alike: [] };
+  // 몸에 안 맞는 옷은 닮았어도 권하지 않는다. 치수를 몰라 잴 수 없는 옷은 남긴다.
+  const fitsMe = (product: Product) => { const fit = member && bestFit(member.body, product, member.preference); return !fit?.known || fit.wearable; };
+  const alike = personalized ? found.filter(fitsMe).slice(0, 8) : [];
   // 본 옷이 쌓이기 전에는 가입할 때 고른 추구미로 고른다.
   const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter(({ detail }) => tastes[taste as Taste].details.includes(detail)).slice(0, 8);
 
@@ -148,7 +155,7 @@ export function HomePage() {
         {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
         <Later place={place} name="sale" height={480}><Section title="세일 특가" more="/list/sale"><OnSale /></Section></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}
-        {member && <div className="mt-14 border-t border-stone-300 pt-4"><Toggle label="내 몸에 맞는 옷 추천받기" checked={personalized} onChange={(value) => personalize.mutate(value)} />{personalize.error && <p role="alert" className="font-bold text-alert">바꾸지 못했어요. {personalize.error.message}</p>}</div>}
+        {(member || account) && <div className="mt-14 border-t border-stone-300 pt-4"><Toggle label="맞춤 추천받기" checked={personalized} onChange={(value) => personalize.mutate(value)} />{personalize.error && <p role="alert" className="font-bold text-alert">바꾸지 못했어요. {personalize.error.message}</p>}</div>}
       </div>
     </>
   );

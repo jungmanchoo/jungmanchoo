@@ -1,6 +1,10 @@
 import type { Connection } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
-import type { GarmentGender, GarmentKind, GarmentPart } from "../generated/prisma/enums.js";
+import type { GarmentGender, GarmentKind, GarmentPart, ProductStatus, ShopStatus } from "../generated/prisma/enums.js";
+
+/** 손님이 볼 수 있고 살 수 있는 옷. 가게의 입점 승인을 되돌리면 그 가게의 옷도 멈춘다. */
+export const onSale = { status: "selling", brand: { status: "approved" } } as const;
+export const isOnSale = ({ status, brand }: { status: ProductStatus; brand: { status: ShopStatus } }) => status === onSale.status && brand.status === onSale.brand.status;
 
 /** 한 사이즈의 치수. 어느 칸이 있는지는 partsOf에 있다. */
 export type Garment = { size: string; estimated: string[]; kind: GarmentKind } & Record<string, unknown>;
@@ -30,7 +34,7 @@ export type Product = {
 
 const upper: GarmentPart[] = ["shoulder", "chest_flat", "sleeve", "length"];
 /** 옷 종류마다 답에 넣는 치수. 모르는 치수도 칸은 있고 값이 null이다. */
-const partsOf: Record<GarmentKind, GarmentPart[]> = {
+export const partsOf: Record<GarmentKind, GarmentPart[]> = {
   top: upper,
   outer: upper,
   dress: [...upper, "hem_flat"],
@@ -38,7 +42,7 @@ const partsOf: Record<GarmentKind, GarmentPart[]> = {
   pants: ["waist_flat", "hip_flat", "thigh_flat", "hem_flat", "front_rise", "back_rise", "inseam", "length"],
 };
 /** waist_flat을 waistFlatCm으로 바꾼다. */
-const cmName = (part: GarmentPart) => `${part.replace(/_(.)/g, (_, letter: string) => letter.toUpperCase())}Cm`;
+export const cmName = (part: GarmentPart) => `${part.replace(/_(.)/g, (_, letter: string) => letter.toUpperCase())}Cm`;
 
 /** 상품 p가 팔린 수, 후기 수, 별점 평균. 취소한 주문은 세지 않는다. */
 export const counts = {

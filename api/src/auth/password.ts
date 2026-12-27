@@ -10,20 +10,25 @@ const compute = (password: string, salt: Buffer) =>
     scrypt(password.normalize("NFC"), salt, 32, COST, (error, key) => (error ? reject(error) : resolve(key)));
   });
 
-const MAX_WAITING = 20;
-let waiting = 0;
-let last: Promise<unknown> = Promise.resolve();
+// 동시에 계산하는 수. 하나에 32MB를 쓰므로, 늘리려면 배포 설정의 메모리 한도(300MB)에서 다시 재야 한다.
+const AT_ONCE = 2;
+// 계산 중인 사람까지 더한 수. 끝없이 쌓이지 않게 막는다.
+const MAX_PEOPLE = 500;
+let running = 0;
+const queue: (() => void)[] = [];
 
-/** 한 번에 하나씩만 계산한다. 여러 개를 동시에 계산하면 메모리가 모자라 서버가 꺼질 수 있다. */
+/** 두 개까지만 함께 계산하고 나머지는 온 순서대로 기다린다. 한꺼번에 계산하면 메모리가 모자라 서버가 꺼질 수 있다. */
 async function derive(password: string, salt: Buffer) {
-  if (waiting >= MAX_WAITING) throw new HttpException({ code: "TOO_MANY_REQUESTS", message: "지금 로그인하는 분이 많아요. 잠시 뒤에 다시 해 주세요." }, 429);
-  waiting++;
-  const mine = last.then(() => compute(password, salt));
-  last = mine.catch(() => {});
+  if (running + queue.length >= MAX_PEOPLE) throw new HttpException({ code: "TOO_MANY_REQUESTS", message: "지금 로그인하는 분이 많아요. 잠시 뒤에 다시 해 주세요." }, 429);
+  if (running >= AT_ONCE) await new Promise<void>((start) => queue.push(start));
+  else running++;
   try {
-    return await mine;
+    return await compute(password, salt);
   } finally {
-    waiting--;
+    // 다음 사람이 있으면 자리를 그대로 넘긴다.
+    const next = queue.shift();
+    if (next) next();
+    else running--;
   }
 }
 

@@ -4,7 +4,7 @@ import { LoginGuard, UserId } from "../auth/login.guard.js";
 import { changeAlone, toCartItem } from "../cart/cart.js";
 import { Db } from "../db.js";
 import { PayWay } from "../generated/prisma/enums.js";
-import { limitSchema, type Page, readCursor, writeCursor } from "../page.js";
+import { idCursorSchema, limitSchema, type Page, pageOf } from "../page.js";
 import { changeStock, type Order, readOrders } from "./order.js";
 import { calculate, type Quote, type QuoteRequest, quoteSchema } from "./quote.js";
 
@@ -17,15 +17,7 @@ const orderSchema = quoteSchema.extend({
 });
 const keySchema = z.string().regex(/^[\x21-\x7e]{1,100}$/);
 
-const listSchema = z.object({
-  limit: limitSchema,
-  cursor: z.string().transform((text, context) => {
-    const cursor = readCursor(z.uuid(), text);
-    if (cursor) return cursor;
-    context.addIssue({ code: "custom", message: "받은 nextCursor를 그대로 보내 주세요." });
-    return z.NEVER;
-  }).optional(),
-});
+const listSchema = z.object({ limit: limitSchema, cursor: idCursorSchema.optional() });
 
 const noOrder = () => new HttpException({ code: "ORDER_NOT_FOUND", message: "없는 주문이에요." }, 404);
 
@@ -55,7 +47,8 @@ export class OrdersController {
       if (items.length === 0) throw new HttpException({ code: "EMPTY_CART", message: "주문할 옷이 없어요." }, 400);
       if (needsRepairShop) throw new BadRequestException(["repairShopId: 밑단을 줄일 수선집을 골라 주세요."]);
       const stopped = items.filter(({ left }) => left === 0).map(({ variantId }) => variantId);
-      const short = new Set([...stopped, ...(await changeStock(tx, items.map(({ product, variantId, quantity }) => ({ productId: product.id, variantId, change: -quantity }))))]);
+      const changed = await changeStock(tx, items.map(({ product, variantId, quantity }) => ({ productId: product.id, variantId, change: -quantity })));
+      const short = new Set([...stopped, ...changed.short]);
       if (short.size > 0) {
         throw new HttpException({ code: "OUT_OF_STOCK", message: "그사이 다 팔린 옷이 있어요.", details: { itemIds: items.filter(({ variantId }) => short.has(variantId)).map(({ id }) => id) } }, 409);
       }
@@ -73,7 +66,7 @@ export class OrdersController {
           select: { id: true, productId: true },
           data: items.filter(({ product }) => product.brand === brand).map(({ product, variantId, colorName, size, hemCutCm, quantity }) => ({
             shipmentId: shipment.id, productId: product.id, variantId, name: product.name, colorName, sizeLabel: size, hemCutCm, quantity, price: product.salePrice,
-            colorHex: product.colors.find(({ name }) => name === colorName)!.hex,
+            colorHex: product.colors.find(({ name }) => name === colorName)!.hex, stockTaken: !changed.unknown.includes(variantId),
           })),
         });
         await tx.productAction.createMany({ data: bought.map(({ id: orderItemId, productId }) => ({ userId, productId, action: "buy" as const, orderItemId })) });
@@ -87,8 +80,7 @@ export class OrdersController {
   @Get()
   async list(@UserId() userId: string, @Query({ schema: listSchema }) { limit, cursor }: z.output<typeof listSchema>): Promise<Page<Order>> {
     const [orders, total] = await Promise.all([readOrders(this.db, { userId, ...(cursor && { id: { lt: cursor } }) }, limit + 1), this.db.order.count({ where: { userId } })]);
-    const items = orders.slice(0, limit);
-    return { items, nextCursor: orders.length > limit ? writeCursor(items[limit - 1].id) : null, total };
+    return pageOf(orders, limit, total);
   }
 
   @Get(":id")
@@ -111,7 +103,7 @@ export class OrdersController {
         const shipments = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM shipments WHERE order_id = ${id}::uuid ORDER BY id FOR UPDATE`;
         if (shipments.some(({ status }) => status !== "paid")) throw new HttpException({ code: "ALREADY_PREPARING", message: "판매자가 준비를 시작해서 취소할 수 없어요." }, 409);
         await tx.order.update({ where: { id }, data: { canceledAt: new Date() } });
-        const items = await tx.orderItem.findMany({ where: { shipment: { orderId: id } } });
+        const items = await tx.orderItem.findMany({ where: { stockTaken: true, shipment: { orderId: id } } });
         await changeStock(tx, items.map(({ productId, variantId, quantity }) => ({ productId, variantId, change: quantity })));
       }
       const [canceled] = await readOrders(tx, { id });
