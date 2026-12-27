@@ -45,8 +45,8 @@ test("입점을 신청하고 승인받아 올린 옷이 운영자가 확인한 �
     expect(await call(me, method, `/seller/products${path}`, method === "GET" ? undefined : {})).toMatchObject({ status: 403, body: { code: "SHOP_NOT_APPROVED" } });
   }
 
-  expect((await call(ops, "GET", "/ops/shops?status=review&limit=50")).body.items).toContainEqual({ ...shop, requestNote: null });
-  expect((await call(ops, "PATCH", `/ops/shops/${shop.id}`, { status: "approved" })).body).toMatchObject({ status: "approved" });
+  expect((await call(ops, "GET", "/ops/shops?status=review&limit=50")).body.items).toContainEqual({ ...shop, requestNote: null, canReapply: false });
+  expect((await call(ops, "PATCH", `/ops/shops/${shop.id}`, { status: "approved", name: shop.name })).body).toMatchObject({ status: "approved" });
   expect((await call(me, "GET", "/me")).body.shop.status).toBe("approved");
 
   const made = await upload(me, pants);
@@ -88,12 +88,51 @@ test("가게 이름은 겹칠 수 없고, 고쳐 달라는 말을 받으면 다�
   expect(await call(mine, "POST", "/seller/shop", { name: "새 이름" })).toMatchObject({ status: 409, body: { code: "ALREADY_APPLIED" } });
 
   const { id } = (await call(mine, "GET", "/seller/shop")).body;
-  expect((await call(ops, "PATCH", `/ops/shops/${id}`, { status: "needsInfo" })).status).toBe(400);
-  await call(ops, "PATCH", `/ops/shops/${id}`, { status: "needsInfo", requestNote: "이름을 더 길게 적어 주세요." });
-  expect((await call(mine, "GET", "/seller/shop")).body).toMatchObject({ status: "needsInfo", requestNote: "이름을 더 길게 적어 주세요." });
+  expect((await call(ops, "PATCH", `/ops/shops/${id}`, { status: "needsInfo", name: "별가게" })).status).toBe(400);
+  await call(ops, "PATCH", `/ops/shops/${id}`, { status: "needsInfo", name: "별가게", requestNote: "이름을 더 길게 적어 주세요." });
+  expect((await call(mine, "GET", "/seller/shop")).body).toMatchObject({ status: "needsInfo", requestNote: "이름을 더 길게 적어 주세요.", canReapply: false });
   expect((await call(mine, "PUT", "/seller/shop", { name: "별 가게" })).body).toMatchObject({ name: "별 가게", status: "review", requestNote: null });
-  await call(ops, "PATCH", `/ops/shops/${id}`, { status: "approved" });
+  await call(ops, "PATCH", `/ops/shops/${id}`, { status: "approved", name: "별 가게" });
   expect(await call(mine, "PUT", "/seller/shop", { name: "딴 이름" })).toMatchObject({ status: 409, body: { code: "ALREADY_APPROVED" } });
+});
+
+test("운영자가 이유를 적어 입점을 거절하면 판매자는 한 번만 다시 신청한다", async () => {
+  const [me, ops] = [await join(app), await operator()];
+  const { id } = (await call(me, "POST", "/seller/shop", { name: "거절가게" })).body;
+  const decideShop = (body: object) => call(ops, "PATCH", `/ops/shops/${id}`, body);
+  const refusal = { status: "refused", name: "거절가게", requestNote: "팔 수 없는 물건이에요." };
+
+  for (const requestNote of [undefined, " "]) expect((await decideShop({ ...refusal, requestNote })).body).toMatchObject({ code: "BAD_REQUEST" });
+  expect(await decideShop(refusal)).toMatchObject({ status: 200, body: { status: "refused", requestNote: refusal.requestNote, canReapply: true } });
+  expect((await call(ops, "GET", "/ops/shops?status=review&limit=50")).body.items.map((shop: { id: string }) => shop.id)).not.toContain(id);
+  expect(await upload(me, pants)).toMatchObject({ status: 403, body: { code: "SHOP_NOT_APPROVED" } });
+  // 확인을 기다리는 가게만 거절한다.
+  expect(await decideShop(refusal)).toMatchObject({ status: 409, body: { code: "SHOP_CHANGED" } });
+
+  // 운영자가 되돌린 것은 다시 신청한 것으로 세지 않는다.
+  expect((await decideShop({ status: "review" })).body).toMatchObject({ status: "review", requestNote: null, canReapply: false });
+  await decideShop(refusal);
+  // 단추를 두 번 눌러도 다시 신청한 것은 한 번이다.
+  const again = await Promise.all([1, 2].map(() => call(me, "PUT", "/seller/shop", { name: "고친가게" })));
+  for (const { body } of again) expect(body).toMatchObject({ name: "고친가게", status: "review", requestNote: null, canReapply: false });
+
+  expect((await decideShop({ ...refusal, name: "고친가게" })).body).toMatchObject({ status: "refused", canReapply: false });
+  expect(await call(me, "PUT", "/seller/shop", { name: "또고친가게" })).toMatchObject({ status: 409, body: { code: "SHOP_REFUSED" } });
+  expect((await call(me, "GET", "/seller/shop")).body).toMatchObject({ name: "고친가게", status: "refused", requestNote: refusal.requestNote });
+});
+
+test("운영자가 보지 못한 가게 이름은 정하지 못한다", async () => {
+  const [me, ops] = [await join(app), await operator()];
+  const { id } = (await call(me, "POST", "/seller/shop", { name: "처음이름" })).body;
+  const decideShop = (body: object) => call(ops, "PATCH", `/ops/shops/${id}`, { requestNote: "이유예요.", ...body });
+  await call(me, "PUT", "/seller/shop", { name: "바꾼이름" });
+  for (const status of ["approved", "needsInfo", "refused"]) {
+    expect((await decideShop({ status })).status).toBe(400);
+    expect(await decideShop({ status, name: "처음이름" })).toMatchObject({ status: 409, body: { code: "SHOP_CHANGED" } });
+  }
+  expect((await call(me, "GET", "/seller/shop")).body).toMatchObject({ name: "바꾼이름", status: "review", requestNote: null });
+  // 승인할 때 함께 보낸 말은 남기지 않는다.
+  expect((await decideShop({ status: "approved", name: "바꾼이름" })).body).toMatchObject({ status: "approved", requestNote: null });
 });
 
 test("운영자 주소는 운영자만 부르고, 주인 없는 브랜드는 나오지 않는다", async () => {
@@ -201,7 +240,7 @@ test("가게의 승인을 되돌리면 옷도 멈추고, 다시 승인하면 그
   expect(await recent()).toEqual([false, false]);
   expect((await call(buyer, "POST", `/products/${id}/views`)).status).toBe(404);
   expect((await call(buyer, "POST", "/cart/items", item)).status).toBe(404);
-  await call(ops, "PATCH", `/ops/shops/${shop}`, { status: "approved" });
+  await call(ops, "PATCH", `/ops/shops/${shop}`, { status: "approved", name: "멈추는가게" });
   expect(await seen()).toEqual([2, 200, 10, 1]);
   expect(await recent()).toEqual([true, true]);
 });
