@@ -31,6 +31,7 @@ as mina "$mina" 'CREATE TABLE coats (id int); INSERT INTO coats SELECT generate_
 pass "중간에 끊긴 설정을 다시 맞춤" "$(admin jungmanchoo "SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'public'")" team
 pass "다른 팀원이 만든 테이블을 고침" "$(as jun-ho "$junho" 'ALTER TABLE coats ADD COLUMN color text; SELECT count(*) FROM coats;')" 7
 pass "api도 같은 테이블을 읽음" "$(as api "$(password api)" 'SELECT count(*) FROM coats;')" 7
+pass "api는 서버가 10개를 다 써도 접속이 남고 팀원은 10개까지" "$(admin postgres "SELECT string_agg(rolname || rolconnlimit, ' ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('api', 'mina')")" "api15 mina10"
 pass "틀린 비밀번호를 거절함" "$(refused mina wrong 'SELECT 1')" refused
 pass "데이터베이스를 지우지 못함" "$(docker run --rm -e PGPASSWORD="$mina" postgres:18 psql -qAtX -h "$host" -U mina -d jungmanchoo -c 'DROP DATABASE jungmanchoo' 2>&1 | grep -c 'must be owner')" 1
 pass "관리자 권한이 없음" "$(admin postgres "SELECT count(*) FROM pg_roles WHERE rolsuper AND rolname <> 'postgres'")" 0
