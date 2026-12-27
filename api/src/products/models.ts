@@ -8,7 +8,7 @@ const presetSchema = z.object({
   id: z.string().min(1),
   sex: z.enum(Sex),
   /** 이 체형을 "비슷한 체형"으로 보여 줄 손님의 키. 양쪽 끝을 포함한다. */
-  forHeightCm: z.tuple([cm, cm]),
+  forHeightCm: z.tuple([cm, cm]).refine(([from, to]) => from <= to, "forHeightCm은 작은 키를 먼저 적어야 합니다."),
   body: z.object({ heightCm: cm, shoulderCm: cm, chestGirthCm: cm, waistGirthCm: cm, hipGirthCm: cm, inseamCm: cm }),
 });
 type Preset = z.infer<typeof presetSchema>;
@@ -25,6 +25,11 @@ const listSchema = z.object({
     bodyUrl: z.string().nullable(),
     garmentUrl: z.string().min(1),
   })),
+}).superRefine(({ presets, models }, context) => {
+  // 그냥 두면 3D가 없는 옷처럼 404가 나와서 잘못 적은 줄을 찾을 수 없다.
+  models.forEach(({ presetId }, index) => {
+    if (!presets.some(({ id }) => id === presetId)) context.addIssue({ code: "custom", path: ["models", index, "presetId"], message: `presets에 없는 체형입니다: ${presetId}` });
+  });
 });
 
 /** docs/api.md 12번의 ProductModel. 미리 만들어 둔 파일만 주므로 늘 ready다. */
