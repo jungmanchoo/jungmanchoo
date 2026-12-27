@@ -1,0 +1,41 @@
+name: 이슈 유형
+
+# 유형이 비어 있는 새 이슈에 종류 라벨을 보고 유형을 채웁니다. feat은 Feature, fix는 Bug, 그 밖은 Task입니다.
+# 웹에서는 이슈 양식이, gh에서는 --type이 유형을 먼저 넣습니다. 여기서는 빠진 것만 채우고, 이미 있는 유형은 바꾸지 않습니다.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  type:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          # gh는 이슈를 만든 다음에 유형을 넣습니다. 그래서 이벤트에 담긴 값이 아니라 지금 값을 읽습니다.
+          type=$(gh api "repos/$REPO/issues/$NUMBER" --jq '
+            [.labels[].name] as $labels
+            | if .type then ""
+              elif ($labels | index("fix")) then "Bug"
+              elif ($labels | index("feat")) then "Feature"
+              else "Task" end')
+          if [[ -z $type ]]; then
+            echo "이미 유형이 있습니다."
+            exit 0
+          fi
+
+          # 권한이 모자라면 GitHub가 오류 없이 유형만 빼고 저장하므로, 돌아온 값을 확인합니다.
+          applied=$(gh api -X PATCH "repos/$REPO/issues/$NUMBER" -f type="$type" --jq '.type.name')
+          if [[ $applied != "$type" ]]; then
+            echo "::error::유형을 $type(으)로 바꾸지 못했습니다. 토큰의 권한과 조직의 이슈 유형을 확인하세요."
+            exit 1
+          fi
+          echo "$applied"
