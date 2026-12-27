@@ -5,26 +5,28 @@ import type { Embed } from "../llm.js";
 import { byConditions, byMeaning, byWords, mix, type Filter } from "../search/search.js";
 
 const CANDIDATES = 40;
-export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; cheapestFirst?: boolean; signal?: AbortSignal; /** 이미 아는 뜻. null이면 낱말로만 찾고, 없으면 rest의 뜻을 AI에게 묻는다. */ meaning?: number[] | null };
+export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; /** 이 옷을 앞에 놓는다. 빼지는 않는다. 값 순서에서는 쓰지 않는다. */ first?: (garment: Garment) => boolean; /** first로 옮길 옷을 찾을 가까운 옷의 수. 없으면 조건에 맞는 옷을 모두 본다. */ reach?: number; cheapestFirst?: boolean; signal?: AbortSignal; /** 이미 아는 뜻. null이면 낱말로만 찾고, 없으면 rest의 뜻을 AI에게 묻는다. */ meaning?: number[] | null };
 
 export class GarmentStore {
   private readonly logger = new Logger(GarmentStore.name);
   constructor(private readonly db: Db, private readonly embed: Embed | null) {}
 
   /** 조건으로 거르고, 낱말과 뜻의 순위를 합친다. (12/24 소망 결정) 모자라면 조건만 맞는 옷으로 채운다. */
-  async find({ conditions, rest }: ReadQuery, { count, among, except, keep, cheapestFirst, signal, meaning: known }: FindOptions): Promise<Garment[]> {
+  async find({ conditions, rest }: ReadQuery, { count, among, except, keep, first, reach, cheapestFirst, signal, meaning: known }: FindOptions): Promise<Garment[]> {
     signal?.throwIfAborted();
     const filter: Filter = { ...conditions, among, except };
     const meaning = known === undefined ? await this.meaningOf(rest, signal) : known;
     const [words, near] = await Promise.all([byWords(this.db, rest, filter, CANDIDATES), meaning ? byMeaning(this.db, meaning, filter, CANDIDATES) : []]);
     const ranked = mix([{ hits: words, weight: 1 }, { hits: near, weight: 1 }], CANDIDATES * 2).map(({ id }) => id);
 
-    // keep과 값 순서는 자르기 전에 조건에 맞는 옷을 모두 봐야 한다.
-    const whole = keep !== undefined || cheapestFirst === true;
+    // keep, 값 순서, reach 없는 first는 자르기 전에 조건에 맞는 옷을 모두 봐야 한다.
+    // shortcut: 치수를 넣은 회원의 조건 검색마다 맞는 옷을 모두 읽는다. 수천 벌이 되어 느리면 치수에 맞는지를 SQL로 거른다.
+    const whole = keep !== undefined || cheapestFirst === true || (first !== undefined && reach === undefined);
     const others = whole || ranked.length < count ? (await byConditions(this.db, filter, whole ? null : count * 2)).map(({ id }) => id) : [];
     const ids = [...new Set([...ranked, ...others])];
-    let found = await this.byIds(whole ? ids : ids.slice(0, count));
+    let found = await this.byIds(whole ? ids : ids.slice(0, (first && reach) || count));
     if (keep) found = found.filter(keep);
+    if (first && !cheapestFirst) found = [...found.filter(first), ...found.filter((garment) => !first(garment))];
     if (cheapestFirst) {
       // among 안에서는 모두를, 아니면 말에 맞는 옷을 먼저 값 순서로 놓는다. 나머지는 모자랄 때만 뒤에 붙는다.
       const candidates = new Set(among || ranked.length === 0 ? ids : ranked);
