@@ -10,17 +10,18 @@ import { sampleProducts } from "@/features/catalog/sample-products";
 import { BottomBar } from "./bottom-bar";
 
 /** 종류마다 가장 인기 있는 옷의 사진. 받지 못하면 그림으로 대신한다. */
-function KindPicture({ kind }: { kind: GarmentKind }) {
+function KindPicture({ kind, drawing }: { kind: GarmentKind; drawing?: null }) {
   const { data, isPending } = useProductList({ kind, sort: "popular", limit: 1 });
-  if (isPending) return null;
-  return <ProductPicture product={data?.items[0] ?? sampleProducts.find((product) => product.kind === kind)!} className="size-full object-cover!" />;
+  // 받는 동안에는 자리를 비워 두어, 사진이 와도 옆 글자가 밀리지 않게 한다.
+  if (isPending) return <i />;
+  return <ProductPicture product={data?.items[0] ?? sampleProducts.find((product) => product.kind === kind)!} drawing={drawing} className="size-full object-cover!" />;
 }
 
-/** 옷 종류를 그림과 함께 고르는 목록 */
+/** 옷 종류를 사진과 함께 고르는 목록. 사진이 없으면 글자만 보여 준다. */
 export const KindList = ({ className = "" }: { className?: string }) => (
   <ul className={className}>
     {kinds.map((kind) => (
-      <li key={kind}><Link href={`/list/${kind}`} className="press flex min-h-18 items-center gap-4 rounded-xl px-3 text-lg font-bold hover:bg-stone-100"><span className="size-14 shrink-0 overflow-hidden rounded-full bg-[#f1efec] p-2 has-[img]:p-0"><KindPicture kind={kind} /></span>{kindNames[kind]}</Link></li>
+      <li key={kind}><Link href={`/list/${kind}`} className="press flex min-h-18 items-center gap-4 rounded-xl px-3 text-lg font-bold hover:bg-stone-100"><span className="size-14 shrink-0 overflow-hidden rounded-full bg-[#f1efec] p-2 empty:hidden has-[img]:p-0"><KindPicture kind={kind} drawing={null} /></span>{kindNames[kind]}</Link></li>
     ))}
     <li><Link href="/list/all" className="press flex min-h-12 items-center rounded-xl px-3 font-medium hover:bg-stone-100">전체보기</Link></li>
   </ul>
