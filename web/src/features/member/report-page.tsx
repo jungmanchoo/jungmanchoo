@@ -67,15 +67,21 @@ function Report({ member: saved }: { member: Member }) {
           <ul className="grid gap-2 text-lg">{strengths(body).map((text) => <li key={text} className="flex items-start gap-3"><Check size={22} className="mt-1 shrink-0" />{text}</li>)}</ul>
           <dl className="mt-6 grid grid-cols-4 gap-2 text-center">{kinds.map((kind) => <div key={kind} className="rounded-xl bg-stone-100 py-3"><dt>{kindNames[kind]}</dt><dd className="text-2xl font-black">{sizeOf(kind)}</dd></div>)}</dl>
           <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={(value) => savePreference.mutate({ preference: value })} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} />{savePreference.error && <p role="alert" className="error">바꾸지 못했어요. {savePreference.error.message}</p>}</div>
-          <div className="mt-6 flex items-center justify-between"><h2 className="text-xl font-black">내 치수</h2>{editing
-            ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" disabled={saveBody.isPending} onClick={() => { saveBody.reset(); setDraft(null); }}>취소</Button><Button className="!min-h-11" disabled={saveBody.isPending} onClick={save}>저장</Button></div>
-            : <button type="button" onClick={startEditing} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
-          {saveBody.error && <p role="alert" className="error mb-3">저장하지 못했어요. {saveBody.error.message}</p>}
-          {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} /><p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
-          <dl className="divide-y divide-stone-200 border-y border-stone-200">
-            {!editing && <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>}
-            {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
-          </dl>
+          {/* 칸에서 Enter를 눌러도 저장한다. */}
+          <form noValidate onSubmit={(event) => { event.preventDefault(); if (editing && !saveBody.isPending) save(); }}>
+            <div className="mt-6 flex items-center justify-between"><h2 className="text-xl font-black">내 치수</h2>{editing
+              ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" disabled={saveBody.isPending} onClick={() => { saveBody.reset(); setDraft(null); }}>취소</Button><Button type="submit" className="!min-h-11" disabled={saveBody.isPending}>저장</Button></div>
+              : <button type="button" onClick={startEditing} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
+            {saveBody.error && <p role="alert" className="error mb-3">저장하지 못했어요. {saveBody.error.message}</p>}
+            {/* 저장하는 동안 적은 값은 사라지므로 칸을 막는다. */}
+            <fieldset disabled={saveBody.isPending} className="min-w-0 disabled:opacity-60">
+              {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} /><p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
+              <dl className="divide-y divide-stone-200 border-y border-stone-200">
+                {!editing && <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>}
+                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
+              </dl>
+            </fieldset>
+          </form>
         </div>
       </div>
       <Part title="사진으로 더 정확하게">
