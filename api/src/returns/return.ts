@@ -1,4 +1,5 @@
 import type { Connection } from "../db.js";
+import type { Prisma } from "../generated/prisma/client.js";
 import type { ReturnReason, ReturnStatus } from "../generated/prisma/enums.js";
 import { type Order, readOrders } from "../orders/order.js";
 
@@ -17,10 +18,10 @@ export type ReturnView = {
   createdAt: string;
 };
 
-/** 이 손님의 반품 신청을 최근 것부터 읽는다. id를 주면 그 신청만 읽는다. */
-export async function readReturns(db: Connection, userId: string, id?: string): Promise<ReturnView[]> {
+/** 조건에 맞는 반품 신청을 최근 것부터 읽는다. */
+export async function readReturns(db: Connection, where: Prisma.ReturnRequestWhereInput): Promise<ReturnView[]> {
   const rows = await db.returnRequest.findMany({
-    where: { id, orderItem: { shipment: { order: { userId } } } }, orderBy: { id: "desc" },
+    where, orderBy: { id: "desc" },
     include: { orderItem: { select: { shipment: { select: { orderId: true, order: { select: { user: { select: { name: true } } } } } } } } },
   });
   const orders = await readOrders(db, { id: { in: [...new Set(rows.map(({ orderItem }) => orderItem.shipment.orderId))] } });

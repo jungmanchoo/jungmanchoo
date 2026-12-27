@@ -45,5 +45,19 @@ export class SellerGuard implements CanActivate {
   }
 }
 
-/** SellerGuard를 붙인 주소에서 내 가게의 번호를 받는다. */
+/** 가게가 있으면 승인과 상관없이 부를 수 있다. 운영자가 가게를 멈춰도 이미 받은 주문은 보내고 반품을 처리해야 한다. LoginGuard 뒤에 적는다. */
+@Injectable()
+export class ShopOwnerGuard implements CanActivate {
+  constructor(private readonly db: Db) {}
+
+  async canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<SellerRequest>();
+    const shop = await this.db.brand.findUnique({ where: { ownerId: request.userId } });
+    if (!shop) throw new HttpException({ code: "SHOP_NOT_FOUND", message: "아직 입점을 신청하지 않았어요." }, 404);
+    request.shopId = shop.id;
+    return true;
+  }
+}
+
+/** SellerGuard나 ShopOwnerGuard를 붙인 주소에서 내 가게의 번호를 받는다. */
 export const ShopId = createParamDecorator((_: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<SellerRequest>().shopId);
