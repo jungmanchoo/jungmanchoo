@@ -8,6 +8,7 @@ import { shipKey, useLife } from "@/features/shell/life-store";
 import { Page, Tag } from "@/features/shell/parts";
 import { type Order, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
+import { CancelForm } from "./cancel-form";
 import { SellerGate } from "./seller-gate";
 import { ServerOrders } from "./server-orders";
 import { useWork } from "./work-store";
@@ -26,10 +27,20 @@ function Orders() {
   const shopName = useWork((state) => state.shop?.name ?? "");
   const keyOf = (orderId: string) => shipKey(orderId, shopName);
   const myName = useMyName();
-  const { marks, mark, repairs } = useLife();
+  const { marks, mark, put, repairs } = useLife();
+  const refuseLines = useShop((state) => state.refuseLines);
+  const reasonOf = ({ refused }: Order) => refused?.find(({ brand }) => brand === shopName)?.reason;
+  const refuse = ({ id, lines }: Order, reason: string) => {
+    const lineIds = lines.map((line) => line.id);
+    refuseLines(id, shopName, lineIds, reason);
+    put({ repairs: repairs.filter((repair) => !lineIds.includes(repair.id)) });
+    // 남은 옷이 없어 주문까지 취소됐으면 쓴 쿠폰을 돌려준다.
+    const order = useShop.getState().orders.find((one) => one.id === id);
+    if (order?.canceled && order.couponId) mark(`usedCoupon:${order.couponId}`);
+  };
   const [tab, setTab] = useState<Tab>("new");
   const company = marks["partner:ship"] || "빠른길 택배";
-  const tabOf = ({ id, canceled }: Order): Tab => (canceled ? "canceled" : Number(marks[keyOf(id)] || 0) >= 2 ? "sent" : "new");
+  const tabOf = (order: Order): Tab => (order.canceled || reasonOf(order) ? "canceled" : Number(marks[keyOf(order.id)] || 0) >= 2 ? "sent" : "new");
   const count = (key: Tab) => orders.filter((order) => tabOf(order) === key).length;
   const shown = orders.filter((order) => tabOf(order) === tab);
   return (
@@ -49,6 +60,8 @@ function Orders() {
                 {hemShops.length > 0 && <span className="mr-auto">{hemShops.join(", ")}에서 줄인 뒤 보내요</span>}
                 {step === 0 ? <Button onClick={() => mark(keyOf(order.id), "1")}>준비 시작하기</Button> : <Button onClick={() => { mark(keyOf(order.id), "2"); mark(`invoice:${keyOf(order.id)}`, String(Date.now()).slice(-10)); }}>{company}에 보내기</Button>}
               </div>}
+              {tab === "new" && <CancelForm onCancel={(reason) => refuse(order, reason)} />}
+              {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{reasonOf(order) ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line">{reasonOf(order)}</span></> : <b>손님이 취소했어요</b>}</p>}
               {tab === "sent" && <p className="mt-3 text-stone-600">{company}, 송장 번호 {marks[`invoice:${keyOf(order.id)}`]}</p>}
             </li>
           );
