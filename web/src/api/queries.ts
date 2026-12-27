@@ -31,7 +31,9 @@ export function followStores(client: QueryClient) {
   const refresh = (...keys: string[]) => keys.forEach((key) => client.invalidateQueries({ queryKey: [key] }));
   const stops = [
     useShop.subscribe((now, old) => {
-      if (now.member !== old.member || now.personalized !== old.personalized) refresh("products", "product", "recent");
+      // 로그인을 확인하면 값이 같아도 새 객체가 온다. 그때 목록을 다시 묻지 않게 내용을 견준다.
+      const isSameBody = now.member === old.member || JSON.stringify(now.member) === JSON.stringify(old.member);
+      if (!isSameBody || now.personalized !== old.personalized) refresh("products", "product", "recent");
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
