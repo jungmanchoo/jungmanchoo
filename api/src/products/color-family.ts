@@ -10,4 +10,13 @@ const distance = (a: string, b: string) => {
   const other = parts(b);
   return parts(a).reduce((sum, part, index) => sum + (part - other[index]) ** 2, 0);
 };
-export const familyOf = (hex: string) => nearby.reduce((best, item) => (distance(hex, item[0]) < distance(hex, best[0]) ? item : best))[1];
+const familyOf = (hex: string) => nearby.reduce((best, item) => (distance(hex, item[0]) < distance(hex, best[0]) ? item : best))[1];
+
+/** 색 이름과 묶음. 팀 서버의 옷에 적힌 이름을 옮겼고, web의 catalog/color-family.ts와 같은 값이다. */
+const byName = new Map<string, ColorFamily>([
+  ["블랙", "black"], ["그레이", "gray"], ["화이트", "white"], ["아이보리", "white"], ["에크루", "white"], ["크림", "white"], ["베이지", "beige"], ["브라운", "brown"], ["레드", "red"], ["핑크", "pink"],
+  ["카키", "khaki"], ["올리브", "khaki"], ["카키 브라운", "khaki"], ["블루", "blue"], ["중청", "blue"], ["네이비", "navy"], ["인디고", "navy"], ["다크 블루", "navy"],
+  ["옐로", "yellow"], ["옐로우", "yellow"], ["그린", "green"], ["라임 그린", "green"], ["멜론", "green"], ["퍼플", "purple"],
+]);
+/** 색 이름으로 묶음을 찾고, 모르는 이름이면 색 값으로 찾는다. 사진에서 뽑은 색 값은 이름과 크게 다를 때가 있다. */
+export const familyOfColor = ({ name, hex }: { name: string; hex: string }) => byName.get(name) ?? familyOf(hex);

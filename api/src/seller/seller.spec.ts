@@ -34,6 +34,17 @@ async function decide(ops: Person, ids: string[], choice: { status: string; requ
 }
 const upload = (person: Person, ...items: unknown[]) => call(person, "POST", "/seller/products", { items });
 
+test("색 이름과 값이 다른 옷은 이름의 색으로 찾는다", async () => {
+  const [me, ops] = [await seller("하루 색"), await operator()];
+  const colors = [{ name: "그레이", hex: "#7e8260" }, { name: "모르는 색", hex: "#cdb797" }];
+  const stock = pants.sizes.flatMap(({ size }) => colors.map(({ name }) => ({ size, colorName: name, left: 1 })));
+  const made = await upload(me, { ...pants, colors, stock });
+  const { id } = made.body.items[0];
+  await decide(ops, [id], { status: "selling" });
+  const found = async (color: string) => (await app.ask("GET", `/products?brand=${encodeURIComponent("하루 색")}&color=${color}`)).body.total;
+  expect([await found("gray"), await found("khaki"), await found("beige")]).toEqual([1, 0, 1]);
+});
+
 test("입점을 신청하고 승인받아 올린 옷이 운영자가 확인한 뒤에 손님에게 보인다", async () => {
   const [me, ops] = [await join(app), await operator()];
   expect(await call(me, "GET", "/seller/shop")).toMatchObject({ status: 404, body: { code: "SHOP_NOT_FOUND" } });
