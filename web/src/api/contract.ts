@@ -43,6 +43,23 @@ export type ProductDetail = {
   /** 비슷한 몸 total명 가운데 count명이 size를 샀다. */
   similarBodies: { total: number; size: Size; count: number } | null;
 };
+export type ModelFiles = {
+  /** 옷을 입힌 체형의 GLB. 옷 파일과 같은 자리를 기준으로 만들어서 그대로 겹친다. 옷 파일에 몸이 함께 들어 있으면 null */
+  bodyUrl: string | null;
+  garmentUrl: string;
+  /** 압력 값(.bin). 화면은 아직 쓰지 않는다. */
+  pressureUrl: string | null;
+};
+/** GET /products/:id/model?size=&colorName=. 손님과 비슷한 체형에 입힌 3D. 서버에는 아직 없는 초안이다(docs/api.md 12번). */
+export type ProductModel = {
+  status: "making" | "ready" | "failed";
+  reason: string | null;
+  presetId: string;
+  /** 옷을 입힌 체형의 치수. 손님의 치수가 아니라서 핏을 계산할 때 쓰지 않는다. */
+  presetBody: Body;
+  /** ready가 아니면 null */
+  files: ModelFiles | null;
+};
 /** GET /products/suggestions?q= */
 export type Suggestions = { brands: string[]; names: string[] };
 
