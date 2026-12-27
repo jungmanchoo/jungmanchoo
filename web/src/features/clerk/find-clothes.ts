@@ -27,6 +27,13 @@ const colors: { words: RegExp; label: string; names: string[]; family: ColorFami
   { words: /남색|네이비/, label: "남색", names: ["남색", "네이비"], family: "navy" },
   { words: /회색|그레이|차콜/, label: "회색", names: ["회색", "차콜", "그레이"], family: "gray" },
   { words: /갈색|브라운|카멜/, label: "갈색", names: ["갈색", "브라운", "카멜"], family: "brown" },
+  { words: /빨간|빨강|레드|와인|버건디/, label: "빨간색", names: ["빨강", "레드", "와인", "버건디"], family: "red" },
+  { words: /분홍|핑크/, label: "분홍색", names: ["분홍", "핑크"], family: "pink" },
+  { words: /카키|올리브/, label: "카키", names: ["카키", "올리브"], family: "khaki" },
+  { words: /파란|파랑|하늘색|블루/, label: "파란색", names: ["파랑", "하늘", "블루"], family: "blue" },
+  { words: /노란|노랑|옐로/, label: "노란색", names: ["노랑", "옐로"], family: "yellow" },
+  { words: /초록|녹색|그린/, label: "초록색", names: ["초록", "그린"], family: "green" },
+  { words: /보라|퍼플/, label: "보라색", names: ["보라", "퍼플"], family: "purple" },
 ];
 const moods: { words: RegExp; style: "neat" | "easy" }[] = [
   { words: /소개팅|면접|출근|회사|결혼식|하객|상견례|단정|깔끔/, style: "neat" },
@@ -92,6 +99,11 @@ export function readWish(text: string, before: Wish, shown: Product[]): Wish {
   if (mood?.found) next.mood = { label: mood.found, style: mood.style };
   return next;
 }
+
+const fillers = /^(색|색깔|옷|좀|때|거|걸|것|갈|입을|입고|입는|이하|아래|안쪽|까지|밑|미만|추천|추천해|추천해줘|추천해주세요|찾아|찾아줘|찾아주세요|보여|보여줘|보여주세요|골라|골라줘|골라주세요|줘|주세요|있어|있어요|있나요|으로|로|은|는|이|을|를|에)+$/;
+/** readWish가 알아들은 낱말을 빼고 남는 말이 없는지. 남으면 놓친 조건이 있을 수 있다. */
+export const readsWhole = (text: string) => [...kinds, ...colors, ...moods].reduce((left, { words }) => left.replace(words, " "), text)
+  .replace(/\d[\d,.]*\s*(만\s*(\d\s*천)?)?\s*원?/, " ").split(/[\s?.!~,]+/).every((word) => !word || fillers.test(word));
 
 export const wishLabels = (wish: Wish): { key: keyof Wish; label: string }[] => [
   ...(wish.mood ? [{ key: "mood" as const, label: wish.mood.label }] : []),
