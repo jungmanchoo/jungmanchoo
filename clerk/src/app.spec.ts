@@ -38,7 +38,7 @@ test("옷을 찾아 몇 벌이 맞는지 말한 뒤에도 몸 치수는 AI에게
   const conversationId = crypto.randomUUID();
   expect(saidIn(await clerk.talk("바지 보여 줘", { conversationId }))[0]).toContain("치수에 맞");
   await clerk.talk("고마워요", { conversationId });
-  const heard = JSON.stringify(clerk.state.heard);
+  const heard = heardText(clerk.state.heard);
   for (const secret of ["176", "waistGirth", "hipGirth", "bodyProfile", "measuredParts"]) expect(heard).not.toContain(secret);
 });
 
