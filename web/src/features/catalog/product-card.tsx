@@ -4,7 +4,7 @@ import { useWish, useWishes } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { Heart } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, ViewTransition } from "react";
 import { estimateBody } from "@/features/fit/body";
 import { bestFit, fitLabel, hemToSuggest } from "@/features/fit/fit-rules";
@@ -34,13 +34,12 @@ export function ProductPicture({ product, color = product.colors[0], className =
 
 export function WishButton({ product, className = "" }: { product: Product; className?: string }) {
   const router = useRouter();
-  const path = usePathname();
   const { account, set } = useShop();
   const wished = !!useWishes().data?.some(({ id }) => id === product.id);
   const wish = useWish();
   const press = () => {
     // 찜은 회원마다 서버에 저장하므로 로그인부터 한다.
-    if (SERVER && !account) { set({ returnTo: path }); router.push("/login"); return; }
+    if (SERVER && !account) { set({ returnTo: window.location.pathname + window.location.search }); router.push("/login"); return; }
     wish.mutate({ product, on: !wished });
     if (!wished) navigator.vibrate?.(10);
   };

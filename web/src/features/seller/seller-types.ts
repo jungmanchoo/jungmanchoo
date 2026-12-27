@@ -1,4 +1,5 @@
 import type { CartLine } from "@/features/shell/shop-store";
+import type { ReturnReason } from "@/api/contract";
 import type { GarmentKind, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
 
 export type DraftRow = { size: Size; values: Record<string, string>; stock: string[] };
@@ -37,7 +38,9 @@ export type ReturnRequest = {
   id: string;
   line: Pick<CartLine, "id" | "productId" | "size" | "colorName" | "quantity">;
   buyerName: string;
-  /** 안 맞은 곳. 마음이 바뀐 반품이면 null */
+  /** 전에 신청해 브라우저에 남은 반품과 예시에는 없다. */
+  reason?: ReturnReason;
+  /** 안 맞은 곳. 고르지 않았거나 다른 까닭이면 null */
   misfit: string | null;
   /** 떼껄룩에서 입어 봤을 때 그곳의 결과. 예: "4cm 김" */
   triedFit: string | null;
@@ -45,6 +48,8 @@ export type ReturnRequest = {
   question: string;
   answer: string;
 };
+
+export const reasonOf = ({ reason, misfit }: ReturnRequest): ReturnReason => reason ?? (misfit ? "misfit" : "changed");
 
 export type ShopDocument = "business" | "account" | "address";
 export type Shop = { name: string; documents: ShopDocument[]; status: "review" | "approved" };
