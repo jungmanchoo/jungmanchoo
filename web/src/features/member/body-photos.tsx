@@ -1,29 +1,17 @@
 "use client";
+import { Camera } from "lucide-react";
 import { useState } from "react";
 import type { MeasureBody } from "@/api/queries";
 import { Button } from "@/features/shell/ui";
+import { FrontPose, SidePose } from "./pose-guide";
 
 type View = "front" | "side";
 type Notice = { kind: "alert" | "status"; text: string };
 
 const views = [
-  { key: "front", name: "앞모습", guide: "팔을 몸에서 조금 벌리고 정면으로 서요" },
-  { key: "side", name: "옆모습", guide: "완전히 옆으로 돌아 서요" },
+  { key: "front", name: "앞모습", guide: "두 팔을 조금 벌려요", Pose: FrontPose },
+  { key: "side", name: "옆모습", guide: "완전히 옆으로 서요", Pose: SidePose },
 ] as const;
-
-const figure = "h-20 w-auto";
-const frontFigure = (
-  <svg aria-hidden="true" viewBox="0 0 64 96" className={figure} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-    <circle cx="32" cy="14" r="8" />
-    <path d="M32 23v34M32 29l-16 15M32 29l16 15M32 57l-9 29M32 57l9 29" />
-  </svg>
-);
-const sideFigure = (
-  <svg aria-hidden="true" viewBox="0 0 64 96" className={figure} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-    <circle cx="31" cy="14" r="8" />
-    <path d="M39 14l4 2M33 23v34M35 29v21M33 57v29M38 86h-7" />
-  </svg>
-);
 
 const MAX_SIDE = 1600;
 async function shrink(file: File): Promise<string> {
@@ -79,10 +67,10 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
   return (
     <div>
       <div className="grid grid-cols-2 gap-4 sm:max-w-lg">
-        {views.map(({ key, name, guide }) => {
+        {views.map(({ key, name, guide, Pose }) => {
           const photo = photos[key];
           return (
-            <label key={key} className={`press flex min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-400 p-2 text-center ${measuring ? "pointer-events-none opacity-60" : "cursor-pointer hover:border-ink focus-within:border-ink"}`}>
+            <label key={key} className={`press flex flex-col items-center rounded-2xl border-2 border-transparent bg-stone-100 p-3 text-center ${measuring ? "pointer-events-none opacity-60" : "cursor-pointer hover:border-ink focus-within:border-ink"}`}>
               <input
                 type="file"
                 accept="image/*"
@@ -94,18 +82,10 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
                   if (file) void choose(key, file);
                 }}
               />
-              {photo ? (
-                <>
-                  <img src={photo} alt={`${name} 사진`} className="h-48 w-full rounded-xl bg-stone-100 object-contain" />
-                  <span className="text-[15px] font-bold">{name} · 눌러서 바꾸기</span>
-                </>
-              ) : (
-                <>
-                  {key === "front" ? frontFigure : sideFigure}
-                  <span className="font-bold">{name}</span>
-                  <span className="text-[15px] text-stone-600">{guide}</span>
-                </>
-              )}
+              {photo ? <img src={photo} alt={`${name} 사진`} className="h-48 w-full rounded-xl bg-white object-contain" /> : <Pose />}
+              <span className="mt-3 text-lg font-bold">{name}</span>
+              <span className="text-[15px] text-stone-600">{guide}</span>
+              <span className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white font-bold"><Camera size={20} aria-hidden />{photo ? "바꾸기" : "사진 고르기"}</span>
             </label>
           );
         })}
