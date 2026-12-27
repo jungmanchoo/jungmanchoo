@@ -272,6 +272,7 @@ async function route(method: string, path: string, body: unknown, headers: Recor
       return { status: 200, data: orderView(order) };
     }
     case "GET me": case "POST me": case "PUT me": case "DELETE me": {
+      if (method === "POST" && id === "body" && child === "photos") refuse(503, "BODY_SERVER_UNAVAILABLE", "연습 화면에서는 사진을 잴 수 없어요. 쇼핑몰 서버와 이으면 잴 수 있어요.");
       if (id === "wishes") {
         if (method === "GET") return { status: 200, data: pageOf(shop.wishes.flatMap((wished) => findProduct(wished) ?? [])) };
         shop.wish(known(child).id, method === "PUT");

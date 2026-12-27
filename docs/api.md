@@ -918,6 +918,7 @@ type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  | { type: "notFound"; conditions: string[] } // 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. say 뒤에 한 번, 조건이 없으면 안 옴
   | { type: "go"; path: string }
   | { type: "point"; target: { kind: "product"; productId: string } | { kind: "size"; size: Size } | { kind: "sizeTable" } }
   | { type: "offer"; offers: ClerkOffer[] }
@@ -1148,7 +1149,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 서버를 붙일 때 `web/`에서 같이 고칩니다.
 
-- 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 3D로 입혀 볼 때 "비슷한 체형에 입힌 모습"이라고 적습니다. 남는 cm는 손님의 치수로 계산한 값을 그대로 씁니다.
 - 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.

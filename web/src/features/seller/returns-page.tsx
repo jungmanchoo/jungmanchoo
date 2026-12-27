@@ -25,18 +25,18 @@ function ReturnCard({ item, acceptedNote, isPending, error, onClose, onDecide }:
   const [draft, setDraft] = useState<{ kind: "question" | "refusal"; text: string } | null>(null);
   const text = draft?.text.trim() ?? "";
   const { product, size, color, quantity, price } = item;
-  const answerLine = item.answer && <p className="mt-2 rounded-lg border-2 border-stone-300 bg-white px-4 py-3"><b>{item.buyerName} 님의 답</b><br />{item.answer}</p>;
+  const answerLine = item.answer && <p className="mt-2 rounded-lg border-2 border-stone-300 bg-white px-4 py-3"><b>{item.buyerName} 님의 답</b><br /><span className="whitespace-pre-line">{item.answer}</span></p>;
   return (
     <li className={`grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-xl border-2 p-5 sm:grid-cols-[96px_minmax(0,1fr)] ${item.status === "asked" ? "border-ink bg-sunlight" : "border-stone-300"}`}>
       <div className="h-24 rounded-lg bg-white p-2 sm:h-32"><ProductPicture product={product} color={color} className="size-full" /></div>
-      <div className="min-w-0">
-        <h2 className="text-xl font-black wrap-anywhere">{product.name} {size}, {whyOf(item)} 반품해요</h2>
+      <div className="min-w-0 wrap-anywhere">
+        <h2 className="text-xl font-black">{product.name} {size}, {whyOf(item)} 반품해요</h2>
         <p>{item.buyerName} 님, {color?.name} {quantity}벌, {won(price * quantity)}</p>
         {item.settledAt ? <p className="mt-2"><b>{item.status === "accepted" ? `운영자가 반품을 받으라고 정했어요. ${acceptedNote}` : "운영자도 거절이 맞다고 정했어요."}</b></p>
-          : item.status === "disputed" ? <p className="mt-2"><b>손님이 운영자에게 확인을 부탁했어요. 운영자가 보고 있어요.</b><br />{item.dispute}</p>
-          : item.status === "refused" ? <p className="mt-2"><b>거절했어요.</b> <button type="button" disabled={isPending} className={undoClass} onClick={() => onDecide({ status: "asked" })}>되돌리기</button><br />{item.refusal}</p>
+          : item.status === "disputed" ? <p className="mt-2"><b>손님이 운영자에게 확인을 부탁했어요. 운영자가 보고 있어요.</b><br /><span className="whitespace-pre-line">{item.dispute}</span></p>
+          : item.status === "refused" ? <p className="mt-2"><b>거절했어요.</b> <button type="button" disabled={isPending} className={undoClass} onClick={() => onDecide({ status: "asked" })}>되돌리기</button><br /><span className="whitespace-pre-line">{item.refusal}</span></p>
           : item.status === "accepted" ? <p className="mt-2"><b>반품을 받기로 했어요. {acceptedNote}</b> <button type="button" disabled={isPending} className={undoClass} onClick={() => onDecide({ status: "asked" })}>되돌리기</button></p>
-          : item.status === "question" ? <p className="mt-2"><b>물어봤어요. 답을 기다리고 있어요.</b> <button type="button" disabled={isPending} className={undoClass} onClick={() => onDecide({ status: "asked" })}>되돌리기</button><br />{item.question}</p>
+          : item.status === "question" ? <p className="mt-2"><b>물어봤어요. 답을 기다리고 있어요.</b> <button type="button" disabled={isPending} className={undoClass} onClick={() => onDecide({ status: "asked" })}>되돌리기</button><br /><span className="whitespace-pre-line">{item.question}</span></p>
           : <>
             <p className="mt-2 text-lg">{item.misfit && item.triedFit && `떼껄룩에서 입어 봤을 때 ${topic(item.misfit)} ${say(item.triedFit, "quote")} 나왔어요. `}회수 주소는 주문한 곳과 같아요.</p>
             {answerLine}
@@ -81,8 +81,8 @@ function PracticeReturns() {
         const product = findProduct(line.productId)!;
         const price = orders.flatMap(({ lines }) => lines).find(({ id }) => id === line.id)?.paidPrice ?? product.price;
         const request = { ...item, refusal: item.refusal ?? null, dispute: item.dispute ?? null, settledAt: item.settledAt ?? null, reason: reasonOf({ line, ...item }), product, size: line.size, color: product.colors.find(({ name }) => name === line.colorName), quantity: line.quantity, price };
-        // 되돌리면 물은 말을, 새로 물으면 지난 답을 지운다.
-        return <ReturnCard key={item.id} item={request} acceptedNote="재고와 받을 돈도 고쳤어요." onDecide={(decision, onDone) => { updateReturn(item.id, { ...decision, ...(decision.status === "question" && { answer: "" }), ...(decision.status === "asked" && item.status === "question" && { question: "" }) }); onDone?.(); }} />;
+        // 되돌리면 물은 말과 거절한 이유를, 새로 물으면 지난 답을 지운다.
+        return <ReturnCard key={item.id} item={request} acceptedNote="재고와 받을 돈도 고쳤어요." onDecide={(decision, onDone) => { updateReturn(item.id, { ...decision, ...(decision.status === "question" && { answer: "" }), ...(decision.status === "asked" && item.status === "question" && { question: "" }), ...(decision.status === "asked" && { refusal: undefined }) }); onDone?.(); }} />;
       })}
     </ReturnList>
   );
