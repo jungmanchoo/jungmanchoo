@@ -192,13 +192,21 @@ export function draw(pose: Pose, extra: Extras): Drawing {
   const throat = place(chest);
   const lean = Math.max(-26, Math.min(26, (throat.x - face.x) * 0.45));
   const drop = Math.max(-14, Math.min(8, (throat.y - face.y - 88) * 0.4));
-  const a = (x: number, y: number) => { const r = (tilt * Math.PI) / 180; return `${n(face.x + x * Math.cos(r) - y * Math.sin(r))} ${n(face.y + x * Math.sin(r) + y * Math.cos(r))}`; };
-  const knot = { x: face.x + lean + 22, y: face.y + 72 + drop };
-  const end1 = { x: knot.x + Math.sin(extra.scarf.angle) * 26, y: knot.y + Math.cos(extra.scarf.angle) * 26 };
-  const end2 = { x: end1.x + Math.sin(extra.scarf.angle2) * 26, y: end1.y + Math.cos(extra.scarf.angle2) * 26 };
+  // 엎드려 자면 턱 밑에 늘어뜨릴 자리가 없다. 머리가 낮을수록 목덜미로 돌려 두르고 끝은 몸 옆 바닥에 눕힌다.
+  const low = Math.max(0, Math.min(1, (88 + face.y) / 28));
+  const settle = (from: Point, x: number, y: number): Point => ({ x: from.x + (face.x + x * turn - from.x) * low, y: from.y + (face.y + y - from.y) * low });
+  const a = (x: number, y: number): Point => { const r = (tilt * Math.PI) / 180; return { x: face.x + x * Math.cos(r) - y * Math.sin(r), y: face.y + x * Math.sin(r) + y * Math.cos(r) }; };
+  const nape = settle(a(48 * turn + lean * 0.5, 46 + drop), 50, -38);
+  const under = settle(a(lean, 86 + drop), 84, 6);
+  const chin = settle(a(-48 * turn + lean * 0.5, 46 + drop), 60, 38);
+  const hung = { x: face.x + lean + 22 * f, y: face.y + 72 + drop };
+  const hung1 = { x: hung.x + Math.sin(extra.scarf.angle) * 26, y: hung.y + Math.cos(extra.scarf.angle) * 26 };
+  const hung2 = { x: hung1.x + Math.sin(extra.scarf.angle2) * 26, y: hung1.y + Math.cos(extra.scarf.angle2) * 26 };
+  const [knot, end1, end2] = [settle(hung, 56, 45), settle(hung1, 80, 47), settle(hung2, 106, 47)];
   if (extra.ground < 2 && !extra.swing) for (const end of [knot, end1, end2]) end.y = Math.min(end.y, -11);
-  const scarf = `M${a(-48 + lean * 0.5, 46 + drop)}Q${a(lean, 86 + drop)} ${a(48 + lean * 0.5, 46 + drop)}`;
-  const hang = `M${n(knot.x)} ${n(knot.y)}Q${n(end1.x)} ${n(end1.y)} ${n(end2.x)} ${n(end2.y)}`;
+  const bow = (from: Point, by: Point, to: Point) => `M${n(from.x)} ${n(from.y)}Q${n(by.x)} ${n(by.y)} ${n(to.x)} ${n(to.y)}`;
+  const scarf = bow(nape, under, chin);
+  const hang = bow(knot, end1, end2);
 
   const wrapped = pose.wrap > 0.5;
   const tailFill = fill(tail);

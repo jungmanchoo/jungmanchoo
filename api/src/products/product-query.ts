@@ -4,7 +4,9 @@ import { ColorFamily, GarmentGender, GarmentKind } from "../generated/prisma/enu
 import { limitSchema, readCursor, textSchema } from "../page.js";
 import { counts } from "./product.js";
 
-export const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
+export const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "아우터", pants: "바지", skirt: "스커트", dress: "원피스" };
+/** 검색할 때 찾는 말. 메뉴와 다르게 부르는 이름도 알아듣는다. 화면의 표(web/src/features/catalog/listing.ts)와 같게 둔다. */
+const kindWords: Record<GarmentKind, string> = { ...kindNames, outer: "아우터 겉옷", skirt: "스커트 치마" };
 
 /** 옷마다 늘 같은, 0보다 크거나 같고 1보다 작은 값. 올린 때와 상관없이 순서를 섞을 때 쓴다. */
 const shuffled = Prisma.sql`('x' || left(md5(p.id::text), 6))::bit(24)::int / 16777216.0`;
@@ -72,8 +74,8 @@ export type ProductQuery = z.output<typeof productQuerySchema>;
 export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, onSale, sort }: ProductQuery) {
   const where = [Prisma.sql`p.status = 'selling' AND b.status = 'approved'`];
   // 낱말이 모두 들어 있는 옷을 찾는다. LIKE와 달리 %와 _도 글자 그대로 찾는다.
-  const kindName = Prisma.sql`CASE p.kind ${Prisma.join(Object.entries(kindNames).map(([kind, name]) => Prisma.sql`WHEN ${kind}::garment_kind THEN ${name}`), " ")} END`;
-  const about = Prisma.sql`lower(concat_ws(' ', b.name, p.name, p.note, ${kindName}, (SELECT string_agg(c.name, ' ') FROM product_colors c WHERE c.product_id = p.id)))`;
+  const kindWord = Prisma.sql`CASE p.kind ${Prisma.join(Object.entries(kindWords).map(([kind, words]) => Prisma.sql`WHEN ${kind}::garment_kind THEN ${words}`), " ")} END`;
+  const about = Prisma.sql`lower(concat_ws(' ', b.name, p.name, p.note, ${kindWord}, (SELECT string_agg(c.name, ' ') FROM product_colors c WHERE c.product_id = p.id)))`;
   for (const word of wordsOf(q ?? "")) where.push(Prisma.sql`strpos(${about}, lower(${word})) > 0`);
   if (kind) where.push(Prisma.sql`p.kind = ${kind}::garment_kind`);
   if (gender === "unisex") where.push(Prisma.sql`p.gender = 'unisex'`);

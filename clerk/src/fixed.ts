@@ -33,7 +33,7 @@ const onProduct = new Map<string, (looking: Garment, shopper: Shopper) => Prepar
 const anywhere = new Map<string, Prepared["args"]>([
   ["소개팅 때 입을 바지", { kinds: ["pants"], rest: "단정하고 깔끔한" }],
   ["5만 원 아래 바지", { kinds: ["pants"], maxPrice: 50_000 }],
-  ["검정 겉옷 추천해 줘", { kinds: ["outer"], colors: ["black"] }],
+  ["검정 아우터 추천해 줘", { kinds: ["outer"], colors: ["black"] }],
 ]);
 
 /** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */

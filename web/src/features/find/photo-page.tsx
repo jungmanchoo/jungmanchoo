@@ -8,7 +8,7 @@ import { Page, Part, Worn } from "@/features/shell/parts";
 import { type Slot } from "@/features/shell/shop-store";
 import { Choices } from "@/features/shell/ui";
 
-const slotNames: Record<Slot, string> = { outer: "겉옷", top: "상의", bottom: "하의" };
+const slotNames: Record<Slot, string> = { outer: "아우터", top: "상의", bottom: "하의" };
 
 /** 사진 속 옷과 비슷한 옷 찾기. 사진을 읽는 AI는 아직 없어서 예시 사진에서만 결과가 바르다. */
 export function PhotoPage() {

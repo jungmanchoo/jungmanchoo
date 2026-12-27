@@ -51,7 +51,7 @@ test("찾은 옷을 말할 때 실제로 쓴 조건만 말한다", async () => {
   };
   expect(await saidFor({ target: "여성", season: "summer", colors: ["black", "red"], notColors: ["blue"], minPrice: 30_000, maxPrice: 39_999, types: ["니트"] }))
     .toBe("여성, 여름, 검은색, 빨간색, 파란색 빼고, 30,000원에서 39,999원, 니트 조건으로 1벌 골라 왔어요.");
-  expect(await saidFor({ kinds: ["top", "outer"], minPrice: 30_000, rest: "단정한" }, {}, "3만원 넘는 단정한 상의나 겉옷")).toBe("30,000원 이상, 상의, 겉옷 조건에서 말씀하신 것에 가까운 옷으로 1벌 골라 왔어요.");
+  expect(await saidFor({ kinds: ["top", "outer"], minPrice: 30_000, rest: "단정한" }, {}, "3만원 넘는 단정한 상의나 겉옷")).toBe("30,000원 이상, 상의, 아우터 조건에서 말씀하신 것에 가까운 옷으로 1벌 골라 왔어요.");
   expect(await saidFor({ rest: "후리스" })).toBe("말씀하신 것에 가까운 옷으로 1벌 골라 왔어요.");
   // 함께 입을 옷의 종류와 색은 모델이 골랐을 수 있어 말하지 않는다.
   const page = { path: "/products/dress", productId: "dress", visibleProductIds: ["dress"] };

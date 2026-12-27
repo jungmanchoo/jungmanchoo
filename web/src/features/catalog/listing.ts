@@ -2,7 +2,9 @@ import type { GarmentKind, Product } from "./catalog-types";
 import { SERVER } from "@/api/server";
 import { fakeNumber } from "@/features/shell/life-store";
 
-export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷", dress: "원피스" };
+export const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "스커트", top: "상의", outer: "아우터", dress: "원피스" };
+/** 검색할 때 찾는 말. 메뉴와 다르게 부르는 이름도 알아듣는다. 쇼핑몰 서버의 표(api/src/products/product-query.ts)와 같게 둔다. */
+export const kindWords: Record<GarmentKind, string> = { ...kindNames, skirt: "스커트 치마", outer: "아우터 겉옷" };
 /** 메뉴에 보이는 종류. 원피스는 메뉴 그림과 핏 식이 없어서 전체 상품에서만 보인다. */
 export const kinds: GarmentKind[] = ["pants", "skirt", "top", "outer"];
 

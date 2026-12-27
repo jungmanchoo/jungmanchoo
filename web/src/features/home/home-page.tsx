@@ -122,7 +122,7 @@ export function HomePage() {
   const personalize = usePersonalize();
   const wantsFit = !SERVER && !!member && personalized;
   // 몸에 맞는 옷이 한 벌도 없으면 빈칸 대신 인기 상품을 보여 준다.
-  const fitting = useProductList({ sort: "popular", fit: wantsFit ? "only" : undefined, limit: 6 });
+  const fitting = useProductList({ sort: "popular", fit: "only", limit: 6 }, wantsFit);
   const isPersonal = wantsFit && fitting.data?.items.length !== 0;
   // 한 가게가 옷을 한꺼번에 올려도 여러 가게의 옷이 섞이게 넉넉히 받는다.
   const newest = useProductList({ sort: "new", limit: 50 });

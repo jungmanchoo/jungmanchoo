@@ -124,7 +124,7 @@ test("사진을 읽는 AI가 멈추면 글로 말해 달라고 한다", async ()
   expect(clerk.state.heard).toEqual([]);
   // 사진과 함께 온 말은 분명해 보여도 규칙으로 답하지 않는다. 사진을 못 본 답이 된다.
   clerk.state.seeing = "검정 슬랙스";
-  for (const text of ["청바지", "검정 겉옷 추천해 줘"]) {
+  for (const text of ["청바지", "검정 아우터 추천해 줘"]) {
     clerk.state.script = [down()];
     expect(saidIn(await clerk.talk(text, { imageUrls: [`${origin}/a.png`] })), text).toEqual([sorry]);
   }
