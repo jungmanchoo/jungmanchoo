@@ -9,7 +9,8 @@ const SWAP_MS = 1800;
 const tints = ["#ffe08a", "#c9e0f7", "#ffccda", "#cdebca", "#dcd3fa", "#ffd2b0"];
 /**
  * 옷만 나온 사진 뒤에 까는 색. 사진에 색을 곱하면 옷 색도 변하므로, 변해도 티가 안 나는 색만 고른다.
- * 어두운 무채색 옷은 여러 색을 돌려 쓰고, 색이 있는 옷은 같은 계열의 옅은 색을 쓰고, 밝은 무채색 옷은 그대로 둔다.
+ * 어두운 무채색 옷은 여러 색을 돌려 쓰고, 색이 진한 옷은 같은 계열의 옅은 색을 쓴다.
+ * 밝은 무채색 옷과 옅은 색 옷은 회색 그대로 둔다. 옅은 색일수록 곱한 색에 크게 바뀐다.
  */
 function tintOf({ colors }: Product, order: number): string {
   const hex = colors[0]?.hex ?? "";
@@ -17,7 +18,7 @@ function tintOf({ colors }: Product, order: number): string {
   const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
   const chroma = max - min;
   if (max < 0x60 && chroma < 0x18) return tints[order % tints.length];
-  if (!(chroma >= 0x18)) return "#f1efec";
+  if (!(chroma >= 0x18) || min >= 0x80) return "#f1efec";
   const hue = 60 * (max === r ? (g - b) / chroma : max === g ? 2 + (b - r) / chroma : 4 + (r - g) / chroma);
   return `hsl(${Math.round(hue)} 85% 90%)`;
 }
@@ -62,14 +63,17 @@ function Photos({ product, tint, turn, first, runs }: { product: Product; tint: 
 
 /** 가로로 긴 카드. 왼쪽은 입은 사진, 오른쪽은 옷만 나온 사진이다. 입은 사진이 없으면 오른쪽에 옷감을 가까이 보여 준다. */
 export function SplitPhotos({ product, order }: { product: Product; order: number }) {
+  const [broken, setBroken] = useState<string[]>([]);
   const tint = tintOf(product, order);
-  const url = clothUrls(product)[0];
-  if (!url) return <div className="size-full p-5" style={{ background: tint }}><ProductPicture product={product} className="size-full" /></div>;
-  const cloth = <span className="relative overflow-hidden" style={{ background: tint }}><img src={url} alt={product.name} loading="lazy" className={`absolute inset-0 size-full object-cover mix-blend-multiply ${clothSpot(product)}`} /></span>;
+  const url = clothUrls(product).find((item) => !broken.includes(item));
+  const worn = product.wornUrl && !broken.includes(product.wornUrl) ? product.wornUrl : null;
+  const drop = (item: string) => setBroken((before) => [...before, item]);
+  if (!url) return <div className="size-full p-5" style={{ background: tint }}><ProductPicture product={{ ...product, imageUrls: [] }} className="size-full" /></div>;
+  const cloth = <span className="relative overflow-hidden" style={{ background: tint }}><img src={url} alt={product.name} loading="lazy" onError={() => drop(url)} className={`absolute inset-0 size-full object-cover mix-blend-multiply ${clothSpot(product)}`} /></span>;
   return (
     <span className="grid size-full grid-cols-2">
-      {product.wornUrl
-        ? <><span className="relative overflow-hidden bg-stone-200"><img src={product.wornUrl} alt={`${product.name} 입은 모습`} loading="lazy" className="absolute inset-0 size-full object-cover object-[50%_20%]" /></span>{cloth}</>
+      {worn
+        ? <><span className="relative overflow-hidden bg-stone-200"><img src={worn} alt={`${product.name} 입은 모습`} loading="lazy" onError={() => drop(worn)} className="absolute inset-0 size-full object-cover object-[50%_20%]" /></span>{cloth}</>
         : <>{cloth}<span className="relative overflow-hidden bg-[#f1efec]"><img src={url} alt="" loading="lazy" className="absolute inset-0 size-full scale-[2.6] object-cover" /></span></>}
     </span>
   );
@@ -90,6 +94,10 @@ const rows = {
 };
 export type RowShape = keyof typeof rows;
 
+/** 가로로 긴 카드와 나머지 카드의 사진 자리 */
+const boxOf = (isWide: boolean) => (isWide ? "aspect-[4/3] lg:aspect-[588/387]" : "aspect-[3/4]");
+const rowGap = "grid gap-x-2 gap-y-7";
+
 /** 사진이 한 장씩 차례로 바뀌는 한 줄. 손님이 보거나 만지는 동안은 멈춘다. */
 function Row({ products, shape, start }: { products: Product[]; shape: RowShape; start: number }) {
   const box = useRef<HTMLUListElement>(null);
@@ -100,13 +108,13 @@ function Row({ products, shape, start }: { products: Product[]; shape: RowShape;
   // 몇 번째 사진을 보일 차례인지. 왼쪽 카드부터 하나씩 넘어간다.
   const turnOf = (index: number) => Math.floor((step + moving.length - 1 - moving.indexOf(index)) / moving.length);
   return (
-    <ul ref={box} className={`grid gap-x-2 gap-y-7 ${grid}`}>
+    <ul ref={box} className={`${rowGap} ${grid}`}>
       {products.map((product, index) => {
         const tint = tintOf(product, start + index);
         return (
           <li key={product.id} className={index === wide ? "col-span-2" : "min-w-0"}>
             <ProductCard product={product} badge={<Badge product={product} />} compact={shape === "three"}
-              box={index === wide ? "aspect-[4/3] lg:aspect-[588/387]" : "aspect-[3/4]"}
+              box={boxOf(index === wide)}
               photo={index === wide ? <SplitPhotos product={product} order={start + index} /> : <Photos product={product} tint={tint} turn={turnOf(index)} runs={runs} first={(start + index) % 2 === 0 ? "cloth" : "worn"} />} />
           </li>
         );
@@ -131,3 +139,25 @@ export function PhotoWall({ products, shapes }: { products: Product[]; shapes: R
 
 /** 채울 옷의 수 */
 export const wallSize = (shapes: RowShape[]) => shapes.reduce((sum, shape) => sum + rows[shape].count, 0);
+
+/** 옷이 오기 전에 같은 모양으로 자리를 잡아 둔다. hasMore는 아래에 "다른 옷 보기" 단추가 나오는 목록 */
+export function WallLoading({ shapes, hasMore }: { shapes: RowShape[]; hasMore?: boolean }) {
+  const gray = "animate-pulse bg-stone-100 motion-reduce:animate-none";
+  return (
+    <div role="status" aria-label="옷을 불러오는 중">
+      <div className="grid gap-7">
+        {shapes.map((shape, at) => (
+          <div key={at} className={`${rowGap} ${rows[shape].grid}`}>
+            {Array.from({ length: rows[shape].count }, (_, index) => (
+              <div key={index} className={index === rows[shape].wide ? "col-span-2" : ""}>
+                <span className={`block rounded-xl ${gray} ${boxOf(index === rows[shape].wide)}`} />
+                <span className={`mt-3 block h-18 w-3/4 rounded ${gray}`} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {hasMore && <span className={`mt-6 block h-13 rounded-xl ${gray}`} />}
+    </div>
+  );
+}
