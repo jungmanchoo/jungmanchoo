@@ -32,7 +32,7 @@ const workMenus = {
 };
 
 /** 쇼핑몰 서버에 이은 일하는 화면 */
-const connected = ["/seller", "/seller/new", "/ops"];
+const connected = ["/seller", "/seller/new", "/seller/orders", "/seller/returns", "/ops"];
 
 function WorkHeader({ isSeller, path }: { isSeller: boolean; path: string }) {
   const sampleShop = useWork((state) => state.shop);

@@ -24,6 +24,12 @@ export function ApprovedGate({ children }: { children: ReactNode }) {
   return <LoginGate path="/seller">{isApproved ? children : <NotApproved />}</LoginGate>;
 }
 
+/** 가게가 있으면 보여 준다. 운영자가 가게를 멈춰도 이미 받은 주문은 보내고 반품을 처리해야 한다. */
+export function OwnerGate({ children }: { children: ReactNode }) {
+  const hasShop = !!useMe().data?.shop;
+  return <LoginGate path="/seller">{hasShop ? children : <NotApproved />}</LoginGate>;
+}
+
 /** 아직 서버에 잇지 않은 판매자 화면. 서버에 연결했어도 예시 가게로 보여 준다. */
 export function SellerGate({ children }: { children: ReactNode }) {
   const shop = useWork((state) => state.shop);
