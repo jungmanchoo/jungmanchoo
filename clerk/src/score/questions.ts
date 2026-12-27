@@ -70,6 +70,7 @@ export const tasteQuestions: { text: string; remembers: string[] }[] = [
 export const notTastes: { text: string; onProduct?: true }[] = [
   { text: "화려한 거 싫어요" }, { text: "치마 말고 바지 보여 줘" }, { text: "이 바지 별로예요", onProduct: true },
   { text: "검은색 바지 좋은 거 있어요?" }, { text: "치마는 안 입어 봤는데 저한테 어울릴까요?" }, { text: "5만 원 아래로 편한 바지 보여 줘" },
+  { text: "통 넓은 바지는 안 입어요" }, { text: "엄마 선물 찾는데 엄마는 치마를 안 입으세요" },
 ];
 
 /** 정답이 사람마다 달라 점수를 매기지 않고, 찾은 옷을 보여 주기만 하는 질문 */

@@ -6,9 +6,10 @@ import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
 import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
-import { arrangeBy, isAskedNow, notReady, readTastes, type SavedMemories } from "./memories.js";
+import { arrangeBy, isAskedNow, notReady, type SavedMemories } from "./memories.js";
 import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
+import { clausesOf, readTastes } from "./search/read-tastes.js";
 import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
@@ -230,8 +231,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
   const reach = similarTo || (query.rest && !byRules) ? SHOWN * 2 : undefined;
   const saved = shopper.kind === "member" && shopper.personalized && !options.cheapestFirst ? (await turn.memories?.() ?? notReady).saved : [];
-  // "치마는 안 입으니까 다른 거", "치마 말고 다른 거"의 치마는 찾는 옷이 아니다.
-  const wanted = refusesKind.test(turn.text) || saysOther.test(turn.text) ? "" : turn.text;
+  // "치마는 안 입으니까 다른 거", "치마 말고 다른 거"의 치마는 찾는 옷이 아니다. "치마 보여 줘. 붙는 건 싫어요"의 치마는 찾는 옷이다.
+  const wanted = clausesOf(turn.text).filter((clause) => !refusesKind.test(clause) && !saysOther.test(clause)).join("\n");
   const tastes = [...(conversation.heard ?? []), ...saved].filter((memory) => !isAskedNow(memory, wanted, query.conditions));
   let why = () => "";
   const find = (asked: ReadQuery) => {
@@ -276,13 +277,14 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
 /** 이번 대화에서 바로 지키고, 저장할 곳이 있으면 "기억해 줘" 단추를 준다. 저장은 손님이 눌러야 하고, 화면이 한다. */
 async function rememberTaste(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { conversation, shopper, signal, send } = turn;
-  const tastes = readTastes(raw, turn.text);
+  // 남이 입을 옷 이야기는 손님의 취향이 아니다.
+  const tastes = namesOther.test(turn.text) ? [] : readTastes(raw, turn.text);
   if (tastes.length === 0) return { content: "기억하지 않았음. 손님이 늘 좋아하거나 피한다고 분명히 말한 옷 종류, 색, 가격만 기억할 수 있음. 기억했다고 말하지 말고 손님의 말에 답할 것" };
   // 맞춤 추천을 끈 손님에게는 저장해도 쓰지 않으므로 기억하겠다고 하지 않는다.
   const canSave = shopper.kind === "guest" || (shopper.kind === "member" && shopper.personalized);
   const { ready } = canSave ? await turn.memories?.() ?? notReady : notReady;
   signal.throwIfAborted();
-  conversation.heard = [...tastes, ...(conversation.heard ?? []).filter(({ text }) => !tastes.some((taste) => taste.text === text))].slice(0, MAX_HEARD);
+  conversation.heard = [...tastes.toReversed(), ...(conversation.heard ?? []).filter(({ text }) => !tastes.some((taste) => taste.text === text))].slice(0, MAX_HEARD);
   const text = ready ? "네, 이제 말씀하신 대로 골라 드릴게요. 다음에 오셔도 기억할까요?" : "네, 이번 대화에서는 말씀하신 대로 골라 드릴게요.";
   if (!turn.hasHeard) send({ type: "say", text });
   turn.hasHeard = true;

@@ -5,7 +5,8 @@ import { calling, heardText, saying, serve, startClerk } from "./app.spec-util.j
 import type { ClerkEvent, NewMemory } from "./contract.js";
 import { garment, row, shopper as profileOf } from "./fit/fixtures.spec-util.js";
 import type { Garment } from "./garment.js";
-import { arrangeBy, findMemories, readTastes } from "./memories.js";
+import { arrangeBy, findMemories } from "./memories.js";
+import { readTastes } from "./search/read-tastes.js";
 import type { Shopper } from "./shopper.js";
 import { runTool, type Turn } from "./tools.js";
 
@@ -36,6 +37,16 @@ test("취향마다 저장할 문장과 조건이 정해져 있고, 손님의 사
     ["저 치마 안 입어요", { likes: false, kinds: ["skirt"] }, noSkirt],
     // 말이 분명하면 모델이 거꾸로 적어도 손님의 말을 따른다.
     ["치마는 안 입어요", { likes: true, kinds: ["skirt"] }, noSkirt],
+    ["치마는 안 입고 바지는 좋아해요", { kinds: ["skirt"] }, noSkirt],
+    // AI가 넓게 적거나 색을 빠뜨려도 손님이 말한 만큼만 기억한다.
+    ["청바지는 안 입어요", { likes: false, kinds: ["pants"] }, { text: "청바지는 안 입어요", likes: false, conditions: { types: ["청바지"] } }],
+    ["검은색 바지는 안 입어요", { likes: false, kinds: ["pants"] }, { text: "검은색 바지는 안 입어요", likes: false, conditions: { kinds: ["pants"], colors: ["black"] } }],
+    ["패딩은 부해 보여서 안 입어요", { likes: false, types: ["패딩"] }, { text: "패딩은 안 입어요", likes: false, conditions: { types: ["패딩"] } }],
+    ["바지가 편해서 치마는 잘 안 입어요ㅎㅎ", { likes: false, kinds: ["skirt", "pants"] }, noSkirt],
+    ["치마는 안 입으니까 다른 옷 추천해 줘", { likes: false, kinds: ["skirt"] }, noSkirt],
+    ["치마는 안 입는데 바지 있어요?", { likes: false, kinds: ["skirt"] }, noSkirt],
+    ["검은색 옷을 주로 입어요", { likes: true, colors: ["black"] }, likesBlack],
+    ["3만 원에서 5만 원 사이만 사요", { likes: true, maxPrice: 50_000 }, { text: "50,000원 아래로 봐요", likes: true, conditions: { maxPrice: 50_000 } }],
   ];
   for (const [text, raw, memory] of rows) expect(readTastes(raw, text), text).toEqual([memory]);
 });
@@ -46,6 +57,27 @@ test("좋아하는 것과 피하는 것, 종류와 자세한 종류를 함께 �
   expect(readTastes({ likes: true, colors: ["black"] }, text)).toEqual([likesBlack]);
   // 한 조건에 함께 넣으면 "치마이면서 니트인 옷"이 되어 아무 옷에도 맞지 않는다.
   expect(readTastes({ likes: false, kinds: ["skirt"], types: ["니트"] }, "치마랑 니트는 안 입어요")).toEqual([noSkirt, noKnit]);
+  expect(readTastes({ likes: false, kinds: ["skirt"], colors: ["red"] }, "치마랑 빨간색은 싫어요")).toEqual([noSkirt, noRed]);
+  // AI가 한 번에 적어도 피하는 것을 가격에 붙이지 않는다.
+  expect(readTastes({ likes: false, kinds: ["skirt"], maxPrice: 50_000 }, "치마는 안 입고 5만 원 아래만 사요")).toEqual([noSkirt, { text: "50,000원 아래로 봐요", likes: true, conditions: { maxPrice: 50_000 } }]);
+});
+
+test("낱말만 보면 거꾸로 읽기 쉬운 말은 AI도 같은 뜻으로 알아들었을 때만 기억한다", () => {
+  const likesPants: NewMemory = { text: "바지를 좋아해요", likes: true, conditions: { kinds: ["pants"] } };
+  const rows: [text: string, raw: Record<string, unknown>, memory: NewMemory][] = [
+    ["바지밖에 안 입어요", { likes: true, kinds: ["pants"] }, likesPants],
+    ["바지 말고는 안 입어요", { likes: true, kinds: ["pants"] }, likesPants],
+    ["검은색밖에 안 입어요", { likes: true, colors: ["black"] }, likesBlack],
+    ["검은색 아니면 안 입어요", { likes: true, colors: ["black"] }, likesBlack],
+    ["치마는 좋아하진 않아요", { likes: false, kinds: ["skirt"] }, noSkirt],
+    ["치마는 좋아하는 편이 아니에요", { likes: false, kinds: ["skirt"] }, noSkirt],
+  ];
+  for (const [text, raw, memory] of rows) {
+    expect(readTastes(raw, text), text).toEqual([memory]);
+    expect(readTastes({ ...raw, likes: !raw.likes }, text), text).toEqual([]);
+  }
+  // 싫지 않다는 말은 좋아한다는 말도 아니다.
+  for (const text of ["치마 싫어하지 않아요", "치마 안 싫어해요", "치마를 안 입지는 않아요"]) for (const likes of [true, false]) expect(readTastes({ likes, kinds: ["skirt"] }, text), text).toEqual([]);
 });
 
 test("손님의 말에 없는 것, 넓혀 적은 것, 취향이 아닌 말은 기억하지 않는다", () => {
@@ -53,7 +85,6 @@ test("손님의 말에 없는 것, 넓혀 적은 것, 취향이 아닌 말은 �
     ["치마는 안 입어요", { likes: false, colors: ["red"] }],
     ["5만 원 아래만 사요", { likes: true, kinds: ["pants"] }],
     ["미니스커트는 안 입어요", { likes: false, kinds: ["skirt"] }],
-    ["청바지는 안 입어요", { likes: false, kinds: ["pants"] }],
     ["재킷은 안 입어요", { likes: false, kinds: ["outer"] }],
     ["이 바지 별로예요", { likes: false, kinds: ["pants"] }],
     ["이거 빨간색이라 싫어요", { likes: false, colors: ["red"] }],
@@ -63,8 +94,32 @@ test("손님의 말에 없는 것, 넓혀 적은 것, 취향이 아닌 말은 �
     ["바지가 별로 안 비싸네요", { likes: false, kinds: ["pants"] }],
     ["10만 원 이상만 사요", { likes: true, maxPrice: 100_000 }],
     ["안 비싼 것만 사요", { likes: true, maxPrice: 30_000 }],
-    ["치마는 안 입고 바지는 좋아해요", { kinds: ["skirt"] }],
     ["치마는 안 입어요", { likes: false, kinds: "skirt", maxPrice: "많이" }],
+    // 좁은 말을 바지 전부, 스커트 전부, 코트 전부로 넓히지 않는다.
+    ["통 넓은 바지는 안 입어요", { likes: false, kinds: ["pants"] }],
+    ["붙는 바지는 안 입어요", { likes: false, kinds: ["pants"] }],
+    ["나팔바지는 안 입어요", { likes: false, kinds: ["pants"] }],
+    ["꽃무늬 치마는 싫어요", { likes: false, kinds: ["skirt"] }],
+    ["트렌치코트는 안 입어요", { likes: false, types: ["코트"] }],
+    ["슬랙스 바지는 안 입어요", { likes: false, kinds: ["pants"] }],
+    ["겨울에 치마는 안 입어요", { likes: false, kinds: ["skirt"] }],
+    ["집에서 바지만 입어요", { likes: true, kinds: ["pants"] }],
+    ["바지 사이즈가 싫어요", { likes: false, kinds: ["pants"] }],
+    ["이런 바지 별로예요", { likes: false, kinds: ["pants"] }],
+    ["저 바지 별로예요", { likes: false, kinds: ["pants"] }],
+    ["니트가 별로 없어서 하나 사려고요", { likes: false, types: ["니트"] }],
+    ["부담 없는 바지 보여 줘", { likes: false, kinds: ["pants"] }],
+    ["바지보다 치마를 좋아해요", { likes: true, kinds: ["skirt"] }],
+    ["원래 치마는 안 입었는데 요즘은 입어요", { likes: false, kinds: ["skirt"] }],
+    ["치마 안 입어요?", { likes: false, kinds: ["skirt"] }],
+    ["치마 안 입어 봤는데 어울릴까요?", { likes: false, kinds: ["skirt"] }],
+    ["엄마는 치마를 안 입으세요", { likes: false, kinds: ["skirt"] }],
+    // 손님이 말한 값이 아니거나 뜻이 반대인 가격
+    ["바지는 5만 원 아래, 코트는 20만 원 아래로만 봐요", { likes: true, kinds: ["pants"], maxPrice: 50_000 }],
+    ["5만 원 아래는 안 사요", { likes: false, maxPrice: 50_000 }],
+    ["0만 원 아래만 사요", { likes: true, maxPrice: 0 }],
+    ["5만 원 아래 바지 보여 줘", { likes: true, kinds: ["pants"], maxPrice: 50_000 }],
+    [`${"9".repeat(400)}원 아래만 사요`, { likes: true, maxPrice: 1 }],
   ];
   for (const [text, raw] of rows) expect(readTastes(raw, text), text).toEqual([]);
 });
@@ -158,6 +213,9 @@ test("콕 집어 말한 종류, 색, 값이 취향보다 먼저다", async () =>
   expect((await find("빨간 옷 보여 줘", { colors: ["red"] }, { saved: [noRed] }, [wear("a", { colors: ["red"] }), wear("b")])).ids).toBe("a b");
   const noOuter: NewMemory = { text: "아우터는 안 입어요", likes: false, conditions: { kinds: ["outer"] } };
   expect((await find("코트나 바지 보여 줘", {}, { saved: [noOuter] })).ids).toBe(usual);
+  // 다른 것을 싫다고 함께 말해도, 찾는 옷은 찾는 옷이다.
+  expect((await find("빨간 옷 보여 줘. 너무 짧은 건 말고", { colors: ["red"] }, { saved: [noRed] }, [wear("a", { colors: ["red"] }), wear("b")])).ids).toBe("a b");
+  expect((await find("치마나 코트 보여 줘. 붙는 건 싫어요", { kinds: ["skirt", "outer"] }, { saved: [noSkirt] })).ids).toBe("a-skirt b-coat c-coat");
   // 넓은 종류를 찾을 때는 그 가운데 피하는 것을 뒤로 보낸다.
   const tops = [wear("knit", { kind: "top", type: "니트" }), wear("shirt", { kind: "top", type: "셔츠" })];
   expect((await find("상의 보여 줘", { kinds: ["top"] }, { saved: [noKnit] }, tops)).ids).toBe("shirt knit");
@@ -166,7 +224,34 @@ test("콕 집어 말한 종류, 색, 값이 취향보다 먼저다", async () =>
 test("기억한 값은 값을 말하지 않고 찾을 때만 쓴다", async () => {
   const cheap = await find("코트 보여 줘", { types: ["코트"] }, { saved: [under(50_000)] });
   expect(cheap).toMatchObject({ ids: "c-coat b-coat", said: "코트 조건으로 2벌 골라 왔어요. 50,000원 아래로 보신다고 해서 더 비싼 옷은 뒤에 뒀어요." });
-  expect((await find("10만 원 아래 코트", { types: ["코트"], maxPrice: 100_000 }, { saved: [under(50_000)] })).ids).toBe("b-coat c-coat");
+  expect((await find("10만 원 아래 코트 보여 줘", { types: ["코트"], maxPrice: 100_000 }, { saved: [under(50_000)] })).ids).toBe("b-coat c-coat");
+});
+
+test("한 대화에서 말이 바뀌면 나중 말을 따르고, 남의 취향은 손님의 취향으로 듣지 않는다", async () => {
+  const conversation: Turn["conversation"] = { turns: [], shownIds: [], known: [] };
+  const tell = async (text: string, args: Record<string, unknown>) => {
+    const send = vi.fn();
+    const store: Turn["store"] = { find: async () => [], byIds: async () => [], storedMeaning: async () => null };
+    await runTool("remember_taste", args, { store, shopper: me(), page: { path: "/", visibleProductIds: [] }, conversation, text, memories: async () => ({ ready: true, saved: [] }), signal: new AbortController().signal, send });
+    return send.mock.calls.length;
+  };
+  await tell("치마는 안 입어요", { likes: false, kinds: ["skirt"] });
+  await tell("치마 좋아해요", { likes: true, kinds: ["skirt"] });
+  expect(conversation.heard).toEqual([likesSkirt, noSkirt]);
+  await tell("치마는 안 입어요. 아니다, 치마 좋아해요", { likes: true, kinds: ["skirt"] });
+  expect(conversation.heard).toEqual([likesSkirt, noSkirt]);
+  for (const text of ["엄마 선물 찾아요. 치마는 안 입어요", "남편은 치마만 좋아해요"]) expect(await tell(text, { likes: false, kinds: ["skirt"] }), text).toBe(0);
+  expect(conversation.heard).toHaveLength(2);
+});
+
+test("느낌으로 찾을 때는 취향이 있어도 가까운 옷 안에서만 옮긴다", async () => {
+  const find = vi.fn<Turn["store"]["find"]>(async () => []);
+  const store: Turn["store"] = { find, byIds: async () => [], storedMeaning: async () => null };
+  const turn: Turn = { store, shopper: me(), page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [], heard: [noSkirt] }, text: "면접에 입을 옷", signal: new AbortController().signal, send: () => {} };
+  await runTool("find_clothes", { rest: "면접" }, turn);
+  expect(find.mock.calls[0]![1].reach).toBe(12);
+  await runTool("find_clothes", {}, { ...turn, text: "옷 추천해 줘" });
+  expect(find.mock.calls[1]![1].reach).toBeUndefined();
 });
 
 test("맞춤 추천을 끈 손님의 저장한 취향은 읽지도 않고, 방금 한 말은 지킨다", async () => {
@@ -296,11 +381,14 @@ test("쇼핑몰 서버가 늦거나 잘못 답하면 저장한 취향 없이 찾
   const logged: string[] = [];
   for (const level of ["error", "warn", "log"] as const) vi.spyOn(Logger.prototype, level).mockImplementation((message: unknown) => { logged.push(String(message)); });
   const answers: RequestListener[] = [() => {}, status(500, { items: [noSkirt] }), status(200, [noSkirt]), status(200, `스커트는 안 입어요 {`), status(200, { items: null })];
+  const started = performance.now();
   for (const answer of answers) {
     clerk.memories.answer = answer;
     clerk.state.script = [picking()];
     expect(shownIn(await clerk.talk("여기 있는 거 중에 골라 줘", { who: "noBody", page }))).toEqual(["long-coat", "pleats-skirt", "slacks"]);
   }
+  // 답이 없는 서버는 1초만 기다린다.
+  expect(performance.now() - started).toBeLessThan(4_000);
   expect(logged.filter((line) => line.startsWith("기억한 취향을 읽지 못함"))).toHaveLength(answers.length);
   expect(logged.join("\n")).not.toMatch(/스커트|안 입어요/);
 });

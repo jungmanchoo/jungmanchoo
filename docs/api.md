@@ -135,7 +135,7 @@ type Settings = {
 
 ```
 GET    /me/memories        Page<Memory>
-POST   /me/memories        MemoryInput    Memory (201). text가 같으면 새로 만들지 않고 있던 것을 줌
+POST   /me/memories        MemoryInput    Memory (201). text가 같으면 새로 만들지 않고, 있던 것의 createdAt을 지금으로 바꿔 줌
 DELETE /me/memories/:id    204
 ```
 
@@ -1157,7 +1157,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 추천 키워드 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
 | 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
 | `types`에 쓸 옷 종류 낱말 | 기억하는 취향에는 껄룩이 서버의 낱말을 씀. `POST /recommendations/rank`에 쓸 낱말은 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
-| 한 손님이 저장할 수 있는 취향의 수 | 50개를 제안함(#306) | 준호, 소망 |
+| 한 손님이 저장할 수 있는 취향의 수 | 50개를 제안함(#306). 넘었을 때의 상태 코드와 `code`도 함께 정함 | 준호, 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
