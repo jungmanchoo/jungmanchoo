@@ -33,7 +33,7 @@ create_login() { # 이름, 접속 수, 뒤에 붙일 SQL
 }
 
 # 모두가 team으로 일하게 해서, 누가 만든 테이블이든 서로 고칠 수 있다.
-create_member() { create_login "$1" 10 "GRANT team TO \"$1\"; ALTER ROLE \"$1\" SET role = 'team';"; }
+create_member() { create_login "$1" "${2:-10}" "GRANT team TO \"$1\"; ALTER ROLE \"$1\" SET role = 'team';"; }
 
 # DB가 꺼져 있을 때 "없는 계정"으로 잘못 판단하지 않게 먼저 접속해 본다.
 sql postgres <<< 'SELECT 1;' >/dev/null || { echo "DB에 접속할 수 없습니다: $DB_NAME" >&2; exit 1; }
@@ -51,7 +51,8 @@ GRANT CONNECT, CREATE, TEMPORARY ON DATABASE jungmanchoo TO team;
 ALTER SCHEMA public OWNER TO team;
 CREATE EXTENSION IF NOT EXISTS vector;
 SQL
-    create_member api
+    # 켜진 서버가 접속을 10개까지 쓰는 동안에도 배포할 때 표를 바꾸는 명령이 접속할 수 있어야 한다.
+    create_member api 15
     # 팀원이 행 단위 보안을 켜도 백업은 전부 읽는다.
     create_login backup 2 'GRANT pg_read_all_data TO backup; ALTER ROLE backup BYPASSRLS; GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
     ;;
