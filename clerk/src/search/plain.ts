@@ -5,7 +5,7 @@ import { readQuery } from "./read-query.js";
 import { kindWords, targetWords, typeWords } from "./words.js";
 
 /*
- * AI가 멈추거나 늦을 때, 규칙만으로도 뜻이 분명한 말을 고른다. 모르는 낱말이 하나라도 남으면 고르지 않는다.
+ * 규칙만으로도 뜻이 분명한 말을 고른다. 대화의 첫 말이면 바로, 이어지는 말이면 AI가 멈추거나 늦을 때 규칙으로 답한다. 모르는 낱말이 하나라도 남으면 고르지 않는다.
  * "셔츠 환불하고 싶어요"에 셔츠를 보여 주느니 답하기 어렵다고 하는 편이 낫다. plain.spec.ts에 고르면 안 되는 말을 모아 두었다.
  */
 
@@ -46,8 +46,8 @@ export function isPlainFit(text: string): boolean {
 
 /** 상품 화면에서는 "바지"가 보고 있는 바지일 수도 있어서 옷을 찾는 말로 여기지 않는다. */
 export function plainCall(text: string, productId: string | undefined, looking: Garment | undefined, shopper: Shopper): Prepared | null {
-  if (looking && isPlainFit(text)) return { name: "measure_size", args: {}, isGuess: true };
+  if (looking && isPlainFit(text)) return { name: "measure_size", args: {}, byRules: true };
   if (productId || !isPlainSearch(text)) return null;
   const { conditions, rest } = readQuery(text);
-  return { name: "find_clothes", args: { target: wearerOf(shopper), ...conditions, rest }, isGuess: true };
+  return { name: "find_clothes", args: { target: wearerOf(shopper), ...conditions, rest }, byRules: true };
 }

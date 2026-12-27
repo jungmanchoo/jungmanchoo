@@ -144,7 +144,7 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
-  const { similarTo, isGuess } = turn.prepared ?? {};
+  const { similarTo, byRules } = turn.prepared ?? {};
   const query = readConditions(raw);
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
@@ -158,8 +158,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   keepPrice(query.conditions, said, turn.text);
 
   // 넣을 때 저장한 뜻끼리 견주므로 AI를 부르지 않는다. 저장한 뜻이 없으면 같은 종류를 낱말로 찾는다.
-  // AI가 답하지 못하는 중이면 뜻을 묻는 AI도 기다리지 않는다.
-  const meaning = similarTo ? await store.storedMeaning(similarTo.id) : isGuess ? null : undefined;
+  // 규칙으로 다 읽은 말에는 뜻을 물을 것이 없다.
+  const meaning = similarTo ? await store.storedMeaning(similarTo.id) : byRules ? null : undefined;
   if (similarTo && !meaning) query.rest = similarTo.type;
 
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
@@ -180,7 +180,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (isRelaxed) found = await store.find({ ...query, conditions: rest }, options);
 
   // 규칙으로 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
-  const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: isGuess ? "" : query.rest }, base, similarTo);
+  const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: byRules ? "" : query.rest }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
