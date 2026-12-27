@@ -1,9 +1,11 @@
 "use client";
+import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useLife } from "@/features/shell/life-store";
 
-export const newShopName = "하루니트";
+/** 연습용으로 지어낸 가게 이름. 서버에 연결하면 실제 가게처럼 보이지 않게 이름을 적지 않는다. */
+export const newShopName = SERVER ? "새 가게" : "하루니트";
 export const newShopPlaces = ["홈 맨 위 배너", "홈 신규 입점", "신상품 목록"] as const;
 export const newShopPeriods = ["3일", "1주", "2주", "한 달"] as const;
 

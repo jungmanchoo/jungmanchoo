@@ -7,7 +7,8 @@ import type { Product } from "./catalog-types";
 import { moreProducts, moreReviews } from "./more-products";
 import { type Review, sampleProducts, sampleReviews } from "./sample-products";
 
-const everyProduct = [...sampleProducts, ...moreProducts];
+// 연습 옷의 브랜드는 지어낸 이름이다. 서버에 연결하면 실제 브랜드와 섞여 보이지 않게 비워 둔다.
+const everyProduct = [...sampleProducts, ...moreProducts].map((product) => (SERVER ? { ...product, brand: "" } : product));
 /** 연습 상품에 달린 연습 후기 */
 export const reviewsOf = (productId: string): Review[] => sampleReviews[productId] ?? moreReviews[productId] ?? [];
 

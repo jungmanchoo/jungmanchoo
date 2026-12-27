@@ -1,15 +1,15 @@
 import type { Basis, ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Prepared } from "./fixed.js";
-import { bestOf, fitSizes } from "./fit/room.js";
+import { bestOf, fitSizes, mainPart } from "./fit/room.js";
 import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
-import { type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
+import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
-import { colorWords } from "./search/words.js";
-import type { Shopper } from "./shopper.js";
+import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
+import { type Shopper, wearerOf } from "./shopper.js";
 
 /*
  * AI가 부를 수 있는 도구. 도구는 화면에 이벤트를 보낼 뿐 장바구니나 주문을 바꾸지 않는다.
@@ -30,6 +30,8 @@ export type Turn = {
   basis?: Basis;
   /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
   unsaid?: Say[];
+  /** 옷을 못 찾았을 때 알아들은 조건. AI가 조건을 바꿔 여러 번 찾아도 처음 것을 둔다. 뒤의 것은 손님이 말한 조건이 아닐 수 있다. 처음에 보낼 조건이 없었으면 빈 배열 */
+  missed?: string[];
   /** 바로 앞에서 못 찾아 AI가 조건을 바꿔 다시 찾는 중 */
   isRetry?: boolean;
   /** AI가 아니라 코드가 정한 부름을 돌리는 중 */
@@ -119,6 +121,14 @@ const refusesKind = /싫|별로|제외|아닌|아니고|안\s?(?:입|좋아|어�
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 /** "4만원 넘는 건 빼고", "4만원 이상은 부담스러워요"는 규칙으로 읽으면 뜻이 뒤집힌다. */
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
+const oneOf = (words: string[]) => words.sort((a, b) => b.length - a.length).join("|");
+const clothesWords = oneOf(["옷", ...[...typeWords, ...kindWords].flatMap(({ words }) => words)]);
+const lookWords = oneOf(["여름", "겨울", ...Object.values(colorWords).flat()]);
+const saysKidsClothes = new RegExp(`(?:^|\\s)(?:아이|아기|애기|유아|키즈|아동)들?(?:(?:이|가|에게|한테)?\\s*(?:입힐|입을|입는|입혀)|용?\\s*(?:(?:${lookWords})\\s*)*(?:${clothesWords})(?!\\s*(?:이랑|랑|와|과|하고|같은|처럼)))`);
+/** "아이 옷 갈아입힐 때 편한 상의", "아이 옷 사면서 제가 입을 바지"는 어른 옷이다. "어때요"의 "때"는 보지 않는다. */
+const saysGrownUp = new RegExp(`(?<!어)때|제가|내가|저도|나도|${oneOf([...targetWords.남성, ...targetWords.여성])}`);
+/** 아이가 입을 옷이 분명한 말. 잘못 읽으면 어른 옷이 하나도 안 나오므로 애매하면 아니라고 본다. */
+const wantsKidsClothes = (text: string) => saysKidsClothes.test(text) && !saysGrownUp.test(text) && !saysOther.test(text) && !refusesKind.test(text);
 /**
  * 모델이 금액을 빠뜨리거나 높게 적으면 손님이 말한 값보다 비싼 옷이 나온다. 규칙으로 읽은 값으로 채우거나 낮추기만 한다.
  * "오만원", "3~4만원대"처럼 규칙이 다 읽지 못하는 말도 있어서, 모델이 적은 값을 지우지는 않는다.
@@ -140,9 +150,27 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
   return (isPrevious || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
 }
 
+/** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
+const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
+  const wearer = wearerOf(shopper);
+  return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
+};
+
+/** 보여 준 옷 가운데 몇 벌이 치수에 맞는지. 견준 부위를 직접 재지 않았으면 짐작이라고 말한다. 치수는 말하지 않는다. */
+function fitNote(found: Garment[], fits: (garment: Garment) => boolean, { measuredParts }: BodyProfile, isByPrice: boolean): string {
+  const count = found.filter(fits).length;
+  const isGuessed = found.some(({ kind }) => !measuredParts.includes(mainPart(kind) === "waist" ? "waistGirthCm" : "chestGirthCm"));
+  const start = isGuessed ? "짐작한 치수로 보면 " : "";
+  const about = isGuessed ? "" : "치수에 ";
+  if (count === 0) return ` ${start}이 가운데 ${about}맞는 옷은 없어요.`;
+  if (count === found.length) return ` ${start}${count > 1 ? "모두 " : ""}${about}맞는 옷이에요.`;
+  return ` ${start}${isByPrice ? "이 가운데 " : "앞의 "}${count}벌이 ${about}맞아요.`;
+}
+
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
-  const { similarTo, isGuess } = turn.prepared ?? {};
+  const { similarTo, byRules } = turn.prepared ?? {};
   const query = readConditions(raw);
   const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
   if (raw.goesWith && !base) return unclear;
@@ -153,35 +181,45 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
   if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(turn.text) && !refusesKind.test(turn.text)) query.conditions.kinds = said.kinds;
   if (base?.target === "키즈") query.conditions.target = "키즈";
+  // "아이 입힐 겨울 바지"라고 했는데 모델이 대상을 빠뜨리면 어른 옷만 나온다.
+  if (!query.conditions.target && wantsKidsClothes(turn.text)) query.conditions.target = "키즈";
   keepPrice(query.conditions, said, turn.text);
 
   // 넣을 때 저장한 뜻끼리 견주므로 AI를 부르지 않는다. 저장한 뜻이 없으면 같은 종류를 낱말로 찾는다.
-  // AI가 답하지 못하는 중이면 뜻을 묻는 AI도 기다리지 않는다.
-  const meaning = similarTo ? await store.storedMeaning(similarTo.id) : isGuess ? null : undefined;
+  // 규칙으로 다 읽은 말에는 뜻을 물을 것이 없다.
+  const meaning = similarTo ? await store.storedMeaning(similarTo.id) : byRules ? null : undefined;
   if (similarTo && !meaning) query.rest = similarTo.type;
 
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
-  const profile = raw.fitsMe === true && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
+  const profile = shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
+  const fits = profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined;
+  const onlyFitting = raw.fitsMe === true;
+  /** 맞는 옷만 달라고 하지 않았으면, 손님이 입을 옷을 찾을 때 맞는 옷을 앞에 놓는다. */
+  const putsFirst = (target: Conditions["target"]) => !onlyFitting && fits !== undefined && isForShopper(target, shopper, turn.text);
   const options = {
     count: SHOWN,
     among: amongOf(raw.among, turn),
     except: base ? [base.id] : similarTo ? [similarTo.id] : undefined,
-    keep: profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined,
+    keep: onlyFitting ? fits : undefined,
     cheapestFirst: raw.cheapestFirst === true,
     signal,
     meaning,
   };
-  let found = await store.find(query, options);
+  // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
+  const reach = similarTo || (query.rest && !byRules) ? SHOWN * 2 : undefined;
+  const find = (asked: ReadQuery) => store.find(asked, putsFirst(asked.conditions.target) ? { ...options, first: fits, reach } : options);
+  let found = await find(query);
   // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
   const { target, ...rest } = query.conditions;
   const isRelaxed = found.length === 0 && target !== undefined && target !== "키즈" && !said.target;
-  if (isRelaxed) found = await store.find({ ...query, conditions: rest }, options);
+  if (isRelaxed) found = await find({ ...query, conditions: rest });
 
   // 규칙으로 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
-  const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: isGuess ? "" : query.rest }, base, similarTo);
+  const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: byRules ? "" : query.rest }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
-  const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
+  const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
+    turn.missed ??= words.conditions ?? [];
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) } };
   }
@@ -190,7 +228,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     isRelaxed && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
-    profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
+    onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
+    putsFirst(isRelaxed ? undefined : target) && fitNote(found, fits!, profile!, options.cheapestFirst),
     options.cheapestFirst && " 싼 것부터 보여 드릴게요.",
   ].filter(Boolean).join("");
   // 화면은 옷을 바로 앞의 말 아래에 붙인다.
@@ -202,7 +241,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
 }
 
 /** 무엇으로 찾았는지. 실제로 쓴 조건만 말한다. 함께 입을 옷의 종류와 색은 손님이 말한 것이 아니라 AI가 골랐을 수 있어 말하지 않는다. */
-function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, similarTo?: Garment): { found: string; missing: string } {
+function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, similarTo?: Garment): { found: string; missing: string; conditions?: string[] } {
   const missing = (what: string) => `${what} 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?`;
   if (similarTo) return { found: "이 옷과 비슷한 옷으로", missing: "비슷한 옷을 못 찾았어요." };
   if (base) {
@@ -210,9 +249,10 @@ function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, simi
     const garments = [`${base.name}에 어울리는`, ...conditionWords({ minPrice, maxPrice, season }), "옷"].join(" ");
     return { found: `${garments}으로`, missing: missing(`${garments}을`) };
   }
-  const said = conditionWords(conditions).join(", ");
+  const words = conditionWords(conditions);
+  const said = words.join(", ");
   if (!said) return { found: "말씀하신 것에 가까운 옷으로", missing: missing("말씀하신 옷을") };
-  return { found: rest ? `${said} 조건에서 말씀하신 것에 가까운 옷으로` : `${said} 조건으로`, missing: missing(`${said} 조건에 맞는 옷을`) };
+  return { found: rest ? `${said} 조건에서 말씀하신 것에 가까운 옷으로` : `${said} 조건으로`, missing: missing(`${said} 조건에 맞는 옷을`), conditions: words };
 }
 
 const whyNotMeasured = (shopper: Shopper) =>

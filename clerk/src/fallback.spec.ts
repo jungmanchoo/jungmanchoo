@@ -20,21 +20,33 @@ const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type =
 const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
 const labelsIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers.map(({ label }) => label) : []));
 const sorry = "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요.";
+/** 분명한 첫 말은 AI를 부르지 않으므로(plain-first.spec.ts), 인사를 먼저 하고 이어서 말한다. */
+const talkLater = async (text: string, options: Parameters<typeof clerk.talk>[1] = {}) => {
+  const conversationId = crypto.randomUUID();
+  const { script } = clerk.state;
+  clerk.state.script = [saying("안녕하세요.")];
+  await clerk.talk("안녕", { ...options, conversationId });
+  clerk.state.heard.pop();
+  clerk.state.script = script;
+  return clerk.talk(text, { ...options, conversationId });
+};
 
 test("분명한 말은 규칙으로 찾거나 재고, 그렇다고 알린다", async () => {
   clerk.state.script = [down()];
-  const found = await clerk.talk("검은색 바지", { who: "guest" });
+  const found = await talkLater("검은색 바지", { who: "guest" });
   expect(found.map(({ type }) => type)).toEqual(["working", "say", "products", "done"]);
-  expect(saidIn(found)).toEqual(["지금은 낱말로만 알아들었어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
+  expect(saidIn(found)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
   for (const id of shownIn(found)) expect(garment(id)).toMatchObject({ kind: "pants", colors: expect.arrayContaining(["black"]) });
 
   clerk.state.script = [down()];
-  const measured = await clerk.talk("이거 저한테 맞아요?", { page: slacks });
-  expect(saidIn(measured)).toEqual([expect.stringMatching(/^지금은 낱말로만 알아들었어요\. M이 맞아요\./)]);
+  const measured = await talkLater("이거 저한테 맞아요?", { page: slacks });
+  expect(saidIn(measured)).toEqual([expect.stringMatching(/^지금은 간단한 말만 알아들을 수 있어요\. M이 맞아요\./)]);
   expect(labelsIn(measured)).toContain("차콜 M 담기");
 
   clerk.state.script = [down()];
-  expect(saidIn(await clerk.talk("1천원 이하 바지", { who: "guest" }))).toEqual(["지금은 낱말로만 알아들었어요. 1,000원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?"]);
+  const missed = await talkLater("1천원 이하 바지", { who: "guest" });
+  expect(saidIn(missed)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 1,000원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?"]);
+  expect(missed.slice(-2)).toEqual([{ type: "notFound", conditions: ["1,000원 이하", "바지"] }, { type: "done" }]);
   expect(clerk.state.heard).toHaveLength(3);
 });
 
@@ -56,7 +68,7 @@ test("분명하지 않은 말에는 답하기 어렵다고 하고, 준 단추는
 
   clerk.state.heard = [];
   expect([labelsIn(home).length, labelsIn(product).length]).toEqual([3, 3]);
-  for (const label of labelsIn(home)) expect(saidIn(await clerk.talk(label))[0], label).toMatch(/골라 왔어요\.$/);
+  for (const label of labelsIn(home)) expect(saidIn(await clerk.talk(label))[0], label).toMatch(/골라 왔어요\. (짐작한 치수로 보면 )?(모두 )?(치수에 )?맞는 옷이에요\.$/);
   for (const label of labelsIn(product)) expect(saidIn(await clerk.talk(label, { page: slacks }))[0], label).not.toBe(sorry);
   expect(clerk.state.heard).toEqual([]);
 
@@ -83,8 +95,8 @@ test("10초가 지나면 분명한 말만 규칙으로 답하고, 나머지는 �
     limit.abort(new DOMException("시간이 다 됨", "TimeoutError"));
   });
   clerk.state.script = [slow];
-  const events = await clerk.talk("검은색 바지", { who: "guest" });
-  expect(saidIn(events)).toEqual(["지금은 낱말로만 알아들었어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
+  const events = await talkLater("검은색 바지", { who: "guest" });
+  expect(saidIn(events)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
 
   waits.mockClear();
   clerk.state.script = [saying("환불은 주문 내역에서 하실 수 있어요.")];
@@ -94,13 +106,13 @@ test("10초가 지나면 분명한 말만 규칙으로 답하고, 나머지는 �
 
 test("로그에는 손님의 말도, 오류의 글도 남기지 않는다", async () => {
   clerk.state.script = [Object.assign(down(), { status: 401 })];
-  await clerk.talk("검은색 바지");
+  await talkLater("검은색 바지");
   expect(log.mock.calls.map((call: unknown[]) => call[0])).toEqual(["AI 없이 답함: Error 401"]);
 });
 
 test("DB가 멈추면 규칙으로도 답하지 못하므로 오류로 끝낸다", async () => {
   clerk.state.script = [async () => { clerk.state.dbIsDown = true; throw down(); }];
-  expect((await clerk.talk("검은색 바지")).at(-1)).toMatchObject({ type: "error", code: "CLERK_FAILED" });
+  expect((await talkLater("검은색 바지")).at(-1)).toMatchObject({ type: "error", code: "CLERK_FAILED" });
 });
 
 test("사진을 읽는 AI가 멈추면 글로 말해 달라고 한다", async () => {

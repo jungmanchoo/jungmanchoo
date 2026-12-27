@@ -9,8 +9,10 @@ import { estimateBody, type BasicInfo, type Body, type FitPreference } from "@/f
 
 export type Member = {
   name: string; info: BasicInfo; body: Body; preference: FitPreference;
-  /** 손님이 직접 고친 치수. 여기 없는 치수는 키와 몸무게로 짐작한 값이다. */
+  /** 손님이 직접 잰 치수. 여기 없고 photoParts에 있으면 사진으로 잰 값, 둘 다 없으면 키와 몸무게로 짐작한 값이다. */
   measuredParts?: BodyPart[];
+  /** 사진으로 잰 치수. 옛 저장값에는 없다. */
+  photoParts?: BodyPart[];
 };
 export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */

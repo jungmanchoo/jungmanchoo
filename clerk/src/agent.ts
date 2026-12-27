@@ -16,7 +16,7 @@ const PLAIN_WAIT_MS = 10_000;
 /** 두 번까지 시도하는 시간이 답 전체의 시간(60초)을 다 쓰지 않게 한다. */
 const SEE_WAIT_MS = 30_000;
 /** AI 없이 규칙으로 답할 때 앞에 붙이는 말 */
-export const GUESS_NOTE = "지금은 낱말로만 알아들었어요. ";
+export const GUESS_NOTE = "지금은 간단한 말만 알아들을 수 있어요. ";
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
 const MAX_SEEN = 12;
 const NO_GARMENT = "옷 없음";
@@ -57,7 +57,7 @@ export class Clerk {
     }
 
     const said: string[] = [];
-    const turn: Turn = { store: this.store, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); send(event); } };
+    const turn: Turn = { store: this.store, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); if (event.type === "products") turn.missed = undefined; send(event); } };
     const [looking, ...visible] = await this.seen(request);
     // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
     signal.throwIfAborted();
@@ -67,9 +67,10 @@ export class Clerk {
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
-    // 글이 정해진 단추는 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
-    turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? undefined;
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
+    // 글이 정해진 단추와 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
+    // 이어지는 말은 "치마"처럼 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
+    turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? (conversation.turns.length === 0 ? plain : null) ?? undefined;
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {
       let answer: Answer;
@@ -79,7 +80,7 @@ export class Clerk {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
         this.logger.error(`AI 없이 답함: ${nameOf(error)}`);
-        if (plain) { Object.assign(turn, { prepared: plain, unsaid: [] }); continue; }
+        if (plain) { Object.assign(turn, { prepared: { ...plain, isGuess: true }, unsaid: [], missed: undefined }); continue; }
         if (turn.unsaid?.length) { turn.unsaid.splice(0).forEach(turn.send); break; }
         turn.send({ type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." });
         turn.send({ type: "offer", offers: sureOffers(looking) });
@@ -98,6 +99,7 @@ export class Clerk {
       turn.prepared = undefined;
     }
     if (said.length === 0) await this.speak("", turn, looking ?? null, guest);
+    if (turn.missed?.length) turn.send({ type: "notFound", conditions: turn.missed });
     return [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
   }
 

@@ -119,6 +119,7 @@ export async function* practiceAgent({ conversationId, text, page }: ClerkReques
     if (found.length === 0) {
       wish = {};
       yield { type: "say", text: `${conditions} 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?` };
+      yield { type: "notFound", conditions: labels.map(({ label }) => label) };
       return;
     }
     wish = nextWish;

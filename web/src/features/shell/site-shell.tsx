@@ -34,13 +34,13 @@ const workMenus = {
 /** 쇼핑몰 서버에 이은 일하는 화면 */
 const connected = ["/seller", "/seller/new", "/seller/orders", "/seller/returns", "/ops"];
 
-function WorkHeader({ isSeller, path }: { isSeller: boolean; path: string }) {
+function WorkHeader({ isSeller, path, logoutButton, logoutError }: { isSeller: boolean; path: string; logoutButton: ReactNode; logoutError: ReactNode }) {
   const sampleShop = useWork((state) => state.shop);
   const isExample = !!SERVER && !connected.includes(path);
   const myShop = useMe().data?.shop;
   const shop = SERVER && !isExample ? myShop : sampleShop;
   return (
-    <header className="bg-ink text-white"><div className="wrap flex min-h-16 flex-wrap items-center gap-x-4 py-2"><Logo href={isSeller ? "/seller" : "/ops"} /><b className="text-lg">{isSeller ? "판매자 센터" : "운영자 센터"}</b>{isSeller && shop && <Link href="/seller" className="ml-auto inline-flex min-h-11 items-center">{shop.name}</Link>}</div>
+    <header className="bg-ink text-white"><div className="wrap flex min-h-16 flex-wrap items-center gap-x-4 py-2"><Logo href={isSeller ? "/seller" : "/ops"} /><b className="text-lg">{isSeller ? "판매자 센터" : "운영자 센터"}</b><div className="ml-auto flex items-center gap-x-5">{isSeller && shop && <Link href="/seller" className="inline-flex min-h-11 items-center">{shop.name}</Link>}{logoutButton}</div>{logoutError && <p role="alert" className="w-full text-right font-bold text-sun">{logoutError}</p>}</div>
       <nav aria-label="일하는 메뉴" className="border-b-2 border-ink bg-white text-ink"><ul className="wrap no-bar flex gap-1 overflow-x-auto">{workMenus[isSeller ? "seller" : "ops"].map(([href, label]) => <li key={href}><Link href={href} aria-current={path === href ? "page" : undefined} className="press flex h-13 items-center whitespace-nowrap border-b-3 border-transparent px-3 font-bold text-stone-600 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">{label}</Link></li>)}</ul></nav>
       {isExample && <p className="border-b-2 border-ink bg-sunlight py-2.5 text-ink"><span className="wrap block font-bold">이 화면은 아직 예시예요. 고친 것은 이 브라우저에만 남아요.</span></p>}
     </header>
@@ -83,10 +83,12 @@ export function SiteShell({ children }: { children: ReactNode }) {
   // 로그인이나 가입을 마치면 보던 화면으로 돌아온다. 두 화면을 오갈 때는 처음에 보던 곳을 그대로 둔다. 검색어와 거르기도 함께 기억한다.
   const rememberPlace = () => { if (path !== "/login" && path !== "/join") setShop({ returnTo: window.location.pathname + window.location.search }); };
   const navLink = "press inline-flex min-h-11 items-center whitespace-nowrap hover:underline hover:underline-offset-4";
+  const logoutButton = ready && myName && <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className={navLink}>로그아웃</button>;
+  const logoutError = logout.error && `로그아웃하지 못했어요. ${logout.error.message}`;
 
   return (
     <div className={`flex min-h-dvh flex-col ${isProduct || hasMenuBar ? "pb-(--bar) [--bar:calc(68px+env(safe-area-inset-bottom))] lg:[--bar:0px]" : "[--bar:0px]"}`}>
-      {current === "/seller" || current === "/ops" ? <WorkHeader isSeller={current === "/seller"} path={path} /> : <header className="relative z-20 border-b-2 border-ink bg-white">
+      {current === "/seller" || current === "/ops" ? <WorkHeader isSeller={current === "/seller"} path={path} logoutButton={logoutButton} logoutError={logoutError} /> : <header className="relative z-20 border-b-2 border-ink bg-white">
         <div className="wrap flex flex-wrap items-center gap-x-6 gap-y-2 py-3 lg:py-5">
           <Logo />
           <Suspense fallback={<div className="order-last h-12 w-full md:order-none md:max-w-xl md:flex-1" />}><SearchBox /></Suspense>
@@ -95,9 +97,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <Link href="/closet" className={`${navLink} max-lg:hidden`}>내 옷장</Link>
             <Link href="/cart" className={navLink}>장바구니{ready && cartCount > 0 && <span className="ml-1.5 rounded-full border-2 border-ink bg-sun px-1.5 text-sm font-bold leading-5">{cartCount}</span>}</Link>
             {/* 좁은 화면에서는 아래 메뉴의 마이페이지에 있다. */}
-            {ready && myName && <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className={`${navLink} max-lg:hidden`}>로그아웃</button>}
+            {logoutButton && <span className="max-lg:hidden">{logoutButton}</span>}
           </nav>
-          {logout.error && <p role="alert" className="order-last w-full text-right font-bold text-alert max-lg:hidden">로그아웃하지 못했어요. {logout.error.message}</p>}
+          {logoutError && <p role="alert" className="order-last w-full text-right font-bold text-alert max-lg:hidden">{logoutError}</p>}
         </div>
         <MenuRow path={path} />
       </header>}
