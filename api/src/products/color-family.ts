@@ -16,9 +16,9 @@ const parts = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at +
 const distance = (a: string, b: string) => { const other = parts(b); return parts(a).reduce((sum, part, index) => sum + (part - other[index]) ** 2, 0); };
 export const familyOf = (hex: string) => nearby.reduce((best, item) => (distance(hex, item[0]) < distance(hex, best[0]) ? item : best))[1];
 
-/** 묶음 이름과 다르게 적힌 색 이름. 팀 서버의 옷에 적힌 이름과 묶음(product_colors.family)을 옮겼다. */
+/** 묶음 이름과 다르게 적힌 색 이름. 팀 서버의 옷에 적힌 이름과 묶음(product_colors.family), 색 값으로는 틀리는 판매자 화면의 색 단추를 옮겼다. */
 const otherNames: Record<string, ColorFamily> = {
-  중청: "blue", 올리브: "khaki", "카키 브라운": "khaki", "라임 그린": "green", 멜론: "green", 옐로우: "yellow", 인디고: "navy", "다크 블루": "navy", 아이보리: "white", 에크루: "white", 크림: "white",
+  중청: "blue", 올리브: "khaki", "카키 브라운": "khaki", "라임 그린": "green", 멜론: "green", 옐로우: "yellow", 인디고: "navy", "다크 블루": "navy", 아이보리: "white", 에크루: "white", 크림: "white", 회색: "gray", 차콜: "gray", 초록: "green",
 };
 const byName = new Map<string, ColorFamily>([...(Object.keys(colorFamilies) as ColorFamily[]).map((family) => [colorFamilies[family].label, family] as const), ...Object.entries(otherNames)]);
 /** 색 이름으로 묶음을 찾고, 모르는 이름이면 색 값으로 찾는다. 사진에서 뽑은 색 값은 체크나 어두운 옷에서 이름과 크게 다르다. */
