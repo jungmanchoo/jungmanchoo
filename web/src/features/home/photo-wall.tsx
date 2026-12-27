@@ -61,6 +61,27 @@ function Photos({ product, tint, turn, first, runs }: { product: Product; tint: 
   });
 }
 
+/** 한 옷의 사진 석 장. 입은 사진을 크게, 앞면과 뒷면을 작게 놓는다. 뒷면이 없으면 옷감을 가까이 보여 준다. */
+function Collage({ product, order }: { product: Product; order: number }) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const [front, back] = clothUrls(product).filter((url) => !broken.includes(url));
+  const drop = (url: string) => setBroken((before) => [...before, url]);
+  if (!product.wornUrl || broken.includes(product.wornUrl) || !front) return <SplitPhotos product={product} order={order} />;
+  const small = [{ url: front, near: false }, { url: back ?? front, near: !back }];
+  return (
+    <span className="grid size-full grid-cols-[2fr_1fr] gap-1 bg-white">
+      <WornPhoto product={product} url={product.wornUrl} onError={drop} />
+      <span className="grid grid-rows-2 gap-1">
+        {small.map(({ url, near }, index) => <span key={index} className="relative overflow-hidden" style={{ background: tintOf(product, order) }}><img src={url} alt="" loading="lazy" onError={() => drop(url)} className={`absolute inset-0 size-full object-cover mix-blend-multiply ${near ? "scale-[2.6]" : ""}`} /></span>)}
+      </span>
+    </span>
+  );
+}
+
+const WornPhoto = ({ product, url, onError }: { product: Product; url: string; onError: (url: string) => void }) => (
+  <span className="relative block size-full overflow-hidden bg-stone-200"><img src={url} alt={`${product.name} 입은 모습`} loading="lazy" onError={() => onError(url)} className="absolute inset-0 size-full object-cover object-[50%_20%]" /></span>
+);
+
 /** 가로로 긴 카드. 왼쪽은 입은 사진, 오른쪽은 옷만 나온 사진이다. 입은 사진이 없으면 오른쪽에 옷감을 가까이 보여 준다. */
 export function SplitPhotos({ product, order }: { product: Product; order: number }) {
   const [broken, setBroken] = useState<string[]>([]);
@@ -68,12 +89,13 @@ export function SplitPhotos({ product, order }: { product: Product; order: numbe
   const url = clothUrls(product).find((item) => !broken.includes(item));
   const worn = product.wornUrl && !broken.includes(product.wornUrl) ? product.wornUrl : null;
   const drop = (item: string) => setBroken((before) => [...before, item]);
+  if (!url && worn) return <WornPhoto product={product} url={worn} onError={drop} />;
   if (!url) return <div className="size-full p-5" style={{ background: tint }}><ProductPicture product={{ ...product, imageUrls: [] }} className="size-full" /></div>;
   const cloth = <span className="relative overflow-hidden" style={{ background: tint }}><img src={url} alt={product.name} loading="lazy" onError={() => drop(url)} className={`absolute inset-0 size-full object-cover mix-blend-multiply ${clothSpot(product)}`} /></span>;
   return (
     <span className="grid size-full grid-cols-2">
       {worn
-        ? <><span className="relative overflow-hidden bg-stone-200"><img src={worn} alt={`${product.name} 입은 모습`} loading="lazy" onError={() => drop(worn)} className="absolute inset-0 size-full object-cover object-[50%_20%]" /></span>{cloth}</>
+        ? <><WornPhoto product={product} url={worn} onError={drop} />{cloth}</>
         : <>{cloth}<span className="relative overflow-hidden bg-[#f1efec]"><img src={url} alt="" loading="lazy" className="absolute inset-0 size-full scale-[2.6] object-cover" /></span></>}
     </span>
   );
@@ -85,37 +107,83 @@ function Badge({ product }: { product: Product }) {
   return null;
 }
 
-/** 한 줄의 모양. wide는 두 칸을 쓰는 가로로 긴 카드이고, 넓은 화면에서 옆 카드와 사진 높이가 같다. */
-const rows = {
-  wideFirst: { count: 3, wide: 0, grid: "grid-cols-2 lg:grid-cols-4" },
-  wideLast: { count: 3, wide: 2, grid: "grid-cols-2 lg:grid-cols-4" },
-  four: { count: 4, wide: -1, grid: "grid-cols-2 lg:grid-cols-4" },
-  three: { count: 3, wide: -1, grid: "grid-cols-3" },
-};
-export type RowShape = keyof typeof rows;
+/**
+ * 한 줄의 모양.
+ * strip은 입은 사진을 옆으로 밀어 보는 띠, trio는 사진 석 장짜리 카드, big은 큰 사진 한 장과 작은 사진 여덟 장, six는 작은 사진 여섯 장이다.
+ * four와 wideFirst는 입은 사진이 모자랄 때 대신 쓴다. wideFirst의 첫 카드는 두 칸을 쓰고, 넓은 화면에서 옆 카드와 사진 높이가 같다.
+ */
+const shapes = {
+  strip: { count: 8, worn: 8, instead: "four", grid: "no-bar -mx-4 grid snap-x scroll-px-4 auto-cols-[max(42%,8.75rem)] grid-flow-col gap-x-1 overflow-x-auto px-4 sm:auto-cols-[28%] lg:mx-0 lg:auto-cols-[18.5%] lg:scroll-px-0 lg:px-0" },
+  trio: { count: 3, worn: 3, instead: "wideFirst", grid: "gap-x-2 gap-y-7 md:grid-cols-3" },
+  big: { count: 9, worn: 1, instead: "four", grid: "grid-cols-3 gap-x-1.5 gap-y-5 lg:grid-cols-6" },
+  six: { count: 6, worn: 0, instead: undefined, grid: "grid-cols-3 gap-x-1.5 gap-y-5 lg:grid-cols-6" },
+  four: { count: 4, worn: 0, instead: undefined, grid: "grid-cols-2 gap-x-2 gap-y-7 lg:grid-cols-4" },
+  wideFirst: { count: 3, worn: 0, instead: undefined, grid: "grid-cols-2 gap-x-2 gap-y-7 lg:grid-cols-4" },
+} as const;
+export type RowShape = "strip" | "trio" | "big" | "six";
+type Shape = keyof typeof shapes;
+type Line = { shape: Shape; start: number; items: Product[] };
 
-/** 가로로 긴 카드와 나머지 카드의 사진 자리 */
-const boxOf = (isWide: boolean) => (isWide ? "aspect-[4/3] lg:aspect-[588/387]" : "aspect-[3/4]");
-const rowGap = "grid gap-x-2 gap-y-7";
+/** 카드 한 장의 자리와 사진 비율. 사진 석 장짜리 카드는 휴대폰에서 두 장만 보여 목록이 너무 길어지지 않게 한다. */
+function spotOf(shape: Shape, index: number): { cell: string; box: string; kind: "over" | "collage" | "split" | "turning" } {
+  if (shape === "strip") return { cell: "snap-start", box: "aspect-[3/5]", kind: "over" };
+  if (shape === "trio") return { cell: index === 2 ? "hidden md:block" : "", box: "aspect-[8/7]", kind: "collage" };
+  if (shape === "big" && index === 0) return { cell: "col-span-2 row-span-2", box: "h-full", kind: "over" };
+  if (shape === "wideFirst" && index === 0) return { cell: "col-span-2", box: "aspect-[4/3] lg:aspect-[588/387]", kind: "split" };
+  return { cell: "", box: "aspect-[3/4]", kind: "turning" };
+}
 
-/** 사진이 한 장씩 차례로 바뀌는 한 줄. 손님이 보거나 만지는 동안은 멈춘다. */
-function Row({ products, shape, start }: { products: Product[]; shape: RowShape; start: number }) {
+/** 옷을 줄마다 나눠 담는다. 입은 사진이 필요한 자리에는 그런 옷을 먼저 넣고, 모자라면 다른 모양으로 바꾼다. 옷이 모자란 줄은 뺀다. */
+function fill(products: Product[], wanted: RowShape[]): { lines: Line[]; left: Product[] } {
+  let left = products;
+  let start = 0;
+  const lines: Line[] = [];
+  for (const want of wanted) {
+    const { worn, instead } = shapes[want];
+    const able = worn > 0 ? mixed(left.filter(({ wornUrl }) => wornUrl)).slice(0, worn) : [];
+    const shape: Shape = able.length < worn && instead ? instead : want;
+    const first = shape === want ? able : [];
+    const items = [...first, ...left.filter((product) => !first.includes(product))].slice(0, shapes[shape].count);
+    if (items.length < shapes[shape].count) continue;
+    lines.push({ shape, start, items });
+    start += items.length;
+    left = left.filter((product) => !items.includes(product));
+  }
+  return { lines, left };
+}
+
+/** 같은 모양을 다른 옷으로 몇 번 채울 수 있는지 세어, 화면마다 보여 줄 줄을 만든다. */
+export function wallPages(products: Product[], wanted: RowShape[], most: number): Line[][] {
+  const pages: Line[][] = [];
+  let left = products;
+  while (pages.length < most) {
+    const page = fill(left, wanted);
+    if (page.lines.length < (pages[0]?.length ?? 1)) break;
+    pages.push(page.lines);
+    left = page.left;
+  }
+  return pages;
+}
+
+/** 작은 카드의 사진이 한 장씩 차례로 바뀌는 한 줄. 손님이 보거나 만지는 동안은 멈춘다. */
+function Row({ shape, start, items }: Line) {
   const box = useRef<HTMLUListElement>(null);
   const [step, setStep] = useState(0);
   const runs = useAutoNext(box, step, () => setStep(step + 1), SWAP_MS);
-  const { wide, grid } = rows[shape];
-  const moving = products.map((_, index) => index).filter((index) => index !== wide);
+  const moving = items.map((_, index) => index).filter((index) => spotOf(shape, index).kind === "turning");
   // 몇 번째 사진을 보일 차례인지. 왼쪽 카드부터 하나씩 넘어간다.
   const turnOf = (index: number) => Math.floor((step + moving.length - 1 - moving.indexOf(index)) / moving.length);
   return (
-    <ul ref={box} className={`${rowGap} ${grid}`}>
-      {products.map((product, index) => {
-        const tint = tintOf(product, start + index);
+    <ul ref={box} className={`grid ${shapes[shape].grid}`}>
+      {items.map((product, index) => {
+        const order = start + index;
+        const { cell, box, kind } = spotOf(shape, index);
         return (
-          <li key={product.id} className={index === wide ? "col-span-2" : "min-w-0"}>
-            <ProductCard product={product} badge={<Badge product={product} />} compact={shape === "three"}
-              box={boxOf(index === wide)}
-              photo={index === wide ? <SplitPhotos product={product} order={start + index} /> : <Photos product={product} tint={tint} turn={turnOf(index)} runs={runs} first={(start + index) % 2 === 0 ? "cloth" : "worn"} />} />
+          <li key={product.id} className={`min-w-0 ${cell}`}>
+            <ProductCard product={product} badge={<Badge product={product} />} box={box} over={kind === "over"} compact={shape === "big" || shape === "six"}
+              photo={kind === "collage" ? <Collage product={product} order={order} />
+                : kind === "split" ? <SplitPhotos product={product} order={order} />
+                : <Photos product={product} tint={tintOf(product, order)} turn={kind === "over" ? 0 : turnOf(index)} runs={kind === "turning" && runs} first={kind === "over" || order % 2 === 1 ? "worn" : "cloth"} />} />
           </li>
         );
       })}
@@ -123,37 +191,29 @@ function Row({ products, shape, start }: { products: Product[]; shape: RowShape;
   );
 }
 
-/** 줄마다 칸 수와 크기가 다른 상품 목록. 옷이 모자라면 채울 수 있는 줄까지만 보인다. */
-export function PhotoWall({ products, shapes }: { products: Product[]; shapes: RowShape[] }) {
-  let used = 0;
-  const filled = shapes.flatMap((shape) => {
-    const start = used;
-    const items = products.slice(start, start + rows[shape].count);
-    if (items.length < rows[shape].count) return [];
-    used += items.length;
-    return [{ shape, start, items }];
-  });
-  if (filled.length === 0) return <ProductGrid products={products} />;
-  return <div className="grid gap-7">{filled.map(({ shape, start, items }) => <Row key={start} products={items} shape={shape} start={start} />)}</div>;
+/** 줄마다 모양이 다른 상품 목록. 한 줄도 못 채울 만큼 옷이 적으면 보통 목록으로 보여 준다. */
+export function PhotoWall({ lines, products }: { lines: Line[] | undefined; products: Product[] }) {
+  if (!lines) return <ProductGrid products={products} />;
+  return <div className="grid grid-cols-1 gap-7">{lines.map((line) => <Row key={line.start} {...line} />)}</div>;
 }
 
-/** 채울 옷의 수 */
-export const wallSize = (shapes: RowShape[]) => shapes.reduce((sum, shape) => sum + rows[shape].count, 0);
-
 /** 옷이 오기 전에 같은 모양으로 자리를 잡아 둔다. hasMore는 아래에 "다른 옷 보기" 단추가 나오는 목록 */
-export function WallLoading({ shapes, hasMore }: { shapes: RowShape[]; hasMore?: boolean }) {
+export function WallLoading({ wanted, hasMore }: { wanted: RowShape[]; hasMore?: boolean }) {
   const gray = "animate-pulse bg-stone-100 motion-reduce:animate-none";
   return (
     <div role="status" aria-label="옷을 불러오는 중">
-      <div className="grid gap-7">
-        {shapes.map((shape, at) => (
-          <div key={at} className={`${rowGap} ${rows[shape].grid}`}>
-            {Array.from({ length: rows[shape].count }, (_, index) => (
-              <div key={index} className={index === rows[shape].wide ? "col-span-2" : ""}>
-                <span className={`block rounded-xl ${gray} ${boxOf(index === rows[shape].wide)}`} />
-                <span className={`mt-3 block h-18 w-3/4 rounded ${gray}`} />
-              </div>
-            ))}
+      <div className="grid grid-cols-1 gap-7">
+        {wanted.map((shape, at) => (
+          <div key={at} className={`grid ${shapes[shape].grid}`}>
+            {Array.from({ length: shapes[shape].count }, (_, index) => {
+              const { cell, box, kind } = spotOf(shape, index);
+              return (
+                <div key={index} className={cell}>
+                  <span className={`block rounded-xl ${gray} ${box}`} />
+                  {kind !== "over" && <span className={`mt-3 block h-14 w-3/4 rounded ${gray}`} />}
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
