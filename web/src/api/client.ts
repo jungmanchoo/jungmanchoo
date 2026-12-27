@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnView, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -56,11 +56,11 @@ const inCart = (reply: Promise<Page<CartItem>>) => keeping(reply, ({ items }) =>
 const inOrder = (reply: Promise<OrderView>) => keeping(reply, ({ items }) => items.map(({ product }) => product));
 
 /** 나누어 주는 목록을 끝까지 받는다. */
-async function everyItem<T>(path: string): Promise<T[]> {
+async function everyItem<T>(path: string, query: Record<string, unknown> = {}): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
   do {
-    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ limit: 50, cursor: cursor ?? undefined })}`);
+    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ ...query, limit: 50, cursor: cursor ?? undefined })}`);
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
@@ -107,6 +107,32 @@ export const api = {
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
   orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
   cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+  returns: () => request<Page<ReturnView>>("GET", "/returns"),
+  askReturn: (body: NewReturn) => request<ReturnView>("POST", "/returns", body),
+  answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
+  cancelReturn: (id: string) => request<void>("DELETE", `/returns/${id}`),
+
+  /* 판매자와 운영자. 연습 모드의 화면은 부르지 않고 work-store.ts를 쓴다. */
+  shop: () => request<SellerShop>("GET", "/seller/shop"),
+  /** isAgain은 고쳐서 다시 신청하는 것 */
+  applyShop: ({ name, isAgain }: { name: string; isAgain: boolean }) => request<SellerShop>(isAgain ? "PUT" : "POST", "/seller/shop", { name }),
+  myListings: () => everyItem<ServerListing>("/seller/products"),
+  /** 이미 있던 사이즈와 색의 재고는 PUT으로 바뀌지 않는다. 판매자가 고친 재고만 따로 보내야, 고치는 사이에 팔린 옷이 되살아나지 않는다. */
+  saveListing: async ({ id, input, changedStock = [] }: { id?: string; input: ListingInput; changedStock?: Stock[] }) => {
+    if (id) {
+      let saved = await request<ServerListing>("PUT", `/seller/products/${id}`, input);
+      for (const stock of changedStock) saved = await api.changeStock({ id, ...stock });
+      return saved;
+    }
+    return (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0];
+  },
+  changeStock: ({ id, ...stock }: Stock & { id: string }) => request<ServerListing>("PATCH", `/seller/products/${id}/stock`, stock),
+  waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
+  decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
+  waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
+  /** 운영자가 본 뒤에 바뀐 옷은 서버가 승인하지 않도록 본 때의 updatedAt을 함께 보낸다. */
+  decideListings: ({ listings, ...choice }: { listings: ServerListing[]; status: ListingStatus; requestNote?: string }) =>
+    request<Page<ServerListing>>("PATCH", "/ops/products", { items: listings.map(({ id, updatedAt }) => ({ id, updatedAt })), ...choice }),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),

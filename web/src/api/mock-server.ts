@@ -5,10 +5,11 @@ import { allProducts, findProduct } from "@/features/catalog/products";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
+import { reasonOf } from "@/features/seller/seller-types";
 import { useWork } from "@/features/seller/work-store";
 import { fakeNumber, shipKey, useLife } from "@/features/shell/life-store";
 import { type CartLine, exampleGuest, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, Quote, QuoteRequest, Shipment } from "./contract";
+import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, Quote, QuoteRequest, ReturnView, Shipment } from "./contract";
 
 /* NEXT_PUBLIC_API_URL이 비어 있을 때 쇼핑몰 서버와 같은 주소, 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. */
 
@@ -152,6 +153,29 @@ function orderView(order: Order): OrderView {
   return { id: order.id, orderNumber: orderNumberOf(order), orderedAt: order.orderedAt, canceledAt: order.canceledAt ?? (order.canceled ? order.orderedAt : null), items, shipments: shipmentsOf(order), receiver, goods, hems, discount, shipping: 0, total: order.total, payWay };
 }
 
+/** 이 손님의 반품 신청. 판매자 화면과 같은 저장소를 쓴다. */
+function myReturns(): ReturnView[] {
+  const orders = myOrders().map(orderView);
+  return useWork.getState().returns.flatMap((request) => {
+    const { id, line, buyerName, misfit, triedFit, status, question, answer } = request;
+    const order = orders.find(({ items }) => items.some((item) => item.id === line.id));
+    const item = order?.items.find((one) => one.id === line.id);
+    return order && item ? [{ id, item, quantity: line.quantity, buyerName, reason: reasonOf(request), misfit, triedFit, status, question: question || null, answer: answer || null, createdAt: order.orderedAt }] : [];
+  });
+}
+function askReturn({ orderItemId, quantity, reason, misfit, triedFit }: NewReturn): ReturnView {
+  const order = myOrders().find(({ lines }) => lines.some(({ id }) => id === orderItemId)) ?? refuse(404, "ORDER_ITEM_NOT_FOUND", "주문한 옷이 아니에요.");
+  const { productId, size, colorName, hemCutCm, quantity: bought } = order.lines.find(({ id }) => id === orderItemId)!;
+  if (order.canceled) refuse(409, "NOT_RETURNABLE", "취소한 주문이에요.");
+  if (!shipmentsOf(order).some(({ itemIds, status }) => itemIds.includes(orderItemId) && (status === "shipped" || status === "delivered"))) refuse(409, "NOT_RETURNABLE", "판매자가 옷을 보낸 뒤에 신청할 수 있어요.");
+  if (hemCutCm > 0) refuse(409, "NOT_RETURNABLE", "수선한 옷은 반품할 수 없어요.");
+  if (myReturns().filter(({ item }) => item.id === orderItemId).reduce((sum, one) => sum + one.quantity, quantity) > bought) refuse(409, "ALREADY_REQUESTED", "이미 반품을 신청한 옷이에요.");
+  const { account, member } = useShop.getState();
+  const id = crypto.randomUUID();
+  useWork.getState().askReturn({ id, line: { id: orderItemId, productId, size, colorName, quantity }, buyerName: member?.name ?? account ?? "손님", reason, misfit, triedFit, status: "asked", question: "", answer: "" });
+  return myReturns().find((one) => one.id === id)!;
+}
+
 /** 같은 열쇠로 두 번 온 주문에는 처음 만든 주문을 그대로 돌려준다. */
 const orderKeys = new Map<string, Promise<OrderView>>();
 async function placeOrder(body: OrderRequest): Promise<OrderView> {
@@ -215,6 +239,20 @@ async function route(method: string, path: string, body: unknown, headers: Recor
     }
     case "GET orders": {
       return { status: 200, data: id ? orderView(orderOf(id)) : pageOf(myOrders().map(orderView)) };
+    }
+    case "GET returns": return { status: 200, data: pageOf(myReturns()) };
+    case "POST returns": return { status: 201, data: askReturn(body as NewReturn) };
+    case "PATCH returns": case "DELETE returns": {
+      const found = myReturns().find((one) => one.id === id) ?? refuse(404, "RETURN_NOT_FOUND", "없는 반품 신청이에요.");
+      const { cancelReturn, updateReturn } = useWork.getState();
+      if (method === "DELETE") {
+        if (found.status === "accepted") refuse(409, "ALREADY_ACCEPTED", "판매자가 반품을 받기로 해서 취소할 수 없어요.");
+        cancelReturn(id);
+        return { status: 204 };
+      }
+      if (found.status !== "question") refuse(409, "NOT_ASKED", "판매자가 물어본 것이 없어요.");
+      updateReturn(id, { status: "asked", answer: (body as { answer: string }).answer });
+      return { status: 200, data: myReturns().find((one) => one.id === id) };
     }
     case "POST shipments": {
       const [orderId, brand] = id.split(/:(.*)/);

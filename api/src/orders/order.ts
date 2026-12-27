@@ -11,7 +11,7 @@ export type Order = {
   orderedAt: string;
   canceledAt: string | null;
   items: { id: string; productId: string; name: string; color: { name: string; hex: string }; size: string; hemCutCm: number; quantity: number; price: number; product: Product; reviewed: boolean }[];
-  shipments: { id: string; brand: string; itemIds: string[]; status: ShipmentStatus; carrier: string | null; trackingNumber: string | null }[];
+  shipments: { id: string; brand: string; itemIds: string[]; status: ShipmentStatus; carrier: string | null; trackingNumber: string | null; canceledAt: string | null; cancelReason: string | null }[];
   receiver: Receiver;
   goods: number;
   hems: number;
@@ -37,7 +37,9 @@ export async function readOrders(db: Connection, where: Prisma.OrderWhereInput, 
       product: products.get(productId)!,
       reviewed: review !== null,
     }))),
-    shipments: shipments.map(({ id, brand, items, status, carrier, trackingNumber }) => ({ id, brand: brand.name, itemIds: items.map((item) => item.id), status, carrier, trackingNumber })),
+    shipments: shipments.map(({ id, brand, items, status, carrier, trackingNumber, canceledAt, cancelReason }) => ({
+      id, brand: brand.name, itemIds: items.map((item) => item.id), status, carrier, trackingNumber, canceledAt: canceledAt?.toISOString() ?? null, cancelReason,
+    })),
     receiver: { name: receiverName, phone: receiverPhone, address, addressDetail, memo },
     goods, hems, discount, shipping, total, payWay,
   }));

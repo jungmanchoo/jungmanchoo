@@ -119,7 +119,7 @@ export const useShop = create<ShopState>()(
           const bought = orders.filter((order) => !order.isSample && !order.canceled).flatMap(({ lines }) => lines);
           return { orders, owned: state.owned.filter((item) => !item.fromOrder || bought.some((line) => sameChoice(line, item))) };
         }),
-      addSampleOrders: (orders) => set((state) => ({ orders: [...state.orders, ...orders] })),
+      addSampleOrders: (orders) => set((state) => ({ orders: [...state.orders.filter(({ id }) => !orders.some((order) => order.id === id)), ...orders] })),
       answerAlert: (kind, accepted) => set((state) => (accepted ? { alerts: [...state.alerts, kind] } : { declinedAlerts: [...state.declinedAlerts, kind] })),
       stopAlert: (kind) => set((state) => ({ alerts: state.alerts.filter((item) => item !== kind), declinedAlerts: [...state.declinedAlerts, kind] })),
       set: (change) => set(change),

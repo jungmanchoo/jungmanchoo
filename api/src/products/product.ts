@@ -46,7 +46,7 @@ export const cmName = (part: GarmentPart) => `${part.replace(/_(.)/g, (_, letter
 
 /** 상품 p가 팔린 수, 후기 수, 별점 평균. 취소한 주문은 세지 않는다. */
 export const counts = {
-  sold: Prisma.sql`(SELECT coalesce(sum(i.quantity), 0) FROM order_items i JOIN shipments s ON s.id = i.shipment_id JOIN orders o ON o.id = s.order_id WHERE i.product_id = p.id AND o.canceled_at IS NULL)`,
+  sold: Prisma.sql`(SELECT coalesce(sum(i.quantity), 0) FROM order_items i JOIN shipments s ON s.id = i.shipment_id JOIN orders o ON o.id = s.order_id WHERE i.product_id = p.id AND o.canceled_at IS NULL AND s.canceled_at IS NULL)`,
   reviews: Prisma.sql`(SELECT count(*) FROM reviews r WHERE r.product_id = p.id)`,
   stars: Prisma.sql`(SELECT avg(r.stars) FROM reviews r WHERE r.product_id = p.id)`,
 };

@@ -90,6 +90,28 @@ export type BodyProfileInput = {
   preference: FitPreference;
 };
 export type BodyProfile = BodyProfileInput & { /** body의 값이 사진으로 잰 값인 부위 */ photoParts: BodyPart[]; updatedAt: string };
+/** 사이즈가 안 맞음, 마음이 바뀜, 불량, 다른 옷이 옴 */
+export type ReturnReason = "misfit" | "changed" | "defect" | "wrong";
+/** POST /returns. 교환은 없다. 반품하고 다시 주문한다. */
+export type NewReturn = {
+  orderItemId: string;
+  quantity: number;
+  reason: ReturnReason;
+  /** 안 맞은 곳. reason이 misfit일 때만 */
+  misfit: string | null;
+  /** 떼껄룩에서 입어 봤을 때 그곳의 결과. 예: "4cm 김" */
+  triedFit: string | null;
+};
+/** GET /returns의 답은 Page<ReturnView>. 판매자의 질문에는 PATCH /returns/:id로 답하고, DELETE로 신청을 취소한다. */
+export type ReturnView = Omit<NewReturn, "orderItemId"> & {
+  id: string;
+  item: OrderItem;
+  buyerName: string;
+  status: "asked" | "question" | "accepted";
+  question: string | null;
+  answer: string | null;
+  createdAt: string;
+};
 /** POST /auth/login. 답은 Me */
 export type LoginInput = { email: string; password: string };
 /** POST /auth/signup. 가입하고 바로 로그인한다. 답은 Me */
@@ -99,13 +121,21 @@ export type Me = {
   id: string;
   name: string;
   role: "member" | "operator";
-  shop: { id: string; name: string; status: "review" | "needsInfo" | "approved" } | null;
+  shop: { id: string; name: string; status: ShopStatus } | null;
   taste: "neat" | "easy" | "bold" | null;
   /** 맞춤 추천받기. 꺼져 있으면 추천에 치수와 본 옷을 쓰지 않는다. */
   personalized: boolean;
   /** 체형을 건너뛴 손님은 null */
   bodyProfile: BodyProfile | null;
 };
+export type ShopStatus = "review" | "needsInfo" | "approved";
+/** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말 */
+export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
+/** POST /seller/products에 { items }로, PUT /seller/products/:id에 그대로 보낸다. */
+export type ListingInput = Pick<Product, "name" | "kind" | "price" | "fabric" | "note" | "detail" | "colors" | "sizes" | "imageUrls"> & { gender: NonNullable<Product["gender"]>; stock: (Stock & { left: number })[] };
+export type ListingStatus = "review" | "fix" | "selling";
+/** 판매자와 운영자가 보는 옷. risk, evidence, model은 서버가 아직 채우지 않아 적지 않았다. */
+export type ServerListing = { id: string; shopName: string; product: Product; stock: Stock[]; status: ListingStatus; /** 운영자가 고쳐 달라고 적은 말 */ requestNote: string | null; /** 옷이나 재고가 마지막으로 바뀐 시각 */ updatedAt: string };
 /** PATCH /me. 답은 Me */
 export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;
 

@@ -54,7 +54,7 @@ export async function startClerk() {
     script: [] as Step[],
     /** AI가 받은 글 */
     heard: [] as Message[][],
-    seeing: "검정 슬랙스",
+    seeing: "검정 슬랙스" as string | Error,
     dbIsDown: false,
   };
   const db: Db = { query: async (sql, values) => { if (state.dbIsDown) throw new Error("DB가 꺼진 척"); return memory.query(sql, values as unknown[]); } };
@@ -69,7 +69,7 @@ export async function startClerk() {
         if (step instanceof Error) throw step;
         return typeof step === "function" ? step(messages, signal) : step;
       },
-      see: async () => state.seeing,
+      see: async () => { if (state.seeing instanceof Error) throw state.seeing; return state.seeing; },
     },
   }, { logger: false });
   await app.listen(0, "127.0.0.1");

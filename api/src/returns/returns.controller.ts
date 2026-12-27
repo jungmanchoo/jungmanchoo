@@ -40,8 +40,8 @@ export class ReturnsController {
     return changeAlone(this.db, { userId }, async (tx) => {
       const item = await tx.orderItem.findFirst({ where: { id: orderItemId, shipment: { order: { userId } } }, include: { returns: true, shipment: { include: { order: true } } } });
       if (!item) throw new HttpException({ code: "ORDER_ITEM_NOT_FOUND", message: "주문한 옷이 아니에요." }, 404);
-      const { status, order } = item.shipment;
-      if (order.canceledAt) throw refuse("NOT_RETURNABLE", "취소한 주문이에요.");
+      const { status, canceledAt, order } = item.shipment;
+      if (order.canceledAt || canceledAt) throw refuse("NOT_RETURNABLE", "취소한 주문이에요.");
       if (status !== "shipped" && status !== "delivered") throw refuse("NOT_RETURNABLE", "판매자가 옷을 보낸 뒤에 신청할 수 있어요.");
       if (item.hemCutCm > 0) throw refuse("NOT_RETURNABLE", "수선한 옷은 반품할 수 없어요.");
       if (item.returns.reduce((sum, one) => sum + one.quantity, quantity) > item.quantity) throw refuse("ALREADY_REQUESTED", "이미 반품을 신청한 옷이에요.");
