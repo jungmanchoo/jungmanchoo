@@ -4,7 +4,7 @@ import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { repairShops } from "@/features/checkout/order-rules";
-import { shipKey, useLife } from "@/features/shell/life-store";
+import { isHeld, shipKey, useLife } from "@/features/shell/life-store";
 import { Page, Tag } from "@/features/shell/parts";
 import { type Order, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
@@ -58,7 +58,7 @@ function Orders() {
               <ul className="mt-3">{order.lines.map((line) => { const product = findProduct(line.productId); return product && <li key={line.id} className="flex items-center gap-4 border-t border-stone-200 py-2.5"><ProductPicture product={product} className="h-16 w-14 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-0 flex-1 wrap-anywhere"><b className="block">{product.name}</b>{line.colorName}, {line.size}{line.hemCutCm > 0 && `, 밑단 ${line.hemCutCm}cm 줄이기`}</span><b>{line.quantity}벌</b></li>; })}</ul>
               {tab === "new" && <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
                 {hemShops.length > 0 && <span className="mr-auto">{hemShops.join(", ")}에서 줄인 뒤 보내요</span>}
-                {step === 0 ? <Button onClick={() => mark(keyOf(order.id), "1")}>준비 시작하기</Button> : <Button onClick={() => { mark(keyOf(order.id), "2"); mark(`invoice:${keyOf(order.id)}`, String(Date.now()).slice(-10)); }}>{company}에 보내기</Button>}
+                {isHeld(marks, order.id) ? <p className="w-full rounded-xl bg-sunlight px-4 py-3"><b>운영자가 이 주문을 확인하고 있어요</b><br />확인이 끝나면 보낼 수 있어요.</p> : step === 0 ? <Button onClick={() => mark(keyOf(order.id), "1")}>준비 시작하기</Button> : <Button onClick={() => { mark(keyOf(order.id), "2"); mark(`invoice:${keyOf(order.id)}`, String(Date.now()).slice(-10)); }}>{company}에 보내기</Button>}
               </div>}
               {tab === "new" && <CancelForm onCancel={(reason) => refuse(order, reason)} />}
               {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{reasonOf(order) ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line">{reasonOf(order)}</span></> : <b>손님이 취소했어요</b>}</p>}

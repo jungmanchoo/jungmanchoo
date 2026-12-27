@@ -16,7 +16,7 @@ import { coupons, payWays, sellerCouponOf } from "@/features/checkout/order-rule
 import { preferenceNames } from "@/features/fit/fit-rules";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useWork } from "@/features/seller/work-store";
-import { isMine, useLife } from "@/features/shell/life-store";
+import { isHeld, isMine, useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
@@ -79,6 +79,7 @@ function Orders({ member }: { member: Member }) {
   const cancel = useCancelOrder();
   const receive = useReceived();
   const returns = useReturns();
+  const marks = useLife((state) => state.marks);
   const [reviewing, setReviewing] = useState<OrderItem | null>(null);
   if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
   if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
@@ -93,6 +94,7 @@ function Orders({ member }: { member: Member }) {
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{new Date(order.orderedAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })} 주문</h2><b>{won(order.total)}</b></div>
               <p className="text-stone-600">주문번호 <span className="tabular-nums">{order.orderNumber}</span></p>
               {canceled && <p className="mt-3"><Tag tone="alert">취소했어요</Tag></p>}
+              {!SERVER && !canceled && isHeld(marks, order.id) && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3"><b>운영자가 이 주문을 확인하고 있어요</b><br />확인이 끝나면 판매자가 옷을 보내요.</p>}
               {order.shipments.map(({ id, brand, status, itemIds, carrier, trackingNumber, canceledAt, cancelReason }) => {
                 const canceled = !!order.canceledAt || !!canceledAt;
                 const step = shipStatuses.indexOf(status);
