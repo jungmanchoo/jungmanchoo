@@ -16,7 +16,7 @@ import { coupons, payWays, sellerCouponOf } from "@/features/checkout/order-rule
 import { preferenceNames } from "@/features/fit/fit-rules";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useWork } from "@/features/seller/work-store";
-import { isMine, useLife } from "@/features/shell/life-store";
+import { isHeld, isMine, useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
@@ -79,6 +79,7 @@ function Orders({ member }: { member: Member }) {
   const cancel = useCancelOrder();
   const receive = useReceived();
   const returns = useReturns();
+  const marks = useLife((state) => state.marks);
   const [reviewing, setReviewing] = useState<OrderItem | null>(null);
   if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
   if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
@@ -93,15 +94,16 @@ function Orders({ member }: { member: Member }) {
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{new Date(order.orderedAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })} 주문</h2><b>{won(order.total)}</b></div>
               <p className="text-stone-600">주문번호 <span className="tabular-nums">{order.orderNumber}</span></p>
               {canceled && <p className="mt-3"><Tag tone="alert">취소했어요</Tag></p>}
+              {!SERVER && !canceled && isHeld(marks, order.id) && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3"><b>운영자가 이 주문을 확인하고 있어요</b><br />확인이 끝나면 판매자가 옷을 보내요.</p>}
               {order.shipments.map(({ id, brand, status, itemIds, carrier, trackingNumber, canceledAt, cancelReason }) => {
                 const canceled = !!order.canceledAt || !!canceledAt;
                 const step = shipStatuses.indexOf(status);
                 return <section key={id} aria-label={brand} className="mt-5">
               {order.shipments.length > 1 && <h3 className="font-bold">{brand}</h3>}
-              {cancelReason && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3"><b>판매자가 보낼 수 없어서 취소했어요</b><br /><span className="whitespace-pre-line">{cancelReason}</span></p>}
+              {cancelReason && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3"><b>판매자가 보낼 수 없어서 취소했어요</b><br /><span className="whitespace-pre-line wrap-anywhere">{cancelReason}</span></p>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
               <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
-                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
+                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1 wrap-anywhere"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
               {!canceled && trackingNumber && <p>{carrier}, 송장 번호 <span className="tabular-nums">{trackingNumber}</span></p>}
               {!canceled && status === "preparing" && <p className="text-stone-600">준비를 시작해서 취소할 수 없어요. 옷을 보낸 뒤에 반품할 수 있어요.</p>}
               {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}

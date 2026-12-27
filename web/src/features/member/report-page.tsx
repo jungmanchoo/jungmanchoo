@@ -1,9 +1,9 @@
 "use client";
-import { Camera, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { useState } from "react";
 import type { BodyPart } from "@/api/contract";
-import { useSaveBody } from "@/api/queries";
-import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
+import { useMeasureBody, useSaveBody } from "@/api/queries";
+import { type BasicInfo, type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
@@ -12,12 +12,13 @@ import { sampleProducts } from "@/features/catalog/sample-products";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
-import { useMark } from "@/features/shell/life-store";
 import { NoRealInfo } from "@/features/shell/no-real-info";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 import { type BodyDraft, BodyFields, bodyFrom, draftOf, infoOf } from "./body-fields";
+import { BodyPhotos } from "./body-photos";
 
 const parts: { key: BodyPart; label: string }[] = [{ key: "shoulderCm", label: "어깨너비" }, { key: "chestGirthCm", label: "가슴둘레" }, { key: "waistGirthCm", label: "허리둘레" }, { key: "hipGirthCm", label: "엉덩이둘레" }, { key: "inseamCm", label: "다리 안쪽 길이" }];
+const sameInfo = (a: BasicInfo, b: BasicInfo) => a.sex === b.sex && a.heightCm === b.heightCm && a.weightKg === b.weightKg && a.age === b.age;
 
 /** 몸의 비율로 잘 어울리는 점만 말한다. 부족하다는 말은 하지 않는다. */
 const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }: Body) => [
@@ -29,23 +30,33 @@ const strengths = ({ shoulderCm, waistGirthCm, hipGirthCm, inseamCm, heightCm }:
 function Report({ member: saved }: { member: Member }) {
   const saveBody = useSaveBody();
   const savePreference = useSaveBody();
+  const measureBody = useMeasureBody();
   const products = useProducts();
-  const [photos, setPhotos] = useMark("bodyPhotos");
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
-  const [draft, setDraft] = useState<Pick<Member, "info" | "body" | "measuredParts"> | null>(null);
+  const [draft, setDraft] = useState<Pick<Member, "info" | "body" | "measuredParts" | "photoParts"> | null>(null);
   const [basics, setBasics] = useState<BodyDraft>(() => draftOf(saved.info));
   const [tried, setTried] = useState(false);
   const editing = draft !== null;
   // 좋아하는 핏은 누르는 즉시 바꿔 보여 주고, 저장하지 못하면 저절로 돌아온다.
   const member = { ...saved, ...draft, ...(savePreference.isPending && savePreference.variables) };
-  const { body, preference, info, measuredParts = [] } = member;
-  const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])] });
-  const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts }); };
-  /** 네 칸이 모두 맞을 때마다 짐작한 치수와 아바타를 새로 맞춘다. */
+  const { body, preference, info, measuredParts = [], photoParts = [] } = member;
+  const savedPhotoParts = saved.photoParts ?? [];
+  const sourceOf = (part: BodyPart) => (measuredParts.includes(part) ? "직접 잰 값" : photoParts.includes(part) ? "사진으로 잰 값" : "짐작한 값");
+  const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])], photoParts });
+  const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts, photoParts }); };
+  /** 네 칸이 모두 맞을 때마다 짐작한 치수와 아바타를 새로 맞춘다. 저장된 값과 같으면 사진으로 잰 치수를 되살린다. */
   const changeBasics = (next: BodyDraft) => {
     setBasics(next);
     const nextInfo = infoOf(next);
-    if (nextInfo) setDraft({ info: nextInfo, body: bodyFrom(nextInfo, body, measuredParts), measuredParts });
+    if (!nextInfo) return;
+    const guessed = bodyFrom(nextInfo, body, measuredParts);
+    if (!sameInfo(nextInfo, saved.info)) {
+      setDraft({ info: nextInfo, body: guessed, measuredParts, photoParts: [] });
+      return;
+    }
+    const restored = { ...guessed };
+    for (const part of savedPhotoParts) if (!measuredParts.includes(part)) restored[part] = saved.body[part];
+    setDraft({ info: nextInfo, body: restored, measuredParts, photoParts: savedPhotoParts });
   };
   const save = () => {
     setTried(true);
@@ -58,7 +69,6 @@ function Report({ member: saved }: { member: Member }) {
   const wearable = products.filter((product) => bestFit(body, product, preference).wearable);
   // 한 브랜드만 몰리지 않게 브랜드마다 한 벌씩 먼저 보여 준다.
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
-  const taken = photos.split(",").filter(Boolean);
   return (
     <Page title={`${member.name} 님의 체형 리포트`} back={{ href: "/me", label: "마이페이지" }}>
       <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -71,22 +81,21 @@ function Report({ member: saved }: { member: Member }) {
           <form noValidate onSubmit={(event) => { event.preventDefault(); if (editing && !saveBody.isPending) save(); }}>
             <div className="mt-6 flex items-center justify-between"><h2 className="text-xl font-black">내 치수</h2>{editing
               ? <div className="flex gap-2"><Button tone="line" className="!min-h-11" disabled={saveBody.isPending} onClick={() => { saveBody.reset(); setDraft(null); }}>취소</Button><Button type="submit" className="!min-h-11" disabled={saveBody.isPending}>저장</Button></div>
-              : <button type="button" onClick={startEditing} className="min-h-11 font-bold underline underline-offset-4">수정</button>}</div>
+              : <button type="button" onClick={startEditing} disabled={measureBody.isPending} className="min-h-11 font-bold underline underline-offset-4 disabled:cursor-not-allowed disabled:text-stone-400 disabled:no-underline">수정</button>}</div>
             {saveBody.error && <p role="alert" className="error mb-3">저장하지 못했어요. {saveBody.error.message}</p>}
             {/* 저장하는 동안 적은 값은 사라지므로 칸을 막는다. */}
             <fieldset disabled={saveBody.isPending} className="min-w-0 disabled:opacity-60">
-              {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} /><p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
+              {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} />{savedPhotoParts.length > 0 && !sameInfo(info, saved.info) && <p className="rounded-xl bg-sunlight px-4 py-3 font-bold">키, 몸무게, 나이, 성별을 바꾸면 사진으로 잰 치수가 지워져요. 저장한 뒤 사진을 다시 재 주세요.</p>}<p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
               <dl className="divide-y divide-stone-200 border-y border-stone-200">
                 {!editing && <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>}
-                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!measuredParts.includes(key) && <span className="ml-2 text-[15px] text-stone-600">짐작한 값</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
+                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}<span className="ml-2 text-[15px] text-stone-600">{sourceOf(key)}</span>{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
               </dl>
             </fieldset>
           </form>
         </div>
       </div>
       <Part title="사진으로 더 정확하게">
-        <div className="grid grid-cols-2 gap-4 sm:max-w-lg">{["앞모습", "옆모습"].map((name) => { const on = taken.includes(name); return <button key={name} type="button" aria-pressed={on} onClick={() => setPhotos((on ? taken.filter((item) => item !== name) : [...taken, name]).join(","))} className="grid min-h-44 place-content-center justify-items-center gap-2 rounded-2xl border-2 border-dashed border-stone-400 text-lg font-bold aria-pressed:border-solid aria-pressed:border-ink aria-pressed:bg-sunlight">{on ? <Check size={34} /> : <Camera size={34} />}{name}</button>; })}</div>
-        {taken.length === 2 && <p className="mt-4 rounded-xl bg-stone-100 px-4 py-3">사진을 잘 받았어요. 분석이 끝나면 치수를 새로 맞춰 드려요.</p>}
+        <BodyPhotos measure={measureBody} editing={editing} />
       </Part>
       <Part title="지금 바로 맞는 옷"><ProductRow products={fitting} /></Part>
       <div className="mt-8 flex justify-end"><ButtonLink href="/list/all?fit=only">내 몸에 맞는 옷 보기</ButtonLink></div>
