@@ -45,7 +45,7 @@ export function SearchBox() {
     if (word) put({ searches: [word, ...searches.filter((item) => item !== word)].slice(0, 5) });
     router.push(word ? `/search?q=${encodeURIComponent(word)}` : "/list/all");
   };
-  /** 직접 적어서 찾은 말만 센다. 추천 키워드나 순위를 누른 것까지 세면 이미 보이는 말만 계속 올라간다. */
+  /** 직접 적어서 찾은 말만 센다. 추천 키워드나 순위를 누른 것까지 세면 이미 보이는 말만 계속 올라간다. 누른 말이 검색창에 채워진 채로 Enter를 눌러도 세지 않는다. */
   const count = (word: string) => {
     const day = new Date().toDateString();
     const words = counted.day === day ? counted.words : [];
@@ -61,7 +61,7 @@ export function SearchBox() {
   return (
     <form role="search" className="relative order-last w-full md:order-none md:max-w-xl md:flex-1"
       onFocus={() => setIsOpen(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
-      onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)} onSubmit={(event) => { event.preventDefault(); count(typed); go(typed); }}>
+      onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)} onSubmit={(event) => { event.preventDefault(); if (typed !== search) count(typed); go(typed); }}>
       <div className="flex h-12 items-center rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun">
         <label htmlFor="site-search" className="sr-only">상품 검색</label>
         <input id="site-search" autoComplete="off" value={text} onChange={(event) => { setText(event.target.value); setIsOpen(true); }} placeholder="슬랙스, 니트, 브랜드 이름" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-500" />

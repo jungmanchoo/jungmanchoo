@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ProductCard, ProductGrid, ProductPicture } from "@/features/catalog/product-card";
 import { useAutoNext } from "./auto-next";
@@ -35,6 +36,9 @@ export function mixed(products: Product[]): Product[] {
   }
   return result;
 }
+
+/** 입은 사진에서 파는 옷이 가운데에 크게 보이는가. 바지와 치마는 아래쪽에 있어서 윗옷이 먼저 보이고, 사진 위에 얹은 글씨에도 가려진다. */
+export const showsItself = ({ kind }: Product) => kind !== "pants" && kind !== "skirt";
 
 /** 칸보다 긴 사진은 위아래가 잘린다. 바지와 원피스는 밑단이 보이게 가운데를, 나머지는 위쪽을 맞춘다. */
 const clothSpot = ({ kind }: Product) => (["pants", "skirt", "dress"].includes(kind) ? "object-center" : "object-top");
@@ -113,7 +117,7 @@ function Badge({ product }: { product: Product }) {
  * four와 wideFirst는 입은 사진이 모자랄 때 대신 쓴다. wideFirst의 첫 카드는 두 칸을 쓰고, 넓은 화면에서 옆 카드와 사진 높이가 같다.
  */
 const shapes = {
-  strip: { count: 8, worn: 8, instead: "four", grid: "no-bar -mx-4 grid snap-x scroll-px-4 auto-cols-[max(42%,8.75rem)] grid-flow-col gap-x-1 overflow-x-auto px-4 sm:auto-cols-[28%] lg:mx-0 lg:auto-cols-[18.5%] lg:scroll-px-0 lg:px-0" },
+  strip: { count: 8, worn: 8, instead: "four", grid: "no-bar -mx-4 grid snap-x motion-safe:scroll-smooth scroll-px-4 auto-cols-[max(42%,8.75rem)] grid-flow-col gap-x-1 overflow-x-auto px-4 sm:auto-cols-[28%] lg:mx-0 lg:auto-cols-[18.5%] lg:scroll-px-0 lg:px-0" },
   trio: { count: 3, worn: 3, instead: "wideFirst", grid: "gap-x-2 gap-y-7 md:grid-cols-3" },
   big: { count: 9, worn: 1, instead: "four", grid: "grid-cols-3 gap-x-1.5 gap-y-5 lg:grid-cols-6" },
   six: { count: 6, worn: 0, instead: undefined, grid: "grid-cols-3 gap-x-1.5 gap-y-5 lg:grid-cols-6" },
@@ -140,7 +144,10 @@ function fill(products: Product[], wanted: RowShape[]): { lines: Line[]; left: P
   const lines: Line[] = [];
   for (const want of wanted) {
     const { worn, instead } = shapes[want];
-    const able = worn > 0 ? mixed(left.filter(({ wornUrl }) => wornUrl)).slice(0, worn) : [];
+    const pictured = worn > 0 ? mixed(left.filter(({ wornUrl }) => wornUrl)) : [];
+    // 사진 위에 글씨를 얹는 자리에는 글씨에 가려지지 않는 옷부터 넣는다.
+    const isOver = spotOf(want, 0).kind === "over";
+    const able = (isOver ? [...pictured.filter(showsItself), ...pictured.filter((product) => !showsItself(product))] : pictured).slice(0, worn);
     const shape: Shape = able.length < worn && instead ? instead : want;
     const first = shape === want ? able : [];
     const items = [...first, ...left.filter((product) => !first.includes(product))].slice(0, shapes[shape].count);
@@ -165,6 +172,24 @@ export function wallPages(products: Product[], wanted: RowShape[], most: number)
   return pages;
 }
 
+/** 띠의 양옆에 다음 옷을 보는 단추를 둔다. 휠만 있는 마우스로는 옆으로 밀 수 없어서 넓은 화면에만 보인다. 끝에서도 숨기지 않아야 키보드로 고른 자리가 사라지지 않는다. */
+function Arrows({ box, children }: { box: RefObject<HTMLUListElement | null>; children: ReactNode }) {
+  const [end, setEnd] = useState<"left" | "right" | null>("left");
+  const look = () => {
+    const list = box.current;
+    if (list) setEnd(list.scrollLeft < 2 ? "left" : list.scrollLeft + list.clientWidth > list.scrollWidth - 2 ? "right" : null);
+  };
+  const move = (way: 1 | -1) => box.current?.scrollBy({ left: way * box.current.clientWidth * 0.8 });
+  const button = "press absolute top-1/2 z-2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-stone-300 bg-white text-ink shadow-md hover:border-ink aria-disabled:opacity-40 lg:grid";
+  return (
+    <div className="relative" onScrollCapture={look}>
+      {children}
+      <button type="button" aria-label="앞의 옷 보기" aria-disabled={end === "left"} onClick={() => move(-1)} className={`${button} -left-4`}><ChevronLeft size={24} /></button>
+      <button type="button" aria-label="다음 옷 보기" aria-disabled={end === "right"} onClick={() => move(1)} className={`${button} -right-4`}><ChevronRight size={24} /></button>
+    </div>
+  );
+}
+
 /** 작은 카드의 사진이 한 장씩 차례로 바뀌는 한 줄. 손님이 보거나 만지는 동안은 멈춘다. */
 function Row({ shape, start, items }: Line) {
   const box = useRef<HTMLUListElement>(null);
@@ -173,7 +198,7 @@ function Row({ shape, start, items }: Line) {
   const moving = items.map((_, index) => index).filter((index) => spotOf(shape, index).kind === "turning");
   // 몇 번째 사진을 보일 차례인지. 왼쪽 카드부터 하나씩 넘어간다.
   const turnOf = (index: number) => Math.floor((step + moving.length - 1 - moving.indexOf(index)) / moving.length);
-  return (
+  const list = (
     <ul ref={box} className={`grid ${shapes[shape].grid}`}>
       {items.map((product, index) => {
         const order = start + index;
@@ -189,6 +214,7 @@ function Row({ shape, start, items }: Line) {
       })}
     </ul>
   );
+  return shape === "strip" ? <Arrows box={box}>{list}</Arrows> : list;
 }
 
 /** 줄마다 모양이 다른 상품 목록. 한 줄도 못 채울 만큼 옷이 적으면 보통 목록으로 보여 준다. */

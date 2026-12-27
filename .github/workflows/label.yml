@@ -38,6 +38,7 @@ jobs:
               api) areas+=("쇼핑몰 서버") ;;
               clerk) areas+=(껄룩이) ;;
               deploy) areas+=(배포) ;;
+              body-3d) areas+=(체형) ;;
             esac
           done <<< "$folders"
           # 코드 폴더가 둘 이상이거나 하나도 없으면(문서, 공용 설정) 공통입니다.
