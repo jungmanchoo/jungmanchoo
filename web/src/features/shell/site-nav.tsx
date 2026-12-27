@@ -2,19 +2,25 @@
 import { Home, LayoutGrid, Menu, Shirt, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useProductList } from "@/api/queries";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { BottomBar } from "./bottom-bar";
 
-const pictureOf = (kind: GarmentKind) => sampleProducts.find((product) => product.kind === kind)!;
+/** 종류마다 가장 인기 있는 옷의 사진. 받지 못하면 그림으로 대신한다. */
+function KindPicture({ kind }: { kind: GarmentKind }) {
+  const { data, isPending } = useProductList({ kind, sort: "popular", limit: 1 });
+  if (isPending) return null;
+  return <ProductPicture product={data?.items[0] ?? sampleProducts.find((product) => product.kind === kind)!} className="size-full object-cover!" />;
+}
 
 /** 옷 종류를 그림과 함께 고르는 목록 */
 export const KindList = ({ className = "" }: { className?: string }) => (
   <ul className={className}>
     {kinds.map((kind) => (
-      <li key={kind}><Link href={`/list/${kind}`} className="press flex min-h-18 items-center gap-4 rounded-xl px-3 text-lg font-bold hover:bg-stone-100"><span className="size-14 rounded-full bg-[#f1efec] p-2"><ProductPicture product={pictureOf(kind)} className="size-full" /></span>{kindNames[kind]}</Link></li>
+      <li key={kind}><Link href={`/list/${kind}`} className="press flex min-h-18 items-center gap-4 rounded-xl px-3 text-lg font-bold hover:bg-stone-100"><span className="size-14 shrink-0 overflow-hidden rounded-full bg-[#f1efec] p-2 has-[img]:p-0"><KindPicture kind={kind} /></span>{kindNames[kind]}</Link></li>
     ))}
     <li><Link href="/list/all" className="press flex min-h-12 items-center rounded-xl px-3 font-medium hover:bg-stone-100">전체보기</Link></li>
   </ul>
@@ -23,7 +29,7 @@ export const KindList = ({ className = "" }: { className?: string }) => (
 /** 휴대폰 홈에서 배너 아래에 놓는 둥근 바로가기 */
 export const KindShortcuts = () => (
   <nav aria-label="옷 종류" className="wrap grid grid-cols-4 gap-2 pt-6 lg:hidden">
-    {kinds.map((kind) => <Link key={kind} href={`/list/${kind}`} className="press grid justify-items-center gap-1.5 rounded-xl font-medium"><span className="aspect-square w-full max-w-18 rounded-full bg-[#f1efec] p-3"><ProductPicture product={pictureOf(kind)} className="size-full" /></span>{kindNames[kind]}</Link>)}
+    {kinds.map((kind) => <Link key={kind} href={`/list/${kind}`} className="press grid justify-items-center gap-1.5 rounded-xl font-medium"><span className="aspect-square w-full max-w-18 overflow-hidden rounded-full bg-[#f1efec] p-3 has-[img]:p-0"><KindPicture kind={kind} /></span>{kindNames[kind]}</Link>)}
   </nav>
 );
 

@@ -11,7 +11,7 @@ import { BoughtInk } from "@/features/community/scrap";
 import { newShopName, newShopPeriods, newShopPlaces, useNewShop } from "@/features/home/new-shop";
 import { useLife } from "@/features/shell/life-store";
 import { Bar, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
-import { useMyName, useShop } from "@/features/shell/shop-store";
+import { boughtLines, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Toggle } from "@/features/shell/ui";
 
 const undo = "min-h-11 underline underline-offset-4";
@@ -71,7 +71,7 @@ export function MembersPage() {
   const { marks, mark } = useLife();
   const [text, setText] = useState("");
   const [role, setRole] = useState("모두");
-  const rows = [...(myName ? [{ id: "me", name: myName, since: "12월", orders: orders.filter((order) => !order.isSample && !order.canceled).flatMap(({ lines }) => lines).reduce((sum, { quantity }) => sum + quantity, 0), role: "손님" }] : []), ...guests].filter((guest) => guest.name.includes(text.trim()) && (role === "모두" || guest.role === role));
+  const rows = [...(myName ? [{ id: "me", name: myName, since: "12월", orders: boughtLines(orders.filter((order) => !order.isSample)).reduce((sum, { quantity }) => sum + quantity, 0), role: "손님" }] : []), ...guests].filter((guest) => guest.name.includes(text.trim()) && (role === "모두" || guest.role === role));
   return (
     <Page title="회원">
       <div className="flex flex-wrap items-center gap-3"><input id="member-search" type="search" aria-label="이름으로 찾기" placeholder="이름으로 찾기" value={text} onChange={(event) => setText(event.target.value)} className="field !h-12 sm:!w-64" /><Choices hideLegend legend="역할" value={role} onChange={setRole} options={["모두", "손님", "판매자"].map((value) => ({ value, label: value }))} /></div>

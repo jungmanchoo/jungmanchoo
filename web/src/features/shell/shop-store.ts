@@ -16,7 +16,9 @@ export type Choice = { productId: string; size: Size; colorName: string; hemCutC
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */
 export type Owned = Choice & { fromOrder?: boolean };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
-export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; canceled?: boolean; canceledAt?: string };
+export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; canceled?: boolean; canceledAt?: string; /** 판매자가 보내지 못해 취소한 가게와 까닭 */ refused?: { brand: string; lineIds: string[]; reason: string; at: string }[] };
+/** 주문 가운데 손님도 판매자도 취소하지 않은 옷 */
+export const boughtLines = (orders: Order[]) => orders.filter(({ canceled }) => !canceled).flatMap(({ lines, refused = [] }) => lines.filter(({ id }) => !refused.some(({ lineIds }) => lineIds.includes(id))));
 export type AlertKind = GarmentKind;
 export type Slot = "top" | "bottom" | "outer";
 
@@ -58,6 +60,8 @@ type ShopState = {
   removeLine: (id: string) => void;
   addOrder: (order: Order) => void;
   cancelOrder: (id: string) => void;
+  /** 판매자가 자기 가게 옷만 취소한다. 남은 옷이 없으면 주문도 취소한다. */
+  refuseLines: (id: string, brand: string, lineIds: string[], reason: string) => void;
   addSampleOrders: (orders: Order[]) => void;
   answerAlert: (kind: AlertKind, accepted: boolean) => void;
   stopAlert: (kind: AlertKind) => void;
@@ -74,6 +78,11 @@ const empty = {
 
 export const sameChoice = (a: Choice, b: Choice) =>
   a.productId === b.productId && a.size === b.size && a.colorName === b.colorName && a.hemCutCm === b.hemCutCm;
+/** 주문으로 들어온 옷은 주문이 취소되면 옷장에서도 뺀다. */
+const stillOwned = (owned: Owned[], orders: Order[]) => {
+  const bought = boughtLines(orders.filter((order) => !order.isSample));
+  return owned.filter((item) => !item.fromOrder || bought.some((line) => sameChoice(line, item)));
+};
 
 export const useShop = create<ShopState>()(
   persist(
@@ -116,8 +125,17 @@ export const useShop = create<ShopState>()(
       cancelOrder: (id) =>
         set((state) => {
           const orders = state.orders.map((order) => (order.id === id ? { ...order, canceled: true, canceledAt: new Date().toISOString() } : order));
-          const bought = orders.filter((order) => !order.isSample && !order.canceled).flatMap(({ lines }) => lines);
-          return { orders, owned: state.owned.filter((item) => !item.fromOrder || bought.some((line) => sameChoice(line, item))) };
+          return { orders, owned: stillOwned(state.owned, orders) };
+        }),
+      refuseLines: (id, brand, lineIds, reason) =>
+        set((state) => {
+          const at = new Date().toISOString();
+          const orders = state.orders.map((order) => {
+            if (order.id !== id) return order;
+            const changed: Order = { ...order, refused: [...(order.refused ?? []), { brand, lineIds, reason, at }] };
+            return boughtLines([changed]).length > 0 ? changed : { ...changed, canceled: true, canceledAt: at };
+          });
+          return { orders, owned: stillOwned(state.owned, orders) };
         }),
       addSampleOrders: (orders) => set((state) => ({ orders: [...state.orders.filter(({ id }) => !orders.some((order) => order.id === id)), ...orders] })),
       answerAlert: (kind, accepted) => set((state) => (accepted ? { alerts: [...state.alerts, kind] } : { declinedAlerts: [...state.declinedAlerts, kind] })),

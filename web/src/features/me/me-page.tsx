@@ -27,19 +27,16 @@ export const shipSteps = ["결제했어요", "준비하고 있어요", "보냈�
 const shipStatuses: Shipment["status"][] = ["paid", "preparing", "shipped", "delivered"];
 
 function Hub({ member }: { member: Member }) {
-  const router = useRouter();
   const set = useShop((state) => state.set);
   const orders = useOrders().data;
   const logout = useLogout();
   const me = useMe().data;
-  // 로그아웃하면 이 화면이 바로 사라져서 mutate의 onSuccess는 불리지 않는다. 실패하면 아래에 logout.error를 보여 준다.
-  const leave = async () => { try { await logout.mutateAsync(); } catch { return; } router.push("/"); };
   const hasBody = useShop((state) => !!state.member);
   const { taste, friends, repairs, gifts, marks, reviews, posts } = useLife();
   const questions = useWork((state) => state.questions).filter((item) => item.isMine);
   const row = (href: string, Icon: typeof Bell, title: string, note?: ReactNode) => <LinkRow key={href} href={href} icon={<Icon size={23} />} title={title} note={note} />;
   return (
-    <Page title={`${member.name} 님`} action={<button type="button" disabled={logout.isPending} onClick={() => void leave()} className="min-h-11 text-stone-600 underline underline-offset-4">로그아웃</button>}>
+    <Page title={`${member.name} 님`} action={<button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="min-h-11 text-stone-600 underline underline-offset-4">로그아웃</button>}>
       {logout.error && <p role="alert" className="mb-5 rounded-xl border-2 border-alert px-4 py-3 font-bold">로그아웃하지 못했어요. {logout.error.message}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {!hasBody ? <Link href="/join" onClick={() => set({ returnTo: "/me" })} className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Ruler size={44} /><span><b className="block text-xl font-black">체형 입력</b>키와 몸무게로 내 마네킹 만들기</span></Link>
@@ -96,10 +93,12 @@ function Orders({ member }: { member: Member }) {
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-black">{new Date(order.orderedAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })} 주문</h2><b>{won(order.total)}</b></div>
               <p className="text-stone-600">주문번호 <span className="tabular-nums">{order.orderNumber}</span></p>
               {canceled && <p className="mt-3"><Tag tone="alert">취소했어요</Tag></p>}
-              {order.shipments.map(({ id, brand, status, itemIds, carrier, trackingNumber }) => {
+              {order.shipments.map(({ id, brand, status, itemIds, carrier, trackingNumber, canceledAt, cancelReason }) => {
+                const canceled = !!order.canceledAt || !!canceledAt;
                 const step = shipStatuses.indexOf(status);
                 return <section key={id} aria-label={brand} className="mt-5">
               {order.shipments.length > 1 && <h3 className="font-bold">{brand}</h3>}
+              {cancelReason && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3"><b>판매자가 보낼 수 없어서 취소했어요</b><br /><span className="whitespace-pre-line">{cancelReason}</span></p>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
               <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
                 <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
@@ -108,7 +107,7 @@ function Orders({ member }: { member: Member }) {
               {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
               </section>; })}
               {cancel.error && cancel.variables === order.id && <p role="alert" className="mt-3 font-bold text-alert">{cancel.error.message}</p>}
-              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status }) => status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}</div>}
+              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status, canceledAt }) => canceledAt || status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}</div>}
             </li>
           );
         })}
