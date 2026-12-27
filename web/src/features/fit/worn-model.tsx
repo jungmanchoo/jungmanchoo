@@ -30,8 +30,12 @@ function dress(garment: Object3D, body?: Object3D) {
   return body ? new Group().add(clone(body), cloth) : cloth;
 }
 
+const urlsOf = ({ garmentUrl, bodyUrl }: ModelFiles) => (bodyUrl ? [garmentUrl, bodyUrl] : [garmentUrl]);
+/** useLoader는 받지 못한 것도 기억한다. */
+export const forget = (files: ModelFiles) => useLoader.clear(GLTFLoader, urlsOf(files));
+
 function Dressed({ files, angle }: { files: ModelFiles; angle: number }) {
-  const [garment, body] = useLoader(GLTFLoader, files.bodyUrl ? [files.garmentUrl, files.bodyUrl] : [files.garmentUrl]);
+  const [garment, body] = useLoader(GLTFLoader, urlsOf(files));
   const model = useMemo(() => dress(garment.scene, body?.scene), [garment, body]);
   const box = useMemo(() => new Box3().setFromObject(model), [model]);
   const camera = useThree((state) => state.camera) as PerspectiveCamera;

@@ -1,16 +1,18 @@
 "use client";
 import { Rotate3d } from "lucide-react";
-import dynamic from "next/dynamic";
-import { Component, type ReactNode, Suspense } from "react";
-import type { ProductModel } from "@/api/contract";
+import { Component, lazy, type ReactNode, Suspense } from "react";
+import type { ModelFiles, ProductModel } from "@/api/contract";
 
-/** 3D를 그리는 코드는 커서, 3D 파일이 있는 옷을 볼 때만 받는다. */
-const WornModel = dynamic(() => import("./worn-model"), { ssr: false });
+const load = () => import("./worn-model");
+/** 3D를 그리는 코드는 커서, 3D 파일이 있는 옷을 볼 때만 받는다. next/dynamic은 안에 빈 Suspense를 두어서, 받는 동안 instead가 나오지 않는다. */
+const WornModel = lazy(load);
 
 /** 3D 파일을 받지 못했거나 3D를 그릴 수 없는 브라우저면 대신할 그림을 보여 준다. */
-class IfBroken extends Component<{ instead: ReactNode; children: ReactNode }, { broken: boolean }> {
+class IfBroken extends Component<{ files: ModelFiles; instead: ReactNode; children: ReactNode }, { broken: boolean }> {
   state = { broken: false };
   static getDerivedStateFromError() { return { broken: true }; }
+  /** 실패한 것을 잊어야 화면에 다시 왔을 때 파일을 다시 받는다. */
+  componentDidCatch() { void load().then(({ forget }) => forget(this.props.files)).catch(() => {}); }
   render() { return this.state.broken ? this.props.instead : this.props.children; }
 }
 
@@ -25,7 +27,7 @@ export function WornView({ model, instead, className, ...view }: {
 }) {
   if (!model?.files) return instead;
   return (
-    <IfBroken key={model.files.garmentUrl} instead={instead}>
+    <IfBroken key={model.files.garmentUrl} files={model.files} instead={instead}>
       <Suspense fallback={instead}>
         <WornModel files={model.files} className={className} {...view} />
         {/* 손님의 몸이 아니므로 누구에게 입혔는지 적는다. */}

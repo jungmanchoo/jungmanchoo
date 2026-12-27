@@ -155,8 +155,9 @@ export const useProduct = (id: string) => useQuery({
 
 /** 비슷한 체형에 입힌 3D를 사이즈마다 받는다. 체형을 넣지 않은 손님은 비슷한 체형을 고를 수 없어서 묻지 않는다. */
 export function useProductModels(id: string, sizes: Size[], colorName: string) {
-  const hasBody = useShop((state) => !!state.member);
-  return useQueries({ queries: hasBody ? sizes.map((size) => ({ queryKey: ["model", id, size, colorName], queryFn: () => api.productModel(id, size, colorName) })) : [] }).map(({ data }) => data);
+  const member = useShop((state) => state.member);
+  // 체형이 바뀌면 예전 체형의 3D를 이어 보여 주지 않게 체형도 열쇠에 넣는다.
+  return useQueries({ queries: member ? sizes.map((size) => ({ queryKey: ["model", id, size, colorName, member.info, member.body], queryFn: () => api.productModel(id, size, colorName) })) : [] }).map(({ data }) => data);
 }
 
 const cartKey = ["cart"];
