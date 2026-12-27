@@ -191,6 +191,8 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 * GET  /products                   Page<Product>
 * GET  /products/:id               ProductDetail
 * GET  /products/suggestions?q=    { brands: string[], names: string[] }
+* GET  /searches/popular          Page<string>   최근 7일 동안 많이 찾은 말. 10개까지
+* POST /searches                  { q }   찾은 말 세기 (204)
 * GET  /products/recent            { seen: Product[], alike: Product[] }
 * POST /products/:id/views         본 기록 (204)
   POST /products/:id/tries         { size, colorName, hemCutCm }  입어 본 기록 (204)
@@ -211,6 +213,9 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 입어 본 기록은 판매자의 "입어 본 기록" 화면에 씁니다. 판매자에게는 합친 수만 주고 손님의 치수는 주지 않습니다.
 - 손님이 옷을 보고, 입어 보고, 담고, 사고, 반품할 때마다 서버가 한 줄씩 남깁니다(`view`, `try`, `cart`, `buy`, `return`). 화면이 따로 보내는 것은 위의 `views`와 `tries`뿐이고, 나머지는 장바구니, 주문, 반품 주소에서 서버가 남깁니다. 지금은 `return`만 아직 남기지 않습니다.
 - 이 기록은 로그인한 손님만 남깁니다. `personalized`가 `false`면 추천에 쓰지 않습니다. 취소한 주문의 `buy`도 추천에 세지 않습니다.
+- `POST /searches`는 손님이 검색창에 직접 적어서 찾은 말만 보냅니다. 누가 찾았는지는 받지도 적지도 않습니다. 화면은 한 브라우저에서 같은 말을 하루에 한 번만 보내고, 서버는 이것을 확인하지 못합니다.
+- `POST /searches`는 찾은 옷이 없는 말과 한 글자도 204이고 적지 않습니다. 대소문자와 띄어쓰기 수만 다른 말은 같은 말로 셉니다. `q`의 한도는 `GET /products`의 `q`와 같습니다.
+- `GET /searches/popular`는 두 번 이상 찾은 말만 많이 찾은 순서로 줍니다. 화면은 다섯 개가 안 되면 순위를 보여 주지 않습니다.
 - 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
 - 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
@@ -1149,14 +1154,14 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 손님 몸에 맞춰 3D를 새로 만드는 시기 | 30일 발표 뒤. 그때까지는 미리 만든 체형 10개 | 은기, 소망 |
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
-| 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 급상승 검색어 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
+| 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 추천 키워드 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
 | 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
 | `types`에 쓸 옷 종류 낱말 | 기억하는 취향에는 껄룩이 서버의 낱말을 씀. `POST /recommendations/rank`에 쓸 낱말은 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
 | 한 손님이 저장할 수 있는 취향의 수 | 50개를 제안함(#306) | 준호, 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
-입고 있는 옷, 최근 검색어, 옷장의 배경과 조명은 서버에 저장하지 않고 브라우저에만 둡니다.
+입고 있는 옷, 손님마다의 최근 검색어, 옷장의 배경과 조명은 서버에 저장하지 않고 브라우저에만 둡니다.
 
 ## 15. 화면 코드에서 바꿀 것
 

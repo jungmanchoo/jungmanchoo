@@ -33,7 +33,9 @@ export function followStores(client: QueryClient) {
     useShop.subscribe((now, old) => {
       // 로그인을 확인하면 값이 같아도 새 객체가 온다. 그때 목록을 다시 묻지 않게 내용을 견준다.
       const isSameBody = now.member === old.member || JSON.stringify(now.member) === JSON.stringify(old.member);
-      if (!isSameBody || now.personalized !== old.personalized) refresh("products", "product", "recent", "model");
+      if (!isSameBody || now.personalized !== old.personalized) refresh("products", "product", "recent");
+      // 받은 3D는 체형마다 따로 두어서 바로 묻지 않는다. 이 체형으로 돌아왔을 때 다시 묻게 오래된 값으로만 적어 둔다.
+      if (!isSameBody) void client.invalidateQueries({ queryKey: ["model"], refetchType: "none" });
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
@@ -148,6 +150,7 @@ export const useProductPages = (query: ProductQuery) => useInfiniteQuery({
 });
 export const useBrands = () => useQuery({ queryKey: ["brands"], queryFn: api.brands });
 export const useSuggestions = (q: string) => useQuery({ queryKey: ["suggestions", q], queryFn: () => api.suggestions(q), enabled: q !== "", placeholderData: keepPreviousData });
+export const usePopularSearches = (enabled: boolean) => useQuery({ queryKey: ["popular-searches"], queryFn: api.popularSearches, enabled, select: (page) => page.items });
 export const useRecentProducts = () => useQuery({ queryKey: ["recent"], queryFn: api.recentProducts });
 export const useProduct = (id: string) => useQuery({
   queryKey: ["product", id], queryFn: () => api.product(id),

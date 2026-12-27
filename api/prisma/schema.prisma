@@ -322,6 +322,20 @@ model Memory {
   @@map("memories")
 }
 
+// ---------- 검색 ----------
+
+/// 한 시간 동안 어떤 말을 몇 번 찾았는지. 인기 검색어를 셉니다. 누가 찾았는지는 적지 않습니다.
+model SearchCount {
+  /// 찾은 시각에서 분과 초를 버린 것
+  hour  DateTime @db.Timestamptz(3)
+  /// 소문자로 바꾸고 띄어쓰기를 한 칸으로 줄인 말. 찾은 옷이 없는 말은 적지 않습니다.
+  word  String
+  count Int      @default(1)
+
+  @@id([hour, word])
+  @@map("search_counts")
+}
+
 // ---------- 장바구니와 주문 ----------
 
 /// 로그인하지 않았지만 옷을 담은 손님. 가입하거나 로그인하면 담은 옷을 옮기고 지웁니다.

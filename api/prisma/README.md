@@ -96,7 +96,7 @@ UPDATE users SET role = 'operator' WHERE email = 'operator@example.com';
 가게는 표를 따로 두지 않고 `brands`에 적습니다. 주인은 `owner_id`이고, 크롤링한 옷의 브랜드처럼 주인이 없으면 비어 있습니다.
 
 ## 표
-화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`는 그림에서 뺐습니다.
+화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`, `search_counts`는 그림에서 뺐습니다.
 
 ```mermaid
 flowchart LR
@@ -173,6 +173,7 @@ users-->mem
 | `wishes`, `product_views` | 찜한 옷, 최근 본 옷 |
 | `guests` | 로그인하지 않고 옷을 담은 손님. 30일 동안 다시 담지 않거나 로그인하면 지웁니다 |
 | `product_actions` | 회원이 옷에 한 행동 한 번. 보기, 입어 보기, 담기, 사기, 반품을 할 때마다 쌓습니다 |
+| `search_counts` | 한 시간 동안 어떤 말을 몇 번 찾았는지. 누가 찾았는지와 찾은 옷이 없는 말은 적지 않습니다 |
 | `memories` | 손님이 "기억해 줘"를 눌러 저장한 취향 하나 |
 | `cart_items` | 장바구니의 한 줄. 주인은 회원이나 `guests` 중 하나입니다 |
 | `coupons`, `user_coupons` | 쿠폰 종류, 손님이 받은 쿠폰 |
