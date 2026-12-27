@@ -88,6 +88,29 @@ test("손님이 말한 대상과 아이 옷은 풀지 않는다", async () => {
   }
 });
 
+test("모델이 대상을 빠뜨리면 아이에게 입히는 말이 분명할 때만 키즈로 채운다", async () => {
+  const targetFor = async (text: string, raw: Record<string, unknown> = {}) => {
+    const { turn, asked } = turnOf(text);
+    await runTool("find_clothes", raw, turn);
+    return asked[0]!.conditions.target;
+  };
+  for (const text of ["아이 입힐 겨울 바지", "아기 패딩", "아이가 입을 바지 있어요?", "아이한테 입힐 옷", "키즈 후드티", "아이 겨울 바지", "유아용 검은색 바지", "아이들 옷 보여 주세요", "아기 패딩 어때요?"]) expect(await targetFor(text), text).toBe("키즈");
+  for (const text of ["아기자기한 원피스", "아이랑 놀 때 입을 바지", "아이보리 니트", "아이 등원시킬 때 입을 바지", "키즈 카페 갈 때 편한 바지", "아기 엄마가 입을 원피스", "아이 옷 말고 바지", "아이 옷이랑 맞춰 입을 원피스", "아기 옷 같은 원피스", "아이 옷 갈아입힐 때 편한 상의", "아이 옷 사면서 제가 입을 바지도", "조카 결혼식에 입을 원피스", "아들 정장 바지", "바지"]) expect(await targetFor(text), text).toBeUndefined();
+});
+
+test("모델이 적은 대상은 아이 옷이라는 말로 바꾸지 않는다", async () => {
+  const { turn, asked } = turnOf("아이 입힐 바지");
+  await runTool("find_clothes", { kinds: ["pants"], target: "여성" }, turn);
+  expect(asked[0]!.conditions.target).toBe("여성");
+});
+
+test("아이 옷으로 채운 뒤 옷이 없으면 대상을 풀어 어른 옷을 찾지 않는다", async () => {
+  const { turn, asked } = turnOf("아이 입힐 겨울 바지");
+  expect(await runTool("find_clothes", { kinds: ["pants"], season: "winter" }, turn)).toEqual({ content: { found: [] } });
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.conditions.target).toBe("키즈");
+});
+
 test("손님이 종류를 말하지 않았고 다른 단서도 없으면 모델이 짐작한 종류로 좁히지 않는다", async () => {
   const kindsFor = async (text: string, over: Partial<Turn> = {}, rest = "후리스, 플리스") => {
     const { turn, asked } = turnOf(text);
