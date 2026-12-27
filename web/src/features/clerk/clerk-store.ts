@@ -33,5 +33,15 @@ export const useClerk = create<ClerkState>()(persist((set) => ({
   set: (change) => set(change),
 }), { name: "takealook-clerk", storage: createJSONStorage(() => sessionStorage), partialize: ({ resting, shooed }) => ({ resting, shooed }) }));
 
-/** 어느 화면에서든 껄룩이를 부른다. 말을 넘기면 바로 답한다. */
-export const callClerk = (request = "") => useClerk.getState().set({ open: true, resting: false, request });
+/** 손님이 껄룩이를 껐는지. 쉬게 한 것과 달리 브라우저를 닫았다 열어도 그대로 둔다. */
+export const useClerkOff = create<{ off: boolean }>()(persist((): { off: boolean } => ({ off: false }), { name: "takealook-clerk-off" }));
+export const turnOffClerk = () => {
+  useClerkOff.setState({ off: true });
+  useClerk.getState().set({ open: false, target: null, request: "" });
+};
+
+/** 어느 화면에서든 껄룩이를 부른다. 꺼 두었으면 켠다. 말을 넘기면 바로 답한다. */
+export const callClerk = (request = "") => {
+  useClerkOff.setState({ off: false });
+  useClerk.getState().set({ open: true, resting: false, request });
+};
