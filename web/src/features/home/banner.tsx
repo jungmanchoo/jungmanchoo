@@ -36,20 +36,20 @@ function Slide({ color, title, note, action, children }: { color: string; title:
 /** 배너에 거는 옷 사진. 누르면 그 옷으로 간다. */
 function PhotoCard({ product, tag, className = "" }: { product: Product; tag?: ReactNode; className?: string }) {
   return (
-    <Link href={`/products/${product.id}`} className={`press-card relative block min-w-0 overflow-hidden rounded-xl bg-[#f1efec] ${className}`}>
+    <Link href={`/products/${product.id}`} className={`press-card group relative block min-w-0 overflow-hidden rounded-xl bg-[#f1efec] ${className}`}>
       <ProductPicture product={product} className="size-full object-cover!" />
-      {tag && <span className="absolute inset-x-0 bottom-0 bg-white px-2.5 py-2 text-[15px] leading-tight">{tag}</span>}
+      {tag && <span className="absolute inset-x-0 bottom-0 bg-white px-2.5 py-2 text-[15px] leading-tight group-only:right-auto group-only:rounded-tr-xl">{tag}</span>}
     </Link>
   );
 }
 const Price = ({ product }: { product: Product }) => (
   <><span className="block truncate text-[13px] text-stone-600">{product.brand}</span><b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}{won(product.salePrice)}</b></>
 );
-/** 세 벌을 나란히 건다. 좁은 화면에서는 두 벌만 보인다. */
+/** 세 벌을 나란히 건다. 좁은 화면에서는 두 벌만 보인다. 한 벌뿐이면 크게 걸되, 배너가 길어지지 않게 비율을 정해 둔다. */
 function Rack({ products }: { products: Product[] }) {
   return (
     <div className="flex h-full items-center gap-3 px-5 pb-17 pt-5 sm:justify-end sm:py-5 sm:pl-0 sm:pr-8">
-      {products.slice(0, 3).map((product, index) => <PhotoCard key={product.id} product={product} tag={<Price product={product} />} className={`h-full max-w-[calc(50%-6px)] flex-1 sm:h-[78%] ${index === 1 ? "sm:-translate-y-4" : "sm:translate-y-4"} ${index === 2 ? "hidden sm:block" : ""}`} />)}
+      {products.slice(0, 3).map((product, index) => <PhotoCard key={product.id} product={product} tag={<Price product={product} />} className={`h-full flex-1 only:aspect-[6/5] only:h-auto sm:h-[78%] sm:only:h-[86%] sm:only:max-w-full sm:only:flex-none sm:only:translate-y-0 ${index === 1 ? "sm:-translate-y-4" : "sm:translate-y-4"} ${index === 2 ? "hidden sm:block" : ""}`} />)}
     </div>
   );
 }
