@@ -1,3 +1,4 @@
+import { api } from "@/api/client";
 import type { NewMemory } from "@/api/contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { allProducts, findProduct } from "@/features/catalog/products";
@@ -69,7 +70,7 @@ function wishAbout(text: string, product: Product): Wish {
 
 export async function* practiceAgent({ conversationId, text, page }: ClerkRequest): AsyncGenerator<ClerkEvent> {
   if (conversationId !== talk) { talk = conversationId; wish = {}; shown = []; heard = []; }
-  const { member, account, personalized, memories: saved } = useShop.getState();
+  const { member, account, personalized } = useShop.getState();
   const product = page.productId ? findProduct(page.productId) : undefined;
   await pause(350);
 
@@ -89,7 +90,9 @@ export async function* practiceAgent({ conversationId, text, page }: ClerkReques
     return;
   }
   // 저장한 취향은 로그인했고 맞춤 추천을 켠 손님에게만 쓴다. 방금 들은 말은 누구에게나 지킨다.
-  const memories = [...heard, ...((account || member) && personalized ? saved : [])];
+  // 저장한 취향을 못 읽어도 옷은 골라 준다.
+  const saved: NewMemory[] = (account || member) && personalized ? await api.memories().then(({ items }) => items, () => []) : [];
+  const memories = [...heard, ...saved];
 
   if (product && /비슷한/.test(text)) {
     const kind = product.kind;

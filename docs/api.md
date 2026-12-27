@@ -151,6 +151,7 @@ type Memory = MemoryInput & { id: string; createdAt: string };
 - 취향은 나누지 않고 나중에 저장한 것부터 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
 - `text`가 같으면 새로 만들지 않고 `likes`, `conditions`, `createdAt`을 지금 저장한 것으로 고칩니다. 껄룩이는 나중에 한 말을 따릅니다.
 - 한 손님이 50개까지 저장합니다. 넘으면 409 `TOO_MANY_MEMORIES`입니다.
+- `conditions`의 `kinds`, `types`, `colors`는 각각 20개까지, `types`의 낱말은 20자까지입니다. 넘으면 400입니다.
 - `types`에 쓸 낱말은 아직 정하지 않았습니다. 14번에 있습니다.
 
 ### 찜과 알림
