@@ -48,8 +48,8 @@ const Price = ({ product }: { product: Product }) => (
 /** 세 벌을 나란히 건다. 좁은 화면에서는 두 벌만 보인다. */
 function Rack({ products }: { products: Product[] }) {
   return (
-    <div className="flex h-full items-center gap-3 px-5 pb-17 pt-5 sm:py-5 sm:pl-0 sm:pr-8">
-      {products.slice(0, 3).map((product, index) => <PhotoCard key={product.id} product={product} tag={<Price product={product} />} className={`h-full flex-1 sm:h-[78%] ${index === 1 ? "sm:-translate-y-4" : "sm:translate-y-4"} ${index === 2 ? "hidden sm:block" : ""}`} />)}
+    <div className="flex h-full items-center gap-3 px-5 pb-17 pt-5 sm:justify-end sm:py-5 sm:pl-0 sm:pr-8">
+      {products.slice(0, 3).map((product, index) => <PhotoCard key={product.id} product={product} tag={<Price product={product} />} className={`h-full max-w-[calc(50%-6px)] flex-1 sm:h-[78%] ${index === 1 ? "sm:-translate-y-4" : "sm:translate-y-4"} ${index === 2 ? "hidden sm:block" : ""}`} />)}
     </div>
   );
 }
