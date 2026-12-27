@@ -71,7 +71,7 @@ function mixBrands(products: Product[]) {
   return [...first, ...products.filter((product) => !first.includes(product))];
 }
 
-/** 옆으로 넘기는 배너. 손님이 만지지 않으면 몇 초마다 다음으로 넘어간다. */
+/** 옆으로 넘기는 배너. 손님이 만지지 않으면 몇 초마다 다음으로 넘어간다. 옷을 받기 전이거나 받지 못해도 첫 장과 껄룩이 장은 보인다. */
 export function Banner({ products, member, personalized, place }: { products: Product[]; member: Member | null; personalized: boolean; place: Record<string, unknown> }) {
   const box = useRef<HTMLElement>(null);
   const track = useRef<HTMLUListElement>(null);
@@ -82,16 +82,16 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const sale = useProductList({ kind: "outer", onSale: true, sort: "sale", limit: 3 }).data?.items ?? [];
   const wearer = personalized ? member : null;
   const fitOf = (product: Product) => (wearer ? bestFit(wearer.body, product, wearer.preference) : null);
-  const pick = products.find((product) => fitOf(product)?.wearable) ?? products[0];
-  const pickFit = fitOf(pick);
+  const pick = products.find((product) => fitOf(product)?.wearable) ?? products.at(0);
+  const pickFit = pick && fitOf(pick);
   const newest = mixBrands(products.filter((product) => product !== pick)).slice(0, 3);
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
 
   const slides = [
-    <Slide key="fit" color="bg-sun" title={wearer && pickFit?.wearable ? <>{wearer.name} 님께 맞는<br />{pick.name}</> : <>사기 전에<br />내 몸에 입혀 보세요</>}
-      note={pickFit?.wearable ? `${pick.brand}, ${fitLabel(pickFit)}` : undefined}
-      action={name && !member ? <ButtonLink href="/join" className="px-7">체형 입력</ButtonLink> : <ButtonLink href={`/products/${pick.id}`} className="px-7">입어 보기</ButtonLink>}>
-      {pickFit?.wearable ? <FitCard product={pick} fit={pickFit} /> : <img src={mirror.src} alt="거울 앞에서 재킷을 입어 보는 사람" className="absolute inset-0 size-full object-cover" />}
+    <Slide key="fit" color="bg-sun" title={wearer && pick && pickFit?.wearable ? <>{wearer.name} 님께 맞는<br />{pick.name}</> : <>사기 전에<br />내 몸에 입혀 보세요</>}
+      note={pick && pickFit?.wearable ? `${pick.brand}, ${fitLabel(pickFit)}` : undefined}
+      action={name && !member ? <ButtonLink href="/join" className="px-7">체형 입력</ButtonLink> : <ButtonLink href={pick ? `/products/${pick.id}` : "/list/all"} className="px-7">입어 보기</ButtonLink>}>
+      {pick && pickFit?.wearable ? <FitCard product={pick} fit={pickFit} /> : <img src={mirror.src} alt="거울 앞에서 재킷을 입어 보는 사람" className="absolute inset-0 size-full object-cover" />}
     </Slide>,
     sale.length > 0 && <Slide key="sale" color="bg-[#dfe9e0]" title={<>아우터<br />최대 {sale[0].salePercent}% 할인</>} action={<ButtonLink href="/list/sale" className="px-7">세일 상품 보기</ButtonLink>}><Rack products={sale} /></Slide>,
     newest.length > 0 && <Slide key="new" color="bg-[#e3e6ee]" title={<>새로 들어온<br />신상품</>} action={<ButtonLink href="/list/new" className="px-7">신상품 보기</ButtonLink>}><Rack products={newest} /></Slide>,
