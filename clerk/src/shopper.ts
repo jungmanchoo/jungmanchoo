@@ -16,6 +16,10 @@ const tastes: Taste[] = ["neat", "easy", "bold"];
 const preferences: FitPreference[] = ["snug", "relaxed", "oversized"];
 const logger = new Logger("Shopper");
 
+/** 누가 입을지 말하지 않았을 때 찾을 대상. 맞춤 추천을 끈 손님의 성별은 쓰지 않는다. */
+export const wearerOf = (shopper: Shopper) =>
+  shopper.kind === "member" && shopper.personalized && shopper.sex ? (shopper.sex === "male" ? "남성" : "여성") : undefined;
+
 /** 받은 쿠키를 쇼핑몰 서버에만 그대로 넘겨 누구인지 묻는다. 쿠키는 다른 곳에 보내거나 로그에 남기지 않는다. */
 export async function findShopper(source: Env["shopper"], cookie: string | undefined, signal: AbortSignal): Promise<Shopper> {
   if ("example" in source) return readShopper(exampleShoppers[source.example]);

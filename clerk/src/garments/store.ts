@@ -5,17 +5,17 @@ import type { Embed } from "../llm.js";
 import { byConditions, byMeaning, byWords, mix, type Filter } from "../search/search.js";
 
 const CANDIDATES = 40;
-export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; cheapestFirst?: boolean; signal?: AbortSignal };
+export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; cheapestFirst?: boolean; signal?: AbortSignal; /** 이미 아는 뜻. null이면 낱말로만 찾고, 없으면 rest의 뜻을 AI에게 묻는다. */ meaning?: number[] | null };
 
 export class GarmentStore {
   private readonly logger = new Logger(GarmentStore.name);
   constructor(private readonly db: Db, private readonly embed: Embed | null) {}
 
   /** 조건으로 거르고, 낱말과 뜻의 순위를 합친다. (12/24 소망 결정) 모자라면 조건만 맞는 옷으로 채운다. */
-  async find({ conditions, rest }: ReadQuery, { count, among, except, keep, cheapestFirst, signal }: FindOptions): Promise<Garment[]> {
+  async find({ conditions, rest }: ReadQuery, { count, among, except, keep, cheapestFirst, signal, meaning: known }: FindOptions): Promise<Garment[]> {
     signal?.throwIfAborted();
     const filter: Filter = { ...conditions, among, except };
-    const meaning = await this.meaningOf(rest, signal);
+    const meaning = known === undefined ? await this.meaningOf(rest, signal) : known;
     const [words, near] = await Promise.all([byWords(this.db, rest, filter, CANDIDATES), meaning ? byMeaning(this.db, meaning, filter, CANDIDATES) : []]);
     const ranked = mix([{ hits: words, weight: 1 }, { hits: near, weight: 1 }], CANDIDATES * 2).map(({ id }) => id);
 
@@ -42,6 +42,13 @@ export class GarmentStore {
        from search_products where id = any($1)`, [ids]);
     const byId = new Map((rows as Garment[]).map((garment) => [garment.id, garment]));
     return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  /** 옷을 넣을 때 저장한 뜻. 뜻 없이 넣은 옷이면 null */
+  async storedMeaning(id: string): Promise<number[] | null> {
+    const { rows } = await this.db.query("select meaning::text as meaning from search_products where id = $1", [id]);
+    const [row] = rows as { meaning: string | null }[];
+    return row?.meaning ? (JSON.parse(row.meaning) as number[]) : null;
   }
 
   /** 뜻을 읽는 AI가 늦거나 멈춰도 검색은 되어야 하므로, 그때는 낱말 순위만 쓴다. */

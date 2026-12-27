@@ -7,7 +7,7 @@ import { won } from "@/features/catalog/sample-products";
 import { Page } from "@/features/shell/parts";
 import { Button, ButtonLink } from "@/features/shell/ui";
 import { priceOf, toProduct } from "./draft-rules";
-import { readSite } from "./sample-seller-data";
+import { readSite, siteProblem } from "./sample-seller-data";
 import { SellerGate } from "./seller-gate";
 import type { BatchItem } from "./seller-types";
 import { useWork } from "./work-store";
@@ -19,6 +19,13 @@ const ways = {
 } as const;
 type Way = keyof typeof ways;
 
+const unopened = { title: "사이트를 열지 못했어요", text: "주소가 맞는지, 사이트가 지금 열리는지 확인해 주세요." };
+const noClothes = { title: "사이트에서 옷을 찾지 못했어요", text: "옷이 올라와 있는 주소인지 확인해 주세요." };
+const unproven: Record<Way, typeof unopened> = {
+  account: { title: "계정을 연결하지 못했어요", text: "이 사이트의 관리자 계정인지 확인하고 다시 연결해 주세요." },
+  code: { title: "확인 코드를 찾지 못했어요", text: "코드를 넣고 사이트에 저장했는지 확인해 주세요." },
+};
+
 const isAddress = (text: string) => /^(https?:\/\/)?([\p{L}\d-]+\.)+\p{L}{2,}(:\d+)?(\/\S*)?$/iu.test(text.trim());
 const hostOf = (text: string) => text.trim().replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
 /** 가게와 사이트마다 다른 값. 서버가 생기면 서버가 만들어 준다. */
@@ -28,7 +35,7 @@ const codeOf = (shopName: string, host: string) => `<meta name="takealook" conte
 function Import() {
   const router = useRouter();
   const { shop, batch, listings, setBatch } = useWork();
-  const [step, setStep] = useState<"address" | "owner" | "pick">("address");
+  const [step, setStep] = useState<"address" | "owner" | "pick" | "closed" | "unproven" | "empty">("address");
   const [address, setAddress] = useState("");
   const [tried, setTried] = useState(false);
   const [way, setWay] = useState<Way>("account");
@@ -40,6 +47,8 @@ function Import() {
   const host = hostOf(address);
   /** 이미 올렸거나 올리다 만 옷은 다시 가져오지 않는다. */
   const read = () => {
+    const problem = siteProblem(host);
+    if (problem) return go(problem);
     const known = new Set([...listings.map(({ id }) => id), ...batch.map(({ draft }) => draft.id)]);
     setFound(readSite(siteKey(shop?.name ?? "", host), "10").filter(({ draft }) => !known.has(draft.id)));
     go("pick");
@@ -49,7 +58,7 @@ function Import() {
   if (step === "address") {
     return (
       <Page narrow title="운영 중인 사이트 주소를 넣어 주세요" back={{ href: "/seller", label: "판매자 홈" }}>
-        <form onSubmit={(event) => { event.preventDefault(); setTried(true); if (isAddress(address)) go("owner"); }}>
+        <form onSubmit={(event) => { event.preventDefault(); setTried(true); if (isAddress(address)) go(siteProblem(host) === "closed" ? "closed" : "owner"); }}>
           <label htmlFor="site-address" className="font-bold">사이트 주소<input id="site-address" inputMode="url" autoComplete="url" placeholder="https://" value={address} onChange={(event) => setAddress(event.target.value)} className="field mt-2" /></label>
           {tried && !isAddress(address) && <span className="error">주소를 다시 확인해 주세요.</span>}
           <div className="mt-8 flex justify-end"><Button type="submit" disabled={!address.trim()}>다음</Button></div>
@@ -75,6 +84,17 @@ function Import() {
           </div>
         )}
         <div className="mt-8 flex justify-between gap-3"><Button tone="line" onClick={() => go("address")}>이전</Button><Button onClick={read}>{way === "account" ? "계정 연결" : "확인"}</Button></div>
+      </Page>
+    );
+  }
+
+  if (step !== "pick") {
+    const { title, text } = step === "unproven" ? unproven[way] : step === "closed" ? unopened : noClothes;
+    return (
+      <Page narrow title={title} back={{ href: "/seller", label: "판매자 홈" }}>
+        <p className="-mt-4 break-all text-lg font-bold">{host}</p>
+        <p className="mt-2 text-lg">{text}</p>
+        <div className="mt-8 flex flex-wrap justify-end gap-3"><ButtonLink href="/seller/new" tone="line">다른 방법으로 올리기</ButtonLink><Button onClick={() => go(step === "unproven" ? "owner" : "address")}>{step === "unproven" ? "다시 확인하기" : "주소 고치기"}</Button></div>
       </Page>
     );
   }
