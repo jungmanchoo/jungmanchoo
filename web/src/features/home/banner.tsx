@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useProductList } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { won } from "@/features/catalog/sample-products";
@@ -13,7 +14,7 @@ import { GuessMark } from "@/features/fit/guess-mark";
 import { useKept } from "@/features/shell/place";
 import { type Member, useMyName } from "@/features/shell/shop-store";
 import { useAutoNext } from "./auto-next";
-import { NewShopPicture, newShopName, useNewShop } from "./new-shop";
+import { NewShopPicture, useNewShop } from "./new-shop";
 // 사진은 모두 Pexels에서 받았다(Pexels 라이선스). 뒤의 번호를 https://www.pexels.com/photo/번호/ 에 넣으면 원본이 나온다.
 // 우리가 파는 옷이 아니므로 사진 위에 상품 이름, 값, 할인율을 적지 않는다.
 import beigeCoats from "./scenes/beige-coats.webp"; // 7671163
@@ -76,6 +77,9 @@ const Snow = () => (
   </div>
 );
 
+/** 배너에 적을 브랜드 이름. 연습 서버의 이름은 지어낸 것이라 적지 않는다. */
+const shownBrand = ({ brand }: Product) => (SERVER ? brand : null);
+
 /** 배경 위에 크게 놓는 우리 옷. 사진의 밝은 회색 바탕을 하얗게 밝히고 곱해서 옷만 남긴다. 링크에 translate나 opacity를 주면 곱하기가 끊겨 흰 네모가 보인다. */
 function Garments({ products, isRanked }: { products: Product[]; isRanked?: boolean }) {
   // 순위를 매길 때는 1위를 가운데에 둔다.
@@ -87,7 +91,7 @@ function Garments({ products, isRanked }: { products: Product[]; isRanked?: bool
         <Link key={product.id} href={`/products/${product.id}`} className={`group relative -mx-[3.5%] block w-[41%] only:w-[82%]! sm:-mx-[5.5%] sm:w-[45%] ${index === 1 ? "-top-4" : "top-2"}`}>
           <ProductPicture product={product} className="aspect-[2/3] w-full object-cover! group-only:aspect-[6/5] [&:is(img)]:brightness-116 [&:is(img)]:contrast-106" />
           {isRanked && <b className="absolute left-1/2 top-0 grid size-9 -translate-x-1/2 place-items-center rounded-full bg-ink text-lg font-black tabular-nums text-white sm:top-[6%] sm:size-11">{rank}</b>}
-          <span className="absolute bottom-[1%] left-1/2 w-max max-w-[72%] -translate-x-1/2 rounded-lg bg-white px-2 py-1 text-center text-[13px] leading-tight text-ink sm:px-3 sm:text-[15px]"><span className="block truncate">{product.brand}</span><b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}<span className="max-sm:block">{won(product.salePrice)}</span></b></span>
+          <span className="absolute bottom-[1%] left-1/2 w-max max-w-[72%] -translate-x-1/2 rounded-lg bg-white px-2 py-1 text-center text-[13px] leading-tight text-ink sm:px-3 sm:text-[15px]">{shownBrand(product) && <span className="block truncate">{shownBrand(product)}</span>}<b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}<span className="max-sm:block">{won(product.salePrice)}</span></b></span>
         </Link>
       ))}
     </div>
@@ -156,7 +160,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
 
   const scenes: Scene[] = [
     { key: "fit", color: "bg-stone-800 text-white", label: "핏 확인", go: name && !member ? "/join" : pick ? `/products/${pick.id}` : "/list/all",
-      title: ofWearer ? <>{ofWearer.name} 님께 맞는<br /><span className="line-clamp-1 sm:line-clamp-2">{ofWearer.pick.name}</span></> : <>사기 전에<br />내 몸에 입혀 보세요</>, note: ofWearer ? `${ofWearer.pick.brand}, ${fitLabel(ofWearer.fit)}` : "체형을 넣으면 옷마다 맞는지 알려 줘요",
+      title: ofWearer ? <>{ofWearer.name} 님께 맞는<br /><span className="line-clamp-1 sm:line-clamp-2">{ofWearer.pick.name}</span></> : <>사기 전에<br />내 몸에 입혀 보세요</>, note: ofWearer ? [shownBrand(ofWearer.pick), fitLabel(ofWearer.fit)].filter(Boolean).join(", ") : "체형을 넣으면 옷마다 맞는지 알려 줘요",
       backdrop: <Photo src={fittingRoom.src} phoneSrc={fittingRoomPhone.src} className="object-center" />, children: ofWearer && <FitCard product={ofWearer.pick} fit={ofWearer.fit} /> },
     ...(sale.length > 0 ? [{ key: "sale", color: "bg-linear-to-b from-[#8fc3e8] to-[#d9edf8] to-75% text-[#12324a]", label: "겨울 아우터 세일", go: "/list/sale", title: <>눈 오는 날<br />꺼내 입는 겉옷</>, note: `아우터 최대 ${sale[0].salePercent}% 할인`,
       backdrop: <Ground path="M0 385C300 325 620 405 900 365S1300 330 1440 370V480H0Z" color="#fff" />, children: <><Garments products={sale} /><Snow /></> }] : []),
@@ -178,7 +182,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     { key: "care", color: "bg-[#0b6fa8] text-white", label: "수선", go: "/care", title: <>길면 줄이고<br />크면 고쳐 입어요</>, note: "밑단, 허리, 소매를 맡길 수 있어요", backdrop: <Photo src={sewingTools.src} className="object-[78%_50%] sm:object-[50%_40%]" /> },
     { key: "night", color: "bg-linear-to-b from-[#3b2a6b] via-[#b45c93] via-62% to-[#ffb59a] text-white", label: "껄룩이에게 묻기", go: () => callClerk(), title: <>늦은 밤에도<br />껄룩이는 깨어 있어요</>, note: "옷을 보다가 궁금하면 불러 주세요",
       backdrop: <><div className="absolute right-6 top-44 size-24 rounded-full bg-[#ffe9a8] shadow-[0_0_70px_#ffe9a8aa] sm:right-[26%] sm:top-9 sm:size-36" /><Ground path="M0 420C360 350 700 440 1000 380S1330 370 1440 400V480H0Z" color="#fff4ee" /></>, children: <Clerk says="이 바지 나한테 맞을까?" /> },
-    ...(showsNewShop ? [{ key: "shop", color: "bg-[#d9e4f2]", label: "신규 입점", go: "/list/new", title: <>새로 들어왔어요<br />{newShopName}</>, note: "새 가게의 옷을 만나 보세요", children: <NewShopPicture className="absolute bottom-16 right-0 h-[250px] w-full sm:bottom-[8%] sm:h-[84%] sm:w-1/2" /> }] : []),
+    ...(showsNewShop ? [{ key: "shop", color: "bg-[#d9e4f2]", label: "신규 입점", go: "/list/new", title: <>새 가게가<br />들어왔어요</>, note: "새 가게의 옷을 만나 보세요", children: <NewShopPicture className="absolute bottom-16 right-0 h-[250px] w-full sm:bottom-[8%] sm:h-[84%] sm:w-1/2" /> }] : []),
   ];
   const count = scenes.length;
   // 끝에서 처음으로 돌아갈 때는 사이의 장을 훑고 지나가지 않게 바로 옮긴다.
