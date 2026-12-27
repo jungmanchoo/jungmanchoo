@@ -172,7 +172,7 @@ export function wallPages(products: Product[], wanted: RowShape[], most: number)
   return pages;
 }
 
-/** 띠의 양옆에 다음 옷을 보는 단추를 둔다. 휠만 있는 마우스로는 옆으로 밀 수 없어서 넓은 화면에만 보인다. */
+/** 띠의 양옆에 다음 옷을 보는 단추를 둔다. 휠만 있는 마우스로는 옆으로 밀 수 없어서 넓은 화면에만 보인다. 끝에서도 숨기지 않아야 키보드로 고른 자리가 사라지지 않는다. */
 function Arrows({ box, children }: { box: RefObject<HTMLUListElement | null>; children: ReactNode }) {
   const [end, setEnd] = useState<"left" | "right" | null>("left");
   const look = () => {
@@ -180,12 +180,12 @@ function Arrows({ box, children }: { box: RefObject<HTMLUListElement | null>; ch
     if (list) setEnd(list.scrollLeft < 2 ? "left" : list.scrollLeft + list.clientWidth > list.scrollWidth - 2 ? "right" : null);
   };
   const move = (way: 1 | -1) => box.current?.scrollBy({ left: way * box.current.clientWidth * 0.8 });
-  const button = "press absolute top-1/2 z-2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-stone-300 bg-white text-ink shadow-md hover:border-ink lg:grid lg:disabled:hidden";
+  const button = "press absolute top-1/2 z-2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-stone-300 bg-white text-ink shadow-md hover:border-ink aria-disabled:opacity-40 lg:grid";
   return (
     <div className="relative" onScrollCapture={look}>
       {children}
-      <button type="button" aria-label="앞의 옷 보기" disabled={end === "left"} onClick={() => move(-1)} className={`${button} -left-4`}><ChevronLeft size={24} /></button>
-      <button type="button" aria-label="다음 옷 보기" disabled={end === "right"} onClick={() => move(1)} className={`${button} -right-4`}><ChevronRight size={24} /></button>
+      <button type="button" aria-label="앞의 옷 보기" aria-disabled={end === "left"} onClick={() => move(-1)} className={`${button} -left-4`}><ChevronLeft size={24} /></button>
+      <button type="button" aria-label="다음 옷 보기" aria-disabled={end === "right"} onClick={() => move(1)} className={`${button} -right-4`}><ChevronRight size={24} /></button>
     </div>
   );
 }

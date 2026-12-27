@@ -94,9 +94,9 @@ export const useShop = create<ShopState>()(
       signUp: (account) => set({ account, member: null }),
       signOut: () => set({ account: null, member: null, returnTo: null }),
       remember: (memory) => {
-        const same = get().memories.find(({ text, likes }) => text === memory.text && likes === memory.likes);
-        const saved = same ?? { ...memory, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
-        if (!same) set((state) => ({ memories: [saved, ...state.memories] }));
+        const same = get().memories.find(({ text }) => text === memory.text);
+        const saved = { ...memory, id: same?.id ?? crypto.randomUUID(), createdAt: new Date().toISOString() };
+        set((state) => ({ memories: [saved, ...state.memories.filter(({ id }) => id !== saved.id)] }));
         return saved;
       },
       forget: (id) => set((state) => ({ memories: state.memories.filter((memory) => memory.id !== id) })),

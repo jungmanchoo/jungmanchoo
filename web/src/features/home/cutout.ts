@@ -57,8 +57,15 @@ export function cutOut({ data, width, height }: ImageData) {
     for (let at = 0; at < outside.length; at += 7) if (!outside[at]) gaps.push((Math.abs(data[at * 4] - base[0]) + Math.abs(data[at * 4 + 1] - base[1]) + Math.abs(data[at * 4 + 2] - base[2])) / 3);
     const middle = gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
     // 옷 색이 바탕과 많이 다르면 옷 둘레의 그림자까지 지운다. 흰 옷은 옷이 뜯기지 않게 테두리 4칸에 남은 바탕만 지운다.
-    if (middle >= 60) outside = findOutside((at) => gap(at) <= Math.min(40, middle * 0.35), width, height);
-    else { const edge = spread(spread(outside, 1, width), 1, width); outside = outside.map((value, at) => value | (edge[at] && gap(at) <= 12 ? 1 : 0)); }
+    if (middle >= 60) {
+      // 그림자는 빨강, 초록, 파랑이 비슷하게 어둡다. 어두운 옷에 붙은 아이보리 밑단이나 흰 줄은 그렇지 않아서 남는다.
+      const reach = Math.min(40, middle * 0.35);
+      outside = findOutside((at) => {
+        const red = base[0] - data[at * 4], green = base[1] - data[at * 4 + 1], blue = base[2] - data[at * 4 + 2];
+        const least = Math.min(red, green, blue), most = Math.max(red, green, blue);
+        return most <= reach && least >= -8 && most - least <= 8;
+      }, width, height);
+    } else { const edge = spread(spread(outside, 1, width), 1, width); outside = outside.map((value, at) => value | (edge[at] && gap(at) <= 12 ? 1 : 0)); }
   }
 
   let left = width, right = 0, top = height, bottom = 0;
