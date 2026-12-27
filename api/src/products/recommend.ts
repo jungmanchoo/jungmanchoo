@@ -88,7 +88,7 @@ export async function alikeFor(db: Connection, userId: string, { skip, count }: 
     where: { userId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_ACTIONS,
-    include: { orderItem: { select: { shipment: { select: { order: { select: { canceledAt: true } } } }, actions: { where: { action: "return" }, select: { id: true }, take: 1 } } } },
+    include: { orderItem: { select: { shipment: { select: { canceledAt: true, order: { select: { canceledAt: true } } } }, actions: { where: { action: "return" }, select: { id: true }, take: 1 } } } },
   });
   if (rows.length === 0) return [];
   // 오래전에 담거나 산 옷도 권하지 않도록 개수 제한 없이 따로 읽는다.
@@ -104,7 +104,7 @@ export async function alikeFor(db: Connection, userId: string, { skip, count }: 
       // 재고가 null이면 품절이 아니라 모르는 것이다.
       canBuy: isOnSale(product) && (product.variants.length === 0 || product.variants.some(({ stock }) => stock !== 0)),
     })),
-    actions: rows.map(({ productId, action, createdAt, orderItem }) => ({ productId, action, createdAt, undone: !!orderItem && (orderItem.shipment.order.canceledAt !== null || orderItem.actions.length > 0) })),
+    actions: rows.map(({ productId, action, createdAt, orderItem }) => ({ productId, action, createdAt, undone: !!orderItem && (orderItem.shipment.order.canceledAt !== null || orderItem.shipment.canceledAt !== null || orderItem.actions.length > 0) })),
     sex: bodyProfile?.sex ?? null,
     skip: [...skip, ...owned.map(({ productId }) => productId)],
     count, now: Date.now(),

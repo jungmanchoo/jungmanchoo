@@ -1,11 +1,12 @@
 "use client";
-import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Recycle, Ruler, Scissors, Shirt, Sparkles, Star, Ticket, Users } from "lucide-react";
+import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Recycle, Ruler, Scissors, Shirt, Sparkles, Star, Store, Ticket, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { OrderItem, Shipment } from "@/api/contract";
-import { useCancelOrder, useForget, useLogout, useMemories, useOrders, useReceived } from "@/api/queries";
+import { useCancelOrder, useForget, useLogout, useMe, useMemories, useOrders, useReceived, useReturns } from "@/api/queries";
 import { SERVER } from "@/api/server";
+import { ItemReturn } from "./item-return";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
 import { findProduct } from "@/features/catalog/products";
@@ -30,6 +31,7 @@ function Hub({ member }: { member: Member }) {
   const set = useShop((state) => state.set);
   const orders = useOrders().data;
   const logout = useLogout();
+  const me = useMe().data;
   // 로그아웃하면 이 화면이 바로 사라져서 mutate의 onSuccess는 불리지 않는다. 실패하면 아래에 logout.error를 보여 준다.
   const leave = async () => { try { await logout.mutateAsync(); } catch { return; } router.push("/"); };
   const hasBody = useShop((state) => !!state.member);
@@ -46,7 +48,7 @@ function Hub({ member }: { member: Member }) {
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
         <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보"), row("/used", Recycle, "또껄룩", "중고")]}</Part>
-        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림")]}</Part></div>
+        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
       </div>
     </Page>
   );
@@ -79,6 +81,7 @@ function Orders({ member }: { member: Member }) {
   const { data: orders, error, isPending, refetch } = useOrders();
   const cancel = useCancelOrder();
   const receive = useReceived();
+  const returns = useReturns();
   const [reviewing, setReviewing] = useState<OrderItem | null>(null);
   if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
   if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
@@ -99,11 +102,12 @@ function Orders({ member }: { member: Member }) {
               {order.shipments.length > 1 && <h3 className="font-bold">{brand}</h3>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
               <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
-                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}</li>)}</ul>
+                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
+              {!canceled && status === "preparing" && <p className="text-stone-600">준비를 시작해서 취소할 수 없어요. 옷을 보낸 뒤에 반품할 수 있어요.</p>}
               {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
               </section>; })}
               {cancel.error && cancel.variables === order.id && <p role="alert" className="mt-3 font-bold text-alert">{cancel.error.message}</p>}
-              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status }) => status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}{!SERVER && <Link href="/closet" className="inline-flex min-h-11 items-center underline underline-offset-4">교환과 반품</Link>}</div>}
+              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status }) => status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}</div>}
             </li>
           );
         })}

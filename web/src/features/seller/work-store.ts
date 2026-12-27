@@ -59,7 +59,9 @@ export const useWork = create<WorkState>()(
         const name = "하루바지";
         const { listings, orders, returns, questions } = sampleShopData(name);
         useShop.getState().addSampleOrders(orders);
-        set((state) => ({ shop: { name, documents: ["business", "account", "address"], status: "approved" }, listings: [...listings, ...state.listings], returns: [...returns, ...state.returns], questions: [...questions, ...state.questions] }));
+        // 로그아웃한 뒤 다시 열어도 같은 예시가 두 번 나오지 않게, 남아 있던 예시는 새것으로 바꾼다.
+        const renew = <T extends { id: string }>(fresh: T[], old: T[]) => [...fresh, ...old.filter(({ id }) => !fresh.some((item) => item.id === id))];
+        set((state) => ({ shop: { name, documents: ["business", "account", "address"], status: "approved" }, listings: renew(listings, state.listings), returns: renew(returns, state.returns), questions: renew(questions, state.questions) }));
       },
       setStock: (id, size, colorIndex, stock) =>
         set((state) => ({

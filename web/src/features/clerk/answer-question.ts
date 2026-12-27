@@ -55,7 +55,7 @@ export function answerQuestion(question: string, product: Product, member: Membe
     const need = fit.tooLongCm > MAX_HEM_CUT_CM ? `${who}은 ${size} 사이즈를 입으면 ${MAX_HEM_CUT_CM}cm를 줄여도 ${fit.tooLongCm - MAX_HEM_CUT_CM}cm 길어요.` : fit.hemCutCm > 0 ? `${who}은 ${size} 사이즈를 입으면 ${fit.hemCutCm}cm 줄이는 걸 추천해요.` : `${who}은 ${size} 사이즈를 줄이지 않아도 돼요.`;
     return { known: true, text: `네, ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. ${need} 줄인 옷은 교환과 반품이 안 돼요.`, basis: { label: "치수 계산과 수선 안내", value: "옷장에서 줄인 모습을 먼저 볼 수 있어요" } };
   }
-  if (topic === "return") return { known: true, text: "받은 옷은 내 옷장에서 반품을 신청할 수 있어요. 밑단을 줄인 옷은 교환과 반품이 안 돼요.", basis: { label: "반품 안내", value: "내 옷장, 가진 옷" } };
+  if (topic === "return") return { known: true, text: "받은 옷은 주문 내역에서 반품을 신청할 수 있어요. 교환은 반품하고 다시 주문하면 돼요. 밑단을 줄인 옷은 교환과 반품이 안 돼요.", basis: { label: "반품 안내", value: "내 옷장, 가진 옷" } };
   if (topic === "fabric") return { known: true, text: `${product.fabric}예요.`, basis: { label: "상품 정보", value: "소재" } };
   if (topic === "stretch" && product.fabric.includes("스판")) return { known: true, text: `스판이 들어 있어요. 옷감은 ${product.fabric}예요.`, basis: { label: "상품 정보", value: "소재" } };
   if (topic === "color") return { known: true, text: `${product.colors.map(({ name }) => name).join(", ")} 색이 있어요.`, basis: { label: "상품 정보", value: "색" } };
