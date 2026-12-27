@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -110,6 +110,7 @@ export const api = {
   returns: () => request<Page<ReturnView>>("GET", "/returns"),
   askReturn: (body: NewReturn) => request<ReturnView>("POST", "/returns", body),
   answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
+  disputeReturn: (id: string, dispute: string) => request<ReturnView>("POST", `/returns/${id}/dispute`, { dispute }),
   cancelReturn: (id: string) => request<void>("DELETE", `/returns/${id}`),
 
   /* 판매자와 운영자. 연습 모드의 화면은 부르지 않고 work-store.ts를 쓴다. */
@@ -141,6 +142,8 @@ export const api = {
   /** 운영자가 본 뒤에 바뀐 옷은 서버가 승인하지 않도록 본 때의 updatedAt을 함께 보낸다. */
   decideListings: ({ listings, ...choice }: { listings: ServerListing[]; status: ListingStatus; requestNote?: string }) =>
     request<Page<ServerListing>>("PATCH", "/ops/products", { items: listings.map(({ id, updatedAt }) => ({ id, updatedAt })), ...choice }),
+  disputes: () => request<Page<ReturnView>>("GET", "/ops/returns"),
+  settleReturn: ({ id, status }: { id: string; status: Settlement }) => request<ReturnView>("PATCH", `/ops/returns/${id}`, { status }),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),

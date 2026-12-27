@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { OrderItem, ReturnReason, ReturnView } from "@/api/contract";
-import { useAnswerReturn, useAskReturn, useCancelReturn, type useReturns } from "@/api/queries";
+import { useAnswerReturn, useAskReturn, useCancelReturn, useDisputeReturn, type useReturns } from "@/api/queries";
 import { measureFit, UNKNOWN_PART } from "@/features/fit/fit-rules";
 import { say, topic } from "@/features/fit/fit-words";
 import { useShop } from "@/features/shell/shop-store";
@@ -15,11 +15,13 @@ function Request({ request }: { request: ReturnView }) {
   const [text, setText] = useState("");
   const answer = useAnswerReturn();
   const cancel = useCancelReturn();
-  const failure = answer.error ?? cancel.error;
+  const dispute = useDisputeReturn();
+  const failure = answer.error ?? cancel.error ?? dispute.error;
+  const canDispute = request.status === "refused" && !request.settledAt;
   const inputId = `answer-${request.id}`;
   return (
     <div className="w-full rounded-lg border-2 border-stone-300 px-4 py-3">
-      <b>{{ asked: "판매자가 반품 신청을 보고 있어요", question: "판매자가 물어봤어요", accepted: "판매자가 반품을 받기로 했어요" }[request.status]}</b>
+      <b>{{ asked: "판매자가 반품 신청을 보고 있어요", question: "판매자가 물어봤어요", accepted: request.settledAt ? "운영자가 확인하고 반품을 받기로 정했어요" : "판매자가 반품을 받기로 했어요", refused: request.settledAt ? "운영자가 확인했지만 반품할 수 없어요" : "판매자가 반품을 거절했어요", disputed: "운영자가 반품을 확인하고 있어요" }[request.status]}</b>
       <p className="text-stone-600">{request.quantity}벌, {reasons[request.reason]}</p>
       {request.status === "question" && (
         <form onSubmit={(event) => { event.preventDefault(); if (text.trim() && !answer.isPending) answer.mutate({ id: request.id, answer: text.trim() }); }}>
@@ -27,10 +29,17 @@ function Request({ request }: { request: ReturnView }) {
           <div className="mt-2 flex justify-end"><Button type="submit" disabled={!text.trim() || answer.isPending}>답 보내기</Button></div>
         </form>
       )}
+      {request.refusal && request.status !== "accepted" && <p className="mt-1">판매자가 적은 이유: {request.refusal}</p>}
+      {canDispute && (
+        <form className="mt-3" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !dispute.isPending) dispute.mutate({ id: request.id, dispute: text.trim() }); }}>
+          <label htmlFor={inputId}>받아들일 수 없으면 까닭을 적어 운영자에게 한 번 부탁할 수 있어요.<textarea id={inputId} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
+          <div className="mt-2 flex justify-end"><Button type="submit" disabled={!text.trim() || dispute.isPending}>운영자에게 부탁하기</Button></div>
+        </form>
+      )}
       {failure && <p role="alert" className="mt-2 font-bold text-alert">{failure.message}</p>}
       <div className="flex flex-wrap gap-x-5">
-        {request.reason !== "changed" && <Link href={`/products/${request.item.productId}`} className={`inline-flex items-center font-bold ${lineClass}`}>다시 주문하기</Link>}
-        {request.status !== "accepted" && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(request.id)} className={lineClass}>반품 신청 취소</button>}
+        {request.reason !== "changed" && request.status !== "refused" && <Link href={`/products/${request.item.productId}`} className={`inline-flex items-center font-bold ${lineClass}`}>다시 주문하기</Link>}
+        {(request.status === "asked" || request.status === "question") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(request.id)} className={lineClass}>반품 신청 취소</button>}
       </div>
     </div>
   );
