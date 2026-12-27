@@ -79,6 +79,12 @@ export const useSaveBody = () => useMutation({
   onSuccess: (member, _change, accountId) => { if (useShop.getState().accountId === accountId) useShop.getState().join(member); },
 });
 
+/** 고른 추구미를 저장한다. */
+export const useSaveTaste = () => useMutation({
+  mutationFn: async (taste: NonNullable<Me["taste"]>) => { if (SERVER) await api.changeMe({ taste }); return taste; },
+  onSuccess: (taste) => useLife.getState().put({ taste }),
+});
+
 /** "맞춤 추천받기"를 켜고 끈다. 누르는 즉시 바꾸고, 서버가 거절하면 되돌린다. */
 export const usePersonalize = () => {
   const client = useQueryClient();

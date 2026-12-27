@@ -2,17 +2,15 @@
 import { ShoppingBag, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ApiError } from "@/api/client";
 import type { BodyPart } from "@/api/contract";
-import { useSaveBody, useSignup } from "@/api/queries";
+import { useSaveBody, useSaveTaste, useSignup } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { findProduct } from "@/features/catalog/products";
 import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
-import { useLife } from "@/features/shell/life-store";
 import { bestChoice, Worn } from "@/features/shell/parts";
-import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
+import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { NoRealInfo } from "@/features/shell/no-real-info";
@@ -35,8 +33,7 @@ const preferenceNotes: Record<FitPreference, string> = {
 export function JoinPage() {
   const router = useRouter();
   const { account, member: joined, signUp, returnTo, set } = useShop();
-  const put = useLife((state) => state.put);
-  // 체형을 건너뛰었던 손님이 다시 오면 체형부터 묻는다.
+  // 체형을 넣지 않은 회원이 다시 오면 체형부터 묻는다. 가입하다가 새로고침한 손님도 여기로 온다.
   const [isLate] = useState(!!account && !joined);
   const [step, setStep] = useState(isLate ? 2 : 0);
   const [role, setRole] = useState<"buyer" | "seller" | null>(null);
@@ -45,10 +42,7 @@ export function JoinPage() {
   const [triedAccount, setTriedAccount] = useState(false);
   const signup = useSignup();
   const saveBody = useSaveBody();
-  const isBusy = signup.isPending || saveBody.isPending;
-  // 가입은 됐는데 체형을 저장하지 못했으면, 다시 누를 때 체형만 보낸다. 이미 로그인한 손님이 다른 이메일로 가입하면 새로 가입한다.
-  const [signedEmail, setSignedEmail] = useState("");
-  const hasAccount = isLate || (signedEmail !== "" && signedEmail === login.email.trim());
+  const saveTaste = useSaveTaste();
   const accountErrors = SERVER ? checkAccount(login) : {};
   const [taste, setTaste] = useState<Taste | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
@@ -65,26 +59,19 @@ export function JoinPage() {
     setMeasuredParts([...new Set([...measuredParts, part])]);
   };
 
-  /** 체형을 건너뛰면 이름만으로 가입한다. */
-  const enter = (member: Member | null) => {
-    if (isBusy) return;
-    const saveAndFinish = () => { if (member) saveBody.mutate(member, { onSuccess: () => finish(member) }); else finish(null); };
-    if (!SERVER || hasAccount) { saveAndFinish(); return; }
-    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste }, {
-      onSuccess: () => { setSignedEmail(login.email.trim()); saveAndFinish(); },
-      // 이미 가입한 이메일이면 고칠 수 있게 첫 단계로 돌아간다.
-      onError: (error) => { if (error instanceof ApiError && error.status < 500 && error.status >= 400) { setStep(0); window.scrollTo(0, 0); } },
-    });
+  const go = (next: number) => { setStep(next); window.scrollTo(0, 0); };
+  /** 첫 단계에서 바로 가입한다. 이미 가입한 이메일은 여기서 알 수 있고, 뒤 단계를 그만둬도 회원으로 남는다. */
+  const start = () => {
+    if (signup.isPending) return;
+    if (!SERVER) { signUp(name.trim()); go(1); return; }
+    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste: null }, { onSuccess: () => go(1) });
   };
-  const finish = (member: Member | null) => {
-    if (!member && !SERVER && !isLate) signUp(name.trim());
-    if (taste) put({ taste });
+  const finish = () => {
     set({ returnTo: null });
     router.push(returnTo ?? "/");
   };
 
-  const failure = signup.error ? `가입하지 못했어요. ${signup.error.message}` : saveBody.error && `체형을 저장하지 못했어요. ${saveBody.error.message}`;
-  const problem = failure && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">{failure}</p>;
+  const problemOf = (what: string, error: Error | null) => error && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">{what} {error.message}</p>;
 
   return (
     <div className="wrap max-w-5xl pt-10">
@@ -106,12 +93,12 @@ export function JoinPage() {
               </button>
             ))}
           </div>
-          <form noValidate onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) { signup.reset(); setStep(1); window.scrollTo(0, 0); } }}>
+          <form noValidate onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) start(); }}>
             {role === "buyer" && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
             {role === "buyer" && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
             {role === "buyer" && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
-            {problem}
-            <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || (role === "buyer" && !name.trim())}>다음</Button></div>
+            {problemOf("가입하지 못했어요.", signup.error)}
+            <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || (role === "buyer" && !name.trim()) || signup.isPending}>{role === "buyer" ? "가입하기" : "다음"}</Button></div>
           </form>
         </section>
       )}
@@ -127,10 +114,10 @@ export function JoinPage() {
               </button>
             ))}
           </div>
-          <div className="mt-8 flex gap-3">
-            <Button tone="line" onClick={() => setStep(0)}>이전</Button>
-            <Button tone="line" className="ml-auto" onClick={() => { setTaste(null); setStep(2); window.scrollTo(0, 0); }}>건너뛰기</Button>
-            <Button disabled={!taste} onClick={() => { setStep(2); window.scrollTo(0, 0); }}>다음</Button>
+          {problemOf("추구미를 저장하지 못했어요.", saveTaste.error)}
+          <div className="mt-8 flex justify-end gap-3">
+            <Button tone="line" disabled={saveTaste.isPending} onClick={() => go(2)}>건너뛰기</Button>
+            <Button disabled={!taste || saveTaste.isPending} onClick={() => taste && saveTaste.mutate(taste, { onSuccess: () => go(2) })}>다음</Button>
           </div>
         </section>
       )}
@@ -149,10 +136,9 @@ export function JoinPage() {
           <p className="mt-3 text-[17px] text-stone-700">줄자가 없어도 괜찮아요. 가슴, 허리, 엉덩이 둘레는 저희가 짐작해서 채워 드려요.</p>
           <div className="mt-6 max-w-md empty:hidden"><NoRealInfo>실제 키와 몸무게는</NoRealInfo></div>
           <div className="mt-8"><BodyFields value={draft} showErrors={tried} onChange={setDraft} /></div>
-          {problem}
           <div className="mt-9 flex gap-3">
-            {!hasAccount && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
-            <Button tone="line" className="ml-auto" disabled={isBusy} onClick={() => enter(null)}>건너뛰기</Button>
+            {!isLate && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
+            <Button tone="line" className="ml-auto" onClick={finish}>건너뛰기</Button>
             <Button type="submit">다음</Button>
           </div>
         </form>
@@ -187,10 +173,10 @@ export function JoinPage() {
               <Choices legend="평소 어떤 핏을 좋아하세요?" options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} value={preference} onChange={setPreference} />
               <p className="mt-2 text-stone-700">{preferenceNotes[preference]}</p>
             </div>
-            {problem}
+            {problemOf("체형을 저장하지 못했어요.", saveBody.error)}
             <div className="mt-9 flex gap-3">
               <Button tone="line" onClick={() => setStep(2)}>이전</Button>
-              <Button className="flex-1" disabled={isBusy} onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
+              <Button className="flex-1" disabled={saveBody.isPending} onClick={() => saveBody.mutate({ name: name.trim(), info, body, preference, measuredParts }, { onSuccess: finish })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
             </div>
           </div>
         </section>
