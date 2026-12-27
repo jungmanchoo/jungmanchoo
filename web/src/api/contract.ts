@@ -185,8 +185,8 @@ export type NewMemory = {
   text: string;
   /** 좋아하면 true, 피하면 false */
   likes: boolean;
-  /** 옷 찾기에 쓸 조건. 조건으로 바꿀 수 없는 말이면 비어 있다. */
-  conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[] };
+  /** 옷 찾기에 쓸 조건. 조건으로 바꿀 수 없는 말이면 비어 있다. maxPrice는 이 값(원) 아래를 좋아한다는 뜻이다. */
+  conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[]; maxPrice?: number };
 };
 /** GET /me/memories의 답은 Page<Memory>. 지울 때는 DELETE /me/memories/:id */
 export type Memory = NewMemory & { id: string; createdAt: string };

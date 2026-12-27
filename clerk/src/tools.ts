@@ -6,6 +6,7 @@ import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
 import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
+import { arrangeBy, isAskedNow, notReady, readTastes, type SavedMemories } from "./memories.js";
 import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
@@ -29,6 +30,10 @@ export type Turn = {
   send: (event: ClerkEvent) => void;
   /** 색 이름이 없는 옷의 색과 재고를 물을 쇼핑몰 서버. 예시 손님으로 켰으면 없다. */
   shopApiUrl?: string;
+  /** 쇼핑몰 서버에 저장한 취향을 읽는다. 답 하나에 한 번만 묻는다. */
+  memories?: () => Promise<SavedMemories>;
+  /** 이번 답에서 취향을 들었다고 이미 말했음. 취향을 둘 말해도 한 번만 말한다. */
+  hasHeard?: true;
   /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
   basis?: Basis;
   /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
@@ -45,6 +50,8 @@ type Say = Extract<ClerkEvent, { type: "say" }>;
 type Result = { content: unknown; ends?: true };
 
 const SHOWN = 6;
+/** 한 대화에서 지키는 취향의 수 */
+const MAX_HEARD = 20;
 const COLOR_BUTTONS = 3;
 /** 두 사이즈를 함께 권하면 단추가 두 배가 되어 색을 줄인다. */
 const COLOR_BUTTONS_FOR_TWO = 2;
@@ -77,6 +84,13 @@ export const tools: Tool[] = [
     cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
     fitsMe: { type: "boolean", description: "손님이 자기 몸에 맞는 것만 보여 달라고 할 때" },
   }),
+  define("remember_taste", "손님이 늘 좋아하거나 피하는 옷 종류, 색, 가격을 알려 줄 때 쓴다. 예: '치마는 안 입어요', '검은색 좋아해요', '5만 원 아래만 사요'. 이번에만 찾는 조건('치마 말고 바지 보여 줘'), 옷 하나에 대한 말('이 바지 별로예요'), 느낌이나 핏('화려한 거 싫어요')에는 쓰지 않는다. 좋아하는 것과 피하는 것, 종류와 색을 따로 말했으면 나눠서 부른다.", {
+    likes: { type: "boolean", description: "좋아하면 true, 피하면 false" },
+    kinds: list(kinds, "바지, 치마처럼 넓은 말"),
+    types: list(types, "청바지, 니트처럼 분명한 종류. kinds 대신 쓴다"),
+    colors: list(colors, "손님이 말한 색"),
+    maxPrice: { type: "integer", description: "이 값(원) 아래만 산다고 할 때" },
+  }, ["likes"]),
   define("measure_size", "손님 몸에 맞는 사이즈를 재서 손님에게 바로 답한다. 맞는지, 어떤 사이즈를 살지 묻거나 담아 달라고 할 때 쓴다. 사이즈는 이 도구로만 말한다.", {
     productId,
     size: { type: "string", description: "손님이 콕 집어 물은 사이즈. 예: M" },
@@ -92,6 +106,7 @@ export const workingWords: Record<string, string> = { find_clothes: "옷을 찾�
 
 export async function runTool(name: string, raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   if (name === "find_clothes") return findClothes(raw, turn);
+  if (name === "remember_taste") return rememberTaste(raw, turn);
   if (name === "measure_size") return measureSize(raw, turn);
   if (name === "read_product") return readProduct(raw, turn);
   return { content: `${name}이라는 도구는 없음` };
@@ -168,7 +183,9 @@ function fitNote(found: Garment[], fits: (garment: Garment) => boolean, { measur
   const about = isGuessed ? "" : "치수에 ";
   if (count === 0) return ` ${start}이 가운데 ${about}맞는 옷은 없어요.`;
   if (count === found.length) return ` ${start}${count > 1 ? "모두 " : ""}${about}맞는 옷이에요.`;
-  return ` ${start}${isByPrice ? "이 가운데 " : "앞의 "}${count}벌이 ${about}맞아요.`;
+  // 맞는 옷이라도 손님이 피하는 옷이면 뒤에 있다.
+  const isInFront = !isByPrice && found.slice(0, count).every(fits);
+  return ` ${start}${!isInFront ? "이 가운데 " : "앞의 "}${count}벌이 ${about}맞아요.`;
 }
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
@@ -210,7 +227,17 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   };
   // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
   const reach = similarTo || (query.rest && !byRules) ? SHOWN * 2 : undefined;
-  const find = (asked: ReadQuery) => store.find(asked, putsFirst(asked.conditions.target) ? { ...options, first: fits, reach } : options);
+  const saved = shopper.kind === "member" && shopper.personalized && !options.cheapestFirst ? (await turn.memories?.() ?? notReady).saved : [];
+  // "치마는 안 입으니까 다른 거", "치마 말고 다른 거"의 치마는 찾는 옷이 아니다.
+  const wanted = refusesKind.test(turn.text) || saysOther.test(turn.text) ? "" : turn.text;
+  const tastes = [...(conversation.heard ?? []), ...saved].filter((memory) => !isAskedNow(memory, wanted, query.conditions));
+  let why = () => "";
+  const find = (asked: ReadQuery) => {
+    const first = putsFirst(asked.conditions.target) ? fits : undefined;
+    const order = tastes.length > 0 && !options.cheapestFirst && isForShopper(asked.conditions.target, shopper, turn.text) ? arrangeBy(tastes, SHOWN, first) : undefined;
+    why = order?.why ?? (() => "");
+    return store.find(asked, first || order ? { ...options, first, arrange: order?.arrange, reach } : options);
+  };
   let found = await find(query);
   // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
   const { target, ...rest } = query.conditions;
@@ -233,6 +260,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
     onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
     putsFirst(isRelaxed ? undefined : target) && fitNote(found, fits!, profile!, options.cheapestFirst),
+    why(),
     options.cheapestFirst && " 싼 것부터 보여 드릴게요.",
   ].filter(Boolean).join("");
   // 화면은 옷을 바로 앞의 말 아래에 붙인다.
@@ -241,6 +269,23 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const content = { found: found.map(brief) };
   learn(turn, content);
   return { content, ends: true };
+}
+
+/** 이번 대화에서 바로 지키고, 저장할 곳이 있으면 "기억해 줘" 단추를 준다. 저장은 손님이 눌러야 하고, 화면이 한다. */
+async function rememberTaste(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+  const { conversation, shopper, signal, send } = turn;
+  const tastes = readTastes(raw, turn.text);
+  if (tastes.length === 0) return { content: "기억하지 않았음. 손님이 늘 좋아하거나 피한다고 분명히 말한 옷 종류, 색, 가격만 기억할 수 있음. 기억했다고 말하지 말고 손님의 말에 답할 것" };
+  // 맞춤 추천을 끈 손님에게는 저장해도 쓰지 않으므로 기억하겠다고 하지 않는다.
+  const canSave = shopper.kind === "guest" || (shopper.kind === "member" && shopper.personalized);
+  const { ready } = canSave ? await turn.memories?.() ?? notReady : notReady;
+  signal.throwIfAborted();
+  conversation.heard = [...tastes, ...(conversation.heard ?? []).filter(({ text }) => !tastes.some((taste) => taste.text === text))].slice(0, MAX_HEARD);
+  const text = ready ? "네, 이제 말씀하신 대로 골라 드릴게요. 다음에 오셔도 기억할까요?" : "네, 이번 대화에서는 말씀하신 대로 골라 드릴게요.";
+  if (!turn.hasHeard) send({ type: "say", text });
+  turn.hasHeard = true;
+  if (ready) send({ type: "offer", offers: tastes.map((memory) => ({ kind: "remember", label: `“${memory.text}” 기억해 줘`, memory })) });
+  return { content: text, ends: true };
 }
 
 /** 무엇으로 찾았는지. 실제로 쓴 조건만 말한다. 함께 입을 옷의 종류와 색은 손님이 말한 것이 아니라 AI가 골랐을 수 있어 말하지 않는다. */

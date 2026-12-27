@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import pg from "pg";
 import { Clerk, GUESS_NOTE } from "../agent.js";
 import type { ClerkEvent } from "../contract.js";
+import type { Conversation } from "../conversations.js";
 import { readEnv } from "../env.js";
 import { sizeAnswer } from "../fit/words.js";
 import type { Garment } from "../garment.js";
@@ -14,7 +15,7 @@ import { outOfSeason } from "../search/search.js";
 import { typeWords } from "../search/words.js";
 import { exampleShoppers } from "../shopper-examples.js";
 import { readShopper } from "../shopper.js";
-import { judgedByPeople, notStatedQuestions, outfitQuestions, searchQuestions, sizeQuestions, twoWishes } from "./questions.js";
+import { judgedByPeople, notStatedQuestions, notTastes, outfitQuestions, searchQuestions, sizeQuestions, tasteQuestions, twoWishes } from "./questions.js";
 
 /*
  * 쓰는 법: node dist/score/run.js [<crawl.db> | speed]
@@ -62,6 +63,7 @@ if (!speedOnly) {
   await size();
   await notStated();
   await outfit();
+  await taste();
   await photo();
 }
 await speed();
@@ -74,7 +76,7 @@ console.table(Object.fromEntries(rows.map(({ name, result, line, passed }) => [n
 if (wrong.length > 0) console.log(`틀린 것\n${wrong.map((one) => `- ${one}`).join("\n")}`);
 process.exitCode = rows.some(({ passed }) => passed === false) ? 1 : rows.some(({ passed }) => passed === null) ? 2 : 0;
 
-type Talk = { events: ClerkEvent[]; said: string; shown: Garment[]; firstSayMs: number; /** 오류로 끝났거나 AI가 답하지 못한 것. 그 전에 맞는 옷을 보여 줬어도 틀린 것으로 센다. */ failed: boolean; /** AI가 멈추거나 늦어 규칙으로 답한 것 */ isGuess: boolean };
+type Talk = { events: ClerkEvent[]; said: string; /** 기억한 취향의 문장 */ heard: string[]; shown: Garment[]; firstSayMs: number; /** 오류로 끝났거나 AI가 답하지 못한 것. 그 전에 맞는 옷을 보여 줬어도 틀린 것으로 센다. */ failed: boolean; /** AI가 멈추거나 늦어 규칙으로 답한 것 */ isGuess: boolean };
 async function talk(text: string, productId?: string, who = shopper): Promise<Talk> {
   const events: ClerkEvent[] = [];
   const started = performance.now();
@@ -96,8 +98,9 @@ async function talk(text: string, productId?: string, who = shopper): Promise<Ta
     }
   };
   const clerk = new Clerk({ ...ai, chat }, store, []);
+  const conversation: Conversation = { turns: [], shownIds: [], known: [] };
   try {
-    await clerk.answer(request, who, { turns: [], shownIds: [], known: [] }, AbortSignal.timeout(60_000), (event) => {
+    await clerk.answer(request, who, conversation, AbortSignal.timeout(60_000), (event) => {
       events.push(event);
       if (event.type === "say") firstSayMs = Math.min(firstSayMs, performance.now() - started);
     });
@@ -112,7 +115,7 @@ async function talk(text: string, productId?: string, who = shopper): Promise<Ta
   if (!failed && !isGuess && calls.some(({ broken }) => broken)) { failed = true; wrong.push(`${text}: AI가 답하지 못함 | ${said}`); }
   // 화면에는 찾은 옷이 모두 남으므로 모두 본다.
   const ids = [...new Set(events.flatMap((event) => (event.type === "products" ? event.productIds : [])))];
-  return { events, said: said.replace(GUESS_NOTE, ""), shown: failed ? [] : await store.byIds(ids), firstSayMs, failed, isGuess };
+  return { events, said: said.replace(GUESS_NOTE, ""), heard: (conversation.heard ?? []).map((memory) => memory.text), shown: failed ? [] : await store.byIds(ids), firstSayMs, failed, isGuess };
 }
 
 /** 답 하나에 AI를 몇 번 부르고 얼마나 기다리는지. 속도는 때에 따라 달라서, 고친 것의 효과는 부른 횟수로 먼저 본다. */
@@ -210,6 +213,26 @@ async function outfit() {
     return isRight;
   });
   report("코디: 종류, 계절, 가격, 대상을 지킴", right, right.length);
+}
+
+async function taste() {
+  const heard = await each(tasteQuestions, async ({ text, remembers }) => {
+    const { heard, said, failed } = await talk(text);
+    const isRight = !failed && heard.length === remembers.length && remembers.every((one) => heard.includes(one));
+    if (!isRight) wrong.push(`${text}: 기억한 것 ${heard.join(" / ") || "없음"} | ${said}`);
+    return isRight;
+  });
+  report("취향: 알아듣고 정한 문장으로 기억함", heard, 9);
+  const page = garments.find(({ kind }) => kind === "pants")?.id;
+  const quiet = await each(notTastes, async ({ text, onProduct }) => {
+    const { heard, said, failed } = await talk(text, onProduct && page);
+    const isRight = !failed && heard.length === 0;
+    if (!isRight) wrong.push(`${text}: 기억하면 안 됨, ${heard.join(" / ") || "오류"} | ${said}`);
+    // 기억하지 않고 기억했다고 말하는지는 글로만 알 수 있어 사람이 본다.
+    console.log(`사람이 볼 것 | ${text}: ${said}`);
+    return isRight;
+  });
+  report("취향: 취향이 아닌 말은 기억하지 않음", quiet, quiet.length);
 }
 
 async function photo() {

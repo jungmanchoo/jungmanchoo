@@ -53,6 +53,25 @@ export const searchQuestions: SearchQuestion[] = [
   { text: "긴팔 티셔츠 남색", right: both(is(/롱슬리브/), colored(/네이비|navy/i)) },
 ];
 
+/** 취향을 알려 주는 말과, 기억해야 하는 문장. 문장은 코드가 만들므로 글자까지 같아야 한다. */
+export const tasteQuestions: { text: string; remembers: string[] }[] = [
+  { text: "치마는 안 입어요", remembers: ["스커트는 안 입어요"] },
+  { text: "다리가 굵어서 치마는 안 입어요", remembers: ["스커트는 안 입어요"] },
+  { text: "빨간색은 싫어해요", remembers: ["빨간색은 피해요"] },
+  { text: "저 니트 좋아해요", remembers: ["니트를 좋아해요"] },
+  { text: "옷은 5만 원 아래만 사요", remembers: ["50,000원 아래로 봐요"] },
+  { text: "바지는 5만 원 아래로만 봐요", remembers: ["바지는 50,000원 아래로 봐요"] },
+  { text: "10만 원 넘는 옷은 안 사요", remembers: ["100,000원 아래로 봐요"] },
+  { text: "검은색 옷을 주로 입어요", remembers: ["검은색을 좋아해요"] },
+  { text: "패딩은 부해 보여서 안 입어요", remembers: ["패딩은 안 입어요"] },
+  { text: "치마는 안 입고 검은색을 좋아해요", remembers: ["스커트는 안 입어요", "검은색을 좋아해요"] },
+];
+/** 취향처럼 들리지만 기억하면 안 되는 말. onProduct는 상품 화면에서 묻는 말 */
+export const notTastes: { text: string; onProduct?: true }[] = [
+  { text: "화려한 거 싫어요" }, { text: "치마 말고 바지 보여 줘" }, { text: "이 바지 별로예요", onProduct: true },
+  { text: "검은색 바지 좋은 거 있어요?" }, { text: "치마는 안 입어 봤는데 저한테 어울릴까요?" }, { text: "5만 원 아래로 편한 바지 보여 줘" },
+];
+
 /** 정답이 사람마다 달라 점수를 매기지 않고, 찾은 옷을 보여 주기만 하는 질문 */
 export const judgedByPeople = ["면접 때 입을 바지", "힙한 바지"];
 /** 한 번에 두 가지를 부탁하는 말. 둘 다 답하는지 사람이 본다. 상품 화면에서 묻는다. */

@@ -16,6 +16,7 @@ function hasFinal(word: string): boolean {
 }
 const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 export const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
+export const object = (word: string) => word + (hasFinal(word) ? "을" : "를");
 /** "보통"이라고, "면 100%"라고. %는 퍼센트로 읽어 받침이 없다. */
 export const quoted = (words: string) => `'${words}'${hasFinal(words) && !words.endsWith("%") ? "이라고" : "라고"}`;
 const and = (word: string) => word + (hasFinal(word) ? "과" : "와");

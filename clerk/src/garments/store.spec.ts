@@ -57,6 +57,13 @@ describe("find", () => {
     expect(asked).toEqual([[["면접"], true]]);
   });
 
+  it("순서를 다시 정할 때는 조건에 맞는 옷을 모두 보고, reach가 있으면 가까운 옷만 본다. 값 순서는 바꾸지 않는다", async () => {
+    const lastFirst = (found: Garment[]) => found.toReversed();
+    expect(idsOf(await store.find(all, { count: 2, arrange: lastFirst }))).toEqual(["z", "d"]);
+    expect(idsOf(await store.find(all, { count: 2, arrange: lastFirst, reach: 3 }))).toEqual(["c", "b"]);
+    expect(idsOf(await store.find(all, { count: 2, arrange: lastFirst, cheapestFirst: true }))).toEqual(["d", "b"]);
+  });
+
   it("저장한 뜻으로 견주면 AI를 부르지 않고 가까운 옷부터 준다", async () => {
     const silent = new GarmentStore(db, async () => { throw new Error("부르면 안 됨"); });
     const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
