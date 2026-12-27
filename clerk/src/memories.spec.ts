@@ -419,6 +419,9 @@ test("기억하지 못하는 말이면 단추 없이 AI가 이어서 답한다",
   clerk.state.script = [calling(["remember_taste", { likes: false }]), saying("차분한 옷으로 찾아 드릴까요?")];
   const events = await clerk.talk("화려한 거 싫어요", { who: "body" });
   expect(events).toEqual([{ type: "say", text: "차분한 옷으로 찾아 드릴까요?" }, { type: "done" }]);
+  vi.spyOn(Logger.prototype, "warn").mockReturnValue();
+  clerk.state.script = [saying("네, 기억해 둘게요!")];
+  expect(await clerk.talk("화려한 거 싫어요", { who: "body" })).toEqual([{ type: "say", text: "네, 알겠어요. 어떤 옷을 찾아 드릴까요?" }, { type: "done" }]);
   expect(clerk.memories.asked).toHaveLength(0);
 });
 

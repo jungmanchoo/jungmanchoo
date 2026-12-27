@@ -187,7 +187,7 @@ export class Clerk {
   /** AI의 말에서 지어낸 문장을 빼고 보낸다. 남는 말이 없어도 답 없이 끝내지 않는다. */
   private async speak(words: string, turn: Turn, looking: Garment | null, guest: string[]) {
     const { text, dropped } = checkWords(namesTool(words) ? "" : words, turn.conversation.known, guest);
-    if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "size" ? "사이즈와 치수" : dropped === "price" ? "가격" : dropped.about}`);
+    if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "size" ? "사이즈와 치수" : dropped === "price" ? "가격" : dropped === "memory" ? "기억했다는 말" : dropped.about}`);
     // 짐작한 사이즈를 빼기만 하면 손님은 답을 못 듣는다. 보고 있는 옷이면 여기서 재서 답한다.
     // 방금 읽은 상품 정보로 답하던 중이면 그 답이 먼저다.
     // 맞춤 추천을 끈 손님의 치수는 손님이 직접 물었을 때만 쓴다.
@@ -199,6 +199,7 @@ export class Clerk {
       turn.send({ type: "say", text: "사이즈가 궁금하시면 바로 재 드릴게요." });
       turn.send({ type: "offer", offers: [{ kind: "say", label: "저한테 맞아요?" }] });
     } else if (dropped === "size") turn.send({ type: "say", text: "어떤 옷의 사이즈가 궁금하세요? 옷을 열어 놓고 물어보시면 바로 재 드릴게요." });
+    else if (dropped === "memory") turn.send({ type: "say", text: "네, 알겠어요. 어떤 옷을 찾아 드릴까요?" });
     else if (dropped && dropped !== "price" && looking) notStated(looking, dropped.field, dropped.about, turn);
     else turn.send({ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." });
   }
