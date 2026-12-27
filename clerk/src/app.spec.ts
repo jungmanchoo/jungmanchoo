@@ -1,6 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, readEvents, samples, saying, serve, startClerk } from "./app.spec-util.js";
+import { calling, heardText, readEvents, samples, saying, serve, startClerk } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 
 let clerk: Awaited<ReturnType<typeof startClerk>>;
@@ -52,7 +52,7 @@ test("몸 치수는 AI에게 보내지 않는다", async () => {
   const conversationId = crypto.randomUUID();
   await clerk.talk("이거 저한테 맞아요?", { page: slacks, conversationId });
   await clerk.talk("고마워요", { conversationId });
-  const heard = JSON.stringify(clerk.state.heard);
+  const heard = heardText(clerk.state.heard);
   for (const secret of ["176", "waistGirth", "bodyProfile", "민준", "7b1f6c0e", "who=body"]) expect(heard).not.toContain(secret);
   expect(heard).toContain("손님 성별: 남성");
 });
