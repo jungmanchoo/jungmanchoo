@@ -55,6 +55,10 @@ export function ClosetPage() {
     if (wishes.length > 0) setList("wishes");
   }, [wishes]);
 
+  // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
+  const added = useRef<Choice[]>([]);
+
+  // 이 화면을 보는 중에 로그인이 끝나면 member가 비워진다. use로 시작하는 함수는 모두 여기보다 위에 둔다.
   if (!member && name) return <NeedsBody path="/closet" />;
   if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><ButtonLink href="/join" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink></Empty></div>;
 
@@ -77,8 +81,6 @@ export function ClosetPage() {
   });
   const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
   const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice) && canBuy(choice.productId));
-  // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
-  const added = useRef<Choice[]>([]);
   const buy = async () => {
     try {
       for (const item of buyable) {
