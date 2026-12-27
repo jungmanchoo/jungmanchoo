@@ -3,14 +3,14 @@ import { Camera } from "lucide-react";
 import { useState } from "react";
 import type { MeasureBody } from "@/api/queries";
 import { Button } from "@/features/shell/ui";
-import { FrontPose, SidePose } from "./pose-guide";
+import { PoseGuide } from "./pose-guide";
 
 type View = "front" | "side";
 type Notice = { kind: "alert" | "status"; text: string };
 
 const views = [
-  { key: "front", name: "앞모습", guide: "두 팔을 조금 벌려요", Pose: FrontPose },
-  { key: "side", name: "옆모습", guide: "완전히 옆으로 서요", Pose: SidePose },
+  { key: "front", name: "앞모습" },
+  { key: "side", name: "옆모습" },
 ] as const;
 
 const MAX_SIDE = 1600;
@@ -66,11 +66,12 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
 
   return (
     <div>
+      <p className="mb-4 text-stone-700">전신이 보이게, 앞모습은 팔을 벌려 주세요.</p>
       <div className="grid grid-cols-2 gap-4 sm:max-w-lg">
-        {views.map(({ key, name, guide, Pose }) => {
+        {views.map(({ key, name }) => {
           const photo = photos[key];
           return (
-            <label key={key} className={`press flex flex-col items-center rounded-2xl border-2 border-transparent bg-stone-100 p-3 text-center ${measuring ? "pointer-events-none opacity-60" : "cursor-pointer hover:border-ink focus-within:border-ink"}`}>
+            <label key={key} className={`press flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-stone-400 p-4 ${measuring ? "pointer-events-none opacity-60" : "cursor-pointer hover:border-ink focus-within:border-ink"}`}>
               <input
                 type="file"
                 accept="image/*"
@@ -82,20 +83,12 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
                   if (file) void choose(key, file);
                 }}
               />
-              {photo ? <img src={photo} alt={`${name} 사진`} className="h-48 w-full rounded-xl bg-white object-contain" /> : <Pose />}
-              <span className="mt-3 text-lg font-bold">{name}</span>
-              <span className="text-[15px] text-stone-600">{guide}</span>
-              <span className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white font-bold"><Camera size={20} aria-hidden />{photo ? "바꾸기" : "사진 고르기"}</span>
+              {photo ? <img src={photo} alt={`${name} 사진`} className="h-48 w-full rounded-xl object-contain" /> : <PoseGuide view={key} />}
+              <span className="flex items-center gap-2 text-lg font-bold"><Camera size={24} aria-hidden />{name}</span>
             </label>
           );
         })}
       </div>
-      <ul className="mt-4 grid gap-1 text-[15px] text-stone-700">
-        <li>머리부터 발까지 나오게 찍어 주세요.</li>
-        <li>단순한 배경 앞에서 찍어 주세요.</li>
-        <li>몸에 붙는 옷일수록 정확해요.</li>
-        <li>사진은 치수를 재는 데만 쓰고 저장하지 않아요.</li>
-      </ul>
       <div className="mt-4">
         <Button disabled={!ready || measuring || editing} onClick={start}>치수 재기</Button>
         {editing && <p className="mt-2 text-stone-700">고치던 치수를 저장하거나 취소한 뒤에 재 주세요.</p>}

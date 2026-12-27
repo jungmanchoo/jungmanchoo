@@ -4,12 +4,12 @@ import { SHOULDER_EASE_CM } from "./fit-rules";
 
 /* 몸과 옷의 앞모습을 cm 단위 좌표로 그린다. 팀의 3D 컴포넌트가 오면 이 파일은 쓰지 않는다. */
 
-export type Point = [number, number];
+type Point = [number, number];
 const n = (value: number) => value.toFixed(2);
 /** 둘레의 일부가 앞에서 보이는 너비가 된다. 둘레 1cm가 앞모습 절반 너비에서 차지하는 길이 */
 const HALF_WIDTH = 0.178;
 
-export function curve(points: Point[], start = true): string {
+function curve(points: Point[], start = true): string {
   let path = `${start ? "M" : "L"}${n(points[0][0])} ${n(points[0][1])}`;
   for (let i = 0; i < points.length - 1; i++) {
     const p0 = points[Math.max(0, i - 1)];

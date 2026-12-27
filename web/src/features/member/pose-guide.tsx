@@ -1,49 +1,9 @@
-import { type ReactNode, useId } from "react";
-import { bodyShapes, curve, landmarks, type Point } from "@/features/fit/shapes";
+/** 촬영 자세의 외곽선. 체형 분석 실험에서 만든 3D 몸을 앞과 옆에서 본 모양이라 손으로 고치지 않는다. */
+const outlines = {
+  front: "M78.6 10.1L75.7 11.1L73.5 13.4L72.5 16.1L72.0 20.5L70.9 22.2L71.4 25.7L73.2 27.7L74.5 31.2L74.4 33.7L73.4 35.8L69.9 38.4L63.9 40.2L59.5 42.4L56.7 44.7L51.0 53.1L42.9 62.7L38.1 67.2L30.7 76.5L23.8 87.7L22.4 94.3L24.3 94.1L25.8 91.5L27.7 90.4L28.4 87.1L30.0 85.3L31.8 84.9L34.3 86.1L34.6 85.1L33.4 82.2L33.7 80.9L43.5 73.2L61.2 55.2L62.1 55.0L62.9 55.6L65.2 63.9L65.9 76.1L60.4 106.6L59.9 136.2L57.1 147.9L56.3 154.5L57.1 177.8L56.2 184.7L54.7 188.8L56.1 189.8L63.0 190.0L64.2 189.6L64.9 188.5L63.6 184.7L63.1 178.7L63.8 171.3L68.4 154.4L69.6 142.6L72.3 133.5L78.7 106.2L80.3 105.2L81.9 107.9L87.7 133.5L90.4 142.6L91.6 154.4L96.2 171.3L96.9 178.7L96.4 184.7L95.1 188.5L95.8 189.6L97.1 190.0L103.9 189.8L105.1 189.2L105.3 188.1L103.9 185.2L102.8 176.2L103.7 154.5L102.8 147.4L100.1 136.2L99.6 106.6L94.1 76.1L94.8 63.9L97.1 55.6L97.9 55.0L98.8 55.2L116.5 73.2L126.3 80.9L126.6 82.2L125.4 85.1L125.7 86.1L128.2 84.9L129.7 85.1L131.6 87.1L132.3 90.4L134.2 91.5L135.3 93.8L137.3 94.6L137.6 93.1L136.2 87.7L129.3 76.5L121.9 67.2L117.0 62.6L109.0 53.1L103.3 44.7L100.4 42.3L96.1 40.2L90.1 38.4L86.6 35.8L85.6 33.7L85.5 31.2L86.8 27.7L88.6 25.7L89.1 23.3L87.9 20.1L87.3 15.3L86.1 12.8L84.3 11.1L81.4 10.1Z",
+  side: "M82.5 10.1L77.3 10.5L74.9 11.5L72.6 13.4L70.5 17.3L70.2 22.2L69.0 25.2L70.7 32.3L72.0 33.4L76.4 34.8L78.4 40.1L77.8 43.1L71.4 55.1L70.4 59.8L71.1 62.8L72.0 77.3L71.8 85.4L73.9 100.1L72.8 114.5L73.3 122.1L75.4 137.0L78.4 146.5L81.4 169.9L81.4 175.4L80.4 179.0L78.8 181.2L73.9 184.5L65.6 187.8L65.2 189.1L66.4 189.8L88.0 189.9L90.5 188.6L91.3 186.4L90.2 173.3L91.3 150.6L90.7 146.0L88.0 136.8L87.8 133.2L91.0 108.6L92.3 105.2L94.9 101.2L95.9 97.0L95.4 92.6L91.3 83.3L90.3 77.2L90.9 69.5L93.7 56.2L94.2 50.0L93.0 43.7L89.0 36.8L87.5 31.1L87.9 27.7L90.9 21.9L91.0 16.7L89.5 13.7L87.8 12.0Z",
+};
 
-// 자세만 보여 주는 그림이라 누구에게나 같은 몸으로 그린다.
-const body = { heightCm: 170, shoulderCm: 38, chestGirthCm: 88, waistGirthCm: 72, hipGirthCm: 94, inseamCm: 77 };
-const mark = landmarks(body);
-const front = bodyShapes(body);
-/** 오른쪽을 보고 선 몸의 윤곽. 목 앞에서 발끝까지 내려갔다가 등으로 올라온다. */
-const sideOutline: Point[] = [
-  [3.6, 17], [4.2, 26], [7.4, 34], [10.6, 45], [9.6, 56], [8.2, 66], [9.6, 77], [9.4, 88], [8.8, 102], [7, 122], [5.6, 138], [3.8, 157], [7, 163], [15, 167], [15.4, 169.6],
-  [-4.6, 169.6], [-5.6, 165], [-3.8, 156], [-7.6, 138], [-5, 123], [-8.8, 104], [-13, 88], [-11.6, 77], [-6.8, 65], [-9, 52], [-10.4, 41], [-8.6, 32], [-4.8, 25], [-4.4, 17],
-];
-const sideArm: Point[] = [[-5, 36], [-1, 32], [3.4, 37], [3.6, 52], [4, 66], [6.4, 84], [7, 92], [4.4, 96], [2.2, 91], [0.6, 82], [-3, 67], [-5, 52], [-5, 36]];
-
-function Figure({ children }: { children: (fill: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <svg aria-hidden viewBox="-40 -2 80 178" className="h-48 w-full rounded-xl bg-sunlight py-2">
-      <defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1="-26" x2="26"><stop offset="0" stopColor="#b5afa7" /><stop offset="0.45" stopColor="#f1eeea" /><stop offset="1" stopColor="#a39d95" /></linearGradient></defs>
-      <ellipse cx="0" cy="170.6" rx="22" ry="2.6" fill="#000" opacity="0.12" />
-      {children(`url(#${id})`)}
-    </svg>
-  );
-}
-
-/** 두 팔을 몸에서 조금 벌린 앞모습 */
-export const FrontPose = () => (
-  <Figure>{(fill) => (
-    <g fill={fill}>
-      {front.arms.map((path, index) => {
-        const side = index === 0 ? 1 : -1;
-        return <g key={path} transform={`rotate(${side * -14} ${side * (mark.shoulderHalf - 3)} ${mark.shoulder + 3})`}><path d={path} /><ellipse cx={front.hands[index].x} cy={front.hands[index].y} rx="2.9" ry="6.4" /></g>;
-      })}
-      <path d={front.torso} />
-      <ellipse cx="0" cy={front.headY} rx={front.headRx} ry={front.headRy} />
-    </g>
-  )}</Figure>
-);
-
-/** 완전히 옆으로 선 모습 */
-export const SidePose = () => (
-  <Figure>{(fill) => (
-    <g fill={fill}>
-      <path d={`${curve(sideOutline)}Z`} />
-      <path d="M-8.6 10C-8.6 3.6 -4.4 .6 .6 .6C5.6 .6 8 3.8 8.2 8L10.4 12.4L8.4 13.4L8 18.4C7.4 21.4 4 22 1.6 20.8C-4 20.6 -8.6 16 -8.6 10Z" />
-      <path d={`${curve(sideArm)}Z`} fill="#bfb9b1" />
-    </g>
-  )}</Figure>
+export const PoseGuide = ({ view }: { view: keyof typeof outlines }) => (
+  <svg aria-hidden viewBox="0 0 160 200" className="h-48 w-full"><path d={outlines[view]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
 );
