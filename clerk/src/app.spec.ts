@@ -259,7 +259,7 @@ test("AI가 멈추면 바로 답할 수 있는 단추를 주고, DB가 멈추면
   clerk.state.script = [new Error("401 sk-secret")];
   expect(await clerk.talk("안녕")).toEqual([
     { type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." },
-    { type: "offer", offers: ["소개팅 때 입을 바지", "5만 원 아래 니트", "검정 코트 추천해 줘"].map((label) => ({ kind: "say", label })) }, { type: "done" },
+    { type: "offer", offers: ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 겉옷 추천해 줘"].map((label) => ({ kind: "say", label })) }, { type: "done" },
   ]);
   clerk.state.script = [async () => { clerk.state.dbIsDown = true; return calling(["find_clothes", {}]); }];
   expect(await clerk.talk("입을 만한 바지")).toEqual([{ type: "working", text: "옷을 찾아보고 있어요" }, failed]);
