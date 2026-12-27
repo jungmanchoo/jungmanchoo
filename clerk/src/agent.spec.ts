@@ -7,9 +7,9 @@ import { exampleShoppers } from "./shopper-examples.js";
 
 const slacks = samples.find(({ id }) => id === "slacks")!;
 
-/** 슬랙스를 보고 있는 손님에게 AI가 도구를 부르지 않고 words라고 답했을 때 화면에 가는 것 */
-async function heard(text: string, words: string, personalized: boolean) {
-  const clerk = new Clerk({ chat: async () => saying(words), see: async () => "" }, { find: async () => [], byIds: async () => [slacks] }, []);
+/** 슬랙스를 보고 있는 손님에게 AI가 도구를 부르지 않고 words라고 답했을 때(null이면 AI가 멈췄을 때) 화면에 가는 것. 가게에 다른 옷은 없다. */
+async function heard(text: string, words: string | null, personalized: boolean) {
+  const clerk = new Clerk({ chat: async () => { if (words === null) throw new Error("멈춤"); return saying(words); }, see: async () => "" }, { find: async () => [], byIds: async () => [slacks], storedMeaning: async () => null }, []);
   const shopper: Shopper = { kind: "member", id: "body", personalized, taste: null, sex: "male", bodyProfile: exampleShoppers.body.body.bodyProfile as Extract<Shopper, { kind: "member" }>["bodyProfile"] };
   const page = { path: "/products/slacks", productId: "slacks", visibleProductIds: [] };
   const events: ClerkEvent[] = [];
@@ -25,6 +25,13 @@ test("맞춤 추천을 끈 손님: 묻지 않았으면 지어낸 사이즈만 �
     { type: "say", text: "사이즈가 궁금하시면 바로 재 드릴게요." },
     { type: "offer", offers: [{ kind: "say", label: "저한테 맞아요?" }] },
   ]);
+});
+
+test("단추로 찾은 옷이 없으면 AI가 이어받고, AI도 멈췄으면 못 찾았다고 말한다", async () => {
+  const working = { type: "working", text: "옷을 찾아보고 있어요" };
+  expect(await heard("검정 코트 추천해 줘", "검정 코트는 없어요. 남색도 괜찮으세요?", true)).toEqual([working, { type: "say", text: "검정 코트는 없어요. 남색도 괜찮으세요?" }]);
+  expect(await heard("검정 코트 추천해 줘", null, true)).toEqual([working, { type: "say", text: "검은색, 코트 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?" }]);
+  expect(await heard("비슷한 옷 보여 줘", null, true)).toEqual([working, { type: "say", text: "비슷한 옷을 못 찾았어요." }]);
 });
 
 test("맞춤 추천을 끈 손님도 직접 물으면 재고, 켠 손님은 묻지 않아도 잰다", async () => {
