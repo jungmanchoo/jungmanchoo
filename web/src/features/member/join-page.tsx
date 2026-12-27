@@ -63,8 +63,10 @@ export function JoinPage() {
   /** 첫 단계에서 바로 가입한다. 이미 가입한 이메일은 여기서 알 수 있고, 뒤 단계를 그만둬도 회원으로 남는다. */
   const start = () => {
     if (signup.isPending) return;
-    if (!SERVER) { signUp(name.trim()); go(1); return; }
-    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste: null }, { onSuccess: () => go(1) });
+    // 판매자는 추구미와 체형을 묻지 않고 입점 신청으로 보낸다.
+    const next = () => { if (role === "seller") { set({ returnTo: null }); router.push("/seller"); } else go(1); };
+    if (!SERVER) { signUp(name.trim()); next(); return; }
+    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste: null }, { onSuccess: next });
   };
   const finish = () => {
     set({ returnTo: null });
@@ -93,12 +95,12 @@ export function JoinPage() {
               </button>
             ))}
           </div>
-          <form noValidate onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) start(); }}>
-            {role === "buyer" && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
-            {role === "buyer" && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
-            {role === "buyer" && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
+          <form noValidate onSubmit={(event) => { event.preventDefault(); if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) start(); }}>
+            {role && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
+            {role && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
+            {role && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
             {problemOf("가입하지 못했어요.", signup.error)}
-            <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || (role === "buyer" && !name.trim()) || signup.isPending}>{role === "buyer" ? "가입하기" : "다음"}</Button></div>
+            <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || !name.trim() || signup.isPending}>가입하기</Button></div>
           </form>
         </section>
       )}
