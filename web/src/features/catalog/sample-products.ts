@@ -126,7 +126,7 @@ const samples: Sample[] = [
 ];
 
 export const sampleProducts = samples.map(({ daysAgo, reviews, reserveShipDate = null, ...product }): Product => ({
-  ...product, kind: product.sizes[0].kind, gender: "unisex", salePrice: discounted(product.price, product.salePercent), imageUrls: [], createdAt: daysBefore(daysAgo), reserveShipDate, ...countReviews(reviews),
+  ...product, kind: product.sizes[0].kind, gender: "unisex", salePrice: discounted(product.price, product.salePercent), imageUrls: [], wornUrl: null, createdAt: daysBefore(daysAgo), reserveShipDate, ...countReviews(reviews),
 }));
 /** 상품 번호마다 연습 후기 */
 export const sampleReviews: Record<string, Review[]> = Object.fromEntries(samples.map(({ id, reviews }) => [id, reviews]));
