@@ -72,6 +72,12 @@ export function readBatch(): BatchItem[] {
   });
 }
 
+/** 옷을 가져오지 못한 까닭. closed는 사이트가 안 열릴 때, unproven은 본인 사이트인지 확인하지 못했을 때, empty는 옷을 못 찾았을 때 */
+export type SiteProblem = "closed" | "unproven" | "empty";
+/** 임시: 못 가져왔을 때의 화면을 눌러 보는 주소. 서버가 사이트를 읽게 되면 지우고 서버의 답을 쓴다. */
+const problemSites: Record<string, SiteProblem> = { "closed.test": "closed", "unproven.test": "unproven", "empty.test": "empty" };
+export const siteProblem = (host: string): SiteProblem | null => problemSites[host] ?? null;
+
 /** 판매자 사이트에서 읽은 옷. 두 벌은 되물을 것이 있게 둔다. 재고는 사이트에 안 나와서 판매자가 적은 값을 쓴다. 같은 사이트를 다시 읽으면 번호도 같다. */
 export function readSite(site: string, stock: string): BatchItem[] {
   return batchSource.slice(4).filter(([, , , price]) => price > 0).slice(0, 18).map(([name, shape, colorName, price], index) => {

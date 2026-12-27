@@ -100,10 +100,12 @@ export class OrdersController {
       if (!order) throw noOrder();
       if (!order.canceledAt) {
         // 판매자가 그사이에 준비를 시작하지 못하게 배송을 잡아 둔다. 판매자 주소도 이 줄을 고친다.
-        const shipments = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM shipments WHERE order_id = ${id}::uuid ORDER BY id FOR UPDATE`;
-        if (shipments.some(({ status }) => status !== "paid")) throw new HttpException({ code: "ALREADY_PREPARING", message: "판매자가 준비를 시작해서 취소할 수 없어요." }, 409);
-        await tx.order.update({ where: { id }, data: { canceledAt: new Date() } });
-        const items = await tx.orderItem.findMany({ where: { stockTaken: true, shipment: { orderId: id } } });
+        const shipments = await tx.$queryRaw<{ id: string; status: string; canceledAt: Date | null }[]>`SELECT id, status::text, canceled_at AS "canceledAt" FROM shipments WHERE order_id = ${id}::uuid ORDER BY id FOR UPDATE`;
+        const left = shipments.filter(({ canceledAt }) => !canceledAt);
+        if (left.some(({ status }) => status !== "paid")) throw new HttpException({ code: "ALREADY_PREPARING", message: "판매자가 준비를 시작해서 취소할 수 없어요." }, 409);
+        // 그사이 판매자가 모두 취소했으면 주문은 이미 취소되어 있다. 판매자가 취소한 옷의 재고는 돌려놓지 않는다.
+        if (left.length > 0) await tx.order.update({ where: { id }, data: { canceledAt: new Date() } });
+        const items = await tx.orderItem.findMany({ where: { stockTaken: true, shipmentId: { in: left.map((shipment) => shipment.id) } } });
         await changeStock(tx, items.map(({ productId, variantId, quantity }) => ({ productId, variantId, change: quantity })));
       }
       const [canceled] = await readOrders(tx, { id });

@@ -408,6 +408,8 @@ type Shipment = {
   status: "paid" | "preparing" | "shipped" | "delivered";
   carrier: string | null;
   trackingNumber: string | null;
+  canceledAt: string | null;   // 판매자가 보내지 못해 이 배송만 취소한 때. 손님이 주문을 취소한 때는 Order의 canceledAt
+  cancelReason: string | null; // 판매자가 손님에게 적은 까닭
 };
 type Order = {
   id: string;          // UUID. 주소와 요청에는 이것을 씀
@@ -800,6 +802,7 @@ type SiteImport = { id: string; address: string; code: string }; // code는 사�
 GET   /seller/shipments                  Page<SellerShipment>   ?tab=new, sent, canceled
 POST  /seller/shipments/:id/prepare      준비 시작. SellerShipment
 POST  /seller/shipments/:id/send         { carrier, trackingNumber }   보냈다고 알리기. SellerShipment
+POST  /seller/shipments/:id/cancel       { reason }   보내지 못하는 우리 가게 옷만 취소하기. SellerShipment
 GET   /seller/returns                    Page<ReturnRequest>
 PATCH /seller/returns/:id                  { status, question? }   ReturnRequest
 GET   /seller/questions                    Page<Question>
@@ -820,10 +823,12 @@ DELETE /seller/coupons/:id                 그만 주기 (204)
 - 반품을 받아도 재고는 저절로 늘지 않습니다. 옷이 돌아온 뒤 판매자가 재고를 고칩니다.
 - 우리 가게의 주문이나 반품이 아니면 404 `SHIPMENT_NOT_FOUND`, `RETURN_NOT_FOUND`
 - 판매자 쿠폰으로 깎아 준 돈은 쿠폰을 만든 판매자가 냅니다. 떼껄룩 쿠폰은 떼껄룩이 냅니다.
-- 손님이 취소한 주문을 준비하거나 보내면 409 `ORDER_CANCELED`
+- 취소한 주문을 준비하거나 보내거나 다시 취소하면 409 `ORDER_CANCELED`
+- 판매자는 보내기 전까지 까닭을 적어 자기 가게의 옷만 취소합니다. 이미 보냈으면 409 `ALREADY_SENT`입니다. 같은 주문의 다른 가게 옷은 그대로 갑니다. 모든 가게가 취소하면 주문도 취소되어 쿠폰을 다시 쓸 수 있습니다. 팔 옷이 없어서 취소하는 일이 많으므로 재고는 돌려놓지 않습니다.
+- 취소한 주문의 `receiver`는 `null`입니다. 보낼 일이 없는 주문에는 받는 사람의 정보를 알려 주지 않습니다.
 
 ```ts
-type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver; items: OrderItem[]; repairShop: string | null }; // repairShop은 밑단을 줄일 수선집. 줄일 옷이 없으면 null
+type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; receiver: Receiver | null; items: OrderItem[]; repairShop: string | null }; // repairShop은 밑단을 줄일 수선집. 줄일 옷이 없으면 null
 type Insights = {
   viewed: number; tried: number; carted: number; bought: number; // 사람 수
   sizes: { size: Size; count: number }[];
@@ -911,7 +916,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 | 답하는 중 | `REPLACED` | 같은 대화에 새 말이 옴 |
 | 답하는 중 | `PHOTO_REFUSED` | 사진을 받을 수 없음 |
 | 답하는 중 | `TOO_SLOW` | 60초 안에 답하지 못함 |
-| 답하는 중 | `CLERK_FAILED` | AI나 DB가 답하지 않음 |
+| 답하는 중 | `CLERK_FAILED` | DB가 답하지 않음. AI가 답하지 않으면 오류 대신 `say`와 `offer`로 답함 |
 
 ```ts
 type ClerkRequest = {
@@ -1135,6 +1140,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 판매자 자료 읽기 AI, 쇼핑몰 관리자 계정 연결 | 읽기만 적고 계정 연결은 적지 않음 | 소망 |
 | 반품 거절 | 화면에 없어서 적지 않음 | 팀 |
 | 반품을 신청할 수 있는 기간, 돌려보내는 배송비를 누가 내는지 | 막지 않고 적지 않음 | 팀 |
+| 판매자가 주문의 일부만 취소했을 때 돌려주는 돈 | 결제를 붙이기 전이라 돌려줄 돈을 계산하지 않음. 주문의 금액은 주문한 때의 값 그대로임 | 팀 |
 | 수선한 옷이 불량이거나 다른 옷이 왔을 때 | 다른 수선한 옷처럼 반품을 받지 않음 | 팀 |
 | 수수료, 수선비, 배송비, 쿠폰 금액 | 화면의 임시 값(10%, 3,000원, 0원) | 팀 |
 | 수수료를 쿠폰 할인 전 값으로 셀지, 뒤 값으로 셀지 | 적지 않음 | 소망 |
