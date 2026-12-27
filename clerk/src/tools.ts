@@ -142,9 +142,12 @@ const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
 const oneOf = (words: string[]) => words.sort((a, b) => b.length - a.length).join("|");
 const clothesWords = oneOf(["옷", ...[...typeWords, ...kindWords].flatMap(({ words }) => words)]);
-/** "이 중에 별로예요. 다른 코트"는 보여 준 옷에 묶이지 않는 말이다. 코트가 싫다는 말은 아니어서 saysOther와 나눈다. "다른 코트보다 싼 거"는 견주는 말이다. */
-const saysOtherKind = new RegExp(`다른\\s?(?:${clothesWords})(?!\\s*보다)`);
 const lookWords = oneOf(["여름", "겨울", ...Object.values(colorWords).flat()]);
+/**
+ * "이 중에 별로예요. 다른 검정 코트"는 보여 준 옷에 묶이지 않는 말이다. 코트가 싫다는 말은 아니어서 saysOther와 나눈다.
+ * "색이 다른 코트"와 "다른 반팔티보다 싼 거"는 보여 준 옷에서 고르는 말이다. \1은 "반팔티"를 "반팔"까지만 읽고 넘어가지 않게 한다.
+ */
+const saysOtherKind = new RegExp(`(?<![이가]\\s?)다른\\s?(?:(?:${lookWords})\\s*)*(?=(${clothesWords}))\\1(?!\\s*보다)`);
 const saysKidsClothes = new RegExp(`(?:^|\\s)(?:아이|아기|애기|유아|키즈|아동)들?(?:(?:이|가|에게|한테)?\\s*(?:입힐|입을|입는|입혀)|용?\\s*(?:(?:${lookWords})\\s*)*(?:${clothesWords})(?!\\s*(?:이랑|랑|와|과|하고|같은|처럼)))`);
 /** "아이 옷 갈아입힐 때 편한 상의", "아이 옷 사면서 제가 입을 바지"는 어른 옷이다. "어때요"의 "때"는 보지 않는다. */
 const saysGrownUp = new RegExp(`(?<!어)때|제가|내가|저도|나도|${oneOf([...targetWords.남성, ...targetWords.여성])}`);

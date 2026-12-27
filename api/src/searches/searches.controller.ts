@@ -21,7 +21,9 @@ export class SearchesController {
     const word = q.trim().replace(/\s+/g, " ").toLowerCase();
     // 한 글자는 거의 모든 옷에 들어 있어서 순위에 뜻이 없다.
     if ([...word].length < 2) return;
-    const [{ found }] = await this.db.$queryRaw<[{ found: boolean }]>`SELECT EXISTS (${matching({ q: word, sort: "new" })}) AS found`;
+    // 검색은 띄어 쓴 조각을 따로 찾아서, 한 글자씩 띄어 쓴 욕도 옷이 나올 수 있다. 그런 말은 옷에 그대로 적혀 있을 때만 센다. "롱 코트"는 남는다.
+    const phrase = word.split(" ").some((part) => [...part].length < 2) ? word : undefined;
+    const [{ found }] = await this.db.$queryRaw<[{ found: boolean }]>`SELECT EXISTS (${matching({ q: word, sort: "new", phrase })}) AS found`;
     if (!found) return;
     const hour = new Date();
     hour.setUTCMinutes(0, 0, 0);
