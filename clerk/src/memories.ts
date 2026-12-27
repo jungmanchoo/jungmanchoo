@@ -2,9 +2,9 @@ import { Logger } from "@nestjs/common";
 import { isRecord, type NewMemory } from "./contract.js";
 import type { Env } from "./env.js";
 import { object, topic } from "./fit/words.js";
-import type { Color, Conditions, Garment } from "./garment.js";
+import type { Color, Garment } from "./garment.js";
 import { colors, kindNames, kinds, types, won } from "./search/conditions.js";
-import { colorWords, kindWords, typeWords } from "./search/words.js";
+import { colorWords } from "./search/words.js";
 
 /*
  * 손님이 늘 좋아하거나 피하는 옷. 이번 대화에서 들은 것과, 손님이 "기억해 줘"를 눌러 쇼핑몰 서버에 저장한 것이 있다.
@@ -66,18 +66,6 @@ function reasonOf({ likes, conditions }: NewMemory): string {
   const subject = subjectOf(conditions);
   if (conditions.maxPrice !== undefined) return `${subject && `${topic(subject)} `}${won(conditions.maxPrice)} 아래로 보신다고 해서 더 비싼 옷은 뒤에 뒀어요.`;
   return likes ? `${object(subject)} 좋아하신다고 해서 앞에 뒀어요.` : `${topic(subject)} ${hasGarment(conditions) ? "안 입으신다고" : "피하신다고"} 해서 뒤에 뒀어요.`;
-}
-
-/**
- * 피한다고 한 것을 지금 콕 집어 찾거나 값을 따로 말했으면, 그 취향은 이번에는 쓰지 않는다. wanted는 찾는 옷을 말한 글, used는 찾을 때 쓰는 조건.
- * readQuery는 "치마나 코트"에서 치마를 버리므로 글에서 직접 찾는다.
- */
-export function isAskedNow({ likes, conditions: { kinds: kindList, types: typeList, colors: colorList, maxPrice } }: NewMemory, wanted: string, used: Conditions): boolean {
-  if (maxPrice !== undefined) return used.minPrice !== undefined || used.maxPrice !== undefined;
-  if (likes) return false;
-  const names = (words: string[]) => words.some((word) => wanted.includes(word));
-  if (colorList) return colorList.some((color) => used.colors?.includes(color));
-  return [...typeWords, ...kindWords].some(({ kind, words }) => kindList?.includes(kind) && names(words)) || typeWords.some(({ type, words }) => typeList?.includes(type) && names(words));
 }
 
 type Aspect = "price" | "garment" | "color";

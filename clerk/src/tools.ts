@@ -6,10 +6,10 @@ import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
 import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
-import { arrangeBy, isAskedNow, notReady, type SavedMemories } from "./memories.js";
+import { arrangeBy, notReady, type SavedMemories } from "./memories.js";
 import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
-import { clausesOf, readTastes } from "./search/read-tastes.js";
+import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
@@ -172,7 +172,7 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
 }
 
 /** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
-const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|며느리|사위(?!원)|장모|장인어른|이모(?!티)|고모|삼촌|손녀|손자|애인|동료|룸메|우리\s?애|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
 const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
   const wearer = wearerOf(shopper);
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
@@ -232,7 +232,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const reach = similarTo || (query.rest && !byRules) ? SHOWN * 2 : undefined;
   const saved = shopper.kind === "member" && shopper.personalized && !options.cheapestFirst ? (await turn.memories?.() ?? notReady).saved : [];
   // "치마는 안 입으니까 다른 거", "치마 말고 다른 거"의 치마는 찾는 옷이 아니다. "치마 보여 줘. 붙는 건 싫어요"의 치마는 찾는 옷이다.
-  const wanted = clausesOf(turn.text).filter((clause) => !refusesKind.test(clause) && !saysOther.test(clause)).join("\n");
+  const wanted = clausesOf(turn.text).filter((clause) => !refusesKind.test(clause) && !saysOther.test(clause));
   const tastes = [...(conversation.heard ?? []), ...saved].filter((memory) => !isAskedNow(memory, wanted, query.conditions));
   let why = () => "";
   const find = (asked: ReadQuery) => {
@@ -277,8 +277,9 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
 /** 이번 대화에서 바로 지키고, 저장할 곳이 있으면 "기억해 줘" 단추를 준다. 저장은 손님이 눌러야 하고, 화면이 한다. */
 async function rememberTaste(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { conversation, shopper, signal, send } = turn;
-  // 남이 입을 옷 이야기는 손님의 취향이 아니다.
-  const tastes = namesOther.test(turn.text) ? [] : readTastes(raw, turn.text);
+  // 남이 입을 옷 이야기는 손님의 취향이 아니다. "엄마 선물 찾아요" 다음에 온 "치마는 안 입어요"도 누구 이야기인지 알 수 없다.
+  const before = conversation.turns.slice(-3).flat().flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
+  const tastes = [...before, turn.text].some((text) => namesOther.test(text)) ? [] : readTastes(raw, turn.text);
   if (tastes.length === 0) return { content: "기억하지 않았음. 손님이 늘 좋아하거나 피한다고 분명히 말한 옷 종류, 색, 가격만 기억할 수 있음. 기억했다고 말하지 말고 손님의 말에 답할 것" };
   // 맞춤 추천을 끈 손님에게는 저장해도 쓰지 않으므로 기억하겠다고 하지 않는다.
   const canSave = shopper.kind === "guest" || (shopper.kind === "member" && shopper.personalized);

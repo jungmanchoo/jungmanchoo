@@ -42,7 +42,10 @@ test("취향마다 저장할 문장과 조건이 정해져 있고, 손님의 사
     ["청바지는 안 입어요", { likes: false, kinds: ["pants"] }, { text: "청바지는 안 입어요", likes: false, conditions: { types: ["청바지"] } }],
     ["검은색 바지는 안 입어요", { likes: false, kinds: ["pants"] }, { text: "검은색 바지는 안 입어요", likes: false, conditions: { kinds: ["pants"], colors: ["black"] } }],
     ["패딩은 부해 보여서 안 입어요", { likes: false, types: ["패딩"] }, { text: "패딩은 안 입어요", likes: false, conditions: { types: ["패딩"] } }],
-    ["바지가 편해서 치마는 잘 안 입어요ㅎㅎ", { likes: false, kinds: ["skirt", "pants"] }, noSkirt],
+    ["불편해서 치마는 잘 안 입어요ㅎㅎ", { likes: false, kinds: ["skirt"] }, noSkirt],
+    ["저는 바지만 입어요", { likes: true, kinds: ["pants"] }, { text: "바지를 좋아해요", likes: true, conditions: { kinds: ["pants"] } }],
+    ["코트는 비싸서 10만 원 이하만 사요", { likes: true, types: ["코트"], maxPrice: 100_000 }, { text: "코트는 100,000원 아래로 봐요", likes: true, conditions: { types: ["코트"], maxPrice: 100_000 } }],
+    ["치마는 안 입어요. 따뜻한 바지 추천해 주세요", { likes: false, kinds: ["skirt"] }, noSkirt],
     ["치마는 안 입으니까 다른 옷 추천해 줘", { likes: false, kinds: ["skirt"] }, noSkirt],
     ["치마는 안 입는데 바지 있어요?", { likes: false, kinds: ["skirt"] }, noSkirt],
     ["검은색 옷을 주로 입어요", { likes: true, colors: ["black"] }, likesBlack],
@@ -120,6 +123,45 @@ test("손님의 말에 없는 것, 넓혀 적은 것, 취향이 아닌 말은 �
     ["0만 원 아래만 사요", { likes: true, maxPrice: 0 }],
     ["5만 원 아래 바지 보여 줘", { likes: true, kinds: ["pants"], maxPrice: 50_000 }],
     [`${"9".repeat(400)}원 아래만 사요`, { likes: true, maxPrice: 1 }],
+  ];
+  for (const [text, raw] of rows) expect(readTastes(raw, text), text).toEqual([]);
+});
+
+test("문장에 모르는 말이 하나라도 있으면, 아는 부분만 떼어 기억하지 않는다", () => {
+  const noKind = (...kinds: string[]) => ({ likes: false, kinds });
+  const noType = (...types: string[]) => ({ likes: false, types });
+  const color = (likes: boolean, ...colors: string[]) => ({ likes, colors });
+  const rows: [text: string, raw: Record<string, unknown>][] = [
+    // 때, 곳, 길이를 빼면 늘 안 입는 것이 된다.
+    ["겨울에는 추워서 치마는 안 입어요", noKind("skirt")], ["여름에는 더워서 청바지는 안 입어요", noType("청바지")], ["회사에서는 눈치 보여서 반바지는 안 입어요", noType("반바지")],
+    ["출근할 때는 불편해서 치마는 안 입어요", noKind("skirt")], ["치마는 짧으면 불편해서 안 입어요", noKind("skirt")], ["원피스는 겨울에 추워서 안 입어요", noType("원피스")],
+    ["임신 중이라서 청바지는 안 입어요", noType("청바지")], ["겨울에는 추우니까 치마는 안 입어요", noKind("skirt")], ["치마는 안 입어요 겨울에는", noKind("skirt")],
+    ["결혼식 가는데 흰색은 피하고 싶어요", color(false, "white")], ["면접 보러 가는데 청바지는 피하려고요", noType("청바지")], ["오늘은 비가 오니까 치마는 안 입고 바지 입을래요", noKind("skirt")],
+    // 있어서 안 사는 것은 싫은 것이 아니다.
+    ["패딩은 이미 있어서 안 사요", noType("패딩")], ["코트는 작년에 사서 안 사요", noType("코트")], ["청바지는 안 사요", noType("청바지")], ["바지는 안 사고 상의만 볼게요", noKind("pants")],
+    // 다음 절이 앞의 말을 뒤집거나 예외를 둔다.
+    ["치마 좋아하는데 안 어울려서 안 입어요", noKind("skirt")], ["치마를 좋아하지만 잘 안 입어요", noKind("skirt")], ["치마 싫어해서 그런 건 아니에요", { likes: true, kinds: ["skirt"] }],
+    ["치마를 안 입고 다니는 건 아니에요", { likes: true, kinds: ["skirt"] }], ["항상 검은색만 입는데 이제 질려요", color(true, "black")], ["검은색만 입는데 다른 색도 입어 보고 싶어요", color(true, "black")],
+    ["바지는 안 입는데 청바지는 입어요", noKind("pants")], ["치마는 안 입는데 롱스커트는 입어요", noKind("skirt")], ["바지는 안 입어요. 청바지만 빼고요", noKind("pants")],
+    ["5만 원 넘는 건 안 사는데 코트는 괜찮아요", { likes: true, maxPrice: 50_000 }], ["치마는 안 입어요. 아니다, 치마 좋아해요", noKind("skirt")],
+    ["바지가 편해서 치마는 안 입어요", noKind("skirt")], ["검은색이 편해서 바지는 안 입어요", noKind("pants")],
+    // 아니라는 말
+    ["빨간색은 부담스럽지 않아요", color(true, "red")], ["빨간색도 피하지 않아요", color(true, "red")], ["빨간색은 안 피해요", color(true, "red")], ["흰색이 별로인 건 아니에요", color(true, "white")],
+    ["치마를 입지 않는 건 아니에요", { likes: true, kinds: ["skirt"] }], ["치마 싫어하는 건 전혀 아니에요", { likes: true, kinds: ["skirt"] }], ["검은색만 입는 건 아니에요", color(true, "black")], ["치마만 입지는 않아요", { likes: true, kinds: ["skirt"] }],
+    ["빨간색 아닌 옷만 입어요", color(false, "red")], ["치마 아닌 것만 입어요", noKind("skirt")], ["검은색 아닌 걸 좋아해요", color(false, "black")],
+    // 뜻이 반대인 가격
+    ["5만 원 아래는 안 좋아해요", { likes: false, maxPrice: 50_000 }], ["10만 원 이하는 별로 안 좋아해요", { likes: false, maxPrice: 100_000 }], ["10만 원 이상 아니면 안 사요", { likes: true, maxPrice: 100_000 }],
+    ["10만 원 이상밖에 안 사요", { likes: true, maxPrice: 100_000 }], ["10만 원 이상은 부담스럽지 않아요", { likes: true, maxPrice: 100_000 }], ["10만 원 넘는 옷도 싫지 않아요", { likes: true, maxPrice: 100_000 }],
+    ["코트는 10만 원 이하만 찾아요", { likes: true, types: ["코트"], maxPrice: 100_000 }], ["3만 원대만 사요", { likes: true, maxPrice: 39_999 }],
+    // 묻는 말
+    ["치마는 별로일까요", noKind("skirt")], ["빨간색 별로인가요", color(false, "red")], ["빨간색은 별로예요...?", color(false, "red")], ["치마는 별로예요 ?", noKind("skirt")],
+    // 남의 이야기
+    ["며느리 옷 고르는데 치마는 안 입어요", noKind("skirt")], ["애인 옷 찾는데 검은색만 입어요", color(true, "black")], ["룸메가 그러는데 치마는 안 입는대요", noKind("skirt")], ["치마는 안 입는대요", noKind("skirt")],
+    // 한 가지 색조나 모양을 색과 종류 전부로 넓히지 않는다.
+    ["하늘색은 안 입어요", color(false, "blue")], ["와인색은 싫어요", color(false, "red")], ["연청 바지는 안 입어요", { ...noKind("pants"), colors: ["blue"] }], ["와이셔츠는 안 입어요", noType("셔츠")], ["하의는 안 입어요", noKind("pants")],
+    ["빨간색은 안 입는데 와인색은 좋아해요", color(false, "red")], ["빨간색 느낌 치마는 안 입어요", { ...noKind("skirt"), colors: ["red"] }],
+    // 물음에 답하는 말과 보고 있는 옷
+    ["네, 검은색 좋아요", color(true, "black")], ["저 코트는 부담스러워요", noType("코트")], ["저 바지는 싫어요", noKind("pants")], ["바지가 별로네요", noKind("pants")], ["일단 바지만 봐요", { likes: true, kinds: ["pants"] }],
   ];
   for (const [text, raw] of rows) expect(readTastes(raw, text), text).toEqual([]);
 });
@@ -216,6 +258,9 @@ test("콕 집어 말한 종류, 색, 값이 취향보다 먼저다", async () =>
   // 다른 것을 싫다고 함께 말해도, 찾는 옷은 찾는 옷이다.
   expect((await find("빨간 옷 보여 줘. 너무 짧은 건 말고", { colors: ["red"] }, { saved: [noRed] }, [wear("a", { colors: ["red"] }), wear("b")])).ids).toBe("a b");
   expect((await find("치마나 코트 보여 줘. 붙는 건 싫어요", { kinds: ["skirt", "outer"] }, { saved: [noSkirt] })).ids).toBe("a-skirt b-coat c-coat");
+  for (const text of ["치마나 코트 보여 줘, 붙는 건 싫어요", "치마나 코트 보여 줘 붙는 건 말고"]) expect((await find(text, { kinds: ["skirt", "outer"] }, { saved: [noSkirt] })).ids, text).toBe("a-skirt b-coat c-coat");
+  // 말에 나왔어도 찾는 옷이 아니면 취향을 지킨다.
+  for (const text of ["치마는 불편하니까 빼고 추천해 줘", "치마는 추워요. 다른 거 보여 줘", "치마는 많은데 다른 거 보여 줘", "치마만 빼고 보여 줘"]) expect((await find(text, {}, { saved: [noSkirt] })).ids, text).toBe("b-coat c-coat d-pants a-skirt");
   // 넓은 종류를 찾을 때는 그 가운데 피하는 것을 뒤로 보낸다.
   const tops = [wear("knit", { kind: "top", type: "니트" }), wear("shirt", { kind: "top", type: "셔츠" })];
   expect((await find("상의 보여 줘", { kinds: ["top"] }, { saved: [noKnit] }, tops)).ids).toBe("shirt knit");
@@ -238,9 +283,9 @@ test("한 대화에서 말이 바뀌면 나중 말을 따르고, 남의 취향�
   await tell("치마는 안 입어요", { likes: false, kinds: ["skirt"] });
   await tell("치마 좋아해요", { likes: true, kinds: ["skirt"] });
   expect(conversation.heard).toEqual([likesSkirt, noSkirt]);
-  await tell("치마는 안 입어요. 아니다, 치마 좋아해요", { likes: true, kinds: ["skirt"] });
-  expect(conversation.heard).toEqual([likesSkirt, noSkirt]);
-  for (const text of ["엄마 선물 찾아요. 치마는 안 입어요", "남편은 치마만 좋아해요"]) expect(await tell(text, { likes: false, kinds: ["skirt"] }), text).toBe(0);
+  for (const text of ["엄마 선물 찾아요. 치마는 안 입어요", "장모님 옷 추천해 주세요. 치마는 안 입어요"]) expect(await tell(text, { likes: false, kinds: ["skirt"] }), text).toBe(0);
+  conversation.turns.push([{ role: "user", content: "엄마 선물 찾아요" }, { role: "assistant", content: "어떤 옷을 좋아하세요?" }]);
+  expect(await tell("니트는 안 입어요", { likes: false, types: ["니트"] })).toBe(0);
   expect(conversation.heard).toHaveLength(2);
 });
 
