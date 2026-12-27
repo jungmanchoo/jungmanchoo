@@ -118,7 +118,7 @@ function learn({ conversation, signal }: Turn, fact: unknown) {
 const saysPrevious = /그\s?중|이\s?중에/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
 /** "여기 있는 거 말고", "그중에는 없네요. 다른 거"는 그 옷들을 빼 달라는 말이고, "여기 있는 거랑 어울리는"은 다른 옷을 찾는 말이다. */
-const saysOther = /말고|빼고|다른\s?(?:거|것|옷|바지|치마|상의|윗옷|겉옷|신발)|없(?:네|어|었|는데)|어울리|받쳐/;
+const saysOther = /말고|빼고|다른\s?(?:거|것|옷|신발)|없(?:네|어|었|는데)|어울리|받쳐/;
 /** "치마는 싫고", "바지는 안 입어요", "바지랑 같이 입을"에 나온 종류는 찾는 옷이 아니다. 넓게 걸려도 종류를 채우지 않을 뿐이다. */
 const refusesKind = /싫|별로|제외|아닌|아니고|안\s?(?:입|좋아|어울)|(?:같이|함께)\s?입/;
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
@@ -126,6 +126,8 @@ const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
 const oneOf = (words: string[]) => words.sort((a, b) => b.length - a.length).join("|");
 const clothesWords = oneOf(["옷", ...[...typeWords, ...kindWords].flatMap(({ words }) => words)]);
+/** "이 중에 별로예요. 다른 코트"는 보여 준 옷에 묶이지 않는 말이다. 코트가 싫다는 말은 아니어서 saysOther와 나눈다. "다른 코트보다 싼 거"는 견주는 말이다. */
+const saysOtherKind = new RegExp(`다른\\s?(?:${clothesWords})(?!\\s*보다)`);
 const lookWords = oneOf(["여름", "겨울", ...Object.values(colorWords).flat()]);
 const saysKidsClothes = new RegExp(`(?:^|\\s)(?:아이|아기|애기|유아|키즈|아동)들?(?:(?:이|가|에게|한테)?\\s*(?:입힐|입을|입는|입혀)|용?\\s*(?:(?:${lookWords})\\s*)*(?:${clothesWords})(?!\\s*(?:이랑|랑|와|과|하고|같은|처럼)))`);
 /** "아이 옷 갈아입힐 때 편한 상의", "아이 옷 사면서 제가 입을 바지"는 어른 옷이다. "어때요"의 "때"는 보지 않는다. */
@@ -145,7 +147,7 @@ function keepPrice(given: Conditions, said: Conditions, text: string) {
   }
 }
 function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
-  const isClear = !saysOther.test(text);
+  const isClear = !saysOther.test(text) && !saysOtherKind.test(text);
   if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
   const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
   if (isPrevious && conversation.shownIds.length > 0) return conversation.shownIds;
