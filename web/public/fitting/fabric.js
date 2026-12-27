@@ -1,0 +1,51 @@
+// 원단 숫자와 털·장면 그리기. 옷 화면(webcam_tryon.html)과 원단 만져 보기(fabric.html)가 같이 쓴다.
+import * as T from "three";
+
+// stretch: 손으로 당겼을 때 늘어나는 정도(%), bend: 뻣뻣함 0~1, damp: 1/60초마다 남는 속도, gsm: 무게, fuzz: 털 길이(cm)
+// air 통풍 · rough 까슬함은 0~5. 상품에 적힌 값이 없을 때 쓰는 소재별 가정값이다(실험값 아님)
+export const KIND={
+  denim:  {ko:"데님",        stretch:2, bend:.95,damp:.80,gsm:440,fuzz:0,  air:2,rough:2},
+  suit:   {ko:"정장 원단",   stretch:4, bend:.45,damp:.88,gsm:230,fuzz:0,  air:3,rough:1},
+  jersey: {ko:"면 티셔츠",   stretch:22,bend:.12,damp:.90,gsm:180,fuzz:0,  air:4,rough:1},
+  sweat:  {ko:"맨투맨 원단", stretch:18,bend:.40,damp:.84,gsm:340,fuzz:0,  air:2,rough:1},
+  knit:   {ko:"니트",        stretch:35,bend:.22,damp:.86,gsm:350,fuzz:.22,air:3,rough:3},
+  angora: {ko:"앙골라 니트", stretch:38,bend:.15,damp:.87,gsm:300,fuzz:1.1,air:3,rough:1},
+  fur:    {ko:"부츠 털(양털)",stretch:4, bend:.80,damp:.80,gsm:800,fuzz:2.2,air:1,rough:1}};
+
+export function fabricOf(p,item){
+  const t=`${p.name} ${p.note||""}`,pu=+(t.match(/(?:폴리우레탄|스판|엘라스탄)\s*(\d+)/)?.[1]??0),oz=t.match(/\d+\s*oz/);
+  const k=/앙골라/.test(t)?"angora":/니트|스웨터/.test(t)?"knit":/맨투맨|스웻/.test(t)?"sweat":/데님|진\b|청바지|부츠컷/.test(t)?"denim":p.kind==="top"?"jersey":"suit",f={...KIND[k],kind:k,known:[]};
+  if(item?.cloth?.gsm){f.gsm=item.cloth.gsm;f.known.push("무게")}
+  if(item?.cloth?.stretch){f.stretch=item.cloth.stretch*100;f.known.push("신축성")}
+  else if(/신축성\s*없음/.test(t)){f.stretch=2;f.known.push("신축성")}
+  else if(pu)f.stretch=Math.min(48,f.stretch+pu*2);
+  f.bend=Math.min(1,f.bend*Math.sqrt(f.gsm/KIND[k].gsm));return f}
+
+// 털: 같은 옷을 조금씩 부풀려 여러 겹 겹쳐 그린다. 바깥 겹일수록 털이 성기게 남는다
+export const FUR_VERT="attribute vec2 hair;varying vec2 vHair;\n",
+FUR_FRAG=`varying vec2 vHair;uniform float layer;uniform float furLen;uniform vec2 comb;
+float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float strand(vec2 q,float cell,float l){vec2 c=floor(q/cell),f=fract(q/cell)-.5;float r=hh(c),h=.45+.55*hh(c+7.1);vec2 o=(vec2(hh(c+1.7),hh(c+3.3))-.5)*.5;return l<h?smoothstep(.42*(1.-l/h)+.08,.0,length(f-o)):0.;}
+`;
+export const FUR_BODY=`{float w=max(length(dFdx(vHair)),length(dFdy(vHair)));
+  vec2 q=vHair+comb*layer*layer*furLen+vec2(sin(vHair.y*1.7+vHair.x),cos(vHair.x*1.3))*.12*furLen*layer;
+  float a=max(strand(q,.10,layer),strand(q+4.3,.17,layer)),soft=pow(1.-layer,1.8)*.32;a=mix(a,soft,smoothstep(.03,.12,w));
+  if(a<.02)discard;diffuseColor.a=a*mix(1.,.55,layer);diffuseColor.rgb*=mix(.62,1.22,layer);}`;
+
+// ---------- 장면: 배경과 조명 ----------
+export const ROOMS={
+  fit:   {ko:"피팅룸",  wall:"#d9d2c6",floor:"#9b7a58",sky:"#fff6ea",ground:"#a08a74",sun:"#fff1dd",sunI:2.1,amb:1.5,at:[1.2,3.4,2.6],curtain:"#b9ab97"},
+  office:{ko:"사무실",  wall:"#c9d0d6",floor:"#7c838a",sky:"#f1f6ff",ground:"#8b9298",sun:"#f2f7ff",sunI:1.7,amb:1.9,at:[0,4,1.5]},
+  cafe:  {ko:"저녁 카페",wall:"#5b4334",floor:"#3a2a20",sky:"#ffc98f",ground:"#3c2a1e",sun:"#ffb46b",sunI:2.3,amb:.75,at:[2.2,2.4,1.6]},
+  out:   {ko:"맑은 야외",wall:"#a9cdec",floor:"#b9b4a6",sky:"#cfe6ff",ground:"#a79f8c",sun:"#fff7e2",sunI:3.4,amb:1.5,at:[2.6,4,2.2],open:true}};
+const tex=(w,h,f)=>{const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t};
+export function makeRoom(name){const r=ROOMS[name],g=new T.Group(),flat=(geo,o)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({fog:false,...o}));g.add(m);return m};
+  const wall=tex(1024,512,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,r.wall);q.addColorStop(1,"#"+new T.Color(r.wall).multiplyScalar(r.open?1.12:.8).getHexString());x.fillStyle=q;x.fillRect(0,0,w,h);
+    if(r.open){x.fillStyle="#ffffff88";for(const[a,b,s]of[[180,120,60],[250,135,80],[700,90,70],[770,110,50]]){x.beginPath();x.ellipse(a,b,s,s*.3,0,0,7);x.fill()}}
+    else{const l=x.createRadialGradient(w/2,60,20,w/2,120,420);l.addColorStop(0,"#ffffff66");l.addColorStop(1,"#ffffff00");x.fillStyle=l;x.fillRect(0,0,w,h);x.strokeStyle="#00000018";x.lineWidth=3;for(let i=0;i<6;i++)x.strokeRect(i*w/6+18,60,w/6-36,h-120)}});
+  const W=flat(new T.PlaneGeometry(9,4.4),{map:wall});W.position.set(0,2.2,-2.1);
+  const fl=tex(1024,1024,(x,w,h)=>{x.fillStyle=r.floor;x.fillRect(0,0,w,h);for(let i=0;i<16;i++){x.fillStyle=i%2?"#00000010":"#ffffff0c";x.fillRect(i*w/16,0,w/16,h);x.fillStyle="#00000030";x.fillRect(i*w/16,0,2,h)}
+    const s=x.createRadialGradient(w/2,h*.42,10,w/2,h*.42,150);s.addColorStop(0,"#000000a0");s.addColorStop(.35,"#00000050");s.addColorStop(1,"#00000000");x.fillStyle=s;x.fillRect(0,0,w,h)});
+  const F=flat(new T.PlaneGeometry(9,6),{map:fl});F.rotation.x=-Math.PI/2;F.position.set(0,-.004,.42);
+  if(r.curtain)for(const s of[-1,1]){const c=new T.PlaneGeometry(1,3.2,60,1),p=c.attributes.position,k=new Float32Array(p.count*3),col=new T.Color(r.curtain);for(let i=0;i<p.count;i++){const z=Math.sin(p.getX(i)*44);p.setZ(i,z*.05);col.clone().multiplyScalar(.72+.38*z).toArray(k,3*i)}c.setAttribute("color",new T.BufferAttribute(k,3));const m=flat(c,{vertexColors:true,side:T.DoubleSide});m.position.set(s*1.75,1.6,-1.7)}
+  g.userData=r;return g}
