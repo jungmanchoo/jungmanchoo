@@ -273,6 +273,7 @@ type Product = {
   colors: ProductColor[];
   sizes: Garment[];    // 작은 사이즈부터
   imageUrls: string[]; // 첫 번째가 대표 사진
+  wornUrl: string | null; // 모델이 입은 사진. imageUrls에도 들어 있음. 없으면 null
   detail: "plain" | "knit" | "shirt" | "jacket" | "coat" | "crease" | "pleats" | "denim"; // 그림 마네킹의 옷 무늬
   createdAt: string;
   soldCount: number;
