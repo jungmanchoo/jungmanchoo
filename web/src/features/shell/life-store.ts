@@ -129,3 +129,8 @@ export const fakeNumber = (key: string, min: number, max: number) => {
 
 /** 배송 단계를 저장하는 이름. 한 주문에 여러 가게의 옷이 있으면 가게마다 따로 보낸다. */
 export const shipKey = (orderId: string, shopName: string) => `ship:${orderId}:${shopName}`;
+/** 운영자가 이상 거래를 정한 결과를 적는 칸 */
+export const tradeKey = (id: string) => `trade:${id}`;
+export const tradeResults = { ok: "정상 거래로 처리했어요.", hold: "거래를 보류하고 손님과 판매자에게 알렸어요." } as const;
+/** 운영자가 보류한 주문. 확인이 끝날 때까지 판매자가 보낼 수 없다. */
+export const isHeld = (marks: Record<string, string>, orderId: string) => marks[tradeKey(orderId)] === tradeResults.hold;

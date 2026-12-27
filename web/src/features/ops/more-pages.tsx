@@ -9,7 +9,7 @@ import { estimateBody } from "@/features/fit/body";
 import { findProduct, reviewsOf } from "@/features/catalog/products";
 import { BoughtInk } from "@/features/community/scrap";
 import { newShopName, newShopPeriods, newShopPlaces, useNewShop } from "@/features/home/new-shop";
-import { useLife } from "@/features/shell/life-store";
+import { shipKey, tradeKey, tradeResults, useLife } from "@/features/shell/life-store";
 import { Bar, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { boughtLines, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Toggle } from "@/features/shell/ui";
@@ -21,14 +21,31 @@ const trades = [
   { id: "t3", title: "가게 주인이 자기 옷을 산 것 같아요", who: "솔기", sides: [["판매자의 받을 계좌", "끝자리 0417"], ["산 사람의 환불 계좌", "끝자리 0417"]] },
 ];
 
+/** 임시: 한 번에 이만큼 사면 운영자가 본다. 이상 거래를 찾는 기준은 서버를 만들 때 정한다. */
+const MANY_CLOTHES = 5;
+/** 손님이 연습으로 한 주문 가운데 아직 보내지 않은 큰 주문 */
+function useBigOrders() {
+  const orders = useShop((state) => state.orders);
+  const marks = useLife((state) => state.marks);
+  const name = useMyName() ?? "손님";
+  return orders.flatMap((order) => {
+    const lines = boughtLines([order]);
+    const count = lines.reduce((sum, { quantity }) => sum + quantity, 0);
+    const brands = [...new Set(lines.flatMap(({ productId }) => findProduct(productId)?.brand ?? []))];
+    if (order.isSample || count < MANY_CLOTHES || brands.some((brand) => Number(marks[shipKey(order.id, brand)] || 0) >= 2)) return [];
+    return [{ id: order.id, title: `한 번에 옷 ${count}벌을 샀어요`, who: `손님 ${name}, ${brands.join(", ")}`, sides: [["산 옷", `${count}벌`], ["결제한 금액", won(order.total)]] }];
+  });
+}
+
 export function OpsDealsPage() {
   const { marks, mark } = useLife();
-  const left = trades.filter(({ id }) => !marks[`trade:${id}`]).length;
+  const all = [...useBigOrders(), ...trades];
+  const left = all.filter(({ id }) => !marks[tradeKey(id)]).length;
   return (
     <Page title={left > 0 ? `이상 거래 ${left}건` : "이상 거래가 없어요"}>
-      <ul className="grid gap-4">{trades.map(({ id, title, who, sides }) => { const done = marks[`trade:${id}`]; return (
+      <ul className="grid gap-4">{all.map(({ id, title, who, sides }) => { const done = marks[tradeKey(id)]; return (
         <li key={id} className={`rounded-2xl border-2 p-5 ${done ? "border-stone-300" : "border-ink bg-sunlight"}`}><h2 className="text-xl font-black">{title}</h2><p>{who}</p>
-          {done ? <p className="mt-2"><b>{done}</b> <button type="button" className={undo} onClick={() => mark(`trade:${id}`)}>되돌리기</button></p> : <><div className="mt-3 grid grid-cols-2 gap-3">{sides.map(([label, value], index) => <div key={label} className={`rounded-lg border-2 bg-white px-4 py-3 ${index ? "border-alert" : "border-stone-300"}`}><p className="text-[15px] text-stone-600">{label}</p><b className="text-lg">{value}</b></div>)}</div><div className="mt-4 flex flex-wrap justify-end gap-2"><Button tone="line" onClick={() => mark(`trade:${id}`, "정상 거래로 처리했어요.")}>정상 거래</Button><Button onClick={() => mark(`trade:${id}`, "거래를 보류하고 확인을 요청했어요.")}>거래 보류</Button></div></>}
+          {done ? <p className="mt-2"><b>{done}</b> <button type="button" className={undo} onClick={() => mark(tradeKey(id))}>되돌리기</button></p> : <><div className="mt-3 grid grid-cols-2 gap-3">{sides.map(([label, value], index) => <div key={label} className={`rounded-lg border-2 bg-white px-4 py-3 ${index ? "border-alert" : "border-stone-300"}`}><p className="text-[15px] text-stone-600">{label}</p><b className="text-lg">{value}</b></div>)}</div><div className="mt-4 flex flex-wrap justify-end gap-2"><Button tone="line" onClick={() => mark(tradeKey(id), tradeResults.ok)}>정상 거래</Button><Button onClick={() => mark(tradeKey(id), tradeResults.hold)}>거래 보류</Button></div></>}
         </li>); })}</ul>
     </Page>
   );
