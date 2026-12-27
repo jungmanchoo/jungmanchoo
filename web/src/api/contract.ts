@@ -137,9 +137,9 @@ export type Me = {
   /** 체형을 건너뛴 손님은 null */
   bodyProfile: BodyProfile | null;
 };
-export type ShopStatus = "review" | "needsInfo" | "approved";
-/** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말 */
-export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null };
+export type ShopStatus = "review" | "needsInfo" | "approved" | "refused";
+/** GET, POST, PUT /seller/shop. requestNote는 운영자가 고쳐 달라고 적은 말이나 거절한 이유. canReapply는 거절됐지만 한 번 다시 신청할 수 있는지 */
+export type SellerShop = { id: string; name: string; status: ShopStatus; requestNote: string | null; canReapply: boolean };
 /** GET /seller/shipments. 우리 가게가 보낼 주문. items에는 우리 가게의 옷만 있다. */
 export type SellerShipment = Shipment & { orderId: string; orderNumber: string; orderedAt: string; canceledAt: string | null; buyerName: string; /** 취소한 주문이면 null */ receiver: Receiver | null; items: OrderItem[]; /** 밑단을 줄일 수선집. 줄일 옷이 없으면 null */ repairShop: string | null };
 export type ShipmentTab = "new" | "sent" | "canceled";
