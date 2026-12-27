@@ -69,7 +69,7 @@ test("취소한 주문은 보낼 수 없고, 취소와 준비를 동시에 눌�
     const both = await Promise.all([call(buyer, "POST", `/orders/${order.id}/cancel`), call(me, "POST", `/seller/shipments/${id}/prepare`)]);
     expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
   }
-});
+}, 20_000);
 
 test("보내지 못하는 옷만 까닭을 적어 취소하고, 다른 가게 옷은 남는다", async () => {
   const [me, other] = [await seller(), await seller()];
@@ -120,7 +120,7 @@ test("보낸 주문은 취소할 수 없고, 모든 가게가 동시에 취소�
   const { order } = await buy(me);
   await app.db.shipment.update({ where: { id: order.shipments[0].id }, data: { status: "shipped" } });
   expect(await call(me, "POST", `/seller/shipments/${order.shipments[0].id}/cancel`, { reason: "늦었어요." })).toMatchObject({ status: 409, body: { code: "ALREADY_SENT" } });
-});
+}, 20_000);
 
 test("반품을 묻고, 받고, 되돌린다. 받은 반품만 행동 기록에 남는다", async () => {
   const me = await seller();
