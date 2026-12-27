@@ -23,7 +23,7 @@ const trades = [
 
 /** 임시: 한 번에 이만큼 사면 운영자가 본다. 이상 거래를 찾는 기준은 서버를 만들 때 정한다. */
 const MANY_CLOTHES = 5;
-/** 손님이 연습으로 한 주문 가운데 아직 보내지 않은 큰 주문 */
+/** 손님이 연습으로 한 주문 가운데 아직 보내지 않은 큰 주문. 이미 정한 주문은 일부가 취소돼 벌 수가 줄어도 두어서 되돌릴 수 있게 한다. */
 function useBigOrders() {
   const orders = useShop((state) => state.orders);
   const marks = useLife((state) => state.marks);
@@ -32,7 +32,7 @@ function useBigOrders() {
     const lines = boughtLines([order]);
     const count = lines.reduce((sum, { quantity }) => sum + quantity, 0);
     const brands = [...new Set(lines.flatMap(({ productId }) => findProduct(productId)?.brand ?? []))];
-    if (order.isSample || count < MANY_CLOTHES || brands.some((brand) => Number(marks[shipKey(order.id, brand)] || 0) >= 2)) return [];
+    if (order.isSample || count < (marks[tradeKey(order.id)] ? 1 : MANY_CLOTHES) || brands.some((brand) => Number(marks[shipKey(order.id, brand)] || 0) >= 2)) return [];
     return [{ id: order.id, title: `한 번에 옷 ${count}벌을 샀어요`, who: `손님 ${name}, ${brands.join(", ")}`, sides: [["산 옷", `${count}벌`], ["결제한 금액", won(order.total)]] }];
   });
 }
