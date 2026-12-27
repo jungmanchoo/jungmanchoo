@@ -90,6 +90,7 @@ export const api = {
   me: () => request<Me>("GET", "/me"),
   changeMe: (change: MeChange) => request<Me>("PATCH", "/me", change),
   saveBody: (body: BodyProfileInput) => request<BodyProfile>("PUT", "/me/body", body),
+  measureBody: ({ front, side }: { front: string; side: string }) => request<BodyProfile>("POST", "/me/body/photos", { front, side }),
   signup: (body: SignupInput) => request<Me>("POST", "/auth/signup", body),
   login: (body: LoginInput) => request<Me>("POST", "/auth/login", body),
   logout: () => request<void>("POST", "/auth/logout"),

@@ -79,6 +79,18 @@ export const useSaveBody = () => useMutation({
   onSuccess: (member, _change, accountId) => { if (useShop.getState().accountId === accountId) useShop.getState().join(member); },
 });
 
+/** 사진 두 장으로 치수를 잰다. 재는 동안 다른 사람이 됐으면 답을 버린다. */
+export const useMeasureBody = () => useMutation({
+  mutationFn: (photos: { front: string; side: string }) => api.measureBody(photos),
+  retry: false,
+  onMutate: () => useShop.getState().accountId,
+  onSuccess: (bodyProfile, _photos, accountId) => {
+    const { accountId: now, member } = useShop.getState();
+    if (now === accountId && member) useShop.getState().join(memberOf(member.name, bodyProfile));
+  },
+});
+export type MeasureBody = ReturnType<typeof useMeasureBody>;
+
 /** 고른 추구미를 저장한다. */
 export const useSaveTaste = () => useMutation({
   mutationFn: async (taste: NonNullable<Me["taste"]>) => { if (SERVER) await api.changeMe({ taste }); return taste; },
