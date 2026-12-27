@@ -16,7 +16,6 @@ const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type 
 const garment = (id: string) => samples.find((one) => one.id === id)!;
 
 test("이거 저한테 맞아요?: 재고, 가리키고, 말하고, 단추를 준 뒤 끝낸다", async () => {
-  clerk.state.script = [calling(["measure_size", {}])];
   const item = { productId: "slacks", size: "M", hemCutCm: 0 };
   expect(await clerk.talk("이거 저한테 맞아요?", { page: slacks })).toEqual([
     { type: "working", text: "사이즈를 재 보고 있어요" },
@@ -30,7 +29,8 @@ test("이거 저한테 맞아요?: 재고, 가리키고, 말하고, 단추를 �
     ] },
     { type: "done" },
   ]);
-  expect(clerk.state.heard).toHaveLength(1);
+  // 분명한 첫 말이라 AI를 부르지 않는다.
+  expect(clerk.state.heard).toEqual([]);
 });
 
 test("옷을 찾아 몇 벌이 맞는지 말한 뒤에도 몸 치수는 AI에게 보내지 않는다", async () => {
@@ -48,7 +48,7 @@ test("쇼핑몰 서버가 손님을 알려 주지 못하면 맞는 옷을 말하
 });
 
 test("몸 치수는 AI에게 보내지 않는다", async () => {
-  clerk.state.script = [calling(["measure_size", {}]), saying("네, 편하게 물어보세요.")];
+  clerk.state.script = [saying("네, 편하게 물어보세요.")];
   const conversationId = crypto.randomUUID();
   await clerk.talk("이거 저한테 맞아요?", { page: slacks, conversationId });
   await clerk.talk("고마워요", { conversationId });
@@ -59,7 +59,7 @@ test("몸 치수는 AI에게 보내지 않는다", async () => {
 
 test("옷 찾기: 쓴 조건과 벌 수를 말하고 옷을 보여 준 뒤, AI에게 다시 묻지 않고 끝낸다", async () => {
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], colors: ["black"], maxPrice: 45_000 }])];
-  const events = await clerk.talk("4만 5천원 아래 검정 바지");
+  const events = await clerk.talk("입을 만한 4만 5천원 아래 검정 바지");
   expect(typesOf(events)).toEqual(["working", "say", "products", "done"]);
   expect(saidIn(events)).toEqual(["검은색, 45,000원 이하, 바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
   expect(clerk.state.heard).toHaveLength(1);
@@ -71,7 +71,7 @@ test("옷 찾기: 쓴 조건과 벌 수를 말하고 옷을 보여 준 뒤, AI�
 test("모델이 금액을 빠뜨리거나 다르게 적어도 손님이 말한 금액을 지킨다", async () => {
   for (const wrong of [{}, { maxPrice: 100_000 }]) {
     clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], ...wrong }]), saying("바지예요.")];
-    const shown = shownIn(await clerk.talk("4만원 이하 바지 있어요?"));
+    const shown = shownIn(await clerk.talk("입을 만한 4만원 이하 바지 있어요?"));
     expect(shown.length).toBeGreaterThan(0);
     for (const id of shown) expect(garment(id).price).toBeLessThanOrEqual(40_000);
   }
@@ -85,7 +85,7 @@ test("규칙이 다 읽지 못하는 금액은 모델이 적은 대로 둔다", 
   for (const price of await prices("삼만원 이하 바지", { maxPrice: 30_000 })) expect(price).toBeLessThanOrEqual(30_000);
   for (const price of await prices("4만원 넘는 건 빼고 바지", { maxPrice: 40_000 })) expect(price).toBeLessThanOrEqual(40_000);
   expect((await prices("4만원 넘는 건 빼고 바지", {})).some((price) => price < 40_000)).toBe(true);
-  for (const price of await prices("4만원 이상 바지", {})) expect(price).toBeGreaterThanOrEqual(40_000);
+  for (const price of await prices("입을 만한 4만원 이상 바지", {})) expect(price).toBeGreaterThanOrEqual(40_000);
   const both = await prices("3~4만원대 바지", { minPrice: 30_000, maxPrice: 49_999 });
   expect(both.some((price) => price < 40_000)).toBe(true);
   expect(both.every((price) => price >= 30_000 && price < 50_000)).toBe(true);
@@ -108,7 +108,6 @@ test("여기 있는 거 말고, 그중에는 없다는 말은 그 옷들만 보�
 
 test("이어지는 말: 그중에 더 싼 것은 앞에서 보여 준 옷에서만 고르고, 남의 대화는 이어 볼 수 없다", async () => {
   const conversationId = crypto.randomUUID();
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("바지를 골라 봤어요.")];
   const first = shownIn(await clerk.talk("바지 보여 줘", { conversationId }));
   // 모델이 "그중에"를 놓치고 전체에서 찾으려 해도 앞에서 보여 준 옷에서만 고른다.
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], cheapestFirst: true }]), saying("싼 것부터 보여 드려요.")];
@@ -160,7 +159,7 @@ test("로그인하지 않았거나 치수가 없으면 사이즈를 말하지 �
 });
 
 test("맞춤 추천을 끈 손님: 추천에 치수, 성별, 취향을 쓰지 않지만 직접 물으면 재 준다", async () => {
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], fitsMe: true }]), calling(["measure_size", {}])];
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], fitsMe: true }])];
   expect(saidIn(await clerk.talk("나한테 맞는 바지", { who: "private" }))).toEqual(["맞춤 추천을 꺼 두셔서 몸에 맞는지는 거르지 못했어요. 바지 조건으로 6벌 골라 왔어요."]);
   expect(JSON.stringify(clerk.state.heard)).not.toMatch(/손님 성별|손님 취향/);
   expect(saidIn(await clerk.talk("이거 저한테 맞아요?", { page: slacks, who: "private" }))[0]).toContain("M이 맞아요");
@@ -212,7 +211,7 @@ test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async 
   expect(saidIn(await clerk.talk("얼마예요?", { page: slacks }))).toEqual(["지금 보시는 옷은 39,000원이에요."]);
   // 옷을 찾은 뒤의 말은 코드가 하므로 값을 지어낼 수 없다.
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("이 바지는 9,900원이에요.")];
-  expect(saidIn(await clerk.talk("바지"))).toEqual(["바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
+  expect(saidIn(await clerk.talk("입을 만한 바지"))).toEqual(["바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
 });
 
 test("AI가 빈 답을 하거나 도구 이름을 글로 쓰면 한 번 더 묻고, 그래도 비거나 도구만 계속 불러도 말없이 끝내지 않는다", async () => {
@@ -263,7 +262,7 @@ test("AI가 멈추면 바로 답할 수 있는 단추를 주고, DB가 멈추면
     { type: "offer", offers: ["소개팅 때 입을 바지", "5만 원 아래 니트", "검정 코트 추천해 줘"].map((label) => ({ kind: "say", label })) }, { type: "done" },
   ]);
   clerk.state.script = [async () => { clerk.state.dbIsDown = true; return calling(["find_clothes", {}]); }];
-  expect(await clerk.talk("바지")).toEqual([{ type: "working", text: "옷을 찾아보고 있어요" }, failed]);
+  expect(await clerk.talk("입을 만한 바지")).toEqual([{ type: "working", text: "옷을 찾아보고 있어요" }, failed]);
 });
 
 test("60초가 지나면 멈춘다", async () => {

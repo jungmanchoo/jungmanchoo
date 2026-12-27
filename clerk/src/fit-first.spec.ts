@@ -81,7 +81,7 @@ test("직접 재지 않은 부위로 견줬으면 짐작한 치수라고 말한�
 
 test("조건만 있는 말이나 규칙으로 읽은 말은 조건에 맞는 옷을 모두 본다", async () => {
   expect((await find(rack(14, ["p14"]))).shown).toEqual(["p14", "p01", "p02", "p03", "p04", "p05"]);
-  const guessed = await find(rack(14, ["p14"]), { kinds: ["pants"], rest: "바지" }, { prepared: { name: "find_clothes", args: {}, isGuess: true } });
+  const guessed = await find(rack(14, ["p14"]), { kinds: ["pants"], rest: "바지" }, { prepared: { name: "find_clothes", args: {}, byRules: true } });
   expect(guessed.shown).toEqual(["p14", "p01", "p02", "p03", "p04", "p05"]);
 });
 
