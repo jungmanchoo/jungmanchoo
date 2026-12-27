@@ -10,7 +10,8 @@ export type Connection = Prisma.TransactionClient;
 @Injectable()
 export class Db extends PrismaClient implements OnModuleDestroy {
   constructor(env: Env) {
-    super({ adapter: new PrismaPg({ connectionString: env.databaseUrl }) });
+    // 요청이 몰려 연결 10개가 모두 쓰이면 기본값(2초)으로는 트랜잭션이 500으로 끝난다. 조금 늦더라도 답하게 더 기다린다.
+    super({ adapter: new PrismaPg({ connectionString: env.databaseUrl }), transactionOptions: { maxWait: 10_000 } });
   }
 
   async onModuleDestroy() {
