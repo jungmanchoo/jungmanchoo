@@ -24,3 +24,6 @@ export type Wish = {
   cheapFirst?: boolean;
   mood?: { label: string; style: "neat" | "easy" };
 };
+
+/** 손님이 눌러서 뺄 수 있는 조건과, 뺀 뒤에 남는 조건 */
+export type Drop = { condition: string; left: string[] };

@@ -1,5 +1,6 @@
 "use client";
 import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
@@ -60,10 +61,14 @@ export function checkLogin() {
 const welcome = (me: Me) => { enter(me); if (me.taste) useLife.getState().put({ taste: me.taste }); };
 export const useLogin = () => useMutation({ mutationFn: (input: LoginInput) => api.login(input), onSuccess: welcome });
 export const useSignup = () => useMutation({ mutationFn: (input: SignupInput) => api.signup(input), onSuccess: welcome });
-export const useLogout = () => useMutation({
-  mutationFn: async () => { if (SERVER) await api.logout(); },
-  onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); },
-});
+/** 로그아웃하고 홈으로 간다. 부른 화면이 먼저 사라져도 홈으로 가도록 여기서 옮긴다. */
+export function useLogout() {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async () => { if (SERVER) await api.logout(); },
+    onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); router.push("/"); },
+  });
+}
 
 /** 체형을 저장한다. 바꿀 칸만 받고, 나머지는 보낼 차례가 됐을 때의 값을 쓴다. 그래서 잇달아 고쳐도 앞에 고친 것을 잃지 않는다. */
 export const useSaveBody = () => useMutation({
@@ -78,6 +83,18 @@ export const useSaveBody = () => useMutation({
   // 기다리는 사이에 로그아웃했으면 버린다.
   onSuccess: (member, _change, accountId) => { if (useShop.getState().accountId === accountId) useShop.getState().join(member); },
 });
+
+/** 사진 두 장으로 치수를 잰다. 재는 동안 다른 사람이 됐으면 답을 버린다. */
+export const useMeasureBody = () => useMutation({
+  mutationFn: (photos: { front: string; side: string }) => api.measureBody(photos),
+  retry: false,
+  onMutate: () => useShop.getState().accountId,
+  onSuccess: (bodyProfile, _photos, accountId) => {
+    const { accountId: now, member } = useShop.getState();
+    if (now === accountId && member) useShop.getState().join(memberOf(member.name, bodyProfile));
+  },
+});
+export type MeasureBody = ReturnType<typeof useMeasureBody>;
 
 /** 고른 추구미를 저장한다. */
 export const useSaveTaste = () => useMutation({
@@ -209,6 +226,7 @@ function useReturnChange<T>(change: (value: T) => Promise<unknown>) {
 }
 export const useAskReturn = () => useReturnChange(api.askReturn);
 export const useAnswerReturn = () => useReturnChange(({ id, answer }: { id: string; answer: string }) => api.answerReturn(id, answer));
+export const useDisputeReturn = () => useReturnChange(({ id, dispute }: { id: string; dispute: string }) => api.disputeReturn(id, dispute));
 export const useCancelReturn = () => useReturnChange(api.cancelReturn);
 
 export const useCancelOrder = () => useOrderChange(api.cancelOrder);
@@ -239,6 +257,7 @@ export const useMyListings = () => useQuery({ queryKey: myListingsKey, queryFn: 
 export const useShipments = (tab: ShipmentTab) => useQuery({ queryKey: ["seller", "shipments", tab], queryFn: () => api.shipments(tab), ...live });
 export const useSellerReturns = () => useQuery({ queryKey: ["seller", "returns"], queryFn: api.sellerReturns, select: (page) => page.items, ...live });
 export const useWaitingShops = () => useQuery({ queryKey: ["ops", "shops"], queryFn: api.waitingShops, ...live });
+export const useDisputes = () => useQuery({ queryKey: ["ops", "returns"], queryFn: api.disputes, select: (page) => page.items, ...live });
 export const useWaitingListings = () => useQuery({ queryKey: ["ops", "listings"], queryFn: api.waitingListings, ...live });
 
 /** 판매자나 운영자가 바꾸면 손님 화면까지 새로 받는다. */
@@ -256,6 +275,8 @@ export const useSaveListing = () => useWorkChange(api.saveListing);
 export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
 export const usePrepareShipment = () => useWorkChange(api.prepareShipment);
 export const useSendShipment = () => useWorkChange(api.sendShipment);
+export const useRefuseShipment = () => useWorkChange(api.refuseShipment);
 export const useDecideReturn = () => useWorkChange(api.decideReturn);
 export const useDecideShop = () => useWorkChange(api.decideShop);
+export const useSettleReturn = () => useWorkChange(api.settleReturn);
 export const useDecideListings = () => useWorkChange(api.decideListings);

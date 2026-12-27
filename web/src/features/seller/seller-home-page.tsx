@@ -65,7 +65,7 @@ function PracticeHome() {
   const { shop, listings, batch, paidOwn, returns, questions, setEditing } = useWork();
   const orders = useShop((state) => state.orders);
   const marks = useLife((state) => state.marks);
-  const ordersToSend = useOwnOrders().filter(({ id, canceled }) => !canceled && Number(marks[shipKey(id, shop?.name ?? "")] || 0) < 2).length;
+  const ordersToSend = useOwnOrders().filter(({ id, canceled, refused }) => !canceled && !refused?.some(({ brand }) => brand === shop?.name) && Number(marks[shipKey(id, shop?.name ?? "")] || 0) < 2).length;
   const [openId, setOpenId] = useState<string | null>(null);
   if (!shop) return <ShopForm />;
   if (shop.status === "review") {

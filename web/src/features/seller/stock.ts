@@ -8,10 +8,10 @@ import { useWork } from "./work-store";
 export const LOW_STOCK = 3;
 export type StockCell = { size: Size; colorIndex: number; colorName: string; left: number; used: number };
 
-/** 올린 재고에서 팔린 옷을 빼고, 반품으로 돌아온 옷을 더한다. */
+/** 올린 재고에서 팔린 옷을 빼고, 반품으로 돌아온 옷을 더한다. 판매자가 취소한 옷은 팔 옷이 없던 것이라 재고에 되돌리지 않는다. */
 export function stockCells(listing: Listing, orders: Order[], returns: ReturnRequest[]): StockCell[] {
   const lines = [
-    ...orders.filter((order) => !order.canceled).flatMap((order) => order.lines).map((line) => ({ line, sign: 1 })),
+    ...orders.flatMap(({ canceled, lines, refused }) => (canceled ? lines.filter(({ id }) => refused?.some(({ lineIds }) => lineIds.includes(id))) : lines)).map((line) => ({ line, sign: 1 })),
     ...returns.filter((item) => item.status === "accepted").map(({ line }) => ({ line, sign: -1 })),
   ].filter(({ line }) => line.productId === listing.id);
   return listing.draft.rows.flatMap((row) =>

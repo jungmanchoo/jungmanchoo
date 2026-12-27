@@ -22,7 +22,7 @@
 - 모르는 값은 `null`입니다. 0이나 빈 글자로 채우지 않습니다.
 - 로그인은 쿠키로 합니다. 화면은 모든 요청에 `credentials: "include"`를 붙입니다. 쿠키에는 `HttpOnly`, `Secure`, `SameSite=Lax`를 붙입니다. 화면 주소가 `http`인 내 컴퓨터에서만 `Secure`를 뺍니다. 쿠키 이름은 `session`이고 30일 동안 로그인이 유지됩니다.
 - `GET`이 아닌 요청에는 보낼 값이 없어도 `Content-Type: application/json`을 붙입니다. 없으면 415입니다.
-- 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`, `/used/:id/buy`입니다. 없으면 400 `BAD_REQUEST`입니다.
+- 돈을 내는 주문에는 `Idempotency-Key` 헤더를 붙입니다. `POST /orders`, `/repairs`, `/gifts`입니다. 없으면 400 `BAD_REQUEST`입니다.
 - 영어로 정한 값(`paid`, `snug` 등)은 화면에서 한국어로 바꿔 보여 줍니다.
 
 목록은 모두 이 모양입니다. `limit`은 안 보내면 12, 최대 50입니다. 다음 쪽은 받은 `nextCursor`를 `cursor`에 그대로 넣어 부릅니다. `null`이면 끝입니다.
@@ -629,32 +629,6 @@ type ReceivedGift = {
 };
 ```
 
-### 또껄룩 (중고)
-
-```
-GET    /used               Page<UsedItem>   ?fit=only면 내 몸에 맞는 옷만
-POST   /used               { closetItemId, price, note }   UsedItem (201)
-DELETE /used/:id           그만 팔기 (204)
-POST   /used/:id/buy       { receiver, payWay, expectedTotal }   UsedItem
-```
-
-그사이 팔렸으면 409 `ALREADY_SOLD`입니다. `POST /used/:id/buy`에도 `Idempotency-Key`를 붙입니다.
-
-```ts
-type UsedItem = {
-  id: string;
-  product: Product;
-  size: Size;
-  colorName: string;
-  hemCutCm: number;
-  sellerName: string;
-  price: number;
-  note: string;
-  mine: boolean;
-  sold: boolean;
-};
-```
-
 ## 8. 판매자
 
 로그인이 필요합니다. 입점 신청 말고는 가게가 승인되어야 하고, 아니면 403 `SHOP_NOT_APPROVED`입니다. 판매자는 자기 가게의 값만 봅니다.
@@ -944,6 +918,7 @@ type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  | { type: "notFound"; conditions: string[] } // 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. say 뒤에 한 번, 조건이 없으면 안 옴
   | { type: "go"; path: string }
   | { type: "point"; target: { kind: "product"; productId: string } | { kind: "size"; size: Size } | { kind: "sizeTable" } }
   | { type: "offer"; offers: ClerkOffer[] }
@@ -1177,8 +1152,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 서버를 붙일 때 `web/`에서 같이 고칩니다.
 
-- 내 체형 화면이 `measuredParts`에 없는 치수를 모두 "짐작한 값"으로 보여 줍니다. `photoParts`에 있으면 사진으로 잰 값이라고 보여 줍니다.
 - 옷장과 거울은 아직 그림 마네킹만 씁니다. 상품 화면처럼 3D 파일이 있으면 3D로 보여 줍니다. 이때도 "비슷한 체형에 입힌 모습"이라고 적고, 남는 cm는 손님의 치수로 계산합니다.
 - 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
-- 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기와 중고 사기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
+- 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
 - 정산 화면에 쿠폰으로 깎아 준 돈이 없습니다. `coupons`를 보여 줍니다.

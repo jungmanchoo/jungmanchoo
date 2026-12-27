@@ -8,7 +8,7 @@ import { SERVER } from "./server";
 
 /* 로그인은 서버의 쿠키가 정한다. 화면은 이름과 체형을 브라우저에 적어 두고 쓰므로, 서버의 답이 올 때마다 여기서 맞춘다. */
 
-export const memberOf = (name: string, { info, body, preference, measuredParts }: BodyProfile): Member => ({ name, info, body, preference, measuredParts });
+export const memberOf = (name: string, { info, body, preference, measuredParts, photoParts }: BodyProfile): Member => ({ name, info, body, preference, measuredParts, photoParts });
 
 export function enter({ id, name, personalized, bodyProfile }: Me) {
   useShop.setState({ accountId: id, account: name, personalized, member: bodyProfile && memberOf(name, bodyProfile) });

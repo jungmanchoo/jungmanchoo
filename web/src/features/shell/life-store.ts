@@ -6,7 +6,7 @@ import type { Size } from "@/features/catalog/catalog-types";
 import { type BasicInfo, estimateBody } from "@/features/fit/body";
 import { type Choice, type Member, sampleMember, type Slot } from "./shop-store";
 
-/* 쇼핑 한 바퀴 밖의 기능(룩북, 커뮤니티, 선물, 중고, 친구, 후기)이 쓰는 가짜 저장소 */
+/* 쇼핑 한 바퀴 밖의 기능(룩북, 커뮤니티, 선물, 친구, 후기)이 쓰는 가짜 저장소 */
 
 export type Outfit = Partial<Record<Slot, Choice>>;
 export type Look = { id: string; name: string; outfit: Outfit };
@@ -19,7 +19,6 @@ export type Post = { id: string; author: string; body: Member["body"]; heightCm:
 export type WrittenReview = { productId: string; name: string; heightCm: number; size: Size; stars: number; fit: string; text: string };
 export type Gift = { id: string; productId: string; from: string; to: string; message: string; size?: Size; receivedId?: string; receiver?: Receiver };
 export type Repair = { id: string; title: string; detail: string; shop: string; price: number };
-export type UsedItem = { id: string; choice: Choice; seller: string; price: number; note: string; mine?: boolean };
 export type Friend = { id: string; member: Member; relation: string; shares: boolean };
 
 const person = (name: string, sex: BasicInfo["sex"], heightCm: number, weightKg: number, age: number, preference: Member["preference"] = "relaxed"): Member => {
@@ -59,13 +58,6 @@ const sampleFriends: Friend[] = [
   { id: "f2", member: { ...person("엄마", "female", 158, 58, 57), name: "엄마" }, relation: "가족", shares: true },
   { id: "f3", member: people.minjae, relation: "친구", shares: false },
 ];
-const sampleUsed: UsedItem[] = [
-  { id: "u1", choice: pick("shirt-jacket", "카멜", "M"), seller: "하린", price: 32000, note: "두 번 입었어요" },
-  { id: "u2", choice: pick("tapered", "블랙", "M"), seller: "준서", price: 19000, note: "살이 빠져서 팔아요" },
-  { id: "u3", choice: pick("long-coat", "베이지", "S"), seller: "유나", price: 61000, note: "한 해 겨울 입었어요" },
-  { id: "u4", choice: pick("wide-slacks", "베이지", "S"), seller: "수아", price: 21000, note: "3cm 줄인 바지예요" },
-  { id: "u5", choice: pick("oxford", "하늘", "L"), seller: "태현", price: 14000, note: "새 옷이나 다름없어요" },
-];
 
 const ownReviews: WrittenReview[] = [
   { productId: "own-0", name: "준서", heightCm: 174, size: "M", stars: 5, fit: "맞아요", text: "허리는 딱 맞고 밑단만 3cm 줄였어요." },
@@ -82,7 +74,6 @@ type LifeState = {
   friends: Friend[];
   gifts: Gift[];
   repairs: Repair[];
-  used: UsedItem[];
   searches: string[];
   taste: string | null;
   /** 옷장에서 옆에 세워 함께 입어 볼 친구 */
@@ -98,7 +89,7 @@ const empty = () => ({
   looks: [{ id: "look1", name: "출근하는 날", outfit: { top: pick("oxford", "화이트"), bottom: pick("slacks", "차콜", "M", 4) } }] as Look[],
   photoClothes: [], posts: samplePosts,
   comments: { p1: [{ name: "수아", text: "코트 색 뭐예요?" }, { name: "하린", text: "차콜이에요." }], p3: [{ name: "유나", text: "올리브 잘 어울려요. 사세요!" }], p9: [{ name: "수아", text: "사세요. 두 번 사세요." }, { name: "민재", text: "검정 바지랑 딱이에요." }], p7: [{ name: "하린", text: "몇 cm 줄이셨어요?" }, { name: "서연", text: "6cm요!" }] },
-  reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], used: sampleUsed, searches: ["슬랙스", "니트"], taste: null, togetherId: null, marks: {},
+  reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], searches: ["슬랙스", "니트"], taste: null, togetherId: null, marks: {},
 });
 
 export const useLife = create<LifeState>()(
@@ -129,3 +120,8 @@ export const fakeNumber = (key: string, min: number, max: number) => {
 
 /** 배송 단계를 저장하는 이름. 한 주문에 여러 가게의 옷이 있으면 가게마다 따로 보낸다. */
 export const shipKey = (orderId: string, shopName: string) => `ship:${orderId}:${shopName}`;
+/** 운영자가 이상 거래를 정한 결과를 적는 칸 */
+export const tradeKey = (id: string) => `trade:${id}`;
+export const tradeResults = { ok: "정상 거래로 처리했어요.", hold: "거래를 보류하고 손님과 판매자에게 알렸어요." } as const;
+/** 운영자가 보류한 주문. 확인이 끝날 때까지 판매자가 보낼 수 없다. */
+export const isHeld = (marks: Record<string, string>, orderId: string) => marks[tradeKey(orderId)] === tradeResults.hold;
