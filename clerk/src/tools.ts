@@ -30,7 +30,7 @@ export type Turn = {
   basis?: Basis;
   /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
   unsaid?: Say[];
-  /** 옷을 못 찾았을 때 알아들은 조건. AI가 조건을 바꿔 여러 번 찾아도 처음 것을 둔다. 뒤의 것은 손님이 말한 조건이 아닐 수 있다. */
+  /** 옷을 못 찾았을 때 알아들은 조건. AI가 조건을 바꿔 여러 번 찾아도 처음 것을 둔다. 뒤의 것은 손님이 말한 조건이 아닐 수 있다. 처음에 보낼 조건이 없었으면 빈 배열 */
   missed?: string[];
   /** 바로 앞에서 못 찾아 AI가 조건을 바꿔 다시 찾는 중 */
   isRetry?: boolean;
@@ -184,7 +184,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
-    turn.missed ??= words.conditions;
+    turn.missed ??= words.conditions ?? [];
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) } };
   }

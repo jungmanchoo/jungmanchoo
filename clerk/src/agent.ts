@@ -98,7 +98,7 @@ export class Clerk {
       turn.prepared = undefined;
     }
     if (said.length === 0) await this.speak("", turn, looking ?? null, guest);
-    if (turn.missed) turn.send({ type: "notFound", conditions: turn.missed });
+    if (turn.missed?.length) turn.send({ type: "notFound", conditions: turn.missed });
     return [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
   }
 

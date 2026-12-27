@@ -39,6 +39,9 @@ test("못 찾았을 때 보내는 조건은 손님이 말한 것이고, 옷을 �
   // 보던 옷에 어울리는 옷은 조건만 떼어 다시 찾을 수 없다.
   clerk.state.script = [calling(["find_clothes", { goesWith: "slacks", maxPrice: 10 }]), saying("그 값에는 어울리는 옷이 없어요.")];
   expect(notFoundIn(await clerk.talk("이거에 어울리는 10원짜리 옷", { page: slacks }))).toEqual([]);
+  // 그 뒤에 AI가 조건을 바꿔 다시 찾아도 없으면, 그 조건도 손님이 말한 것이 아니다.
+  clerk.state.script = [calling(["find_clothes", { goesWith: "slacks", maxPrice: 10 }]), calling(["find_clothes", { kinds: ["skirt"], maxPrice: 20 }]), saying("그 값에는 어울리는 옷이 없어요.")];
+  expect(notFoundIn(await clerk.talk("이거에 어울리는 10원짜리 옷", { page: slacks }))).toEqual([]);
 });
 
 test("한 번에 여러 가지를 부탁하면 모두 답하고, 단추는 하나로 모아 맨 끝에 준다", async () => {
