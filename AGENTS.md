@@ -43,7 +43,7 @@ git switch -c feature/짧은-설명 --no-track origin/develop   # 버그는 fix/
 | 여유 | 옷 둘레에서 몸 둘레를 뺀 길이 | `chestEase` |
 | 직접 잰 부위 | 손님이 재거나 고친 치수. 사진으로 잰 부위는 `photoParts`이고, 둘 다 아니면 짐작한 값 | `measuredParts` |
 | 찜 | 마음에 드는 옷을 모아 두는 것. 상품에는 "좋아요"라고 쓰지 않음 | `wish` |
-| 옷장, 룩로그, 또껄룩 | 가진 옷, 입은 모습을 올리는 글, 중고 | `closet`, `community`, `used` |
+| 옷장, 룩로그 | 가진 옷, 입은 모습을 올리는 글 | `closet`, `community` |
 
 ## 지킬 것
 어기면 버그입니다. 요청이 이 규칙과 부딪치면 고치지 말고 사람에게 먼저 묻습니다.
