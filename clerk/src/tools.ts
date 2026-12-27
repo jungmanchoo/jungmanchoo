@@ -9,6 +9,7 @@ import type { Tool } from "./llm.js";
 import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { colorWords } from "./search/words.js";
+import { findStock, type ShopStock } from "./shop-stock.js";
 import type { Shopper } from "./shopper.js";
 
 /*
@@ -26,6 +27,8 @@ export type Turn = {
   hasPhoto?: boolean;
   signal: AbortSignal;
   send: (event: ClerkEvent) => void;
+  /** 색 이름이 없는 옷의 색과 재고를 물을 쇼핑몰 서버. 예시 손님으로 켰으면 없다. */
+  shopApiUrl?: string;
   /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
   basis?: Basis;
   /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
@@ -248,7 +251,11 @@ export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNa
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });
   learn(turn, text);
-  if (size) send({ type: "offer", offers: cartOffers(garment, [{ size, hemCutCm }, ...(second ? [second] : [])], turn) });
+  if (size) {
+    // 크롤링한 옷은 색 이름이 없어 담을 색과 재고를 쇼핑몰 서버에 묻는다.
+    const shop = garment.colorNames.length === 0 && !garment.soldOut && turn.shopApiUrl ? await findStock(turn.shopApiUrl, garment.id, turn.signal) : null;
+    send({ type: "offer", offers: cartOffers(garment, [{ size, hemCutCm }, ...(second ? [second] : [])], turn, shop) });
+  }
   return { content: text, ends: true };
 }
 
@@ -269,17 +276,22 @@ function colorsToOffer({ id, colorNames }: Garment, { text, page }: Turn): strin
   return isPicked ? [page.colorName!] : left;
 }
 
-function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[], turn: Turn): ClerkOffer[] {
+/** shop은 쇼핑몰 서버에 물은 색과 재고. 있으면 그 사이즈에서 팔고 품절이 아닌 색만 준다. 남은 수를 모르면(null) 품절이 아니다. */
+function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[], turn: Turn, shop: ShopStock | null): ClerkOffer[] {
   const { page } = turn;
   const path = `/products/${encodeURIComponent(garment.id)}`;
-  const colors = garment.soldOut ? [] : colorsToOffer(garment, turn).slice(0, picks.length > 1 ? COLOR_BUTTONS_FOR_TWO : COLOR_BUTTONS);
+  const colors = garment.soldOut ? [] : colorsToOffer(shop ? { ...garment, colorNames: shop.colorNames } : garment, turn);
+  const canBuy = (size: string, colorName: string) => !shop || shop.stock.some((row) => row.size === size && row.colorName === colorName && row.left !== 0);
+  const offered = picks
+    .map((pick) => ({ ...pick, colors: colors.filter((colorName) => canBuy(pick.size, colorName)).slice(0, picks.length > 1 ? COLOR_BUTTONS_FOR_TWO : COLOR_BUTTONS) }))
+    .filter((pick) => pick.colors.length > 0);
   // 품절이거나, 남은 색이 없거나, 색 이름을 모르면 담을 수 없다. 다른 옷을 찾거나 상품 화면에서 직접 고르게 한다.
-  if (colors.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
+  if (offered.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
   const productId = garment.id;
   // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [
-    ...picks.flatMap(({ size }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
-    ...picks.map(({ size, hemCutCm }): ClerkOffer => ({ kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
+    ...offered.flatMap(({ size, colors }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
+    ...offered.map(({ size, hemCutCm, colors }): ClerkOffer => ({ kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
   ];
 }
 
