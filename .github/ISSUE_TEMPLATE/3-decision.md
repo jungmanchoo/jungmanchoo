@@ -3,6 +3,7 @@ name: 정할 것
 about: 코드를 쓰기 전에 팀이 정해야 하는 것
 title: "[결정] "
 labels: 정할 것
+type: Task
 ---
 
 ## 정할 것
