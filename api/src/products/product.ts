@@ -41,6 +41,10 @@ export const partsOf: Record<GarmentKind, GarmentPart[]> = {
   skirt: ["waist_flat", "hip_flat", "hem_flat", "length"],
   pants: ["waist_flat", "hip_flat", "thigh_flat", "hem_flat", "front_rise", "back_rise", "inseam", "length"],
 };
+/** 판매자와 운영자에게 보여 주는 치수 이름 */
+export const partLabels: Record<GarmentPart, string> = {
+  shoulder: "어깨", chest_flat: "가슴", sleeve: "소매", length: "총장", hem_flat: "밑단", waist_flat: "허리", hip_flat: "엉덩이", thigh_flat: "허벅지", front_rise: "앞밑위", back_rise: "뒤밑위", inseam: "안쪽 기장",
+};
 /** waist_flat을 waistFlatCm으로 바꾼다. */
 export const cmName = (part: GarmentPart) => `${part.replace(/_(.)/g, (_, letter: string) => letter.toUpperCase())}Cm`;
 
