@@ -134,11 +134,11 @@ export function HomePage() {
 
   return (
     <>
-      <div className="lg:border-b lg:border-stone-300">
+      <div className="relative">
         <h1 className="sr-only">Take a Look 홈</h1>
-        <div className="mx-auto max-w-[1240px] lg:flex lg:px-7">
-          <KindList className="hidden w-52 shrink-0 content-center border-x border-stone-300 px-2 lg:grid" />
-          <Banner products={newest.data?.items ?? []} member={member} personalized={personalized} place={place} />
+        <Banner products={newest.data?.items ?? []} member={member} personalized={personalized} place={place} />
+        <div className="wrap pointer-events-none absolute inset-0 hidden lg:block">
+          <KindList className="pointer-events-auto grid h-full w-52 content-center bg-black/60 px-2 text-white [&_a:hover]:bg-white/15" />
         </div>
       </div>
       <KindShortcuts />
