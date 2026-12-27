@@ -8,9 +8,9 @@ import { Button } from "./ui";
 
 export const alertNames: Record<AlertKind, { short: string; full: string }> = {
   pants: { short: "바지", full: "허리가 맞는 바지" },
-  skirt: { short: "치마", full: "허리가 맞는 치마" },
+  skirt: { short: "스커트", full: "허리가 맞는 스커트" },
   top: { short: "상의", full: "품이 맞는 상의" },
-  outer: { short: "겉옷", full: "품이 맞는 겉옷" },
+  outer: { short: "아우터", full: "품이 맞는 아우터" },
   dress: { short: "원피스", full: "원피스" },
 };
 

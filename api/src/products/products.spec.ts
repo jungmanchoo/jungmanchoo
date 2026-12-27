@@ -136,6 +136,7 @@ test("조건으로 거른다", async () => {
   expect(await find({ minPrice: "35000", maxPrice: "40000" })).toBe("데님,니트");
   expect(await find({ onSale: "true" })).toBe("데님");
   expect(await find({ q: "조건가게 겉옷  크림" })).toBe("울 코트");
+  expect(await find({ q: "아우터" })).toBe("울 코트");
   expect(await find({ q: "니트 바지" })).toBe("");
   // %와 _는 아무 글자가 아니라 그 글자다.
   expect(await find({ q: "%" })).toBe("울 코트");
