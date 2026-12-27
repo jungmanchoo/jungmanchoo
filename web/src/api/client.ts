@@ -132,6 +132,8 @@ export const api = {
   prepareShipment: (id: string) => request<SellerShipment>("POST", `/seller/shipments/${id}/prepare`),
   /** 이미 보낸 주문이면 송장 번호를 고친다. */
   sendShipment: ({ id, ...parcel }: { id: string; carrier: string; trackingNumber: string }) => request<SellerShipment>("POST", `/seller/shipments/${id}/send`, parcel),
+  /** 보내지 못하는 우리 가게 옷만 취소한다. */
+  refuseShipment: ({ id, reason }: { id: string; reason: string }) => request<SellerShipment>("POST", `/seller/shipments/${id}/cancel`, { reason }),
   sellerReturns: () => request<Page<ReturnView>>("GET", "/seller/returns"),
   decideReturn: ({ id, ...decision }: { id: string } & ReturnDecision) => request<ReturnView>("PATCH", `/seller/returns/${id}`, decision),
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),

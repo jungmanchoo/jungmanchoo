@@ -7,7 +7,7 @@ import { won } from "@/features/catalog/sample-products";
 import { measureFit } from "@/features/fit/fit-rules";
 import { useLife } from "@/features/shell/life-store";
 import { MemberOnly, Page, Tag } from "@/features/shell/parts";
-import { type Choice, slotOf, useShop } from "@/features/shell/shop-store";
+import { boughtLines, type Choice, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty, Toggle } from "@/features/shell/ui";
 
 /** 우리 쇼핑몰에서 산 옷만 되파는 중고. 저장된 치수로 중고도 입어 본다. */
@@ -48,7 +48,7 @@ function Sell({ name }: { name: string }) {
   const router = useRouter();
   const { owned, orders } = useShop();
   const { used, put } = useLife();
-  const bought = [...new Map([...orders.filter((order) => !order.isSample && !order.canceled).flatMap((order) => order.lines), ...owned].map((item) => [[item.productId, item.size, item.colorName, item.hemCutCm].join(), item as Choice])).values()];
+  const bought = [...new Map([...boughtLines(orders.filter((order) => !order.isSample)), ...owned].map((item) => [[item.productId, item.size, item.colorName, item.hemCutCm].join(), item as Choice])).values()];
   const [index, setIndex] = useState(0);
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
