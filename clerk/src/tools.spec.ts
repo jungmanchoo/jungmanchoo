@@ -111,6 +111,16 @@ test("아이 옷으로 채운 뒤 옷이 없으면 대상을 풀어 어른 옷�
   expect(asked[0]!.conditions.target).toBe("키즈");
 });
 
+test("이 중에 별로라며 다른 종류의 옷을 찾으면 보여 준 옷에서만 고르지 않는다", async () => {
+  const isAmongShown = async (text: string) => {
+    const { turn, events } = turnOf(text);
+    await runTool("find_clothes", { colors: ["black"] }, { ...turn, conversation: { ...turn.conversation, shownIds: ["dress"] } });
+    return events.some((event) => event.type === "say" && event.text.startsWith("보여 드린 옷 가운데"));
+  };
+  expect(await isAmongShown("이 중에 검정 있어요?")).toBe(true);
+  for (const word of ["겉옷", "아우터", "치마", "스커트"]) expect(await isAmongShown(`이 중에 별로예요. 검정으로 다른 ${word}`), word).toBe(false);
+});
+
 test("손님이 종류를 말하지 않았고 다른 단서도 없으면 모델이 짐작한 종류로 좁히지 않는다", async () => {
   const kindsFor = async (text: string, over: Partial<Turn> = {}, rest = "후리스, 플리스") => {
     const { turn, asked } = turnOf(text);
