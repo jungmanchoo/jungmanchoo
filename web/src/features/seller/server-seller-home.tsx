@@ -57,11 +57,11 @@ function Listings() {
         <ul className="mt-6 grid gap-3">
           {toFix.map((listing) => (
             <li key={listing.id}><button type="button" onClick={() => { setEditing(toDraft(listing)); router.push("/seller/new"); }} className={todo}>
-              <span className="h-20 w-16 shrink-0"><ProductPicture product={listing.product} className="size-full" /></span><span className="flex-1"><b className="block text-lg">{listing.product.name}, 고쳐 달라는 요청이 왔어요</b>{listing.requestNote}</span><ChevronRight />
+              <span className="h-20 w-16 shrink-0"><ProductPicture product={listing.product} className="size-full" /></span><span className="min-w-0 flex-1 wrap-anywhere"><b className="block text-lg">{listing.product.name}, 고쳐 달라는 요청이 왔어요</b>{listing.requestNote}</span><ChevronRight />
             </button></li>
           ))}
           {low.map(({ listing, least }) => (
-            <li key={listing.id}><button type="button" onClick={() => showStock(listing.id)} className={todo}><span className="flex-1"><b className="block text-lg">{listing.product.name} {least.size}, {least.colorName}, {least.left === 0 ? "다 팔렸어요" : `${least.left}벌 남았어요`}</b>재고를 채워 주세요.</span><ChevronRight /></button></li>
+            <li key={listing.id}><button type="button" onClick={() => showStock(listing.id)} className={todo}><span className="min-w-0 flex-1 wrap-anywhere"><b className="block text-lg">{listing.product.name} {least.size}, {least.colorName}, {least.left === 0 ? "다 팔렸어요" : `${least.left}벌 남았어요`}</b>재고를 채워 주세요.</span><ChevronRight /></button></li>
           ))}
         </ul>
       )}
@@ -77,7 +77,7 @@ function MyShop() {
   const { data: shop, error, refetch } = useSellerShop(isStopped);
   if (!summary) return <ShopForm />;
   if (summary.status === "approved") return <Listings />;
-  if (summary.status === "review") return <div className="wrap max-w-3xl pt-14 text-center"><h1 className="title">{summary.name}의 신청을 확인하고 있어요</h1><p className="mt-3 text-lg">승인되면 바로 옷을 올릴 수 있어요.</p></div>;
+  if (summary.status === "review") return <div className="wrap max-w-3xl pt-14 text-center"><h1 className="title wrap-anywhere">{summary.name}의 신청을 확인하고 있어요</h1><p className="mt-3 text-lg">승인되면 바로 옷을 올릴 수 있어요.</p></div>;
   if (shop) return <ShopForm shop={shop} />;
   return <div className="wrap max-w-3xl pt-10">{error ? <LoadFailed what="신청한 내용을" error={error} onRetry={() => void refetch()} /> : <BoxLoading />}</div>;
 }

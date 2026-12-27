@@ -28,7 +28,8 @@ export function ApprovedGate({ children }: { children: ReactNode }) {
 export function SellerGate({ children }: { children: ReactNode }) {
   const shop = useWork((state) => state.shop);
   const openSampleShop = useWork((state) => state.openSampleShop);
-  useEffect(() => { if (SERVER && !shop) openSampleShop(); }, [shop, openSampleShop]);
+  // 예전 연습 화면에서 신청해 본 브라우저에는 승인되지 않은 가게가 남아 있을 수 있다.
+  useEffect(() => { if (SERVER && shop?.status !== "approved") openSampleShop(); }, [shop, openSampleShop]);
   if (shop?.status === "approved") return children;
   return SERVER ? null : <NotApproved />;
 }
