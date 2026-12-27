@@ -20,11 +20,12 @@ import { won } from "./sample-products";
 const isNew = ({ createdAt }: Product) => Date.now() - Date.parse(createdAt) < 86_400_000;
 const displayBody = estimateBody({ sex: "male", heightCm: 174, weightKg: 66, age: 27 });
 
-/** 대표 사진. 사진이 없거나 열리지 않으면 치수와 색으로 그린 그림을 보여 준다. */
-export function ProductPicture({ product, color = product.colors[0], className = "" }: { product: Product; color?: ProductColor; className?: string }) {
+/** 대표 사진. 사진이 없거나 열리지 않으면 치수와 색으로 그린 그림을 보여 준다. drawing이 null이면 그림도 보여 주지 않는다. */
+export function ProductPicture({ product, color = product.colors[0], className = "", drawing }: { product: Product; color?: ProductColor; className?: string; drawing?: null }) {
   const [broken, setBroken] = useState<string[]>([]);
   const url = product.imageUrls.find((item) => !broken.includes(item));
   if (url) return <img src={url} alt={product.name} loading="lazy" onError={() => setBroken([...broken, url])} className={`object-contain mix-blend-multiply ${className}`} />;
+  if (drawing === null) return null;
   const garment = product.sizes.find((item) => item.size === "M") ?? product.sizes[0];
   return (
     <Mannequin ghost body={displayBody} view={isUpper(garment.kind) ? "upper" : "lower"} label={`${product.name} ${color.name}`} className={className}
