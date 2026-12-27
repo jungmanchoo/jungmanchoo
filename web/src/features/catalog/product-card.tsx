@@ -93,10 +93,14 @@ export function ProductCard({ product, rank, worn, families = [], photo, box = "
           {/* 좁은 칸에서는 찜 단추와 겹치지 않게 표시를 위쪽에 둔다. */}
           {badge && <span className={`absolute left-2 ${compact || over ? `${isNew(product) ? "top-10.5" : "top-2"} ${over ? "" : "lg:bottom-2 lg:top-auto"}` : "bottom-2"}`}>{badge}</span>}
           {over && (
-            <div className="absolute inset-x-0 bottom-0 rounded-b-xl bg-linear-to-t from-black/75 to-transparent px-3 pb-3 pt-16 text-white lg:px-4 lg:pb-4">
-              <p className="truncate text-[13px] lg:text-[15px]">{product.brand}</p>
-              <h3 className="truncate font-medium lg:text-lg">{product.name}</h3>
-              <PriceLine product={product} small light />
+            <div className="absolute inset-x-0 bottom-0 text-white">
+              {/* 사진이 밝든 어둡든 읽히게 바탕을 채우고, 옷을 가리는 그림자가 길어지지 않게 그 위에 둔다. */}
+              {fit && <span className={`mx-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-bold lg:mx-3 lg:text-[15px] ${fit.wearable ? "bg-white text-ink" : "bg-black/65"}`}>{fitLabel(fit)}</span>}
+              <div className="rounded-b-xl bg-linear-to-t from-black/75 via-black/55 via-70% to-transparent px-3 pb-3 pt-6 lg:px-4 lg:pb-4">
+                <p className="truncate text-[13px] lg:text-[15px]">{product.brand}</p>
+                <h3 className="truncate font-medium lg:text-lg">{product.name}</h3>
+                <PriceLine product={product} small light />
+              </div>
             </div>
           )}
         </div>
