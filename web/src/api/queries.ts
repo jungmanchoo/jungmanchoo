@@ -1,5 +1,6 @@
 "use client";
 import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
@@ -60,10 +61,14 @@ export function checkLogin() {
 const welcome = (me: Me) => { enter(me); if (me.taste) useLife.getState().put({ taste: me.taste }); };
 export const useLogin = () => useMutation({ mutationFn: (input: LoginInput) => api.login(input), onSuccess: welcome });
 export const useSignup = () => useMutation({ mutationFn: (input: SignupInput) => api.signup(input), onSuccess: welcome });
-export const useLogout = () => useMutation({
-  mutationFn: async () => { if (SERVER) await api.logout(); },
-  onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); },
-});
+/** 로그아웃하고 홈으로 간다. 부른 화면이 먼저 사라져도 홈으로 가도록 여기서 옮긴다. */
+export function useLogout() {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async () => { if (SERVER) await api.logout(); },
+    onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); router.push("/"); },
+  });
+}
 
 /** 체형을 저장한다. 바꿀 칸만 받고, 나머지는 보낼 차례가 됐을 때의 값을 쓴다. 그래서 잇달아 고쳐도 앞에 고친 것을 잃지 않는다. */
 export const useSaveBody = () => useMutation({
@@ -257,10 +262,12 @@ function useWorkChange<Input, Output>(mutationFn: (input: Input) => Promise<Outp
   });
 }
 export const useApplyShop = () => useWorkChange(api.applyShop);
+export const useWriteNote = () => useMutation({ mutationFn: api.writeNote });
 export const useSaveListing = () => useWorkChange(api.saveListing);
 export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
 export const usePrepareShipment = () => useWorkChange(api.prepareShipment);
 export const useSendShipment = () => useWorkChange(api.sendShipment);
+export const useRefuseShipment = () => useWorkChange(api.refuseShipment);
 export const useDecideReturn = () => useWorkChange(api.decideReturn);
 export const useDecideShop = () => useWorkChange(api.decideShop);
 export const useDecideListings = () => useWorkChange(api.decideListings);

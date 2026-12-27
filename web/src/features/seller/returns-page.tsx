@@ -21,7 +21,7 @@ const undoClass = "min-h-11 font-bold underline underline-offset-4";
 /** 연습 모드와 쇼핑몰 서버의 반품을 같은 카드로 보여 준다. */
 type Request = Pick<ReturnView, "id" | "quantity" | "buyerName" | "reason" | "misfit" | "triedFit" | "status" | "question" | "answer"> & { product: Product; size: Size; color?: ProductColor; price: number };
 
-function ReturnCard({ item, acceptedNote, isPending, error, onDecide }: { item: Request; acceptedNote: string; isPending?: boolean; error?: Error | null; onDecide: (decision: ReturnDecision) => void }) {
+function ReturnCard({ item, acceptedNote, isPending, error, onDecide }: { item: Request; acceptedNote: string; isPending?: boolean; error?: Error | null; /** 저장까지 끝나면 onDone을 부른다. */ onDecide: (decision: ReturnDecision, onDone?: () => void) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const { product, size, color, quantity, price } = item;
   const answerLine = item.answer && <p className="mt-2 rounded-lg border-2 border-stone-300 bg-white px-4 py-3"><b>{item.buyerName} 님의 답</b><br />{item.answer}</p>;
@@ -42,7 +42,7 @@ function ReturnCard({ item, acceptedNote, isPending, error, onDecide }: { item: 
                 <Button disabled={isPending} onClick={() => onDecide({ status: "accepted" })}>반품 받기</Button>
               </div>
             ) : (
-              <form className="mt-4" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) { onDecide({ status: "question", question: draft.trim() }); setDraft(null); } }}>
+              <form className="mt-4" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) onDecide({ status: "question", question: draft.trim() }, () => setDraft(null)); }}>
                 <label htmlFor={`question-${item.id}`} className="font-bold">물어볼 말<textarea id={`question-${item.id}`} maxLength={200} value={draft} onChange={(event) => setDraft(event.target.value)} className="field mt-1 !h-24 py-3" /></label>
                 <div className="mt-3 flex justify-end gap-2"><Button tone="line" onClick={() => setDraft(null)}>그만두기</Button><Button type="submit" disabled={!draft.trim() || isPending}>보내기</Button></div>
               </form>
@@ -76,7 +76,7 @@ function PracticeReturns() {
         const price = orders.flatMap(({ lines }) => lines).find(({ id }) => id === line.id)?.paidPrice ?? product.price;
         const request = { ...item, reason: reasonOf({ line, ...item }), product, size: line.size, color: product.colors.find(({ name }) => name === line.colorName), quantity: line.quantity, price };
         // 되돌리면 물은 말을, 새로 물으면 지난 답을 지운다.
-        return <ReturnCard key={item.id} item={request} acceptedNote="재고와 받을 돈도 고쳤어요." onDecide={(decision) => updateReturn(item.id, { ...decision, ...(decision.status === "question" && { answer: "" }), ...(decision.status === "asked" && item.status === "question" && { question: "" }) })} />;
+        return <ReturnCard key={item.id} item={request} acceptedNote="재고와 받을 돈도 고쳤어요." onDecide={(decision, onDone) => { updateReturn(item.id, { ...decision, ...(decision.status === "question" && { answer: "" }), ...(decision.status === "asked" && item.status === "question" && { question: "" }) }); onDone?.(); }} />;
       })}
     </ReturnList>
   );
@@ -90,7 +90,7 @@ function ServerReturns() {
     <ReturnList left={returns.filter(({ status }) => status === "asked").length}>
       {returns.map(({ item: { product, size, color, price }, ...request }) => (
         <ReturnCard key={request.id} item={{ ...request, product, size, color, price }} acceptedNote="옷이 돌아오면 판매자 홈에서 재고를 고쳐 주세요." isPending={decide.isPending}
-          error={decide.variables?.id === request.id ? decide.error : null} onDecide={(decision) => decide.mutate({ id: request.id, ...decision })} />
+          error={decide.variables?.id === request.id ? decide.error : null} onDecide={(decision, onDone) => decide.mutate({ id: request.id, ...decision }, { onSuccess: onDone })} />
       ))}
     </ReturnList>
   );

@@ -138,7 +138,7 @@ export function HomePage() {
         <h1 className="sr-only">Take a Look 홈</h1>
         <div className="mx-auto max-w-[1240px] lg:flex lg:px-7">
           <KindList className="hidden w-52 shrink-0 content-center border-x border-stone-300 px-2 lg:grid" />
-          {newest.data?.items.length ? <Banner products={newest.data.items} member={member} personalized={personalized} place={place} /> : <div className="min-h-[430px] flex-1 bg-sun">{newest.isError && <div className="p-8"><LoadFailed what="새 옷을" error={newest.error} onRetry={() => void newest.refetch()} /></div>}</div>}
+          <Banner products={newest.data?.items ?? []} member={member} personalized={personalized} place={place} />
         </div>
       </div>
       <KindShortcuts />

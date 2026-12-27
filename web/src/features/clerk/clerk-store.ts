@@ -3,8 +3,9 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Size } from "@/features/catalog/catalog-types";
 import type { ClerkOffer, PointTarget } from "./agent-contract";
+import type { Drop } from "./clerk-types";
 
-export type Line = { id: number; from: "guest" | "clerk"; text: string; basis?: { label: string; value: string }; productIds?: string[]; offers?: ClerkOffer[] };
+export type Line = { id: number; from: "guest" | "clerk"; text: string; basis?: { label: string; value: string }; productIds?: string[]; offers?: ClerkOffer[]; /** 옷을 못 찾았을 때 손님이 눌러서 뺄 수 있는 조건 */ drops?: Drop[] };
 
 type ClerkState = {
   lines: Line[];
