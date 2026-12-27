@@ -36,13 +36,13 @@ function OrderCard({ shipment, tab }: { shipment: SellerShipment; tab: ShipmentT
     <li className={`rounded-2xl border-2 p-5 ${tab === "new" ? "border-ink" : "border-stone-300"}`}>
       <h2 className="flex flex-wrap items-center gap-2 text-xl font-black">{buyerName} 님 {tab === "sent" && <Tag tone="dark">{status === "delivered" ? "도착했어요" : "가는 중"}</Tag>}</h2>
       <p className="text-stone-600">주문번호 <span className="tabular-nums">{orderNumber}</span></p>
-      <ul className="mt-3">{items.map((item) => <li key={item.id} className="flex items-center gap-4 border-t border-stone-200 py-2.5"><ProductPicture product={item.product} color={item.color} className="h-16 w-14 rounded-lg bg-[#f1efec] p-1" /><span className="flex-1"><b className="block">{item.name}</b>{item.color.name}, {item.size}{item.hemCutCm > 0 && `, 밑단 ${item.hemCutCm}cm 줄이기`}</span><b>{item.quantity}벌</b></li>)}</ul>
+      <ul className="mt-3">{items.map((item) => <li key={item.id} className="flex items-center gap-4 border-t border-stone-200 py-2.5"><ProductPicture product={item.product} color={item.color} className="h-16 w-14 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-0 flex-1 wrap-anywhere"><b className="block">{item.name}</b>{item.color.name}, {item.size}{item.hemCutCm > 0 && `, 밑단 ${item.hemCutCm}cm 줄이기`}</span><b>{item.quantity}벌</b></li>)}</ul>
       {tab !== "canceled" && receiver && <p className="border-t border-stone-200 pt-3"><b>받는 곳</b><br />{receiver.name}, {receiver.phone}<br />{receiver.address} {receiver.addressDetail}{receiver.memo && <><br />{receiver.memo}</>}</p>}
       {tab === "new" && repairShop && <p className="mt-3">{repairShop}에서 줄인 뒤 보내요</p>}
       {status === "paid" && tab === "new" && <div className="mt-4 flex flex-wrap items-center justify-end gap-3"><span>준비를 시작하면 손님이 취소할 수 없어요.</span><Button disabled={prepare.isPending} onClick={() => prepare.mutate(id)}>준비 시작하기</Button></div>}
       {prepare.error && <p role="alert" className="error">{prepare.error.message}</p>}
       {status === "preparing" && tab === "new" && <ParcelForm shipment={shipment} />}
-      {tab === "new" && <CancelForm isPending={refuse.isPending} error={refuse.error} onCancel={(reason) => refuse.mutate({ id, reason })} />}
+      {tab === "new" && <CancelForm isPending={refuse.isPending} error={refuse.error} onClose={refuse.reset} onCancel={(reason) => refuse.mutate({ id, reason })} />}
       {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{cancelReason ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line">{cancelReason}</span></> : <b>손님이 취소했어요</b>}</p>}
       {tab === "sent" && (isFixing ? <ParcelForm shipment={shipment} onDone={() => setIsFixing(false)} />
         : <p className="mt-3 text-stone-600">{trackingNumber && <>{carrier}, 송장 번호 <span className="tabular-nums">{trackingNumber}</span> </>}<button type="button" onClick={() => setIsFixing(true)} className="min-h-11 font-bold text-ink underline underline-offset-4">송장 번호 고치기</button></p>)}
