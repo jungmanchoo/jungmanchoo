@@ -12,11 +12,13 @@ import { fitLabel, bestFit } from "@/features/fit/fit-rules";
 import { useWork } from "@/features/seller/work-store";
 import { useAway } from "@/features/shell/away";
 import { slotOf, useShop } from "@/features/shell/shop-store";
-import type { ClerkOffer, PageView, PointTarget } from "./agent-contract";
+import type { ClerkEvent, ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
 import { type Line, useClerk } from "./clerk-store";
+import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
+import { conditionsIn, conditionsSaid, dropsOf, findWith, SEARCHING } from "./drop-condition";
 import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords, starters } from "./practice-agent";
 
@@ -195,20 +197,20 @@ export function ClerkCompanion() {
 
   /** 지금 듣고 있는 답. 손님이 새로 말하면 멈춘다. */
   const listening = useRef<AbortController | null>(null);
-  const ask = useCallback(async (text: string) => {
-    if (!text.trim()) return;
+  const listen = useCallback(async (text: string, conditions: string[], answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>) => {
     listening.current?.abort();
     const mine = new AbortController();
     listening.current = mine;
     setNudge(null);
     setDesk(true);
     set({ open: true, target: null, working: "듣고 있어요" });
-    add({ from: "guest", text: text.trim() });
+    add({ from: "guest", text });
     let said = null as Omit<Line, "id"> | null;
+    let searched = false;
     try {
-      for await (const event of askAgent({ conversationId: conversationId(), text: text.trim(), imageUrls: [], page: readPage(pathNow.current) }, mine.signal)) {
+      for await (const event of answer(mine.signal)) {
         if (mine.signal.aborted) return;
-        if (event.type === "working") set({ working: event.text });
+        if (event.type === "working") { searched ||= event.text === SEARCHING; set({ working: event.text }); }
         else if (event.type === "go") router.push(event.path);
         else if (event.type === "point") set({ target: event.target });
         else if (event.type === "say") { if (said) add(said); said = { from: "clerk", text: event.text, basis: event.basis }; }
@@ -219,6 +221,11 @@ export function ClerkCompanion() {
         else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
       }
       if (mine.signal.aborted) return;
+      if (said && !said.productIds && !said.offers) {
+        const told = conditionsIn(said.text);
+        said.drops = await dropsOf(told.length > 0 ? told : searched ? conditions : []);
+        if (mine.signal.aborted) return;
+      }
       if (said) add(said);
     } catch (error) {
       if (mine.signal.aborted) return;
@@ -229,6 +236,11 @@ export function ClerkCompanion() {
       if (listening.current === mine) { listening.current = null; set({ working: "" }); }
     }
   }, [add, router, set]);
+  const ask = useCallback(async (words: string) => {
+    const text = words.trim();
+    if (text) await listen(text, conditionsSaid(text), (signal) => askAgent({ conversationId: conversationId(), text, imageUrls: [], page: readPage(pathNow.current) }, signal));
+  }, [listen]);
+  const dropCondition = ({ condition, left }: Drop) => void listen(`${condition} 빼고 찾아 줘`, left, (signal) => findWith(left, signal));
 
   // 다른 화면의 단추가 부탁한 말
   useEffect(() => { if (request) { set({ request: "" }); void ask(request); } }, [request, ask, set]);
@@ -371,7 +383,7 @@ export function ClerkCompanion() {
       {(open || nudge) && !resting && !held && (
         <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk}>
           {open
-            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })} />
+            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })} />
             : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
         </Bubble>
       )}
@@ -410,7 +422,12 @@ const Offers = ({ offers, onTake }: { offers: ClerkOffer[]; onTake: (offer: Cler
   <div className="mt-3 flex flex-wrap gap-2">{offers.map((offer) => <button key={offer.label} type="button" onClick={() => onTake(offer)} className={`min-h-11 rounded-full border-2 border-ink px-4 font-bold ${offer.kind === "say" ? "bg-white hover:bg-stone-100" : "bg-sun hover:bg-[#ffcb2e]"}`}>{offer.label}</button>)}</div>
 );
 
-function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onClose: () => void; onRest: () => void }) {
+/** 누르면 그 조건을 빼고 다시 찾는다. */
+const Drops = ({ drops, onDrop }: { drops: Drop[]; onDrop: (drop: Drop) => void }) => (
+  <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${drop.condition} 빼고 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
+);
+
+function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void }) {
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -430,6 +447,7 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { 
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
               {line.productIds && <Found ids={line.productIds} isSmall={desk} />}
               {line.offers && index === lines.length - 1 && !working && <Offers offers={line.offers} onTake={onTake} />}
+              {!!line.drops?.length && index === lines.length - 1 && !working && <Drops drops={line.drops} onDrop={onDrop} />}
             </div>)}
         {working && <p className="text-[17px] text-stone-600">{working}<span aria-hidden className="clerk-dots" /></p>}
       </div>

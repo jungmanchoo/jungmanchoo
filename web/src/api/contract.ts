@@ -13,6 +13,8 @@ export type ColorFamily = "black" | "gray" | "white" | "beige" | "brown" | "red"
 export type ProductQuery = {
   q?: string;
   kind?: GarmentKind;
+  /** female과 male에는 unisex와 성별을 모르는 옷도 나온다. */
+  gender?: "female" | "male" | "unisex";
   brand?: string[];
   minPrice?: number;
   maxPrice?: number;
