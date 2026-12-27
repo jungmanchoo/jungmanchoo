@@ -90,4 +90,7 @@ export async function startClerk() {
   return { state, memory, products, imageOrigins, url, send, talk, stop };
 }
 
+/** AI가 들은 말. 도구를 부른 번호는 무작위라 우연히 "176"이 들어갈 수 있어서 뺀다. 손님 번호는 글 안에 있으므로 그대로 남는다. */
+export const heardText = (heard: unknown) => JSON.stringify(heard).replace(/"(?:tool_call_)?id":"[0-9a-f-]{36}"/g, "");
+
 export const readEvents = (stream: string): ClerkEvent[] => stream.split("\n\n").filter(Boolean).map((part) => JSON.parse(part.replace(/^data: /, "")));
