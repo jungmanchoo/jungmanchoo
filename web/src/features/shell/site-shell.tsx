@@ -3,7 +3,7 @@ import { Bell, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
-import { useCart, useMe } from "@/api/queries";
+import { useCart, useLogout, useMe } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { ClerkCompanion } from "@/features/clerk/clerk-companion";
 import { SearchBox } from "@/features/find/search-box";
@@ -58,6 +58,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const cartCount = useCart().data?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const setShop = useShop((state) => state.set);
   const path = usePathname();
+  const logout = useLogout();
+  const { reset: clearLogoutError } = logout;
+  useEffect(() => clearLogoutError(), [path, clearLogoutError]);
   const current = path.startsWith("/seller") ? "/seller" : path.startsWith("/ops") ? "/ops" : "/";
   // 저장된 값은 브라우저에서만 읽을 수 있어서, 서버가 그린 화면과 달라지지 않게 화면이 뜬 뒤에 보여 준다.
   const [ready, setReady] = useState(false);
@@ -91,7 +94,10 @@ export function SiteShell({ children }: { children: ReactNode }) {
             {ready && myName ? <><Link href="/alerts" aria-label="알림" className="press grid size-11 place-items-center"><Bell size={24} /></Link><Link href="/me" aria-label="마이페이지" className="press grid size-11 place-items-center max-lg:hidden"><UserRound size={25} /></Link></> : <><Link href="/login" onClick={rememberPlace} className={navLink}>로그인</Link><Link href="/join" onClick={rememberPlace} className={`${navLink} max-sm:hidden`}>회원가입</Link></>}
             <Link href="/closet" className={`${navLink} max-lg:hidden`}>내 옷장</Link>
             <Link href="/cart" className={navLink}>장바구니{ready && cartCount > 0 && <span className="ml-1.5 rounded-full border-2 border-ink bg-sun px-1.5 text-sm font-bold leading-5">{cartCount}</span>}</Link>
+            {/* 좁은 화면에서는 아래 메뉴의 마이페이지에 있다. */}
+            {ready && myName && <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className={`${navLink} max-lg:hidden`}>로그아웃</button>}
           </nav>
+          {logout.error && <p role="alert" className="order-last w-full text-right font-bold text-alert max-lg:hidden">로그아웃하지 못했어요. {logout.error.message}</p>}
         </div>
         <MenuRow path={path} />
       </header>}
