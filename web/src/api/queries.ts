@@ -148,6 +148,7 @@ export const useProductPages = (query: ProductQuery) => useInfiniteQuery({
 });
 export const useBrands = () => useQuery({ queryKey: ["brands"], queryFn: api.brands });
 export const useSuggestions = (q: string) => useQuery({ queryKey: ["suggestions", q], queryFn: () => api.suggestions(q), enabled: q !== "", placeholderData: keepPreviousData });
+export const usePopularSearches = (enabled: boolean) => useQuery({ queryKey: ["popular-searches"], queryFn: api.popularSearches, enabled, select: (page) => page.items });
 export const useRecentProducts = () => useQuery({ queryKey: ["recent"], queryFn: api.recentProducts });
 export const useProduct = (id: string) => useQuery({
   queryKey: ["product", id], queryFn: () => api.product(id),
