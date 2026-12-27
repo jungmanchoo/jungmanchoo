@@ -31,7 +31,7 @@ export function followStores(client: QueryClient) {
   const refresh = (...keys: string[]) => keys.forEach((key) => client.invalidateQueries({ queryKey: [key] }));
   const stops = [
     useShop.subscribe((now, old) => {
-      if (now.member !== old.member || now.personalized !== old.personalized) refresh("products", "product", "recent", "model");
+      if (now.member !== old.member || now.personalized !== old.personalized) refresh("products", "product", "recent");
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
