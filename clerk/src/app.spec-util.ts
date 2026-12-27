@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createServer, type RequestListener, type Server } from "node:http";
+import { createServer, type IncomingHttpHeaders, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
@@ -39,8 +39,12 @@ type Step = Answer | Error | ((messages: Message[], signal: AbortSignal) => Prom
 
 export async function startClerk() {
   const memory = await sampleDb();
+  /** GET /products/:id의 답과 받은 부름 */
+  const products = { answer: ((_, response) => { response.writeHead(404).end(); }) as RequestListener, asked: [] as { url: string; headers: IncomingHttpHeaders }[] };
   /** GET /me의 답을 쿠키로 고른다. */
-  const shop = await serve(({ headers }, response) => {
+  const shop = await serve((request, response) => {
+    const { url = "", headers } = request;
+    if (url.startsWith("/products/")) { products.asked.push({ url, headers }); products.answer(request, response); return; }
     const who = headers.cookie?.match(/who=(\w+)/)?.[1] ?? "";
     const { status, body } = who === "down" ? { status: 500, body: {} }
       : who === "private" ? { status: 200, body: { ...exampleShoppers.body.body, id: "private", personalized: false } }
@@ -82,8 +86,8 @@ export async function startClerk() {
     const response = await send({ conversationId, text, imageUrls, page: { path: "/", visibleProductIds: [], ...page } }, { who });
     return readEvents(await response.text());
   };
-  const stop = async () => { await app.close(); shop.server.close(); await memory.close(); };
-  return { state, imageOrigins, url, send, talk, stop };
+  const stop = async () => { await app.close(); shop.server.closeAllConnections(); shop.server.close(); await memory.close(); };
+  return { state, memory, products, imageOrigins, url, send, talk, stop };
 }
 
 /** AI가 들은 말. 도구를 부른 번호는 무작위라 우연히 "176"이 들어갈 수 있어서 뺀다. 손님 번호는 글 안에 있으므로 그대로 남는다. */

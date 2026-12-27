@@ -15,19 +15,22 @@ import { LoginGate } from "./seller-gate";
 import { LOW_STOCK } from "./stock";
 import { useWork } from "./work-store";
 
-/** 입점 신청. 이미 신청한 가게(shop)는 적었던 이름에서 시작한다. onStop은 확인을 기다리는 동안 스스로 고칠 때만 있고, onDone은 저장에 성공하면 부른다. */
+/** 입점 신청. 이미 신청한 가게(shop)는 적었던 이름에서 시작한다. onStop은 스스로 연 칸이라 그만둘 수 있을 때만 있고, onDone은 저장에 성공하면 부른다. */
 function ShopForm({ shop, onStop, onDone }: { shop?: SellerShop; onStop?: () => void; onDone?: () => void }) {
   const [name, setName] = useState(shop?.name ?? "");
   const apply = useApplyShop();
+  const isRefused = shop?.status === "refused";
+  // 확인을 기다리는 동안 고치는 것
+  const isEditing = !!onStop && !isRefused;
   return (
     <div className="wrap max-w-3xl pt-10">
-      <h1 className="title">{onStop ? "신청한 내용을 고쳐 주세요" : shop ? "고쳐서 다시 신청해 주세요" : "가게 이름을 적어 주세요"}</h1>
-      {shop?.requestNote && <p className="mt-3 text-lg">운영자가 이렇게 부탁했어요. <b>{shop.requestNote}</b></p>}
+      <h1 className="title">{isEditing ? "신청한 내용을 고쳐 주세요" : shop ? "고쳐서 다시 신청해 주세요" : "가게 이름을 적어 주세요"}</h1>
+      {shop?.requestNote && <p className="mt-3 text-lg wrap-anywhere">{isRefused ? "운영자가 거절한 이유예요." : "운영자가 이렇게 부탁했어요."} <b>{shop.requestNote}</b></p>}
       <form className="mt-7 grid gap-5" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !apply.isPending) apply.mutate({ name, isAgain: !!shop }, { onSuccess: onDone }); }}>
         <label htmlFor="shop-name" className="font-bold">가게 이름<input id="shop-name" value={name} maxLength={16} onChange={(event) => { setName(event.target.value); apply.reset(); }} aria-invalid={!!apply.error} className="field mt-2" /></label>
         {apply.error && <p role="alert" className="error">{apply.error.message}</p>}
         <NoRealInfo>실제 가게나 브랜드의 이름은</NoRealInfo>
-        <div className="flex justify-end gap-2">{onStop && <Button tone="line" onClick={onStop}>그만두기</Button>}<Button type="submit" disabled={!name.trim() || apply.isPending}>{apply.isPending ? "신청하는 중" : onStop ? "고치기" : "입점 신청하기"}</Button></div>
+        <div className="flex justify-end gap-2">{onStop && <Button tone="line" onClick={onStop}>그만두기</Button>}<Button type="submit" disabled={!name.trim() || apply.isPending}>{apply.isPending ? "신청하는 중" : isEditing ? "고치기" : "입점 신청하기"}</Button></div>
       </form>
     </div>
   );
@@ -85,7 +88,17 @@ function MyShop() {
   if (!summary) return <ShopForm />;
   if (summary.status === "approved") return <Listings />;
   if (summary.status === "review" && !isFixing) return <div className="wrap max-w-3xl pt-14 text-center"><h1 className="title wrap-anywhere">{summary.name}의 신청을 확인하고 있어요</h1><p className="mt-3 text-lg">승인되면 바로 옷을 올릴 수 있어요.</p><Button tone="line" className="mt-8" onClick={() => setIsFixing(true)}>신청한 내용 고치기</Button></div>;
-  if (shop) return <ShopForm shop={shop} onStop={summary.status === "review" ? stopFixing : undefined} onDone={stopFixing} />;
+  if (shop?.status === "refused" && !(isFixing && shop.canReapply)) {
+    return (
+      <div className="wrap max-w-3xl pt-14 text-center">
+        <h1 className="title">입점 신청이 거절됐어요</h1>
+        <p className="mt-3 text-lg wrap-anywhere">운영자가 거절한 이유예요. <b>{shop.requestNote}</b></p>
+        {shop.canReapply && <><p className="mt-3 text-lg">한 번 다시 신청할 수 있어요.</p><Button tone="line" className="mt-8" onClick={() => setIsFixing(true)}>다시 신청하기</Button></>}
+      </div>
+    );
+  }
+  // 거절된 것을 먼저 알았으면 이유를 받을 때까지 신청 칸을 열지 않는다.
+  if (shop && (isFixing || summary.status !== "refused")) return <ShopForm shop={shop} onStop={summary.status === "needsInfo" ? undefined : stopFixing} onDone={stopFixing} />;
   return <div className="wrap max-w-3xl pt-10">{error ? <LoadFailed what="신청한 내용을" error={error} onRetry={() => void refetch()} /> : <BoxLoading />}</div>;
 }
 

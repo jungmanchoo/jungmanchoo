@@ -1,5 +1,5 @@
-import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
-import type { Product } from "@/features/catalog/catalog-types";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
 import { useShop } from "@/features/shell/shop-store";
@@ -96,6 +96,7 @@ export const api = {
   logout: () => request<void>("POST", "/auth/logout"),
   products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
   product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
+  productModel: (id: string, size: Size, colorName: string) => request<ProductModel>("GET", `/products/${encodeURIComponent(id)}/model${queryOf({ size, colorName })}`),
   wishes: () => keeping(everyItem<Product>("/me/wishes"), (products) => products),
   wish: (id: string, on: boolean) => request<void>(on ? "PUT" : "DELETE", `/me/wishes/${encodeURIComponent(id)}`),
   cart: () => inCart(request("GET", "/cart")),
@@ -139,7 +140,8 @@ export const api = {
   sellerReturns: () => request<Page<ReturnView>>("GET", "/seller/returns"),
   decideReturn: ({ id, ...decision }: { id: string } & ReturnDecision) => request<ReturnView>("PATCH", `/seller/returns/${id}`, decision),
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
-  decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
+  /** 운영자가 보지 못한 이름을 정하지 않도록 본 이름을 함께 보낸다. */
+  decideShop: ({ id, ...body }: { id: string; name: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
   waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
   /** 운영자가 본 뒤에 바뀐 옷은 서버가 승인하지 않도록 본 때의 updatedAt을 함께 보낸다. */
   decideListings: ({ listings, ...choice }: { listings: ServerListing[]; status: ListingStatus; requestNote?: string }) =>

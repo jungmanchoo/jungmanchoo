@@ -12,7 +12,10 @@ const shopsSchema = z.object({ limit: limitSchema, cursor: idCursorSchema.option
 const productsSchema = shopsSchema.extend({ status: z.enum(ProductStatus).optional() });
 const requestNote = textSchema().trim().optional();
 const needsNote = { path: ["requestNote"], message: "판매자가 무엇을 고칠지 적어 주세요." };
-const shopSchema = z.object({ status: z.enum(ShopStatus), requestNote }).refine(({ status, requestNote }) => status !== "needsInfo" || requestNote, needsNote);
+const shopSchema = z.object({ status: z.enum(ShopStatus), name: textSchema().optional(), requestNote })
+  .refine(({ status, requestNote }) => status !== "needsInfo" || requestNote, needsNote)
+  .refine(({ status, requestNote }) => status !== "refused" || requestNote, { path: ["requestNote"], message: "거절하는 이유를 적어 주세요." })
+  .refine(({ status, name }) => status === "review" || name !== undefined, { path: ["name"], message: "확인한 가게 이름을 함께 보내 주세요." });
 const decideSchema = z.object({ items: z.array(z.object({ id: z.uuid(), updatedAt: z.iso.datetime() })).min(1, "옷을 골라 주세요.").max(50, "한 번에 50벌까지 정할 수 있어요."), status: z.enum(ProductStatus), requestNote })
   .refine(({ status, requestNote }) => status !== "fix" || requestNote, needsNote);
 
@@ -36,11 +39,18 @@ export class OpsController {
     return { ...page, items: page.items.map(toShop) };
   }
 
+  /** 되돌릴 때가 아니면 운영자가 본 이름(name)을 견준다. 거절은 확인을 기다리는 가게에만 한다. */
   @Patch("shops/:id")
-  async decideShop(@Param("id") id: string, @Body({ schema: shopSchema }) { status, requestNote }: z.output<typeof shopSchema>): Promise<Shop> {
-    const shop = z.uuid().safeParse(id).success && (await this.db.brand.findFirst({ where: { id, ...owned } }));
-    if (!shop) throw new HttpException({ code: "SHOP_NOT_FOUND", message: "없는 가게예요." }, 404);
-    return toShop(await this.db.brand.update({ where: { id }, data: { status, requestNote: status === "needsInfo" ? requestNote : null } }));
+  async decideShop(@Param("id") id: string, @Body({ schema: shopSchema }) { status, name, requestNote }: z.output<typeof shopSchema>): Promise<Shop> {
+    const found = z.uuid().safeParse(id).success && (await this.db.brand.findFirst({ where: { id, ...owned } }));
+    if (!found) throw new HttpException({ code: "SHOP_NOT_FOUND", message: "없는 가게예요." }, 404);
+    // 읽고 나서 고치는 사이에 판매자가 이름을 바꿀 수 있어서, 고칠 때 한 번에 견준다.
+    const [shop] = await this.db.brand.updateManyAndReturn({
+      where: { id, ...(status !== "review" && { name }), ...(status === "refused" && { status: "review" }) },
+      data: { status, requestNote: status === "needsInfo" || status === "refused" ? requestNote : null },
+    });
+    if (!shop) throw new HttpException({ code: "SHOP_CHANGED", message: "그사이 신청한 내용이 바뀌었어요. 다시 확인해 주세요." }, 409);
+    return toShop(shop);
   }
 
   /** 먼저 올린 옷부터 */

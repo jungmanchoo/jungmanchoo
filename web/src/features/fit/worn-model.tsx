@@ -1,0 +1,92 @@
+"use client";
+import { Canvas, useLoader, useThree } from "@react-three/fiber";
+import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useMemo, useRef } from "react";
+import { Box3, DoubleSide, Group, type Material, type Mesh, type Object3D, type PerspectiveCamera, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import type { ModelFiles } from "@/api/contract";
+
+const RADIANS_PER_PX = 0.012;
+const KEY_STEP = Math.PI / 12;
+/** 몸의 위아래와 옆에 남기는 자리 */
+const MARGIN = 1.06;
+
+/** 한 겹인 옷감의 안쪽도 보이게 한다. */
+const bothSides = { side: DoubleSide };
+/** 몸과 거의 붙은 곳에서는 옷이 앞에 보이게 한다. */
+const aheadOfBody = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
+
+/** 몸과 옷은 같은 자리를 기준으로 만든 파일이라 그대로 겹친다. 옷 파일에 몸이 함께 들어 있으면 body가 없다. */
+function dress(garment: Object3D, body?: Object3D) {
+  // 몸이 함께 든 파일에 aheadOfBody를 쓰면 몸까지 앞으로 나와서 옷 위로 비친다.
+  const change = body ? { ...bothSides, ...aheadOfBody } : bothSides;
+  const asCloth = (material: Material) => Object.assign(material.clone(), change);
+  // 두 사이즈가 같은 몸 파일을 함께 쓴다. 한 물체는 한 화면에만 들어갈 수 있어서 베껴 쓴다.
+  const cloth = clone(garment);
+  cloth.traverse((part) => {
+    const mesh = part as Mesh;
+    if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(asCloth) : asCloth(mesh.material);
+  });
+  return body ? new Group().add(clone(body), cloth) : cloth;
+}
+
+const urlsOf = ({ garmentUrl, bodyUrl }: ModelFiles) => (bodyUrl ? [garmentUrl, bodyUrl] : [garmentUrl]);
+/** useLoader는 받지 못한 것도 기억한다. */
+export const forget = (files: ModelFiles) => useLoader.clear(GLTFLoader, urlsOf(files));
+
+function Dressed({ files, angle }: { files: ModelFiles; angle: number }) {
+  const [garment, body] = useLoader(GLTFLoader, urlsOf(files));
+  const model = useMemo(() => dress(garment.scene, body?.scene), [garment, body]);
+  const box = useMemo(() => new Box3().setFromObject(model), [model]);
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const { width, height } = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
+
+  // 돌려도 잘리지 않게, 가장 넓은 쪽을 기준으로 물러선다.
+  useLayoutEffect(() => {
+    const middle = box.getCenter(new Vector3());
+    const reach = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
+    const half = Math.max((box.max.y - box.min.y) / 2, reach / (width / height)) * MARGIN;
+    camera.position.set(0, middle.y, half / Math.tan((camera.fov * Math.PI) / 360) + reach);
+    camera.lookAt(0, middle.y, 0);
+    invalidate();
+  }, [box, camera, width, height, invalidate]);
+
+  return <group rotation-y={angle}><primitive object={model} /></group>;
+}
+
+/** 옷을 입은 몸을 3D 파일(GLB)로 보여 준다. 옆으로 끌거나 왼쪽, 오른쪽 방향키를 누르면 돈다. */
+export default function WornModel({ files, angle, onTurn, label, className = "" }: {
+  files: ModelFiles;
+  /** 돌린 각도(라디안). 두 사이즈를 같은 쪽에서 견주도록 부르는 쪽이 가지고 있는다. */
+  angle: number;
+  onTurn: (by: number) => void;
+  label: string;
+  className?: string;
+}) {
+  const lastX = useRef<number | null>(null);
+  const grab = (event: PointerEvent<HTMLDivElement>) => { event.currentTarget.setPointerCapture(event.pointerId); lastX.current = event.clientX; };
+  const drag = (event: PointerEvent) => {
+    if (lastX.current === null) return;
+    onTurn((event.clientX - lastX.current) * RADIANS_PER_PX);
+    lastX.current = event.clientX;
+  };
+  const drop = () => { lastX.current = null; };
+  const turnByKey = (event: KeyboardEvent) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    onTurn(event.key === "ArrowLeft" ? -KEY_STEP : KEY_STEP);
+  };
+  return (
+    // 휴대폰에서 위아래로 밀면 화면이 그대로 움직인다.
+    <div role="img" aria-label={`${label}. 왼쪽, 오른쪽 방향키로 돌려 볼 수 있어요.`} tabIndex={0} onKeyDown={turnByKey}
+      onPointerDown={grab} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop} className={`cursor-grab touch-pan-y select-none active:cursor-grabbing ${className}`}>
+      {/* 움직일 때만 다시 그려서 배터리를 아낀다. */}
+      <Canvas frameloop="demand" dpr={[1, 2]} camera={{ fov: 26, near: 0.1, far: 30 }}>
+        <hemisphereLight args={[0xffffff, 0x8a8f99, 2.2]} />
+        <directionalLight position={[2, 4, 4]} intensity={2} />
+        <Dressed files={files} angle={angle} />
+      </Canvas>
+    </div>
+  );
+}

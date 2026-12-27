@@ -32,8 +32,8 @@ const onProduct = new Map<string, (looking: Garment, shopper: Shopper) => Prepar
 /** 어느 화면에서나 누르는 말. "단정하고 깔끔한"은 소개팅에 입을 옷의 설명에 나올 말이다. */
 const anywhere = new Map<string, Prepared["args"]>([
   ["소개팅 때 입을 바지", { kinds: ["pants"], rest: "단정하고 깔끔한" }],
-  ["5만 원 아래 니트", { types: ["니트"], maxPrice: 50_000 }],
-  ["검정 코트 추천해 줘", { types: ["코트"], colors: ["black"] }],
+  ["5만 원 아래 바지", { kinds: ["pants"], maxPrice: 50_000 }],
+  ["검정 겉옷 추천해 줘", { kinds: ["outer"], colors: ["black"] }],
 ]);
 
 /** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */

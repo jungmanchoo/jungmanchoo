@@ -22,7 +22,7 @@ export class AppModule {
       controllers: [HealthController, MessagesController],
       providers: [
         { provide: APP_FILTER, useClass: ErrorFilter },
-        { provide: Clerk, useValue: new Clerk(ai, new GarmentStore(db, embed), imageOrigins) },
+        { provide: Clerk, useValue: new Clerk(ai, new GarmentStore(db, embed), imageOrigins, "shopApiUrl" in shopper ? shopper.shopApiUrl : undefined) },
         { provide: SHOPPER_SOURCE, useValue: shopper },
       ],
     };

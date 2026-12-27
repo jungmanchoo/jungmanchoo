@@ -1,11 +1,15 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Param, Post, Query, Req } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
+import { LoginGuard, UserId } from "../auth/login.guard.js";
 import { Sessions } from "../auth/sessions.js";
 import { hemSchema, onlyPants } from "../cart/cart.controller.js";
 import { Db } from "../db.js";
+import { Env } from "../env.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { toBodyProfile } from "../me/body.js";
 import { type Page, textSchema, writeCursor } from "../page.js";
+import { findModel, type ProductModel } from "./models.js";
 import { onSale, type Product, readProducts } from "./product.js";
 import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
 import { alikeFor } from "./recommend.js";
@@ -21,6 +25,8 @@ const trySchema = z.object({
   hemCutCm: hemSchema,
 });
 
+const modelSchema = z.object({ size: textSchema("사이즈를 적어 주세요."), colorName: textSchema("색을 적어 주세요.") });
+
 type ProductDetail = {
   product: Product;
   stock: { size: string; colorName: string; left: number | null }[];
@@ -33,6 +39,7 @@ export class ProductsController {
   constructor(
     private readonly db: Db,
     private readonly sessions: Sessions,
+    private readonly env: Env,
   ) {}
 
   @Get()
@@ -83,6 +90,20 @@ export class ProductsController {
     if (!product.sizes.some(({ label }) => label === size) || !product.colors.some(({ name }) => name === colorName)) throw new BadRequestException(["size, colorName: 이 상품에 없는 사이즈나 색이에요."]);
     if (hemCutCm > 0 && product.kind !== "pants") throw onlyPants();
     if (userId) await this.db.productAction.create({ data: { userId, productId: product.id, action: "try", sizeLabel: size, colorName, hemCutCm } });
+  }
+
+  /** 손님과 비슷한 체형에 입힌 3D */
+  @Get(":id/model")
+  @UseGuards(LoginGuard)
+  async model(@UserId() userId: string, @Param("id") id: string, @Query({ schema: modelSchema }) { size, colorName }: z.infer<typeof modelSchema>): Promise<ProductModel> {
+    const [product, { bodyProfile, measurements }] = await Promise.all([
+      this.selling(id),
+      this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { bodyProfile: true, measurements: true } }),
+    ]);
+    if (!bodyProfile) throw new HttpException({ code: "BODY_REQUIRED", message: "체형을 먼저 넣어 주세요." }, 409);
+    const model = await findModel(this.env.modelsFile, toBodyProfile(bodyProfile, measurements), { productId: product.id, size, colorName });
+    if (!model) throw new HttpException({ code: "MODEL_NOT_FOUND", message: "아직 3D로 만들지 않은 옷이에요." }, 404);
+    return model;
   }
 
   private async selling(id: string) {
