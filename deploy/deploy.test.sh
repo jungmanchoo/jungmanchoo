@@ -11,6 +11,8 @@ failures=0
 # 가짜 docker. 상태는 $FAKE 폴더의 파일로 정한다.
 #   latest-web: develop이 가리키는 번호, broken: 안 켜지는 이미지들, kill: 켜는 도중 배포를 죽일 이미지
 #   offline: 저장소 끊김, offline-digest: 번호로 받을 때만 끊김, bad-config: 설정 파일이 잘못됨
+#   pending: 바꿀 표를 확인한 결과(pending.mjs의 끝 번호), bad-table: 표 바꾸기 실패, bad-backup: 백업 실패
+#   steps: 표와 백업과 api를 켠 순서
 cat > "$work/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash
 service_of() { sed -E 's/.*-(web|api|clerk)[:@-].*/\1/' <<< "$1"; }
@@ -23,8 +25,15 @@ case "$1 ${2:-}" in
     s=$(service_of "$4")
     if [[ $3 == *Health* ]]; then [[ ! -e $FAKE/running-$s ]] || cat "$FAKE/health-$s" 2>/dev/null || echo healthy; else cat "$FAKE/running-$s" 2>/dev/null; fi ;;
   "compose config") [[ ! -e $FAKE/bad-config ]] ;;
+  "compose run")
+    case "$*" in
+      *" api node prisma/pending.mjs") echo "check $API_IMAGE" >> "$FAKE/steps"; exit "$(cat "$FAKE/pending" 2>/dev/null || echo 0)" ;;
+      *" api node_modules/.bin/prisma migrate deploy") echo "tables $API_IMAGE" >> "$FAKE/steps"; [[ ! -e $FAKE/bad-table ]] || exit 1; rm -f "$FAKE/pending" ;;
+      *) echo "fake docker: $*" >&2; exit 99 ;;
+    esac ;;
   "compose up")
     s=${*: -1}
+    [[ $s != api ]] || echo "up $API_IMAGE" >> "$FAKE/steps"
     case $s in web) image=$WEB_IMAGE ;; api) image=$API_IMAGE ;; clerk) image=$CLERK_IMAGE ;; esac
     echo "$image" >> "$FAKE/started-$s"
     rm -f "$FAKE/running-$s" "$FAKE/health-$s"
@@ -36,7 +45,13 @@ case "$1 ${2:-}" in
   *) echo "fake docker: $*" >&2; exit 99 ;;
 esac
 FAKE_DOCKER
-chmod +x "$work/bin/docker"
+cat > "$work/backup.sh" <<'FAKE_BACKUP'
+#!/usr/bin/env bash
+echo backup >> "$FAKE/steps"
+[[ ! -e $FAKE/bad-backup ]]
+FAKE_BACKUP
+chmod +x "$work/bin/docker" "$work/backup.sh"
+export BACKUP="$work/backup.sh"
 
 begin() {
   name=$1
@@ -53,6 +68,9 @@ expect() {
 running() { cat "$FAKE/running-$1" 2>/dev/null; }
 starts() { wc -l < "$FAKE/started-$1"; }
 says() { grep -c -- "$1" "$work/out"; }
+# 첫 배포를 마치고 새 api를 올린 상태. 그 뒤의 순서만 본다.
+new_api() { run; rm "$FAKE/steps"; echo 2 > "$FAKE/latest-api"; }
+steps() { sed -E 's/test\/app-api@sha256://' "$FAKE/steps" 2>/dev/null | paste -sd, -; }
 
 begin "첫 배포"
 run; expect code "$code" 0; expect web "$(running web)" "$(image web 1)"; expect api "$(running api)" "$(image api 1)"; expect clerk "$(running clerk)" "$(image clerk 1)"
@@ -110,6 +128,38 @@ for problem in offline offline-digest bad-config; do
   run; expect code "$code" 1; expect web "$(running web)" "$(image web 1)"; expect starts "$(starts web)" 1
   rm "$FAKE/$problem"; run; expect later "$(running web)" "$(image web 2)"
 done
+
+begin "표가 그대로면 백업하지 않고 새 api를 켬"
+new_api; run; expect code "$code" 0; expect steps "$(steps)" "check 2,up 2"
+run; echo 2 > "$FAKE/latest-web"; run; expect only-new-api "$(steps)" "check 2,up 2"
+
+begin "표가 바뀌면 백업하고 표를 바꾼 뒤 새 api를 켬"
+new_api; echo 10 > "$FAKE/pending"
+run; expect code "$code" 0; expect steps "$(steps)" "check 2,backup,tables 2,up 2"; expect api "$(running api)" "$(image api 2)"
+
+begin "값이 사라질 수 있는 표 변경은 사람에게 맡기고, 직접 반영한 뒤 retry로 켬"
+new_api; echo 11 > "$FAKE/pending"; echo 2 > "$FAKE/latest-clerk"
+run; expect code "$code" 1; expect steps "$(steps)" "check 2"; expect api "$(running api)" "$(image api 1)"; expect clerk "$(running clerk)" "$(image clerk 2)"; expect message "$(says 'retry api')" 1
+run; expect waits "$(steps)" "check 2"
+rm "$FAKE/pending"; run retry api; run; expect after-retry "$(running api)" "$(image api 2)"
+
+begin "표를 확인하지 못하면 켜지 않고 다음에 다시 확인함"
+new_api; echo 1 > "$FAKE/pending"
+run; expect code "$code" 1; expect steps "$(steps)" "check 2"; expect api "$(running api)" "$(image api 1)"
+rm "$FAKE/pending"; run; expect later "$(running api)" "$(image api 2)"
+
+begin "백업하지 못하면 표를 바꾸지 않고 다음에 다시 함"
+new_api; echo 10 > "$FAKE/pending"; touch "$FAKE/bad-backup"
+run; expect code "$code" 1; expect steps "$(steps)" "check 2,backup"; expect api "$(running api)" "$(image api 1)"
+rm "$FAKE/bad-backup"; run; expect later "$(running api)" "$(image api 2)"
+
+begin "표를 바꾸지 못하면 지금 api를 그대로 두고 다시 시도하지 않음"
+new_api; echo 10 > "$FAKE/pending"; touch "$FAKE/bad-table"
+run; expect code "$code" 1; expect steps "$(steps)" "check 2,backup,tables 2"; expect api "$(running api)" "$(image api 1)"
+run; expect waits "$(steps)" "check 2,backup,tables 2"
+
+begin "되돌릴 때는 표를 건드리지 않음"
+new_api; run; rm "$FAKE/steps"; run rollback api; expect code "$code" 0; expect steps "$(steps)" "up 1"
 
 begin "상태를 저장할 수 없으면 바꾸지 않음"
 run; echo 2 > "$FAKE/latest-web"; chmod u-w "$STATE_DIR"

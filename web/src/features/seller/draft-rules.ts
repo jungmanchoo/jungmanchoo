@@ -47,9 +47,31 @@ const lacksValue = (draft: Draft, row: Draft["rows"][number]) => measures[draft.
 export const findBlankRows = (draft: Draft) =>
   draft.rows.filter((row) => (!isUnknown(draft, row.size) && lacksValue(draft, row)) || row.stock.some((count) => !isFilled(count)));
 
+/** 적었지만 숫자로 읽을 수 없는 치수. 그대로 올리면 모르는 값이 되므로 고치거나 비우게 한다. 꼭 적어야 하는 칸은 findBlankRows가 묻는다. */
+export function findUnreadable(draft: Draft): { size: Size; key: string; label: string; text: string }[] {
+  return draft.rows.flatMap((row) => [...(isUnknown(draft, row.size) ? measures[draft.kind] : []), ...extraMeasures[draft.kind]].flatMap(({ key, label }) => {
+    const text = (row.values[key] ?? "").trim();
+    return text === "" || Number(text) > 0 ? [] : [{ size: row.size, key, label, text }];
+  }));
+}
+
+/** 서버가 거절한 까닭의 "items.0.sizes.1.hemFlatCm: ..."을 판매자가 아는 칸 이름으로 바꾼다. */
+export function explainRefusal(line: string, draft: Draft): string {
+  const [, path, reason] = /^items\.0\.?([\w.]*): (.*)$/s.exec(line) ?? [];
+  if (reason === undefined) return line;
+  const [group, index, field] = path.split(".");
+  const { stock } = toInput(draft);
+  if (group === "sizes" && draft.rows[Number(index)]) {
+    const label = [...measures[draft.kind], ...extraMeasures[draft.kind]].find(({ key }) => cmNames[key] === field)?.label;
+    return `${draft.rows[Number(index)].size}${label ? ` ${label}` : ""}: ${reason}`;
+  }
+  if (group === "stock" && stock[Number(index)]) return `${stock[Number(index)].size} ${stock[Number(index)].colorName} 재고: ${reason}`;
+  return reason;
+}
+
 export const priceOf = (draft: Draft) => Number(draft.price.replace(/\D/g, ""));
 export const countLeft = (draft: Draft) =>
-  findOddValues(draft).length + findBlankRows(draft).length + (draft.fabric ? 0 : 1) + (priceOf(draft) ? 0 : 1) + (draft.name.trim() ? 0 : 1) + (draft.gender ? 0 : 1);
+  findOddValues(draft).length + findBlankRows(draft).length + findUnreadable(draft).length + (draft.fabric ? 0 : 1) + (priceOf(draft) ? 0 : 1) + (draft.name.trim() ? 0 : 1) + (draft.gender ? 0 : 1);
 
 /** 연습 모드에서 총장에서 밑위를 빼 안쪽 기장을 어림한다. */
 const RISE_CM = 24;

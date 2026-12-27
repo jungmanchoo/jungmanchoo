@@ -9,7 +9,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
-import { changedStock, countLeft, extraMeasures, findBlankRows, findOddValues, genderNames, isUnknown, measures, priceOf, toInput, toProduct } from "./draft-rules";
+import { changedStock, countLeft, explainRefusal, extraMeasures, findBlankRows, findOddValues, findUnreadable, genderNames, isUnknown, measures, priceOf, toInput, toProduct } from "./draft-rules";
 import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
 import { ApprovedGate, SellerGate } from "./seller-gate";
 import type { Draft } from "./seller-types";
@@ -95,6 +95,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
   const [cells, setCells] = useState<Record<string, string>>({});
   const odd = findOddValues(draft)[0];
   const blank = findBlankRows(draft)[0];
+  const unreadable = findUnreadable(draft)[0];
   const amount = Number(text.replace(/\D/g, ""));
   const box = (title: string, note: string, children: ReactNode) => (
     <div className="rounded-xl border-2 border-ink bg-sunlight p-5"><h2 className="text-2xl font-black">{title}</h2>{note && <p className="mt-1">{note}</p>}<div className="mt-4 flex flex-wrap items-end justify-end gap-2">{children}</div></div>
@@ -110,6 +111,16 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
             <label htmlFor="answer-size" className="font-bold">맞는 치수(cm)<input id="answer-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="field mt-1 !h-12 !w-28" /></label><Button type="submit" tone="line" disabled={!(Number(text) > 0)}>고치기</Button>
           </form>}
     </>);
+  }
+  if (unreadable) {
+    const { size, key, label, text: written } = unreadable;
+    const put = (value: string, done: string) => onAnswer(replaceRow(size, (row) => ({ ...row, values: { ...row.values, [key]: value } })), done);
+    return box(`${size} ${label}, 몇 cm인가요?`, `지금은 "${written}"라고 적혀 있어서 읽을 수 없어요. 소수는 20.5처럼 점으로 적어 주세요.`, (
+      <form className="flex flex-wrap items-end justify-end gap-2" onSubmit={(event) => { event.preventDefault(); if (Number(text) > 0) put(text.trim(), `${size} ${label}, ${text.trim()}cm로 고쳤어요.`); }}>
+        <label htmlFor="answer-size" className="font-bold">맞는 치수(cm)<input id="answer-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="field mt-1 !h-12 !w-28" /></label>
+        <Button tone="line" onClick={() => put("", `${size} ${label}, 모르는 것으로 두었어요.`)}>몰라요</Button><Button type="submit" disabled={!(Number(text) > 0)}>고치기</Button>
+      </form>
+    ));
   }
   if (blank) {
     const asksSize = !isUnknown(draft, blank.size);
@@ -195,13 +206,14 @@ function summaryOf(draft: Draft): string {
 /** 채워진 값을 모두 펼쳐 보고 고치는 곳 */
 function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
   const odd = findOddValues(draft);
+  const unreadable = findUnreadable(draft);
   const needed = measures[draft.kind];
   const extra = extraMeasures[draft.kind];
   const nextSize = sizeOrder.find((size) => !draft.rows.some((row) => row.size === size));
   const setValue = (size: Size, key: string, value: string) =>
     onChange({ ...draft, confirmed: draft.confirmed.filter((item) => item !== `${size}.${key}`), rows: draft.rows.map((row) => (row.size === size ? { ...row, values: { ...row.values, [key]: value } } : row)) });
   const cell = (isBad: boolean) => `h-11 w-full min-w-15 rounded-lg border-2 text-center font-medium ${isBad ? "border-alert bg-[#fdecea]" : "border-stone-400"}`;
-  const valueCell = (row: Draft["rows"][number]) => ({ key, label }: { key: string; label: string }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell(odd.some((item) => item.size === row.size && item.key === key) || (needed.some((item) => item.key === key) && !isUnknown(draft, row.size) && !(Number(row.values[key]) > 0)))} /></td>;
+  const valueCell = (row: Draft["rows"][number]) => ({ key, label }: { key: string; label: string }) => <td key={key} className="p-1"><input id={`v-${row.size}-${key}`} aria-label={`${row.size} ${label}`} inputMode="decimal" value={row.values[key] ?? ""} onChange={(event) => setValue(row.size, key, event.target.value)} className={cell([...odd, ...unreadable].some((item) => item.size === row.size && item.key === key) || (needed.some((item) => item.key === key) && !isUnknown(draft, row.size) && !(Number(row.values[key]) > 0)))} /></td>;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t-2 border-stone-300 p-5">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -241,14 +253,14 @@ function ServerUpload() {
   if (sentName) {
     return (
       <div className="wrap max-w-3xl pt-14 text-center">
-        <h1 className="title">{sentName}, 올렸어요</h1><p className="mt-3 text-lg">운영자가 확인하면 손님에게 보여요.</p>
+        <h1 className="title wrap-anywhere">{sentName}, 올렸어요</h1><p className="mt-3 text-lg">운영자가 확인하면 손님에게 보여요.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3"><ButtonLink href="/seller">내 옷 보기</ButtonLink><Button tone="line" onClick={() => setSentName(null)}>한 벌 더 올리기</Button></div>
       </div>
     );
   }
   if (!editing) return <Bring onRead={(draft) => { save.reset(); setEditing(draft); }} />;
   const isFix = !!editing.savedId;
-  const details = save.error instanceof ApiError && Array.isArray(save.error.body.details) ? save.error.body.details.map(String) : [];
+  const details = save.error instanceof ApiError && Array.isArray(save.error.body.details) ? save.error.body.details.map((line) => explainRefusal(String(line), editing)) : [];
   const send = () => {
     const input = toInput(editing);
     save.mutate({ id: editing.savedId, input, changedStock: changedStock(editing, input) }, { onSuccess: () => { setSentName(editing.name); setEditing(null); window.scrollTo(0, 0); } });

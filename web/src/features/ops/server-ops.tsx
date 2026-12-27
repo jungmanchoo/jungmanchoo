@@ -29,7 +29,7 @@ function ShopCard({ shop, onDecided }: { shop: SellerShop; onDecided: (shop: Sel
   const send = (body: Pick<SellerShop, "status"> & { requestNote?: string }) => decide.mutate({ id: shop.id, ...body }, { onSuccess: onDecided });
   return (
     <Card done={shop.status !== "review"}>
-      <h2 className="text-xl font-black">{shop.name}</h2>
+      <h2 className="text-xl font-black wrap-anywhere">{shop.name}</h2>
       {shop.status !== "review" ? <Done text={shop.status === "approved" ? "입점을 승인했어요." : "고쳐 달라고 보냈어요."} onUndo={() => { setIsWriting(false); send({ status: "review" }); }} />
         : !isWriting ? <Actions><Button tone="line" onClick={() => setIsWriting(true)}>고쳐 달라고 하기</Button><Button disabled={decide.isPending} onClick={() => send({ status: "approved" })}>입점 승인하기</Button></Actions>
         : <NoteForm id={shop.id} isPending={decide.isPending} onSend={(requestNote) => send({ status: "needsInfo", requestNote })} onCancel={() => setIsWriting(false)} />}
@@ -77,14 +77,14 @@ function Todo() {
             <Card>
               <h2 className="text-xl font-black">확인할 상품 {waiting.length}벌</h2>
               <ul className="my-4 grid gap-3">{next.map((listing) => { const { id, shopName, product } = listing; return (
-                <li key={id}><div className="flex items-center gap-4"><span className="h-24 w-20 shrink-0 rounded-lg bg-[#f1efec] p-2"><ProductPicture product={product} className="size-full" /></span><span className="min-w-0"><b className="block text-lg">{product.name}</b>{shopName}, {won(product.price)}<span className="block text-stone-700">{product.fabric}, {product.colors.map(({ name }) => name).join(", ")}, {product.sizes.map(({ size }) => size).join(", ")}</span></span>{writingId !== id && <button type="button" onClick={() => setWritingId(id)} className="ml-auto min-h-11 shrink-0 underline underline-offset-4">고쳐 달라고 하기</button>}</div>
+                <li key={id}><div className="flex items-center gap-4"><span className="h-24 w-20 shrink-0 rounded-lg bg-[#f1efec] p-2"><ProductPicture product={product} className="size-full" /></span><span className="min-w-0 wrap-anywhere"><b className="block text-lg">{product.name}</b>{shopName}, {won(product.price)}<span className="block text-stone-700">{product.fabric}, {product.colors.map(({ name }) => name).join(", ")}, {product.sizes.map(({ size }) => size).join(", ")}</span></span>{writingId !== id && <button type="button" onClick={() => setWritingId(id)} className="ml-auto min-h-11 shrink-0 underline underline-offset-4">고쳐 달라고 하기</button>}</div>
                   {writingId === id && <NoteForm id={id} isPending={decide.isPending} onCancel={() => setWritingId(null)} onSend={(requestNote) => decide.mutate({ listings: [listing], status: "fix", requestNote }, { onSuccess: ({ items }) => { setWritingId(null); setDecided((old) => [...items, ...old]); } })} />}</li>
               ); })}</ul>
               <Actions><Button disabled={decide.isPending} onClick={() => decide.mutate({ listings: next, status: "selling" }, { onSuccess: ({ items }) => setDecided((old) => [...items, ...old]) })}>{next.length}벌 판매 시작</Button></Actions>
             </Card>
           )}
           {started.length > 0 && <Card done><Done text={`${started.length}벌이 판매를 시작했어요.`} onUndo={() => undo(started.slice(0, MAX_AT_ONCE))} /><ButtonLink href="/" tone="yellow" className="mt-2">손님 홈에서 보기</ButtonLink></Card>}
-          {sentBack.map((listing) => <Card key={listing.id} done><h2 className="text-xl font-black">{listing.product.name}</h2><p>{listing.requestNote}</p><Done text="고쳐 달라고 보냈어요." onUndo={() => undo([listing])} /></Card>)}
+          {sentBack.map((listing) => <Card key={listing.id} done><h2 className="text-xl font-black wrap-anywhere">{listing.product.name}</h2><p>{listing.requestNote}</p><Done text="고쳐 달라고 보냈어요." onUndo={() => undo([listing])} /></Card>)}
           {decide.error && <li role="alert" className="error">{decide.error.message}</li>}
           {next.length + decided.length === 0 && <li className="py-10 text-center text-lg">확인할 상품이 없어요.</li>}
         </ul>

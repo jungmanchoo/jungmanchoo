@@ -14,12 +14,13 @@ import { OpsController } from "./ops/ops.controller.js";
 import { OrdersController } from "./orders/orders.controller.js";
 import { RepairShopsController } from "./orders/repair-shops.controller.js";
 import { ProductsController } from "./products/products.controller.js";
+import { ReturnsController } from "./returns/returns.controller.js";
 import { SellerProductsController } from "./seller/seller-products.controller.js";
 import { ShopController } from "./seller/shop.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ShopController, SellerProductsController, OpsController],
+  controllers: [HealthController, AuthController, MeController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ReturnsController, ShopController, SellerProductsController, OpsController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },

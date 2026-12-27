@@ -37,6 +37,12 @@ const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversiz
 /** 겉옷은 안에 옷을 껴입으므로 이만큼 더 넉넉해야 한다. 임시 값 (cm) */
 const OUTER_EXTRA_CM = 8;
 
+/**
+ * 몸의 어깨너비는 양쪽 어깨뼈 끝 사이를 곧게 잰 값이고, 옷의 어깨너비는 등을 따라 잰 값이라 이만큼 더하고 견준다. (cm)
+ * 사이즈코리아 8차 조사의 20~34세 평균에서 등을 따라 잰 어깨(어깨가쪽사이길이)가 곧게 잰 어깨(어깨사이너비)보다 3.3~4.2cm 길다.
+ */
+export const SHOULDER_EASE_CM = 4;
+
 const nameOf = (steps: [number, string][], ease: number) =>
   steps.find(([limit]) => ease < limit)?.[1] ?? steps[steps.length - 1][1];
 
@@ -60,7 +66,7 @@ export function measureFit(body: Body, garment: Garment, preference: FitPreferen
   if (garment.kind === "top" || garment.kind === "outer") {
     if (garment.chestFlatCm === null) return unknownFit(garment);
     const chestEase = garment.chestFlatCm * 2 - body.chestGirthCm - (garment.kind === "outer" ? OUTER_EXTRA_CM : 0);
-    const shoulderEase = garment.shoulderCm === null ? null : garment.shoulderCm - body.shoulderCm;
+    const shoulderEase = garment.shoulderCm === null ? null : garment.shoulderCm - body.shoulderCm - SHOULDER_EASE_CM;
     const chestText = nameOf(chestSteps, chestEase);
     return {
       garment,

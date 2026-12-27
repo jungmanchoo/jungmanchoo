@@ -12,8 +12,15 @@ const isLocal = URL.canParse(url) && ["localhost", "127.0.0.1"].includes(new URL
 // --url로 다른 DB를 고르면 DATABASE_URL을 보지 않으므로 함께 막는다.
 if (localOnly && (!isLocal || /--url\b/.test(command))) throw new Error("이 명령은 내 컴퓨터의 DB에만 쓸 수 있습니다. api/.env의 DATABASE_URL을 확인하세요.");
 
+// 다른 접속이 표를 잡고 있으면 10초만 기다린다. 더 기다리면 그 뒤에 온 손님의 요청까지 함께 멈춘다.
+function withLockTimeout(address: string) {
+  const target = new URL(address);
+  target.searchParams.set("options", "-c lock_timeout=10s");
+  return target.href;
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: { path: "prisma/migrations" },
-  datasource: { url },
+  datasource: { url: URL.canParse(url) ? withLockTimeout(url) : url },
 });

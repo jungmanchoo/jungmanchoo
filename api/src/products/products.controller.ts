@@ -1,10 +1,25 @@
-import { Controller, Get, HttpException, Param, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Param, Post, Query, Req } from "@nestjs/common";
+import type { Request } from "express";
 import { z } from "zod";
+import { Sessions } from "../auth/sessions.js";
+import { hemSchema, onlyPants } from "../cart/cart.controller.js";
 import { Db } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { type Page, writeCursor } from "../page.js";
+import { type Page, textSchema, writeCursor } from "../page.js";
 import { onSale, type Product, readProducts } from "./product.js";
 import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
+import { alikeFor } from "./recommend.js";
+
+/** 최근 본 옷은 이만큼 보여 준다. */
+const SEEN_COUNT = 8;
+/** 화면이 몸에 맞지 않는 옷을 빼고 보여 주므로 넉넉하게 준다. */
+const ALIKE_COUNT = 24;
+
+const trySchema = z.object({
+  size: textSchema("입어 본 사이즈를 적어 주세요."),
+  colorName: textSchema("입어 본 색을 적어 주세요."),
+  hemCutCm: hemSchema,
+});
 
 type ProductDetail = {
   product: Product;
@@ -15,7 +30,10 @@ type ProductDetail = {
 
 @Controller("products")
 export class ProductsController {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly sessions: Sessions,
+  ) {}
 
   @Get()
   async list(@Query({ schema: productQuerySchema }) query: ProductQuery): Promise<Page<Product>> {
@@ -33,6 +51,44 @@ export class ProductsController {
       nextCursor: last && rows.length > shown.length ? writeCursor([query.sort, last.key, last.id] satisfies ProductCursor) : null,
       total,
     };
+  }
+
+  /** 최근 본 옷과, 손님의 기록과 닮은 옷. 로그인하지 않은 손님의 기록은 서버에 없다. */
+  @Get("recent")
+  async recent(@Req() request: Request): Promise<{ seen: Product[]; alike: Product[] }> {
+    const userId = await this.sessions.userIdOf(request);
+    if (!userId) return { seen: [], alike: [] };
+    const views = await this.db.productView.findMany({ where: { userId, product: onSale }, orderBy: [{ viewedAt: "desc" }, { productId: "desc" }], take: SEEN_COUNT });
+    const seen = views.map(({ productId }) => productId);
+    const alike = await alikeFor(this.db, userId, { skip: seen, count: ALIKE_COUNT });
+    return { seen: await readProducts(this.db, seen), alike: await readProducts(this.db, alike) };
+  }
+
+  @Post(":id/views")
+  @HttpCode(204)
+  async view(@Req() request: Request, @Param("id") id: string) {
+    const [product, userId] = await Promise.all([this.selling(id), this.sessions.userIdOf(request)]);
+    if (!userId) return;
+    const viewedAt = new Date();
+    await this.db.$transaction([
+      this.db.productView.upsert({ where: { userId_productId: { userId, productId: product.id } }, update: { viewedAt }, create: { userId, productId: product.id, viewedAt } }),
+      this.db.productAction.create({ data: { userId, productId: product.id, action: "view" } }),
+    ]);
+  }
+
+  @Post(":id/tries")
+  @HttpCode(204)
+  async try(@Req() request: Request, @Param("id") id: string, @Body({ schema: trySchema }) { size, colorName, hemCutCm }: z.infer<typeof trySchema>) {
+    const [product, userId] = await Promise.all([this.selling(id), this.sessions.userIdOf(request)]);
+    if (!product.sizes.some(({ label }) => label === size) || !product.colors.some(({ name }) => name === colorName)) throw new BadRequestException(["size, colorName: 이 상품에 없는 사이즈나 색이에요."]);
+    if (hemCutCm > 0 && product.kind !== "pants") throw onlyPants();
+    if (userId) await this.db.productAction.create({ data: { userId, productId: product.id, action: "try", sizeLabel: size, colorName, hemCutCm } });
+  }
+
+  private async selling(id: string) {
+    const product = z.uuid().safeParse(id).success && (await this.db.product.findUnique({ where: { id, ...onSale }, select: { id: true, kind: true, sizes: { select: { label: true } }, colors: { select: { name: true } } } }));
+    if (!product) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." }, 404);
+    return product;
   }
 
   @Get(":id")

@@ -178,22 +178,32 @@ test("운영자가 본 뒤에 바뀐 옷은 판매를 시작하지 않는다", a
 
 test("가게의 승인을 되돌리면 옷도 멈추고, 다시 승인하면 그대로 팔린다", async () => {
   const [me, ops, buyer] = [await seller("멈추는가게"), await operator(), await join(app)];
-  const [{ id }] = (await upload(me, pants)).body.items;
-  await decide(ops, [id], { status: "selling" });
+  const [{ id }, { id: alikeId }] = (await upload(me, pants, { ...pants, name: "넓은 면바지" })).body.items;
+  await decide(ops, [id, alikeId], { status: "selling" });
   const item = { productId: id, size: "M", colorName: "검정", hemCutCm: 0 };
   await call(buyer, "POST", "/cart/items", item);
   await call(buyer, "PUT", `/me/wishes/${id}`);
+  await call(buyer, "POST", `/products/${id}/views`);
+  const recent = async () => {
+    const { seen, alike } = (await call(buyer, "GET", "/products/recent")).body;
+    const has = (list: { id: string }[], wanted: string) => list.some((product) => product.id === wanted);
+    return [has(seen, id), has(alike, alikeId)];
+  };
   const shop = (await call(me, "GET", "/seller/shop")).body.id;
   const seen = async () => [
     (await app.ask("GET", `/products?brand=${encodeURIComponent("멈추는가게")}`)).body.total, (await app.ask("GET", `/products/${id}`)).status,
     (await call(buyer, "GET", "/cart")).body.items[0].left, (await call(buyer, "GET", "/me/wishes")).body.total,
   ];
-  expect(await seen()).toEqual([1, 200, 10, 1]);
+  expect(await seen()).toEqual([2, 200, 10, 1]);
+  expect(await recent()).toEqual([true, true]);
   await call(ops, "PATCH", `/ops/shops/${shop}`, { status: "review" });
   expect(await seen()).toEqual([0, 404, 0, 0]);
+  expect(await recent()).toEqual([false, false]);
+  expect((await call(buyer, "POST", `/products/${id}/views`)).status).toBe(404);
   expect((await call(buyer, "POST", "/cart/items", item)).status).toBe(404);
   await call(ops, "PATCH", `/ops/shops/${shop}`, { status: "approved" });
-  expect(await seen()).toEqual([1, 200, 10, 1]);
+  expect(await seen()).toEqual([2, 200, 10, 1]);
+  expect(await recent()).toEqual([true, true]);
 });
 
 test("틀린 옷이 하나라도 있으면 모두 올리지 않는다", async () => {

@@ -16,6 +16,8 @@ const chestTarget: Record<FitPreference, number> = { snug: 7, relaxed: 14, overs
 const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversized: 16 };
 /** 겉옷은 안에 옷을 껴입으므로 고를 때만 이만큼 더 본다. */
 const OUTER_EXTRA_CM = 8;
+/** 몸의 어깨는 뼈 끝 사이를 곧게 잰 값이고 옷의 어깨는 등을 따라 잰 값이라 이만큼 더하고 견준다. 까닭은 화면의 fit-rules.ts에 적었다. */
+const SHOULDER_EASE_CM = 4;
 /** 점수 차이가 이만큼까지면 어느 사이즈가 맞는지 애매하다고 본다. 허리를 1cm 잘못 재면 답이 바뀔 수 있는 차이다. 임시 값이고, 화면에는 아직 없는 규칙이다. */
 const UNSURE_SCORE = 2;
 
@@ -27,7 +29,7 @@ function gap(body: Body, row: SizeRow, part: RoomPart): number | null {
   if (part === "waist") return less(row.waistFlatCm, body.waistGirthCm);
   if (part === "hip") return less(row.hipFlatCm, body.hipGirthCm);
   if (part === "chest") return less(row.chestFlatCm, body.chestGirthCm);
-  return row.shoulderCm === null ? null : row.shoulderCm - body.shoulderCm;
+  return row.shoulderCm === null ? null : row.shoulderCm - body.shoulderCm - SHOULDER_EASE_CM;
 }
 function easeOf(body: Body, row: SizeRow, kind: Kind, part: RoomPart): number | null {
   const cm = partsOf[kind].includes(part) ? gap(body, row, part) : null;

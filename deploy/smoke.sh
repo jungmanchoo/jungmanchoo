@@ -10,7 +10,21 @@ export WEB_IMAGE=$image API_IMAGE=$image CLERK_IMAGE=$image API_ENV_FILE CLERK_E
 echo 'DATABASE_URL=postgresql://smoke@localhost/smoke' | tee "$API_ENV_FILE" > "$CLERK_ENV_FILE"
 printf '%s\n' LLM_BASE_URL=http://localhost/v1 LLM_API_KEY=smoke LLM_MODEL=smoke SHOP_API_URL=http://api:4000 >> "$CLERK_ENV_FILE"
 compose() { docker compose -p "jungmanchoo-smoke-$service" "$@"; }
-trap 'compose down -t 3 >/dev/null 2>&1; rm -f "$API_ENV_FILE" "$CLERK_ENV_FILE"' EXIT
+db=jungmanchoo-smoke-db
+trap 'docker rm -fv "$db" >/dev/null 2>&1; compose down -t 3 >/dev/null 2>&1; rm -f "$API_ENV_FILE" "$CLERK_ENV_FILE"' EXIT
+
+# deploy.sh와 같은 명령으로 빈 DB의 표를 바꿔 본다. 필요한 파일이 이미지에 빠졌거나 읽기 전용이라 못 쓰면 여기서 실패한다.
+check_tables() {
+  local image code=0
+  image=$(sed -n 's/^ *image: *//p' ../api/compose.yml)
+  docker run -d --name "$db" --network "jungmanchoo-smoke-${service}_default" -e POSTGRES_USER=smoke -e POSTGRES_HOST_AUTH_METHOD=trust "$image" >/dev/null
+  # 처음 켤 때 서버를 한 번 껐다 켜므로, 밖에서 오는 연결을 받을 때까지 기다린다.
+  timeout 60 bash -c "until docker exec $db pg_isready -q -h 127.0.0.1 -U smoke; do sleep 0.5; done"
+  echo "DATABASE_URL=postgresql://smoke@$db/smoke" > "$API_ENV_FILE"
+  compose run --rm -T --no-deps api node_modules/.bin/prisma migrate deploy < /dev/null || { echo "FAIL api: 표를 바꾸지 못했습니다."; exit 1; }
+  compose run --rm -T --no-deps api node prisma/pending.mjs < /dev/null || code=$?
+  [[ $code == 0 ]] || { echo "FAIL api: 표를 바꾼 뒤에도 남은 migration이 있습니다: $code"; exit 1; }
+}
 
 if ! compose up -d --no-deps --wait --wait-timeout 90 "$service"; then
   compose logs "$service"
@@ -27,6 +41,7 @@ case $service in
     compose stop -t 10 "$service" 2>/dev/null
     code=$(docker inspect -f '{{.State.ExitCode}}' "$container")
     [[ $code != 137 ]] || { echo "FAIL $service: 스스로 꺼지지 않아 강제로 껐습니다."; exit 1; }
+    [[ $service == clerk ]] || check_tables
     ;;
   web)
     # 첫 화면만 보면 CSS와 JS가 빠진 이미지도 통과하므로 파일 하나를 함께 받아 본다.

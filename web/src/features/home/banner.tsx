@@ -11,6 +11,7 @@ import { Mannequin } from "@/features/fit/mannequin";
 import { useKept } from "@/features/shell/place";
 import { exampleGuest, type Member, useMyName } from "@/features/shell/shop-store";
 import { Button, ButtonLink } from "@/features/shell/ui";
+import { useAutoNext } from "./auto-next";
 import { NewShopPicture, newShopName, useNewShop } from "./new-shop";
 
 function Slide({ color, title, note, action, children }: { color: string; title: ReactNode; note: string; action: ReactNode; children: ReactNode }) {
@@ -42,8 +43,9 @@ function wornOutfit(products: Product[], { body, preference }: Member, isMember:
   return { pick, items };
 }
 
-/** 옆으로 넘기는 배너. 저절로 넘어가지 않는다. */
+/** 옆으로 넘기는 배너. 손님이 만지지 않으면 몇 초마다 다음으로 넘어간다. */
 export function Banner({ products, member, personalized, place }: { products: Product[]; member: Member | null; personalized: boolean; place: Record<string, unknown> }) {
+  const box = useRef<HTMLElement>(null);
   const track = useRef<HTMLUListElement>(null);
   const [index, setIndex] = useKept(place, "banner", 0);
   // 뒤로 왔을 때 보던 배너를 그대로 보여 준다.
@@ -56,9 +58,10 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
   const count = showsNewShop ? 4 : 3;
   const go = (next: number) => track.current?.scrollTo({ left: track.current.clientWidth * ((next + count) % count), behavior: "smooth" });
+  const isAuto = useAutoNext(box, index, () => go(index + 1));
 
   return (
-    <section aria-label="추천 소식" className="relative min-w-0 flex-1">
+    <section ref={box} aria-label="추천 소식" className="relative min-w-0 flex-1">
       <ul ref={track} onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))} className="no-bar flex h-full snap-x snap-mandatory overflow-x-auto">
         <Slide color="bg-sun" title={member ? <>{personalized && pickFit.wearable ? `${member.name} 님께 맞는` : "새로 나온"}<br />{pick.name}</> : <>사기 전에<br />내 몸에 입혀 보세요</>}
           note={member ? `${pick.brand}, ${fitLabel(pickFit)}` : name ? "키와 몸무게만 적으면 내 마네킹이 생겨요." : "회원가입 전에도 마네킹에 입혀 볼 수 있어요."}
@@ -75,7 +78,8 @@ export function Banner({ products, member, personalized, place }: { products: Pr
       </ul>
       <div className="absolute bottom-3 left-4 flex sm:left-10 items-center rounded-full bg-ink/80 text-white">
         <button type="button" aria-label="이전 소식" onClick={() => go(index - 1)} className="grid size-11 place-items-center"><ChevronLeft size={21} /></button>
-        <span aria-live="polite" className="text-[15px] tabular-nums">{index + 1} / {count}</span>
+        {/* 저절로 넘어갈 때마다 화면 읽기 프로그램이 읽지는 않게 한다. */}
+        <span aria-live={isAuto ? "off" : "polite"} className="text-[15px] tabular-nums">{index + 1} / {count}</span>
         <button type="button" aria-label="다음 소식" onClick={() => go(index + 1)} className="grid size-11 place-items-center"><ChevronRight size={21} /></button>
       </div>
     </section>
