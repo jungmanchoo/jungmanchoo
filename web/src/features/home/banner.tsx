@@ -141,6 +141,9 @@ const Clerk = ({ says }: { says: string }) => (
     </div></>
 );
 
+/** 옷 뒤의 둥근 빛. 가장자리가 보이지 않게 번진다. */
+const Glow = () => <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_45%,#fffa,transparent_42%)] max-sm:bg-[radial-gradient(circle_at_50%_66%,#fffa,transparent_52%)]" />;
+
 const Ground = ({ path, color }: { path: string; color: string }) => <svg aria-hidden viewBox="0 0 1440 480" preserveAspectRatio="none" className="absolute inset-0 size-full"><path d={path} fill={color} /></svg>;
 
 /** 손님에게 맞는 옷의 사진과 부위별 핏 */
@@ -186,12 +189,12 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     { key: "fit", color: "bg-stone-800 text-white", label: "핏 확인", go: name && !member ? "/join" : pick ? `/products/${pick.id}` : "/list/all",
       title: ofWearer ? <>{ofWearer.name} 님께 맞는<br /><span className="line-clamp-1 sm:line-clamp-2">{ofWearer.pick.name}</span></> : <>사기 전에<br />내 몸에 입혀 보세요</>, note: ofWearer ? [shownBrand(ofWearer.pick), fitLabel(ofWearer.fit)].filter(Boolean).join(", ") : "체형을 넣으면 옷마다 맞는지 알려 줘요",
       backdrop: <Photo src={fittingRoom.src} phoneSrc={fittingRoomPhone.src} className="object-center" />, children: ofWearer && <FitCard product={ofWearer.pick} fit={ofWearer.fit} /> },
-    ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 겉옷</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 아우터만 모아 보기",
+    ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 아우터</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 아우터만 모아 보기",
       ...(isReal ? { color: "bg-linear-to-b from-[#8fc3e8] to-[#d9edf8] to-75% text-[#12324a]", backdrop: <Ground path="M0 385C300 325 620 405 900 365S1300 330 1440 370V480H0Z" color="#fff" />, children: <><Snow /><Garments products={sale} /></> } : onPhoto(jacketRow.src, "object-[50%_45%]")) }] : []),
     { key: "clerk", color: "bg-[#0b1028] text-white", label: "AI 점원 껄룩이", go: () => callClerk(), title: <>어떤 옷을 찾는지<br />껄룩이에게 말해요</>, note: "말로 부탁하면 옷을 찾아 와요",
       backdrop: <Photo src={snowNight.src} className="object-[60%_50%] sm:object-[50%_78%]" />, children: <Clerk says="세일하는 아우터 찾아 줘" /> },
     ...(newest.length > 0 || !isReal ? [{ key: "new", label: "신상품", go: "/list/new", title: <>옷장에 새로<br />걸어 둘 옷</>, note: "새로 들어온 옷을 먼저 만나 보세요",
-      ...(isReal ? { color: "bg-linear-to-b from-[#f5d3ba] from-82% to-[#dba985] to-82% text-[#4a2413]", backdrop: <div className="absolute inset-0 bg-[linear-gradient(112deg,transparent_46%,#fff5_46%_56%,transparent_56%_58%,#fff5_58%_68%,transparent_68%)]" />, children: <Garments products={newest} /> } : onPhoto(lightRack.src, "object-[82%_50%] sm:object-[50%_72%]")) }] : []),
+      ...(isReal ? { color: "bg-linear-to-b from-[#f5d3ba] from-82% to-[#dba985] to-82% text-[#4a2413]", backdrop: <Glow />, children: <Garments products={newest} /> } : onPhoto(lightRack.src, "object-[82%_50%] sm:object-[50%_72%]")) }] : []),
     { key: "outer", color: "bg-[#2b6470] text-white", label: "아우터", go: "/list/outer", title: <>바람 부는 날엔<br />단단히 여며 입어요</>, note: "아우터만 모아 보기", backdrop: <Photo src={snowField.src} className="object-[68%_50%] sm:object-[50%_62%]" />, children: <Snow /> },
     { key: "today", color: "bg-[#2f4a5a] text-white", label: "오늘 뭐 입지", go: "/today", title: <>나가기 전에<br />옷부터 골라 드려요</>, note: "날씨와 가는 곳만 고르세요", backdrop: <Photo src={snowyCrossing.src} className="object-[84%_50%] sm:object-[50%_52%]" /> },
     { key: "ranking", label: "랭킹", go: "/list/ranking", title: <>지금 많이<br />찾는 옷이에요</>, note: "인기 순서대로 모았어요",
@@ -201,7 +204,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     { key: "mirror", color: "bg-linear-to-b from-sun from-78% to-[#e9b52a] to-78%", label: "거울로 보기", go: "/mirror", title: <>거울 앞에 선 것처럼<br />입어 보세요</>, note: "옷을 바꿔 가며 볼 수 있어요", children: <ArchMirror product={upper} /> },
     { key: "beige", color: "bg-[#6f6c67] text-white", label: "색으로 고르기", go: "/list/all?color=beige", title: <>톤을 맞춰 입는<br />베이지</>, note: "베이지색 옷만 모아 보기", backdrop: <Photo src={beigeCoats.src} className="object-[88%_50%] sm:object-[50%_60%]" /> },
     { key: "pants", label: "바지", go: "/list/pants", title: <>바지는<br />길이부터 봐요</>, note: "인기 바지부터 모아 보기",
-      ...(isReal ? { color: "bg-linear-to-b from-[#d6ccf2] from-82% to-[#a897d6] to-82% text-[#2c1f57]", backdrop: <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,#fff3_0_2px,transparent_2px_64px)]" />, children: <PopularGarments kind="pants" /> } : onPhoto(jeansRow.src, "object-[70%_50%] sm:object-[50%_60%]")) },
+      ...(isReal ? { color: "bg-linear-to-b from-[#d6ccf2] from-82% to-[#a897d6] to-82% text-[#2c1f57]", backdrop: <Glow />, children: <PopularGarments kind="pants" /> } : onPhoto(jeansRow.src, "object-[70%_50%] sm:object-[50%_60%]")) },
     { key: "closet", color: "bg-[#4a4038] text-white", label: "내 옷장", go: "/closet", title: <>가진 옷과 새 옷을<br />같이 입어 보세요</>, note: "가진 옷도 옷장에 넣을 수 있어요", backdrop: <Photo src={openCloset.src} className="object-[75%_50%] sm:object-[50%_60%]" /> },
     { key: "care", color: "bg-[#0b6fa8] text-white", label: "수선", go: "/care", title: <>길면 줄이고<br />크면 고쳐 입어요</>, note: "밑단, 허리, 소매를 맡길 수 있어요", backdrop: <Photo src={sewingTools.src} className="object-[78%_50%] sm:object-[50%_40%]" /> },
     { key: "night", color: "bg-linear-to-b from-[#3b2a6b] via-[#b45c93] via-62% to-[#ffb59a] text-white", label: "껄룩이에게 묻기", go: () => callClerk(), title: <>늦은 밤에도<br />껄룩이는 깨어 있어요</>, note: "옷을 보다가 궁금하면 불러 주세요",
