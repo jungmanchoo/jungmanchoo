@@ -11,27 +11,28 @@ const KEY_STEP = Math.PI / 12;
 /** 몸의 위아래와 옆에 남기는 자리 */
 const MARGIN = 1.06;
 
-/** 옷 안쪽도 보이게 하고, 몸과 거의 붙은 곳에서는 옷이 앞에 보이게 한다. */
-function asCloth(material: Material) {
-  const cloth = material.clone();
-  Object.assign(cloth, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
-  return cloth;
-}
+/** 한 겹인 옷감의 안쪽도 보이게 한다. */
+const bothSides = { side: DoubleSide };
+/** 몸과 거의 붙은 곳에서는 옷이 앞에 보이게 한다. */
+const aheadOfBody = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
 
-/** 몸과 옷은 같은 자리를 기준으로 만든 파일이라 그대로 겹친다. */
-function dress(body: Object3D, garment: Object3D) {
+/** 몸과 옷은 같은 자리를 기준으로 만든 파일이라 그대로 겹친다. 옷 파일에 몸이 함께 들어 있으면 body가 없다. */
+function dress(garment: Object3D, body?: Object3D) {
+  // 몸이 함께 든 파일에 aheadOfBody를 쓰면 몸까지 앞으로 나와서 옷 위로 비친다.
+  const change = body ? { ...bothSides, ...aheadOfBody } : bothSides;
+  const asCloth = (material: Material) => Object.assign(material.clone(), change);
   // 두 사이즈가 같은 몸 파일을 함께 쓴다. 한 물체는 한 화면에만 들어갈 수 있어서 베껴 쓴다.
   const cloth = clone(garment);
   cloth.traverse((part) => {
     const mesh = part as Mesh;
     if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(asCloth) : asCloth(mesh.material);
   });
-  return new Group().add(clone(body), cloth);
+  return body ? new Group().add(clone(body), cloth) : cloth;
 }
 
 function Dressed({ files, angle }: { files: ModelFiles; angle: number }) {
-  const [body, garment] = useLoader(GLTFLoader, [files.bodyUrl, files.garmentUrl]);
-  const model = useMemo(() => dress(body.scene, garment.scene), [body, garment]);
+  const [garment, body] = useLoader(GLTFLoader, files.bodyUrl ? [files.garmentUrl, files.bodyUrl] : [files.garmentUrl]);
+  const model = useMemo(() => dress(garment.scene, body?.scene), [garment, body]);
   const box = useMemo(() => new Box3().setFromObject(model), [model]);
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const { width, height } = useThree((state) => state.size);
@@ -50,7 +51,7 @@ function Dressed({ files, angle }: { files: ModelFiles; angle: number }) {
   return <group rotation-y={angle}><primitive object={model} /></group>;
 }
 
-/** 몸과 옷의 3D 파일(GLB)을 겹쳐서 보여 준다. 옆으로 끌거나 왼쪽, 오른쪽 방향키를 누르면 돈다. */
+/** 옷을 입은 몸을 3D 파일(GLB)로 보여 준다. 옆으로 끌거나 왼쪽, 오른쪽 방향키를 누르면 돈다. */
 export default function WornModel({ files, angle, onTurn, label, className = "" }: {
   files: ModelFiles;
   /** 돌린 각도(라디안). 두 사이즈를 같은 쪽에서 견주도록 부르는 쪽이 가지고 있는다. */
