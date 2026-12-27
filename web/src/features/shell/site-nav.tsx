@@ -33,7 +33,7 @@ export const KindShortcuts = () => (
   </nav>
 );
 
-const tabs = [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/list/sale", "세일"], ["/community", "룩로그"], ["/today", "오늘 뭐 입지"], ["/used", "또껄룩"]];
+const tabs = [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/list/sale", "세일"], ["/community", "룩로그"], ["/today", "오늘 뭐 입지"]];
 
 /** 검색 줄 아래의 메뉴 줄. 넓은 화면의 홈에서는 종류 목록이 배너 왼쪽에 늘 펼쳐져 있다. */
 export function MenuRow({ path }: { path: string }) {
@@ -46,7 +46,7 @@ export function MenuRow({ path }: { path: string }) {
           ? <p className="mr-6 hidden h-15 w-52 items-center gap-3 border-x border-stone-300 px-4 font-bold lg:flex"><Menu size={20} />카테고리</p>
           : <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mr-6 hidden h-15 w-52 items-center gap-3 border-x border-stone-300 px-4 font-bold hover:bg-stone-100 lg:flex">{open ? <X size={20} /> : <Menu size={20} />}카테고리</button>}
         <ul className="no-bar flex flex-1 gap-1 overflow-x-auto">
-          {tabs.map(([href, label]) => <li key={href}><Link href={href} aria-current={path === href ? "page" : undefined} className="press relative flex h-14 items-center whitespace-nowrap border-b-3 border-transparent px-1.5 font-bold hover:text-black aria-[current]:border-ink sm:px-4 lg:h-15">{href === "/used" && <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded-full bg-sun px-1.5 text-[11px] leading-[14px]">중고</span>}{label}</Link></li>)}
+          {tabs.map(([href, label]) => <li key={href}><Link href={href} aria-current={path === href ? "page" : undefined} className="press flex h-14 items-center whitespace-nowrap border-b-3 border-transparent px-1.5 font-bold hover:text-black aria-[current]:border-ink sm:px-4 lg:h-15">{label}</Link></li>)}
         </ul>
         {open && <KindList className="enter absolute left-4 top-full z-30 w-64 rounded-b-2xl border border-stone-300 bg-white p-2 shadow-xl md:left-7" />}
       </div>
