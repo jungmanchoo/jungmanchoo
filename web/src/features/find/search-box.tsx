@@ -6,13 +6,8 @@ import { useEffect, useState } from "react";
 import { useSuggestions } from "@/api/queries";
 import { useLife } from "@/features/shell/life-store";
 
-/* 추천 키워드와 급상승 검색어는 서버가 생기기 전까지 정해 둔 값이다. 숫자는 한 시간 전보다 오르내린 칸 수. */
+/* 추천 키워드는 서버가 생기기 전까지 정해 둔 값이다. */
 const suggested = ["코트", "재킷", "와이드", "니트", "플리츠 스커트"];
-const rising: [string, number][] = [["싱글 롱 코트", 3], ["코듀로이 팬츠", 5], ["라운드 니트", 0], ["와이드 데님", -1], ["크롭 재킷", 2], ["브이넥 니트", -2], ["일자 슬랙스", 0], ["플리츠 스커트", 1], ["셔츠 재킷", -3], ["옥스퍼드 셔츠", 0]];
-
-const Moved = ({ by }: { by: number }) => by === 0
-  ? <span aria-label="그대로" className="hidden w-7 text-center text-stone-500 sm:block">-</span>
-  : <span aria-label={`${Math.abs(by)}칸 ${by > 0 ? "오름" : "내림"}`} className={`hidden w-7 text-center text-sm sm:block font-bold tabular-nums ${by > 0 ? "text-alert" : "text-[#1d5fb8]"}`}>{by > 0 ? "▲" : "▼"}{Math.abs(by)}</span>;
 
 /** 찾는 말과 같은 글자를 도드라지게 한다. */
 function Matched({ text, word }: { text: string; word: string }) {
@@ -20,7 +15,7 @@ function Matched({ text, word }: { text: string; word: string }) {
   return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{word}</b>{text.slice(at + word.length)}</>;
 }
 
-/** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 급상승 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */
+/** 위쪽 검색창. 누르면 최근 검색어와 추천 키워드가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */
 export function SearchBox() {
   const router = useRouter();
   const params = useSearchParams();
@@ -72,10 +67,6 @@ export function SearchBox() {
             <section>
               <h2 className="text-lg font-black">추천 키워드</h2>
               <ul className="mt-2 flex flex-wrap gap-2">{suggested.map((word) => <li key={word}><button type="button" onClick={() => go(word)} className="min-h-11 rounded-full bg-sunlight px-4 font-medium hover:bg-sun">{word}</button></li>)}</ul>
-            </section>
-            <section>
-              <div className="flex items-baseline justify-between"><h2 className="text-lg font-black">급상승 검색어</h2><span className="text-sm text-stone-600">오늘 21:00 기준</span></div>
-              <ol className="mt-2 grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-2 sm:gap-x-5">{rising.map(([word, moved], index) => <li key={word}><button type="button" onClick={() => go(word)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 sm:gap-3 text-left hover:bg-stone-100"><b className={`w-6 text-center text-lg tabular-nums ${index < 3 ? "text-alert" : ""}`}>{index + 1}</b><span className="min-w-0 flex-1 truncate">{word}</span><Moved by={moved} /></button></li>)}</ol>
             </section>
           </div>}
         </div>
