@@ -24,6 +24,9 @@
   button, .press, .press-card { transition: scale 0.32s var(--ease-spring), filter 0.2s, background-color 0.15s, border-color 0.15s, color 0.15s; }
   button:active:not(:disabled), .press:active { scale: 0.96; filter: brightness(0.94); transition-duration: 0.08s; }
   .press-card:active { scale: 0.98; filter: brightness(0.97); transition-duration: 0.08s; }
+  /* Chrome은 너비 900px 사진을 크게 그린 뒤 작게 또 그리면 오른쪽에 초록 띠를 만들 때가 있다. 줄이는 방식을 바꾸면 안 생긴다.
+     다른 브라우저에서는 이 값이 사진을 거칠게 만들 수 있어서, Chrome 계열만 아는 app-region으로 가른다. */
+  @supports (app-region: drag) { img { image-rendering: -webkit-optimize-contrast; } }
   :focus-visible { outline: 3px solid #1d6fd8; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } button:active, .press:active, .press-card:active { scale: 1 !important; } }
 }
