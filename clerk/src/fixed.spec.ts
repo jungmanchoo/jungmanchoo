@@ -63,7 +63,7 @@ test("상품 화면의 단추", async () => {
 test("비슷한 옷: 같은 종류에서 그 옷을 빼고 찾는다", async () => {
   for (const text of ["비슷한 옷 보여 줘", "비슷한 옷 찾아 줘"]) {
     const events = await clerk.talk(text, { page: slacks });
-    expect(saidIn(events)).toEqual(["이 옷과 비슷한 옷으로 6벌 골라 왔어요."]);
+    expect(saidIn(events)).toEqual(["이 옷과 비슷한 옷으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
     expect(shownIn(events)).not.toContain("slacks");
     for (const id of shownIn(events)) expect(garment(id)).toMatchObject({ kind: "pants" });
     // 뜻을 저장하지 않은 DB에서는 종류의 낱말로 찾으므로 슬랙스가 먼저 나온다.
@@ -75,7 +75,7 @@ test("비슷한 옷: 같은 종류에서 그 옷을 빼고 찾는다", async () 
 test("첫 화면의 단추로 찾은 옷도 이어서 물을 수 있다", async () => {
   const conversationId = crypto.randomUUID();
   const first = await clerk.talk("5만 원 아래 니트", { conversationId });
-  expect(saidIn(first)[0]).toMatch(/50,000원 이하, 니트 조건으로 \d벌 골라 왔어요\.$/);
+  expect(saidIn(first)[0]).toMatch(/50,000원 이하, 니트 조건으로 \d벌 골라 왔어요\. 짐작한 치수로 보면 모두 맞는 옷이에요\.$/);
   for (const id of shownIn(first)) expect(garment(id)).toMatchObject({ type: "니트" });
   for (const id of shownIn(first)) expect(garment(id).price).toBeLessThanOrEqual(50_000);
   expect(clerk.state.heard).toEqual([]);

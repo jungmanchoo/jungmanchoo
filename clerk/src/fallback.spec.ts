@@ -68,7 +68,7 @@ test("분명하지 않은 말에는 답하기 어렵다고 하고, 준 단추는
 
   clerk.state.heard = [];
   expect([labelsIn(home).length, labelsIn(product).length]).toEqual([3, 3]);
-  for (const label of labelsIn(home)) expect(saidIn(await clerk.talk(label))[0], label).toMatch(/골라 왔어요\.$/);
+  for (const label of labelsIn(home)) expect(saidIn(await clerk.talk(label))[0], label).toMatch(/골라 왔어요\. (짐작한 치수로 보면 )?(모두 )?(치수에 )?맞는 옷이에요\.$/);
   for (const label of labelsIn(product)) expect(saidIn(await clerk.talk(label, { page: slacks }))[0], label).not.toBe(sorry);
   expect(clerk.state.heard).toEqual([]);
 
