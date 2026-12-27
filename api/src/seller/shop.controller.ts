@@ -29,17 +29,18 @@ export class ShopController {
     }).catch(orNameTaken);
   }
 
-  /** 고쳐서 다시 신청하기. 승인된 가게의 이름은 손님이 보고 있어서 아직 바꾸지 못한다. */
+  /** 고쳐서 다시 신청하기. 승인된 가게의 이름은 손님이 보고 있어서 아직 바꾸지 못하고, 거절된 가게는 한 번만 다시 신청한다. */
   @Put()
   applyAgain(@UserId() ownerId: string, @Body({ schema: shopSchema }) { name }: z.output<typeof shopSchema>): Promise<Shop> {
     return changeAlone(this.db, { userId: ownerId }, async (tx) => {
       await checkName(tx, name, ownerId);
-      // 운영자가 그사이에 승인했으면 바꾸지 않도록 상태까지 한 번에 견준다.
-      const { count } = await tx.brand.updateMany({ where: { ownerId, status: { not: "approved" } }, data: { name, status: "review", requestNote: null } });
+      // 읽고 나서 고치는 사이에 운영자가 승인하거나 거절하지 못하게 잡아 둔다.
+      await tx.$queryRaw`SELECT id FROM brands WHERE owner_id = ${ownerId}::uuid FOR UPDATE`;
       const shop = await tx.brand.findUnique({ where: { ownerId } });
       if (!shop) throw noShop();
-      if (count === 0) throw new HttpException({ code: "ALREADY_APPROVED", message: "승인된 가게의 이름은 아직 바꿀 수 없어요." }, 409);
-      return toShop(shop);
+      if (shop.status === "approved") throw new HttpException({ code: "ALREADY_APPROVED", message: "승인된 가게의 이름은 아직 바꿀 수 없어요." }, 409);
+      if (shop.status === "refused" && shop.reappliedAt) throw new HttpException({ code: "SHOP_REFUSED", message: "다시 신청한 것도 거절돼서 더 신청할 수 없어요." }, 409);
+      return toShop(await tx.brand.update({ where: { ownerId }, data: { name, status: "review", requestNote: null, ...(shop.status === "refused" && { reappliedAt: new Date() }) } }));
     }).catch(orNameTaken);
   }
 }

@@ -648,15 +648,16 @@ PATCH /seller/partners        { carrierId?, repairShopIds? }   Partners
 POST  /seller/partners/storage-request     창고 상담 신청 (204)
 ```
 
-지금 서버에는 `GET`, `POST`, `PUT /seller/shop`만 있고, `name`만 받아 `{ id, name, status, requestNote }`를 답합니다. 사업자 번호, 서류, 계좌, 반품 주소는 암호화와 파일 올리기(13번)를 정한 뒤에 받습니다.
+지금 서버에는 `GET`, `POST`, `PUT /seller/shop`만 있고, `name`만 받아 `{ id, name, status, requestNote, canReapply }`를 답합니다. 사업자 번호, 서류, 계좌, 반품 주소는 암호화와 파일 올리기(13번)를 정한 뒤에 받습니다.
 - 이름은 16자까지이고, 띄어쓰기나 대소문자만 다른 이름도 겹친 것으로 봅니다.
 - 이미 신청했는데 또 `POST`하면 409 `ALREADY_APPLIED`
 - 승인된 가게의 이름은 아직 바꿀 수 없습니다. `PUT`은 409 `ALREADY_APPROVED`
+- 거절된 가게(`refused`)는 `PUT`으로 한 번만 다시 신청합니다. 다시 신청할 수 있으면 `canReapply`가 `true`입니다. 다시 신청한 것도 거절되면 409 `SHOP_REFUSED`
 
 아래는 나머지 값도 받게 된 뒤의 약속입니다. 승인된 가게가 서류나 계좌를 고쳐도 `status`는 `approved` 그대로라서 계속 팔 수 있습니다. 고친 값은 `pendingInput`에 두고, 운영자가 확인하면 바뀝니다. 그때까지는 앞의 계좌로 정산합니다.
 
 ```ts
-type ShopStatus = "review" | "needsInfo" | "approved";
+type ShopStatus = "review" | "needsInfo" | "approved" | "refused";
 type ShopInput = {
   name: string;
   businessNumber: string;
@@ -668,7 +669,8 @@ type Shop = ShopInput & {
   id: string;
   status: ShopStatus;
   pendingInput: ShopInput | null; // 승인된 뒤에 고쳐서 확인을 기다리는 값
-  requestNote: string | null; // 운영자가 고쳐 달라고 적은 말
+  requestNote: string | null; // 운영자가 고쳐 달라고 적은 말이나 거절한 이유
+  canReapply: boolean; // 거절됐지만 한 번 다시 신청할 수 있는지
   intro: string;
   bannerUrl: string | null;
 };
@@ -825,7 +827,8 @@ type Insights = {
 
 지금 서버에는 `/ops/shops`, `/ops/products`, `/ops/returns`가 있습니다.
 - 먼저 신청하거나 올린 것부터 나옵니다. 크롤링한 옷처럼 주인이 없는 브랜드와 그 옷은 나오지 않습니다.
-- 가게를 `needsInfo`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
+- 가게를 `needsInfo`나 `refused`로 바꿀 때는 `requestNote`(100자까지)가 꼭 있어야 합니다. 다른 상태로 바꾸면 `requestNote`는 지워집니다.
+- 가게를 `review`로 되돌릴 때가 아니면 운영자가 본 `name`을 꼭 함께 보냅니다. 그사이 이름이 바뀌었거나, `review`가 아닌 가게를 `refused`로 바꾸려 하면 409 `SHOP_CHANGED`이고 그대로 둡니다. 새로 받아 다시 확인합니다.
 - 옷을 `fix`로 바꿀 때도 `requestNote`가 꼭 있어야 하고, 판매자가 받는 `Listing`의 `requestNote`에 나옵니다. 고쳐서 다시 올리면 지워집니다.
 - 운영자가 정한 반품은 되돌리지 못합니다. 손님이 부탁한 반품이 아니면 409 `NOT_DISPUTED`입니다.
 - `PATCH /ops/products`는 50벌까지이고, 한 벌이라도 없으면 404 `PRODUCT_NOT_FOUND`이고 모두 그대로 둡니다.
@@ -835,7 +838,7 @@ type Insights = {
 ```
 GET   /ops/home                    { shops, products, payouts, trades, reports }   남은 일의 수
 * GET   /ops/shops?status=review     Page<Shop>        pendingInput이 있는 가게도 나옴
-* PATCH /ops/shops/:id               { status, requestNote? }   Shop
+* PATCH /ops/shops/:id               { status, name?, requestNote? }   Shop
 * GET   /ops/products?status=review  Page<Listing>
 * PATCH /ops/products                { items: { id, updatedAt }[], status, requestNote? }   Page<Listing>
 GET   /ops/returns                 Page<ReturnRequest>   손님이 확인을 부탁한 반품만
@@ -952,6 +955,7 @@ data: {"type":"done"}
 ```
 GET  /me                       손님과 치수
 GET  /me/memories              기억하는 취향
+GET  /products/:id             ProductDetail            색 이름이 없는 옷의 색과 재고. 쿠키 없이 부름
 POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
 GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고
 ```
@@ -1080,6 +1084,7 @@ type ProductModel = ModelState & {
 - 가까운 체형은 서버가 손님의 `bodyProfile`로 고릅니다. 로그인하지 않았으면 401, 체형을 넣지 않았으면 409 `BODY_REQUIRED`입니다.
 - 한 손님에게는 어느 옷이든 같은 체형을 고릅니다. 상의와 바지는 파일이 따로라서, 화면이 두 옷을 각각 받아 한 체형 위에 겹칩니다. 체형이 다르거나 옷 파일에 몸이 함께 들어 있으면 겹칠 수 없습니다.
 - 그 체형으로 만든 파일이 없으면 404 `MODEL_NOT_FOUND`입니다. 다른 체형의 것을 대신 주지 않습니다.
+- 지금은 미리 만들어 둔 파일의 목록에서 찾아 답합니다. 그래서 `status`는 늘 `ready`이고 `pressureUrl`은 늘 `null`입니다. 목록을 적는 방법은 `api/README.md`에 있습니다.
 - 화면에는 "비슷한 체형"에 입힌 모습이라고 적습니다.
 - 허리가 몇 cm 남는지 같은 숫자는 `presetBody`가 아니라 손님의 치수로 계산합니다.
 - 압력은 `presetBody`에서 계산한 값입니다. 손님의 값처럼 보여 주지 않습니다.

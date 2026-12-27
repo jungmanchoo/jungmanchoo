@@ -140,7 +140,8 @@ export const api = {
   sellerReturns: () => request<Page<ReturnView>>("GET", "/seller/returns"),
   decideReturn: ({ id, ...decision }: { id: string } & ReturnDecision) => request<ReturnView>("PATCH", `/seller/returns/${id}`, decision),
   waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
-  decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
+  /** 운영자가 보지 못한 이름을 정하지 않도록 본 이름을 함께 보낸다. */
+  decideShop: ({ id, ...body }: { id: string; name: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
   waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
   /** 운영자가 본 뒤에 바뀐 옷은 서버가 승인하지 않도록 본 때의 updatedAt을 함께 보낸다. */
   decideListings: ({ listings, ...choice }: { listings: ServerListing[]; status: ListingStatus; requestNote?: string }) =>

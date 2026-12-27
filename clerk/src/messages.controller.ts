@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, HttpException, Inject, Logger, Post, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { Clerk } from "./agent.js";
+import { Clerk, type Trace } from "./agent.js";
 import { type ClerkEvent, parseRequest } from "./contract.js";
 import { Limits } from "./limits.js";
 import { Conversations, ownerOf, Replaced } from "./conversations.js";
@@ -29,6 +29,10 @@ export class MessagesController {
     const leave = this.limits.enter(request.ip ?? "");
     if (!leave) throw new HttpException({ code: "TOO_MANY_REQUESTS", message: "말씀이 너무 많아서 다 못 들었어요. 잠시 뒤에 다시 말해 주세요." }, 429);
     const arrival = this.conversations.arrive();
+    const started = performance.now();
+    const trace: Trace = { by: "AI", calls: 0 };
+    let firstSay: number | undefined;
+    let ended = "끊김";
     const stream = openStream(response);
     const { cookie } = request.headers;
     const limit = AbortSignal.any([stream.closed, AbortSignal.timeout(MAX_ANSWER_MS)]);
@@ -38,20 +42,26 @@ export class MessagesController {
       try {
         const running = AbortSignal.any([limit, signal]);
         running.throwIfAborted();
-        end(await untilAborted(this.clerk.answer(asked, shopper, conversation, running, (event) => { running.throwIfAborted(); stream.send(event); }), running));
+        end(await untilAborted(this.clerk.answer(asked, shopper, conversation, running, (event) => { running.throwIfAborted(); if (event.type === "say") firstSay ??= performance.now(); stream.send(event); }, trace), running));
       } finally {
         end(null);
       }
       stream.end({ type: "done" });
+      ended = "done";
     } catch (error) {
       if (stream.closed.aborted) return;
-      stream.end(this.describe(error));
+      const failed = this.describe(error);
+      stream.end(failed);
+      ended = failed.code;
     } finally {
       leave();
+      // 얼마나 자주 느린지 보려고 남긴다. 손님의 말, 치수, 번호는 적지 않는다.
+      const seconds = (at: number) => `${((at - started) / 1_000).toFixed(1)}초`;
+      this.logger.log(`답함: ${trace.by}, 첫 말 ${firstSay === undefined ? "없음" : seconds(firstSay)}, 끝 ${seconds(performance.now())}, AI ${trace.calls}번, ${ended}`);
     }
   }
 
-  private describe(error: unknown): ClerkEvent {
+  private describe(error: unknown): Extract<ClerkEvent, { type: "error" }> {
     if (error instanceof Replaced) return { type: "error", code: "REPLACED", message: "새로 하신 말씀에 먼저 답할게요." };
     if (error instanceof PhotoError) return { type: "error", code: "PHOTO_REFUSED", message: error.message };
     if (error instanceof Error && error.name === "TimeoutError") return { type: "error", code: "TOO_SLOW", message: "답이 너무 오래 걸려서 멈췄어요. 다시 한번 말해 주세요." };

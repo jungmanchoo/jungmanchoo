@@ -4,6 +4,8 @@ export abstract class Env {
   abstract readonly webOrigin: string;
   abstract readonly databaseUrl: string;
   abstract readonly bodyServerUrl: string;
+  /** 3D 옷 파일의 목록. 비어 있으면 3D가 없는 것으로 답한다. */
+  abstract readonly modelsFile: string;
 }
 
 /** 값이 틀리면 서버를 켜지 않고 어느 값이 틀렸는지 알린다. */
@@ -25,5 +27,5 @@ export function readEnv(env: NodeJS.ProcessEnv): Env {
   if (!/^postgres(ql)?:\/\//.test(databaseUrl)) {
     throw new Error("DATABASE_URL이 없거나 postgresql://로 시작하지 않습니다. api/.env를 확인하세요.");
   }
-  return { port, webOrigin, databaseUrl, bodyServerUrl };
+  return { port, webOrigin, databaseUrl, bodyServerUrl, modelsFile: env.MODELS_FILE ?? "" };
 }
