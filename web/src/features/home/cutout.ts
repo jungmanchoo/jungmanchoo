@@ -12,19 +12,21 @@ function load(url: string) {
   });
 }
 
+/** 점마다 둘레 5x5칸에 flag인 칸이 하나라도 있으면 1. 사진 밖은 치지 않는다. */
+function spread(from: Uint8Array, flag: number, width: number) {
+  const size = from.length;
+  const row = new Uint8Array(size), all = new Uint8Array(size);
+  for (let at = 0; at < size; at++) if (from[at] === flag) { const x = at % width; for (let to = Math.max(0, x - 2); to <= Math.min(width - 1, x + 2); to++) row[at - x + to] = 1; }
+  for (let at = 0; at < size; at++) if (row[at]) for (let step = -2; step <= 2; step++) { const to = at + step * width; if (to >= 0 && to < size) all[to] = 1; }
+  return all;
+}
+
 /** 가장자리에서 이어진 바탕을 찾는다. 흰 옷의 흐린 테두리 틈으로 새지 않게, 둘레 2칸까지 모두 바탕인 점으로만 번진 뒤 2칸을 되돌린다. */
 function findOutside(isBase: (at: number) => boolean, width: number, height: number) {
   const size = width * height;
   const base = new Uint8Array(size);
   for (let at = 0; at < size; at++) base[at] = isBase(at) ? 1 : 0;
-  // 점마다 둘레 5x5칸에 flag인 칸이 하나라도 있으면 1. 사진 밖은 치지 않는다.
-  const spread = (from: Uint8Array, flag: number) => {
-    const row = new Uint8Array(size), all = new Uint8Array(size);
-    for (let at = 0; at < size; at++) if (from[at] === flag) { const x = at % width; for (let to = Math.max(0, x - 2); to <= Math.min(width - 1, x + 2); to++) row[at - x + to] = 1; }
-    for (let at = 0; at < size; at++) if (row[at]) for (let step = -2; step <= 2; step++) { const to = at + step * width; if (to >= 0 && to < size) all[to] = 1; }
-    return all;
-  };
-  const blocked = spread(base, 0);
+  const blocked = spread(base, 0, width);
   const flooded = new Uint8Array(size);
   const stack: number[] = [];
   const visit = (at: number) => { if (!flooded[at] && !blocked[at]) { flooded[at] = 1; stack.push(at); } };
@@ -38,7 +40,7 @@ function findOutside(isBase: (at: number) => boolean, width: number, height: num
     if (at >= width) visit(at - width);
     if (at < size - width) visit(at + width);
   }
-  return spread(flooded, 1).map((value, at) => value & base[at]);
+  return spread(flooded, 1, width).map((value, at) => value & base[at]);
 }
 
 /** 사진 가장자리에서 이어진 한 가지 색 바탕을 지우고 옷이 있는 자리를 찾는다. 바탕이 한 가지 색이 아니면 null이다. 이미 투명한 사진은 자리만 찾는다. */
@@ -51,11 +53,12 @@ export function cutOut({ data, width, height }: ImageData) {
   if (!isClear && !corners.every((at) => gap(at) <= 8)) return null;
   let outside = findOutside(isClear ? (at) => data[at * 4 + 3] < 10 : (at) => gap(at) <= 2, width, height);
   if (!isClear) {
-    // 옷 색이 바탕과 많이 다르면 옷 둘레의 그림자까지 지운다. 흰 옷은 조금만 넓혀도 옷이 지워진다.
     const gaps: number[] = [];
-    for (let at = 0; at < outside.length; at += 7) if (!outside[at]) gaps.push(gap(at));
+    for (let at = 0; at < outside.length; at += 7) if (!outside[at]) gaps.push((Math.abs(data[at * 4] - base[0]) + Math.abs(data[at * 4 + 1] - base[1]) + Math.abs(data[at * 4 + 2] - base[2])) / 3);
     const middle = gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
-    if (middle >= 60) outside = findOutside((at) => gap(at) <= Math.min(40, middle * 0.3), width, height);
+    // 옷 색이 바탕과 많이 다르면 옷 둘레의 그림자까지 지운다. 흰 옷은 옷이 뜯기지 않게 테두리 4칸에 남은 바탕만 지운다.
+    if (middle >= 60) outside = findOutside((at) => gap(at) <= Math.min(40, middle * 0.35), width, height);
+    else { const edge = spread(spread(outside, 1, width), 1, width); outside = outside.map((value, at) => value | (edge[at] && gap(at) <= 12 ? 1 : 0)); }
   }
 
   let left = width, right = 0, top = height, bottom = 0;
