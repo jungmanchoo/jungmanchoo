@@ -48,6 +48,8 @@ export type Product = {
   colors: ProductColor[];
   sizes: Garment[];
   imageUrls: string[];
+  /** 모델이 입은 사진. imageUrls에도 들어 있다. 없으면 null */
+  wornUrl: string | null;
   detail: "plain" | "knit" | "shirt" | "jacket" | "coat" | "crease" | "pleats" | "denim";
   /** 팔기 시작한 때 */
   createdAt: string;
