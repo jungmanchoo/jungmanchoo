@@ -6,16 +6,18 @@ import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayo
 import { ApiError } from "@/api/client";
 import { useAddToCart, useRemember } from "@/api/queries";
 import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
-import { findProduct } from "@/features/catalog/products";
+import { findProduct, useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { fitLabel, bestFit } from "@/features/fit/fit-rules";
 import { useWork } from "@/features/seller/work-store";
+import { useAway } from "@/features/shell/away";
 import { slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
 import { type Line, useClerk } from "./clerk-store";
 import { askAgent, conversationId } from "./agent-client";
+import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords, starters } from "./practice-agent";
 
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
@@ -70,7 +72,7 @@ function hiddenButtons(side: Side, top: number) {
 }
 
 /** 움직임 계산(ClerkMotion)을 화면에 잇는다. spot은 껄룩이가 가려는 자리로, 말풍선이 이 자리를 보고 놓인다. */
-function useWalker(isWide: boolean, canWander: boolean) {
+function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
   const width = isWide ? 136 : 108;
   const button = useRef<HTMLButtonElement>(null);
   const picture = useRef<SVGSVGElement>(null);
@@ -103,6 +105,8 @@ function useWalker(isWide: boolean, canWander: boolean) {
   }, [motion, floor, move, place, width, height]);
 
   useEffect(() => {
+    // 다시 켤 때 시각을 새로 재므로, 돌아오면 멈춘 자세에서 그대로 이어진다.
+    if (away) return;
     const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let before = performance.now();
@@ -118,7 +122,7 @@ function useWalker(isWide: boolean, canWander: boolean) {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [motion, height]);
+  }, [motion, height, away]);
 
   // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다.
   useEffect(() => {
@@ -154,10 +158,11 @@ export function ClerkCompanion() {
   const { lines, open, resting, working, target, request, sizes, shooed, add, set } = clerk;
   const isQuiet = quietPlaces.includes(path);
   const [isWide, setIsWide] = useState(true);
+  const away = useAway();
   const [nudge, setNudge] = useState<{ text: string; offers: ClerkOffer[] } | null>(null);
   /** 업무 모드. 손님이 물어보면 화면 구석으로 가서 일하고, 말풍선을 닫으면 끝난다. */
   const [desk, setDesk] = useState(false);
-  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !nudge && !target);
+  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !nudge && !target, away);
   const pathNow = useRef(path);
   pathNow.current = path;
 
@@ -207,7 +212,10 @@ export function ClerkCompanion() {
         else if (event.type === "go") router.push(event.path);
         else if (event.type === "point") set({ target: event.target });
         else if (event.type === "say") { if (said) add(said); said = { from: "clerk", text: event.text, basis: event.basis }; }
-        else if (event.type === "products") said = { from: "clerk", text: "", ...said, productIds: event.productIds };
+        else if (event.type === "products") {
+          await loadProducts(event.productIds);
+          said = { from: "clerk", text: "", ...said, productIds: event.productIds };
+        }
         else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
       }
       if (mine.signal.aborted) return;
@@ -269,14 +277,14 @@ export function ClerkCompanion() {
   const productId = path.match(/^\/products\/(.+)/)?.[1];
   const canSpeak = !resting && !isQuiet && shooed < 2;
   useEffect(() => {
-    if (!canSpeak || !productId || open || spoken.current.has(productId)) return;
+    if (!canSpeak || !productId || open || away || spoken.current.has(productId)) return;
     const timer = setTimeout(() => {
       const words = firstWords(findProduct(productId), readPage(path).colorName);
       spoken.current.add(productId);
       if (words) setNudge(words);
     }, 6000);
     return () => clearTimeout(timer);
-  }, [canSpeak, productId, open]);
+  }, [canSpeak, productId, open, away]);
   useEffect(() => {
     if (!canSpeak || !sizes || sizes.productId !== productId || open) return;
     const [a, b, c] = sizes.picked.slice(-3);
@@ -288,7 +296,7 @@ export function ClerkCompanion() {
     if (words) setNudge(words);
   }, [sizes, canSpeak, productId, open]);
 
-  const take = (offer: ClerkOffer) => {
+  const take = async (offer: ClerkOffer) => {
     setNudge(null);
     if (offer.kind === "say") return void ask(offer.label);
     if (offer.kind === "open") { if (offer.path === "/join" || offer.path === "/login") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
@@ -304,8 +312,19 @@ export function ClerkCompanion() {
       });
     }
     if (offer.kind === "wear") {
+      listening.current?.abort();
+      const mine = new AbortController();
+      listening.current = mine;
+      set({ working: "옷을 가져오고 있어요" });
+      await loadProducts([offer.item.productId]);
+      // 기다리는 동안 손님이 새로 말했거나 다른 화면으로 갔으면 옷장으로 데려가지 않는다.
+      if (mine.signal.aborted) return;
+      listening.current = null;
+      set({ working: "" });
+      if (pathNow.current !== path) return;
       const product = findProduct(offer.item.productId);
-      if (product) useShop.getState().wear(slotOf(product.kind), offer.item);
+      if (!product) return add({ from: "clerk", text: "옷을 불러오지 못했어요. 다시 눌러 주시겠어요?", offers: [offer] });
+      useShop.getState().wear(slotOf(product.kind), offer.item);
       set({ open: false, target: null });
       return router.push("/closet");
     }
@@ -341,7 +360,7 @@ export function ClerkCompanion() {
   return (
     <aside aria-label="점원 껄룩이">
       <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onClick={press}
-        className={`fixed left-0 top-0 touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
+        className={`fixed left-0 top-0 [view-transition-name:clerk] touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
         style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
       </button>
@@ -377,7 +396,7 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
   const y = Math.max(8, spot.y - tall - 10);
   const room = spot.y - 20;
   return (
-    <div className="fixed left-0 top-0 z-40" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
+    <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
       <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > innerWidth / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
     </div>
   );
@@ -419,6 +438,7 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onClose, onRest }: { 
 }
 
 function Found({ ids, isSmall }: { ids: string[]; isSmall: boolean }) {
+  useProducts(); // 늦게 온 옷도 오는 대로 보여 준다.
   const member = useShop((state) => state.member);
   if (isSmall) return (
     <ul className="-mr-8 mt-2 grid grid-cols-3 gap-2">

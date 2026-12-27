@@ -1,6 +1,7 @@
-import type { ApiErrorBody, CartItem, CartItemChange, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, SignupInput, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnView, SellerShop, ServerListing, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
+import { bestFit } from "@/features/fit/fit-rules";
 import { useShop } from "@/features/shell/shop-store";
 import { answer } from "./mock-server";
 import { SERVER } from "./server";
@@ -55,11 +56,11 @@ const inCart = (reply: Promise<Page<CartItem>>) => keeping(reply, ({ items }) =>
 const inOrder = (reply: Promise<OrderView>) => keeping(reply, ({ items }) => items.map(({ product }) => product));
 
 /** 나누어 주는 목록을 끝까지 받는다. */
-async function everyItem<T>(path: string): Promise<T[]> {
+async function everyItem<T>(path: string, query: Record<string, unknown> = {}): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | null = null;
   do {
-    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ limit: 50, cursor: cursor ?? undefined })}`);
+    const page: Page<T> = await request<Page<T>>("GET", `${path}${queryOf({ ...query, limit: 50, cursor: cursor ?? undefined })}`);
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
@@ -67,16 +68,28 @@ async function everyItem<T>(path: string): Promise<T[]> {
 }
 
 /** 몸에 맞는 옷, 비슷한 옷, 함께 산 옷은 서버가 아직 찾지 못한다(docs/api.md 3번). 비슷한 옷은 같은 종류의 옷으로 대신한다. */
-async function serverProducts({ fit: _fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
+async function serverProducts({ fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
   if (boughtWith) return { items: [], nextCursor: null, total: 0 };
   const limit = query.limit ?? 12;
-  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: limit + 1 }) })}`);
-  return similarTo ? { ...page, items: page.items.filter(({ id }) => id !== similarTo).slice(0, limit) } : page;
+  const { member } = useShop.getState();
+  // 비슷한 옷은 한 번에 받을 수 있는 만큼 받아서, 맞는 옷을 앞에 둔다.
+  const picksFit = !!similarTo && fit === "first" && !!member;
+  const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: picksFit ? 50 : limit + 1 }) })}`);
+  if (!similarTo) return page;
+  const others = page.items.filter(({ id }) => id !== similarTo);
+  const fits = (product: Product) => Number(bestFit(member!.body, product, member!.preference).wearable);
+  if (picksFit) others.sort((a, b) => fits(b) - fits(a));
+  return { ...page, items: others.slice(0, limit) };
 }
+
+type Recent = { seen: Product[]; alike: Product[] };
+/** 서버가 누구인지 아는 손님 */
+const isKnown = () => !!SERVER && !!useShop.getState().account;
 
 export const api = {
   me: () => request<Me>("GET", "/me"),
   changeMe: (change: MeChange) => request<Me>("PATCH", "/me", change),
+  saveBody: (body: BodyProfileInput) => request<BodyProfile>("PUT", "/me/body", body),
   signup: (body: SignupInput) => request<Me>("POST", "/auth/signup", body),
   login: (body: LoginInput) => request<Me>("POST", "/auth/login", body),
   logout: () => request<void>("POST", "/auth/logout"),
@@ -94,14 +107,46 @@ export const api = {
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
   orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
   cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+  returns: () => request<Page<ReturnView>>("GET", "/returns"),
+  askReturn: (body: NewReturn) => request<ReturnView>("POST", "/returns", body),
+  answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
+  cancelReturn: (id: string) => request<void>("DELETE", `/returns/${id}`),
+
+  /* 판매자와 운영자. 연습 모드의 화면은 부르지 않고 work-store.ts를 쓴다. */
+  shop: () => request<SellerShop>("GET", "/seller/shop"),
+  /** isAgain은 고쳐서 다시 신청하는 것 */
+  applyShop: ({ name, isAgain }: { name: string; isAgain: boolean }) => request<SellerShop>(isAgain ? "PUT" : "POST", "/seller/shop", { name }),
+  myListings: () => everyItem<ServerListing>("/seller/products"),
+  /** 이미 있던 사이즈와 색의 재고는 PUT으로 바뀌지 않는다. 판매자가 고친 재고만 따로 보내야, 고치는 사이에 팔린 옷이 되살아나지 않는다. */
+  saveListing: async ({ id, input, changedStock = [] }: { id?: string; input: ListingInput; changedStock?: Stock[] }) => {
+    if (id) {
+      let saved = await request<ServerListing>("PUT", `/seller/products/${id}`, input);
+      for (const stock of changedStock) saved = await api.changeStock({ id, ...stock });
+      return saved;
+    }
+    return (await request<Page<ServerListing>>("POST", "/seller/products", { items: [input] })).items[0];
+  },
+  changeStock: ({ id, ...stock }: Stock & { id: string }) => request<ServerListing>("PATCH", `/seller/products/${id}/stock`, stock),
+  waitingShops: () => everyItem<SellerShop>("/ops/shops", { status: "review" }),
+  decideShop: ({ id, ...body }: { id: string; status: ShopStatus; requestNote?: string }) => request<SellerShop>("PATCH", `/ops/shops/${id}`, body),
+  waitingListings: () => everyItem<ServerListing>("/ops/products", { status: "review" }),
+  /** 운영자가 본 뒤에 바뀐 옷은 서버가 승인하지 않도록 본 때의 updatedAt을 함께 보낸다. */
+  decideListings: ({ listings, ...choice }: { listings: ServerListing[]; status: ListingStatus; requestNote?: string }) =>
+    request<Page<ServerListing>>("PATCH", "/ops/products", { items: listings.map(({ id, updatedAt }) => ({ id, updatedAt })), ...choice }),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
   suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
-  recentProducts: () => askPractice<{ seen: Product[]; alike: Product[] }>("GET", "/products/recent"),
-  viewProduct: (id: string) => askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`),
   memories: () => askPractice<Page<Memory>>("GET", "/me/memories"),
   remember: (memory: NewMemory) => askPractice<Memory>("POST", "/me/memories", memory),
   forget: (id: string) => askPractice<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
+
+  /* 본 옷과 입어 본 옷. 로그인하지 않은 손님의 것은 이 브라우저에만 둔다. */
+  recentProducts: () => (isKnown() ? keeping(request<Recent>("GET", "/products/recent"), ({ seen, alike }) => [...seen, ...alike]) : askPractice<Recent>("GET", "/products/recent")),
+  viewProduct: async (id: string) => {
+    // 옷장의 "최근 본 옷"은 브라우저에 적힌 것을 쓴다. 여기 적으면 홈이 추천을 새로 받으므로 서버에 먼저 알린다.
+    try { if (isKnown()) await request<void>("POST", `/products/${encodeURIComponent(id)}/views`); } finally { await askPractice<void>("POST", `/products/${encodeURIComponent(id)}/views`); }
+  },
+  tryProduct: async ({ productId, ...tried }: NewCartItem) => { if (isKnown()) await request<void>("POST", `/products/${encodeURIComponent(productId)}/tries`, tried); },
 };

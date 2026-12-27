@@ -2,8 +2,9 @@
 import { Bell, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, Suspense, useEffect, useState } from "react";
-import { useCart } from "@/api/queries";
+import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
+import { useCart, useMe } from "@/api/queries";
+import { SERVER } from "@/api/server";
 import { ClerkCompanion } from "@/features/clerk/clerk-companion";
 import { SearchBox } from "@/features/find/search-box";
 import { useWork } from "@/features/seller/work-store";
@@ -30,11 +31,18 @@ const workMenus = {
   ops: [["/ops", "할 일"], ["/ops/deals", "이상 거래"], ["/ops/reports", "신고"], ["/ops/members", "회원"], ["/ops/events", "쿠폰과 새 가게"]],
 };
 
+/** 쇼핑몰 서버에 이은 일하는 화면 */
+const connected = ["/seller", "/seller/new", "/ops"];
+
 function WorkHeader({ isSeller, path }: { isSeller: boolean; path: string }) {
-  const shop = useWork((state) => state.shop);
+  const sampleShop = useWork((state) => state.shop);
+  const isExample = !!SERVER && !connected.includes(path);
+  const myShop = useMe().data?.shop;
+  const shop = SERVER && !isExample ? myShop : sampleShop;
   return (
     <header className="bg-ink text-white"><div className="wrap flex min-h-16 flex-wrap items-center gap-x-4 py-2"><Logo href={isSeller ? "/seller" : "/ops"} /><b className="text-lg">{isSeller ? "판매자 센터" : "운영자 센터"}</b>{isSeller && shop && <Link href="/seller" className="ml-auto inline-flex min-h-11 items-center">{shop.name}</Link>}</div>
       <nav aria-label="일하는 메뉴" className="border-b-2 border-ink bg-white text-ink"><ul className="wrap no-bar flex gap-1 overflow-x-auto">{workMenus[isSeller ? "seller" : "ops"].map(([href, label]) => <li key={href}><Link href={href} aria-current={path === href ? "page" : undefined} className="press flex h-13 items-center whitespace-nowrap border-b-3 border-transparent px-3 font-bold text-stone-600 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">{label}</Link></li>)}</ul></nav>
+      {isExample && <p className="border-b-2 border-ink bg-sunlight py-2.5 text-ink"><span className="wrap block font-bold">이 화면은 아직 예시예요. 고친 것은 이 브라우저에만 남아요.</span></p>}
     </header>
   );
 }
@@ -67,6 +75,10 @@ export function SiteShell({ children }: { children: ReactNode }) {
     document.addEventListener("touchstart", listen, { passive: true });
     return () => document.removeEventListener("touchstart", listen);
   }, []);
+  // 카드를 눌러 상품 화면에 오면 사진이 먼저 자리를 잡고 나머지는 뒤이어 나타난다(globals.css의 after-photo).
+  const page = <main key={path} className="enter flex-1">{ready ? children : null}</main>;
+  // 로그인이나 가입을 마치면 보던 화면으로 돌아온다. 두 화면을 오갈 때는 처음에 보던 곳을 그대로 둔다. 검색어와 거르기도 함께 기억한다.
+  const rememberPlace = () => { if (path !== "/login" && path !== "/join") setShop({ returnTo: window.location.pathname + window.location.search }); };
   const navLink = "press inline-flex min-h-11 items-center whitespace-nowrap hover:underline hover:underline-offset-4";
 
   return (
@@ -76,14 +88,14 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <Logo />
           <Suspense fallback={<div className="order-last h-12 w-full md:order-none md:max-w-xl md:flex-1" />}><SearchBox /></Suspense>
           <nav aria-label="내 메뉴" className="ml-auto flex items-center gap-4 font-medium sm:gap-5">
-            {ready && myName ? <><Link href="/alerts" aria-label="알림" className="press grid size-11 place-items-center"><Bell size={24} /></Link><Link href="/me" aria-label="마이페이지" className="press grid size-11 place-items-center max-lg:hidden"><UserRound size={25} /></Link></> : <><Link href="/login" className={navLink}>로그인</Link><Link href="/join" onClick={() => setShop({ returnTo: path.startsWith("/products/") || path === "/closet" ? path : null })} className={`${navLink} max-sm:hidden`}>회원가입</Link></>}
+            {ready && myName ? <><Link href="/alerts" aria-label="알림" className="press grid size-11 place-items-center"><Bell size={24} /></Link><Link href="/me" aria-label="마이페이지" className="press grid size-11 place-items-center max-lg:hidden"><UserRound size={25} /></Link></> : <><Link href="/login" onClick={rememberPlace} className={navLink}>로그인</Link><Link href="/join" onClick={rememberPlace} className={`${navLink} max-sm:hidden`}>회원가입</Link></>}
             <Link href="/closet" className={`${navLink} max-lg:hidden`}>내 옷장</Link>
             <Link href="/cart" className={navLink}>장바구니{ready && cartCount > 0 && <span className="ml-1.5 rounded-full border-2 border-ink bg-sun px-1.5 text-sm font-bold leading-5">{cartCount}</span>}</Link>
           </nav>
         </div>
         <MenuRow path={path} />
       </header>}
-      <main key={path} className="enter flex-1">{ready ? children : null}</main>
+      {isProduct ? <ViewTransition key={path} enter={{ "from-card": "after-photo", default: "none" }} default="none">{page}</ViewTransition> : page}
       {ready && hasMenuBar && <BottomNav path={path} />}
       {ready && current === "/" && <WishAlert />}
       {ready && current === "/" && <ClerkCompanion />}

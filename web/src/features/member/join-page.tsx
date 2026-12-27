@@ -2,30 +2,23 @@
 import { ShoppingBag, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ApiError } from "@/api/client";
 import type { BodyPart } from "@/api/contract";
-import { useSignup } from "@/api/queries";
+import { useSaveBody, useSaveTaste, useSignup } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { findProduct } from "@/features/catalog/products";
-import { type Body, type FitPreference, type Sex, estimateBody, stepCm } from "@/features/fit/body";
+import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
-import { useLife } from "@/features/shell/life-store";
 import { bestChoice, Worn } from "@/features/shell/parts";
-import { exampleGuest, type Member, slotOf, useShop } from "@/features/shell/shop-store";
+import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { NoRealInfo } from "@/features/shell/no-real-info";
 import { AccountFields, checkAccount } from "./account-fields";
+import { BodyFields, bodyFrom, emptyDraft, infoOf } from "./body-fields";
 
 const steps = ["회원", "추구미", "체형", "내 마네킹"];
 const tasteOutfits: Record<Taste, string[]> = { neat: ["vneck", "tapered", "long-coat"], easy: ["knit", "wide-denim", "shirt-jacket"], bold: ["oxford", "wide-slacks", "crop-jacket"] };
-const limits = { heightCm: [130, 210], weightKg: [30, 180], age: [14, 100] } as const;
-const fields = [
-  { key: "heightCm", label: "키", unit: "cm" },
-  { key: "weightKg", label: "몸무게", unit: "kg" },
-  { key: "age", label: "나이", unit: "세" },
-] as const;
 const adjustable = [
   { key: "chestGirthCm", label: "가슴둘레" },
   { key: "waistGirthCm", label: "허리둘레" },
@@ -39,9 +32,8 @@ const preferenceNotes: Record<FitPreference, string> = {
 
 export function JoinPage() {
   const router = useRouter();
-  const { account, member: joined, join, signUp, returnTo, set } = useShop();
-  const put = useLife((state) => state.put);
-  // 체형을 건너뛰었던 손님이 다시 오면 체형부터 묻는다.
+  const { account, member: joined, signUp, returnTo, set } = useShop();
+  // 체형을 넣지 않은 회원이 다시 오면 체형부터 묻는다. 가입하다가 새로고침한 손님도 여기로 온다.
   const [isLate] = useState(!!account && !joined);
   const [step, setStep] = useState(isLate ? 2 : 0);
   const [role, setRole] = useState<"buyer" | "seller" | null>(null);
@@ -49,21 +41,17 @@ export function JoinPage() {
   const [login, setLogin] = useState({ email: "", password: "" });
   const [triedAccount, setTriedAccount] = useState(false);
   const signup = useSignup();
+  const saveBody = useSaveBody();
+  const saveTaste = useSaveTaste();
   const accountErrors = SERVER ? checkAccount(login) : {};
   const [taste, setTaste] = useState<Taste | null>(null);
-  const [sex, setSex] = useState<Sex | null>(null);
-  const [numbers, setNumbers] = useState({ heightCm: "", weightKg: "", age: "" });
+  const [draft, setDraft] = useState(emptyDraft);
   const [body, setBody] = useState<Body | null>(null);
   const [measuredParts, setMeasuredParts] = useState<BodyPart[]>([]);
   const [preference, setPreference] = useState<FitPreference>("snug");
   const [tried, setTried] = useState(false);
 
-  const isValid = (key: keyof typeof limits) => {
-    const value = Number(numbers[key]);
-    return numbers[key] !== "" && value >= limits[key][0] && value <= limits[key][1];
-  };
-  const info = { sex: sex ?? "female", heightCm: Number(numbers.heightCm), weightKg: Number(numbers.weightKg), age: Number(numbers.age) };
-  const complete = sex !== null && fields.every(({ key }) => isValid(key));
+  const info = infoOf(draft);
 
   const adjust = (part: BodyPart, by: 1 | -1) => {
     if (!body) return;
@@ -71,25 +59,21 @@ export function JoinPage() {
     setMeasuredParts([...new Set([...measuredParts, part])]);
   };
 
-  /** 체형을 건너뛰면 이름만으로 가입한다. */
-  const enter = (member: Member | null) => {
-    if (!SERVER || isLate) { finish(member); return; }
+  const go = (next: number) => { setStep(next); window.scrollTo(0, 0); };
+  /** 첫 단계에서 바로 가입한다. 이미 가입한 이메일은 여기서 알 수 있고, 뒤 단계를 그만둬도 회원으로 남는다. */
+  const start = () => {
     if (signup.isPending) return;
-    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste }, {
-      onSuccess: () => finish(member),
-      // 이미 가입한 이메일이면 고칠 수 있게 첫 단계로 돌아간다.
-      onError: (error) => { if (error instanceof ApiError && error.status < 500 && error.status >= 400) { setStep(0); window.scrollTo(0, 0); } },
-    });
+    // 판매자는 추구미와 체형을 묻지 않고 입점 신청으로 보낸다.
+    const next = () => { if (role === "seller") { set({ returnTo: null }); router.push("/seller"); } else go(1); };
+    if (!SERVER) { signUp(name.trim()); next(); return; }
+    signup.mutate({ email: login.email.trim(), password: login.password, name: name.trim(), taste: null }, { onSuccess: next });
   };
-  const finish = (member: Member | null) => {
-    if (member) join(member);
-    else if (!SERVER && !isLate) signUp(name.trim());
-    if (taste) put({ taste });
+  const finish = () => {
     set({ returnTo: null });
     router.push(returnTo ?? "/");
   };
 
-  const problem = signup.error && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">가입하지 못했어요. {signup.error.message}</p>;
+  const problemOf = (what: string, error: Error | null) => error && <p role="alert" className="mt-5 max-w-md rounded-xl border-2 border-alert px-4 py-3 font-bold">{what} {error.message}</p>;
 
   return (
     <div className="wrap max-w-5xl pt-10">
@@ -111,12 +95,12 @@ export function JoinPage() {
               </button>
             ))}
           </div>
-          <form noValidate onSubmit={(event) => { event.preventDefault(); if (role === "seller") router.push("/seller"); else if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) { signup.reset(); setStep(1); window.scrollTo(0, 0); } }}>
-            {role === "buyer" && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
-            {role === "buyer" && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
-            {role === "buyer" && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
-            {problem}
-            <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || (role === "buyer" && !name.trim())}>다음</Button></div>
+          <form noValidate onSubmit={(event) => { event.preventDefault(); if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) start(); }}>
+            {role && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
+            {role && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
+            {role && SERVER && <div className="enter mt-5 grid max-w-md gap-5"><AccountFields isNew value={login} errors={triedAccount ? accountErrors : {}} onChange={(next) => { setLogin(next); signup.reset(); }} /></div>}
+            {problemOf("가입하지 못했어요.", signup.error)}
+            <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || !name.trim() || signup.isPending}>가입하기</Button></div>
           </form>
         </section>
       )}
@@ -132,10 +116,10 @@ export function JoinPage() {
               </button>
             ))}
           </div>
-          <div className="mt-8 flex gap-3">
-            <Button tone="line" onClick={() => setStep(0)}>이전</Button>
-            <Button tone="line" className="ml-auto" onClick={() => { setTaste(null); setStep(2); window.scrollTo(0, 0); }}>건너뛰기</Button>
-            <Button disabled={!taste} onClick={() => { setStep(2); window.scrollTo(0, 0); }}>다음</Button>
+          {problemOf("추구미를 저장하지 못했어요.", saveTaste.error)}
+          <div className="mt-8 flex justify-end gap-3">
+            <Button tone="line" disabled={saveTaste.isPending} onClick={() => go(2)}>건너뛰기</Button>
+            <Button disabled={!taste || saveTaste.isPending} onClick={() => taste && saveTaste.mutate(taste, { onSuccess: () => go(2) })}>다음</Button>
           </div>
         </section>
       )}
@@ -144,41 +128,25 @@ export function JoinPage() {
         <form className="mt-10 max-w-2xl" onSubmit={(event) => {
           event.preventDefault();
           setTried(true);
-          if (!complete) return;
+          if (!info) return;
           // 앞 단계로 돌아왔다가 다시 와도 직접 고친 치수는 그대로 둔다.
-          setBody({ ...estimateBody(info), ...(body && Object.fromEntries(measuredParts.map((part) => [part, body[part]]))) });
+          setBody(bodyFrom(info, body, measuredParts));
           setStep(3);
           window.scrollTo(0, 0);
         }}>
           <h1 className="title">내 마네킹을 만들어 볼까요?</h1>
           <p className="mt-3 text-[17px] text-stone-700">줄자가 없어도 괜찮아요. 가슴, 허리, 엉덩이 둘레는 저희가 짐작해서 채워 드려요.</p>
-          <div className="mt-8 grid gap-6">
-            <div>
-              <Choices legend="성별" options={[{ value: "female", label: "여성" }, { value: "male", label: "남성" }]} value={sex} onChange={setSex} />
-              {tried && !sex && <span className="error">성별을 골라 주세요.</span>}
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {fields.map(({ key, label, unit }) => (
-                <label key={key} htmlFor={`join-${key}`} className="font-bold">{label}
-                  <span className="relative mt-2 block">
-                    <input id={`join-${key}`} inputMode="numeric" value={numbers[key]} onChange={(event) => setNumbers({ ...numbers, [key]: event.target.value.replace(/[^\d.]/g, "").slice(0, 5) })} className="field pr-12" />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-normal text-stone-600">{unit}</span>
-                  </span>
-                  {tried && !isValid(key) && <span className="error">{limits[key][0]}에서 {limits[key][1]} 사이로 적어 주세요.</span>}
-                </label>
-              ))}
-            </div>
-          </div>
-          {problem}
+          <div className="mt-6 max-w-md empty:hidden"><NoRealInfo>실제 키와 몸무게는</NoRealInfo></div>
+          <div className="mt-8"><BodyFields value={draft} showErrors={tried} onChange={setDraft} /></div>
           <div className="mt-9 flex gap-3">
             {!isLate && <Button tone="line" onClick={() => setStep(1)}>이전</Button>}
-            <Button tone="line" className="ml-auto" disabled={signup.isPending} onClick={() => enter(null)}>건너뛰기</Button>
+            <Button tone="line" className="ml-auto" onClick={finish}>건너뛰기</Button>
             <Button type="submit">다음</Button>
           </div>
         </form>
       )}
 
-      {step === 3 && body && (
+      {step === 3 && body && info && (
         <section className="mt-10 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div className="rounded-2xl bg-sunlight p-5">
             <Mannequin body={body} label="내 몸 치수로 그린 마네킹" className="h-[clamp(340px,62vh,600px)] w-full"
@@ -207,10 +175,10 @@ export function JoinPage() {
               <Choices legend="평소 어떤 핏을 좋아하세요?" options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} value={preference} onChange={setPreference} />
               <p className="mt-2 text-stone-700">{preferenceNotes[preference]}</p>
             </div>
-            {problem}
+            {problemOf("체형을 저장하지 못했어요.", saveBody.error)}
             <div className="mt-9 flex gap-3">
               <Button tone="line" onClick={() => setStep(2)}>이전</Button>
-              <Button className="flex-1" disabled={signup.isPending} onClick={() => enter({ name: name.trim(), info, body, preference, measuredParts })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
+              <Button className="flex-1" disabled={saveBody.isPending} onClick={() => saveBody.mutate({ name: name.trim(), info, body, preference, measuredParts }, { onSuccess: finish })}>{returnTo?.startsWith("/products/") ? "보던 옷으로 돌아가기" : "쇼핑 시작하기"}</Button>
             </div>
           </div>
         </section>

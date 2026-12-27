@@ -3,12 +3,13 @@ import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery,
 import { useRef } from "react";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
-import { useShop } from "@/features/shell/shop-store";
+import { type Member, useShop } from "@/features/shell/shop-store";
 import type { Product } from "@/features/catalog/catalog-types";
+import { canBuy, openedProduct } from "@/features/catalog/products";
 import { ApiError, api } from "./client";
-import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, SignupInput } from "./contract";
+import type { CartItem, CartItemChange, LoginInput, Me, OrderRequest, Page, ProductQuery, QuoteRequest, ServerListing, SignupInput } from "./contract";
 import { SERVER } from "./server";
-import { enter, leave } from "./session";
+import { enter, leave, memberOf } from "./session";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -34,11 +35,15 @@ export function followStores(client: QueryClient) {
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
       if (now.recent !== old.recent) refresh("recent");
+      // 어느 화면에서 입혀 보든 여기로 모인다. 밑단만 고친 것은 다시 입어 본 것으로 치지 않고, 서버에 없는 예시 옷은 알리지 않는다.
+      // 옷을 벗은 칸은 키가 남고 값만 undefined다.
+      const tried = Object.values(now.wearing).filter((choice) => choice && canBuy(choice.productId) && !Object.values(old.wearing).some((worn) => worn?.productId === choice.productId && worn.size === choice.size && worn.colorName === choice.colorName));
+      if (tried.length > 0) void Promise.all(tried.map(api.tryProduct)).then(() => refresh("recent")).catch(() => {});
       // 이 화면들이 서버에 부탁해서 바뀐 것은 부탁한 쪽이 새로 받는다.
       if (now.cart !== old.cart && client.isMutating() === 0) refresh("cart", "quote");
       if (now.orders !== old.orders && client.isMutating() === 0) refresh("product", "cart", "quote", "orders", "order");
     }),
-    useWork.subscribe((now, old) => { if (now.listings !== old.listings || now.returns !== old.returns) refresh("products", "product", "brands", "suggestions", "recent", "cart", "quote"); }),
+    useWork.subscribe((now, old) => { if (now.listings !== old.listings || now.returns !== old.returns) refresh("products", "product", "brands", "suggestions", "recent", "cart", "quote"); if (now.returns !== old.returns) refresh("returns"); }),
     useLife.subscribe((now, old) => { if (now.marks !== old.marks) refresh("quote"); if (now.marks !== old.marks || now.reviews !== old.reviews) refresh("orders", "order"); }),
   ];
   return () => stops.forEach((stop) => stop());
@@ -47,8 +52,9 @@ export function followStores(client: QueryClient) {
 /** 저장해 둔 로그인이 서버의 쿠키와 같은지 화면을 켤 때 한 번 맞춘다. 로그인하지 않았다는 답은 client.ts가 처리한다. */
 export function checkLogin() {
   if (!SERVER) return;
-  const { accountId } = useShop.getState();
-  void api.me().then((me) => { if (useShop.getState().accountId === accountId) enter(me); }).catch(() => {});
+  const { accountId, member } = useShop.getState();
+  // 기다리는 사이에 다시 로그인했거나 체형을 저장했으면 그 값을 그대로 둔다.
+  void api.me().then((me) => { const now = useShop.getState(); if (now.accountId === accountId && now.member === member) enter(me); }).catch(() => {});
 }
 /** 서버에 고른 추구미가 있을 때만 바꾼다. */
 const welcome = (me: Me) => { enter(me); if (me.taste) useLife.getState().put({ taste: me.taste }); };
@@ -59,14 +65,39 @@ export const useLogout = () => useMutation({
   onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); },
 });
 
-/** "내 몸에 맞는 옷 추천받기"를 켜고 끈다. 누르는 즉시 바꾸고, 서버가 거절하면 되돌린다. */
-export const usePersonalize = () => useMutation({
-  mutationFn: async (personalized: boolean) => { if (SERVER) await api.changeMe({ personalized }); },
-  scope: { id: "personalized" },
-  onMutate: (personalized) => useShop.getState().set({ personalized }),
-  // 로그인이 끝나서 거절됐으면 이미 비웠으므로 그대로 둔다.
-  onError: (_error, personalized) => { if (useShop.getState().account) useShop.getState().set({ personalized: !personalized }); },
+/** 체형을 저장한다. 바꿀 칸만 받고, 나머지는 보낼 차례가 됐을 때의 값을 쓴다. 그래서 잇달아 고쳐도 앞에 고친 것을 잃지 않는다. */
+export const useSaveBody = () => useMutation({
+  mutationFn: async (change: Partial<Member>) => {
+    const next = { ...useShop.getState().member, ...change } as Member;
+    if (!SERVER) return next;
+    const { name, info, body, preference, measuredParts = [] } = next;
+    return memberOf(name, await api.saveBody({ info, body, preference, measuredParts }));
+  },
+  scope: { id: "body" },
+  onMutate: () => useShop.getState().accountId,
+  // 기다리는 사이에 로그아웃했으면 버린다.
+  onSuccess: (member, _change, accountId) => { if (useShop.getState().accountId === accountId) useShop.getState().join(member); },
 });
+
+/** 고른 추구미를 저장한다. */
+export const useSaveTaste = () => useMutation({
+  mutationFn: async (taste: NonNullable<Me["taste"]>) => { if (SERVER) await api.changeMe({ taste }); return taste; },
+  onSuccess: (taste) => useLife.getState().put({ taste }),
+});
+
+/** "맞춤 추천받기"를 켜고 끈다. 누르는 즉시 바꾸고, 서버가 거절하면 되돌린다. */
+export const usePersonalize = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (personalized: boolean) => { if (SERVER) await api.changeMe({ personalized }); },
+    // 서버가 바꾼 뒤에 추천을 새로 받는다.
+    onSuccess: () => client.invalidateQueries({ queryKey: ["recent"] }),
+    scope: { id: "personalized" },
+    onMutate: (personalized) => useShop.getState().set({ personalized }),
+    // 로그인이 끝나서 거절됐으면 이미 비웠으므로 그대로 둔다.
+    onError: (_error, personalized) => { if (useShop.getState().account) useShop.getState().set({ personalized: !personalized }); },
+  });
+};
 
 const wishesKey = ["wishes"];
 /** 찜한 옷. 나중에 찜한 옷부터 */
@@ -99,14 +130,18 @@ export const useProductPages = (query: ProductQuery) => useInfiniteQuery({
 export const useBrands = () => useQuery({ queryKey: ["brands"], queryFn: api.brands });
 export const useSuggestions = (q: string) => useQuery({ queryKey: ["suggestions", q], queryFn: () => api.suggestions(q), enabled: q !== "", placeholderData: keepPreviousData });
 export const useRecentProducts = () => useQuery({ queryKey: ["recent"], queryFn: api.recentProducts });
-export const useProduct = (id: string) => useQuery({ queryKey: ["product", id], queryFn: () => api.product(id) });
+export const useProduct = (id: string) => useQuery({
+  queryKey: ["product", id], queryFn: () => api.product(id),
+  // 카드를 눌러 왔으면 카드에 있던 상품을 먼저 보여 준다. 재고처럼 아직 받지 못한 값은 모르는 것으로 둔다.
+  placeholderData: () => { const product = openedProduct(id)?.product; return product && { product, stock: [], viewerCount: null, similarBodies: null }; },
+});
 
 const cartKey = ["cart"];
 export const useCart = () => useQuery({ queryKey: cartKey, queryFn: api.cart, select: (page) => page.items });
 
 export function useAddToCart() {
   const client = useQueryClient();
-  return useMutation({ mutationFn: api.addToCart, onSuccess: (page) => client.setQueryData(cartKey, page) });
+  return useMutation({ mutationFn: api.addToCart, onSuccess: (page) => { client.setQueryData(cartKey, page); void client.invalidateQueries({ queryKey: ["recent"] }); } });
 }
 
 /** 누르는 즉시 화면을 바꾸고, 서버가 거절하면 되돌린다. */
@@ -138,7 +173,7 @@ export function usePlaceOrder() {
     mutationFn: (request: OrderRequest) => api.order(request, key.current),
     onSuccess: (order) => {
       client.setQueryData(["order", order.id], order);
-      for (const name of ["cart", "product", "orders"]) void client.invalidateQueries({ queryKey: [name] });
+      for (const name of ["cart", "product", "orders", "recent"]) void client.invalidateQueries({ queryKey: [name] });
     },
     onError: (failure) => {
       if (!(failure instanceof ApiError) || failure.status !== 409) return;
@@ -160,6 +195,16 @@ function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrde
     onSettled: () => { for (const name of ["orders", "product", "cart", "quote"]) void client.invalidateQueries({ queryKey: [name] }); },
   });
 }
+/** 판매자가 묻거나 받으면 바뀌어서 볼 때마다 새로 받는다. */
+export const useReturns = () => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0 });
+function useReturnChange<T>(change: (value: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: change, onSettled: () => client.invalidateQueries({ queryKey: ["returns"] }) });
+}
+export const useAskReturn = () => useReturnChange(api.askReturn);
+export const useAnswerReturn = () => useReturnChange(({ id, answer }: { id: string; answer: string }) => api.answerReturn(id, answer));
+export const useCancelReturn = () => useReturnChange(api.cancelReturn);
+
 export const useCancelOrder = () => useOrderChange(api.cancelOrder);
 export const useReceived = () => useOrderChange(api.received);
 
@@ -174,3 +219,31 @@ export function useForget() {
   const client = useQueryClient();
   return useMutation({ mutationFn: api.forget, onSuccess: () => client.invalidateQueries({ queryKey: memoriesKey }) });
 }
+
+/* 판매자와 운영자. 서버에 연결했을 때만 쓴다. 두 사람이 서로의 일을 기다리므로 볼 때마다 새로 받는다. */
+const live = { staleTime: 0, enabled: !!SERVER };
+/** 내 역할과 가게 */
+export function useMe() {
+  const isLoggedIn = useShop((state) => !!state.account);
+  return useQuery({ queryKey: ["me"], queryFn: api.me, ...live, enabled: !!SERVER && isLoggedIn });
+}
+export const useSellerShop = (enabled: boolean) => useQuery({ queryKey: ["seller", "shop"], queryFn: api.shop, ...live, enabled });
+const myListingsKey = ["seller", "listings"];
+export const useMyListings = () => useQuery({ queryKey: myListingsKey, queryFn: api.myListings, ...live });
+export const useWaitingShops = () => useQuery({ queryKey: ["ops", "shops"], queryFn: api.waitingShops, ...live });
+export const useWaitingListings = () => useQuery({ queryKey: ["ops", "listings"], queryFn: api.waitingListings, ...live });
+
+/** 판매자나 운영자가 바꾸면 손님 화면까지 새로 받는다. */
+function useWorkChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>, onSuccess?: (output: Output, client: QueryClient) => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn, onSuccess: (output) => onSuccess?.(output, client),
+    // 새로 받기를 기다리지 않는다. 기다리면 처리한 줄이 먼저 사라져서 누른 화면이 결과를 받지 못한다.
+    onSettled: () => { for (const name of ["me", "seller", "ops", "products", "product", "cart"]) void client.invalidateQueries({ queryKey: [name] }); },
+  });
+}
+export const useApplyShop = () => useWorkChange(api.applyShop);
+export const useSaveListing = () => useWorkChange(api.saveListing);
+export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
+export const useDecideShop = () => useWorkChange(api.decideShop);
+export const useDecideListings = () => useWorkChange(api.decideListings);

@@ -12,6 +12,20 @@ export const colors = Object.keys(colorWords) as Color[];
 export const targets = Object.keys(targetWords) as Target[];
 export const seasons: NonNullable<Conditions["season"]>[] = ["summer", "winter"];
 
+const kindNames: Record<Kind, string> = { pants: "바지", skirt: "치마", top: "상의", outer: "겉옷", dress: "원피스" };
+const won = (price: number) => `${price.toLocaleString("ko-KR")}원`;
+/** 찾을 때 쓴 조건을 손님에게 말할 낱말로 바꾼다. */
+export function conditionWords({ target, season, colors, notColors, minPrice, maxPrice, kinds, types }: Conditions): string[] {
+  return [
+    target,
+    season && { summer: "여름", winter: "겨울" }[season],
+    ...(colors ?? []).map((color) => colorWords[color][0]),
+    ...(notColors ?? []).map((color) => `${colorWords[color][0]} 빼고`),
+    minPrice !== undefined && maxPrice !== undefined ? `${won(minPrice)}에서 ${won(maxPrice)}` : minPrice !== undefined ? `${won(minPrice)} 이상` : maxPrice !== undefined && `${won(maxPrice)} 이하`,
+    ...(types ?? kinds?.map((kind) => kindNames[kind]) ?? []),
+  ].filter((word) => typeof word === "string");
+}
+
 const listOf = <T extends string>(value: unknown, allowed: readonly T[]): T[] | undefined => {
   const kept = Array.isArray(value) ? allowed.filter((one) => value.includes(one)) : [];
   return kept.length > 0 ? kept : undefined;

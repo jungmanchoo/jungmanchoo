@@ -10,6 +10,20 @@ export const textSchema = (missing?: string) => z.string(missing).max(100, "100�
 
 export const writeCursor = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
+/** 번호 순서로 나누는 목록의 cursor. 마지막에 받은 번호가 된다. */
+export const idCursorSchema = z.string().transform((text, context) => {
+  const cursor = readCursor(z.uuid(), text);
+  if (cursor) return cursor;
+  context.addIssue({ code: "custom", message: "받은 nextCursor를 그대로 보내 주세요." });
+  return z.NEVER;
+});
+
+/** 하나 더 읽은 줄로 다음 쪽이 있는지 보고 목록을 만든다. */
+export function pageOf<T extends { id: string }>(rows: T[], limit: number, total: number): Page<T> {
+  const items = rows.slice(0, limit);
+  return { items, nextCursor: rows.length > limit ? writeCursor(items[limit - 1].id) : null, total };
+}
+
 /** writeCursor가 만든 글자를 되돌린다. 모양이 다르면 undefined */
 export function readCursor<T extends z.ZodType>(schema: T, text: string): z.output<T> | undefined {
   try {

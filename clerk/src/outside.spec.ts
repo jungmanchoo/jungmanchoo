@@ -22,7 +22,7 @@ const json = (status: number, body: unknown): RequestListener => (_, response) =
 
 const minjun = {
   kind: "member", id: "7b1f6c0e-3c52-4f7e-9a55-0d6b2f1c8e41", personalized: true, taste: "neat", sex: "male",
-  bodyProfile: { body: { heightCm: 176, shoulderCm: 45, chestGirthCm: 96, waistGirthCm: 80, hipGirthCm: 97, inseamCm: 79 }, measuredParts: ["waistGirthCm"], preference: "snug" },
+  bodyProfile: { body: { heightCm: 176, shoulderCm: 40, chestGirthCm: 93, waistGirthCm: 80, hipGirthCm: 95, inseamCm: 79 }, measuredParts: ["waistGirthCm"], preference: "snug" },
 };
 
 test("예시 손님 세 명을 약속한 대로 읽는다", async () => {
@@ -125,3 +125,8 @@ test("숫자 1,024개를 달라고 하고, Qwen3 임베딩에 손님의 말을 �
   expect(sent.map(({ dimensions }) => dimensions)).toEqual([1024, 1024, 1024]);
   expect(sent.map(({ input }) => input[0])).toEqual(["검정 슬랙스", expect.stringMatching(/^Instruct: .+\nQuery: 면접 바지$/), "면접 바지"]);
 });
+
+test("옷을 넣을 때는 AI가 5초 넘게 걸려도 기다린다", async () => {
+  const baseUrl = await serve((request, response) => { setTimeout(() => json(200, { data: [{ index: 0, embedding: new Array(1024).fill(0) }] })(request, response), 5_500); });
+  expect(await makeEmbed({ baseUrl, apiKey: "k", model: "m" })(["검정 슬랙스"])).toHaveLength(1);
+}, 15_000);

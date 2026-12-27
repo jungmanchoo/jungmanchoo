@@ -57,14 +57,22 @@ pnpm db:setup
 2. `pnpm db:change --name add_season`을 실행합니다. `migrations/`에 SQL 파일이 생기고 내 DB에 반영됩니다.
 3. 생긴 SQL을 읽습니다. `DROP`이 있으면 값이 지워지니 멈추고 다시 봅니다. 칸 이름을 바꾸면 Prisma가 지우고 새로 만드는 SQL을 씁니다.
 4. 두 파일을 같은 PR에 올립니다.
-5. 다른 사람은 합쳐진 코드를 받고 `pnpm db:deploy`를 실행합니다. 새 파일만 반영되고 값은 남습니다.
+5. 다른 사람은 합쳐진 코드를 받고 자기 컴퓨터에서 `pnpm db:deploy`를 실행합니다. 새 파일만 반영되고 값은 남습니다. 공유 DB는 팀 서버가 스스로 반영합니다.
 
 2번은 값이 지워질 수 있거나 확인할 것이 있으면 계속할지 물어봅니다. AI에게 맡기면 답을 못 해서 멈추니, 그때는 터미널에서 직접 실행합니다.
 
 값이 있는 표에 꼭 채워야 하는 칸을 더하면 실패합니다. 비워도 되는 칸(`?`)으로 만들거나 기본값을 줍니다.
 
 ## 공유 DB에 반영하기
-DB를 관리하는 한 사람만 합니다. PR이 `develop`에 합쳐진 뒤에 합니다.
+PR을 `develop`에 합치면 팀 서버가 새 `api`를 켜기 전에 백업하고 스스로 반영합니다. 따로 할 일은 없습니다. `DROP`처럼 값이 사라지거나 지금 켜진 `api`가 멈출 수 있는 SQL이 있으면 자동으로 하지 않고 멈춥니다. 기본값 없이 꼭 채워야 하는 칸도 여기에 들어갑니다. 규칙은 [`risky.mjs`](risky.mjs)에 있습니다. `UPDATE`로 값을 덮어쓰는 것과 이미 있는 표에 거는 새 제약은 걸러 내지 못하니 PR에서 봅니다.
+
+### 자동으로 반영하지 못했을 때
+합쳤는데 10분이 지나도 `api`가 바뀌지 않으면 앱 서버에서 `sudo journalctl -u jungmanchoo-deploy`를 봅니다. DB를 관리하는 한 사람만 아래를 합니다.
+
+- **"값이 사라지거나 지금 버전이 멈출 수 있는 표 변경이 있어 멈춥니다":** 앱 서버에서 `sudo systemctl start jungmanchoo-backup`으로 백업하고, 아래 명령으로 직접 반영한 뒤 `sudo /srv/jungmanchoo/deploy.sh retry api`를 실행합니다. 새 `api`가 켜질 때까지 1분쯤 옛 `api`가 바뀐 표를 읽습니다.
+- **"표를 바꾸지 못했습니다":** 바로 위에 까닭이 있습니다. `lock timeout`은 다른 접속이 그 표를 10초 넘게 잡고 있었다는 뜻이니, DBeaver에서 끝내지 않은 트랜잭션이 있는지 봅니다. **실패한 문장 앞의 것은 이미 반영되어 있습니다.** 그대로 다시 실행하면 이미 있는 칸이라며 또 실패합니다. DB의 표를 보고 남은 문장만 직접 실행한 다음, `DATABASE_URL='공유받은 주소' pnpm prisma migrate resolve --applied 폴더이름`으로 반영했다고 적고 `retry api`를 실행합니다.
+
+직접 반영하는 명령은 합쳐진 코드에서 실행합니다.
 
 ```bash
 git switch develop
@@ -77,6 +85,15 @@ DATABASE_URL='공유받은 주소' pnpm db:deploy
 처음 한 번은 다른 표가 생기기 전에 실행합니다. 다른 표가 먼저 있으면 `P3005`(DB가 비어 있지 않음) 오류로 멈춥니다. 껄룩이의 `search_products`는 `clerk` schema(DB 안의 폴더)에 따로 둡니다. 계정을 만드는 방법은 [`deploy/README.md`](../../deploy/README.md)에 있습니다.
 
 `db:change`와 `db:setup`의 연습 값 넣기는 공유 DB 주소로 실행하면 멈추게 해 두었습니다. 직접 접속해서 쓴 SQL은 막지 못합니다.
+
+## 운영자 정하기
+운영자로 바꾸는 주소는 일부러 만들지 않았습니다. DB를 관리하는 사람이 가입한 회원의 이메일로 바꿉니다. 돌려놓을 때는 `member`로 적습니다.
+
+```sql
+UPDATE users SET role = 'operator' WHERE email = 'operator@example.com';
+```
+
+가게는 표를 따로 두지 않고 `brands`에 적습니다. 주인은 `owner_id`이고, 크롤링한 옷의 브랜드처럼 주인이 없으면 비어 있습니다.
 
 ## 표
 화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`는 그림에서 뺐습니다.
@@ -103,6 +120,7 @@ orders["orders<br/>주문"]
 ship["shipments<br/>브랜드마다 배송"]
 oi["order_items<br/>주문한 옷"]
 rev["reviews<br/>후기"]
+ret["return_requests<br/>반품 신청"]
 end
 subgraph E["추천에 쓰는 기록"]
 pa["product_actions<br/>보기, 담기, 사기 기록"]
@@ -129,6 +147,7 @@ orders-->ship
 ship-->oi
 pv-->oi
 oi-->rev
+oi-->ret
 coupons-->uc
 uc-->orders
 rs-->orders
@@ -144,7 +163,7 @@ users-->mem
 | `users` | 회원 한 명 |
 | `sessions` | 로그인 한 번. 로그아웃하면 지웁니다 |
 | `body_profiles` | 회원이 적은 키, 몸무게, 나이, 좋아하는 핏 |
-| `body_measurements` | 몸 치수 하나. 줄자(`tape`), 사진(`photo`), 짐작(`estimated`)을 따로 적습니다 |
+| `body_measurements` | 몸 치수 하나. 줄자(`tape`)와 사진(`photo`)을 따로 적습니다. 짐작한 값은 서버가 줄 때마다 계산해서 저장하지 않습니다 |
 | `brands` | 브랜드 하나 |
 | `products` | 옷 한 가지. 가격은 여기 있습니다 |
 | `product_colors`, `product_sizes` | 그 옷의 색 하나, 사이즈 하나 |
@@ -162,6 +181,7 @@ users-->mem
 | `shipments` | 배송 한 건. 한 주문에 두 브랜드가 있으면 두 줄입니다 |
 | `order_items` | 주문한 옷 하나 |
 | `reviews` | 후기 하나 |
+| `return_requests` | 반품 신청 하나. 신청을 취소하면 지웁니다 |
 
 재고가 0보다 작아지거나, 파는 값이 원래 값보다 비싸거나, 주문 금액의 합이 안 맞으면 DB가 저장을 거절합니다.
 
@@ -179,11 +199,11 @@ users-->mem
 - **기억하는 취향(`memories`)**: 손님이 "기억해 줘"를 누를 때만 저장합니다. 대화는 껄룩이 서버의 메모리에만 두고 DB에 넣지 않습니다. 한 손님에게 같은 문장은 한 줄만 있습니다. 문장은 100자까지입니다.
 - **바뀐 가격과 재고(`products.updated_at`)**: 옷, 색, 사이즈, 치수, 사진, 재고 중 하나라도 바뀌면 DB가 시각을 새로 적습니다. 껄룩이 서버는 이 시각이 바뀐 옷만 받아 갑니다. 브랜드 이름과 후기 수가 바뀔 때는 이 시각이 그대로입니다. 옷을 지우면 바뀐 것을 알릴 줄도 사라지니, 그만 파는 옷은 지우지 않고 `status`를 바꿉니다.
 
-주문에서 재고를 줄일 때는 `product_id`, `id` 순서로 한 줄씩 줄입니다. 두 주문이 같은 옷 두 벌을 반대 순서로 줄이면 서로 기다리다가 한쪽이 오류로 멈춥니다(`deadlock detected`).
+주문에서 재고를 줄일 때는 고칠 `product_variants`를 `product_id`, `id` 순서로 먼저 모두 잡고 줄입니다. 재고를 고치면 DB가 그 상품(`products`)도 잡기 때문에, 한 줄씩 잡거나 순서가 다르면 두 주문이 서로 기다리다가 한쪽이 오류로 멈춥니다(`deadlock detected`).
 
 ## 아직 없는 표
 - 옷 3D 파일과 만드는 상태: 3D 담당이 정해지면 더합니다.
 - 뜻으로 찾는 검색 값: AI 서버에서 정합니다.
-- 운영자 권한, 가게 주인과 승인 상태, 브랜드 소개와 배너, 브랜드 찜, 쿠폰을 만든 가게: 판매자와 운영자 API를 만들 때 더합니다.
+- 브랜드 소개와 배너, 브랜드 찜, 쿠폰을 만든 가게: 판매자와 운영자 API를 만들 때 더합니다.
 - 설정, 알림, 재입고 기다리기, 친구: 그 API를 만들 때 더합니다.
 - 반품, 질문, 옷장, 룩로그, 선물, 중고, 판매자 서류, 정산, 신고: 그 API를 만들 때 같은 PR에서 더합니다.

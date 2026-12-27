@@ -10,6 +10,7 @@ import type { BatchAsk, BatchItem, Draft, DraftRow, Listing, ReturnRequest } fro
 const colorHex: Record<string, string> = {
   검정: "#33312e", 아이보리: "#f3ead8", 베이지: "#d8bd95", 남색: "#34456b", 회색: "#a5a5a3", 하늘: "#a9cbe6", 분홍: "#eab6bf", 갈색: "#8a5f42", 초록: "#6d8461",
 };
+export const colorNames = Object.keys(colorHex);
 export const color = (name: string): ProductColor => ({ name, hex: colorHex[name] });
 
 type Shape = { kind: GarmentKind; detail: Product["detail"]; wide?: boolean; medium: Record<string, number> };
@@ -70,6 +71,12 @@ export function readBatch(): BatchItem[] {
     return { draft, ask: batchAsks[index] ?? null, answer: null };
   });
 }
+
+/** 옷을 가져오지 못한 까닭. closed는 사이트가 안 열릴 때, unproven은 본인 사이트인지 확인하지 못했을 때, empty는 옷을 못 찾았을 때 */
+export type SiteProblem = "closed" | "unproven" | "empty";
+/** 임시: 못 가져왔을 때의 화면을 눌러 보는 주소. 서버가 사이트를 읽게 되면 지우고 서버의 답을 쓴다. */
+const problemSites: Record<string, SiteProblem> = { "closed.test": "closed", "unproven.test": "unproven", "empty.test": "empty" };
+export const siteProblem = (host: string): SiteProblem | null => problemSites[host] ?? null;
 
 /** 판매자 사이트에서 읽은 옷. 두 벌은 되물을 것이 있게 둔다. 재고는 사이트에 안 나와서 판매자가 적은 값을 쓴다. 같은 사이트를 다시 읽으면 번호도 같다. */
 export function readSite(site: string, stock: string): BatchItem[] {
