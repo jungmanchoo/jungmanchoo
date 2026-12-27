@@ -87,7 +87,7 @@ test("첫 화면의 단추로 찾은 옷도 이어서 물을 수 있다", async 
   const heard = JSON.stringify(clerk.state.heard[0]);
   for (const id of shownIn(first)) expect(heard).toContain(`\\"id\\":\\"${id}\\"`);
 
-  expect(saidIn(await clerk.talk("검정 겉옷 추천해 줘"))[0]).toContain("검은색, 겉옷 조건으로");
+  expect(saidIn(await clerk.talk("검정 아우터 추천해 줘"))[0]).toContain("검은색, 아우터 조건으로");
   expect(saidIn(await clerk.talk("소개팅 때 입을 바지", { who: "guest" }))).toEqual(["바지 조건에서 말씀하신 것에 가까운 옷으로 6벌 골라 왔어요."]);
 });
 

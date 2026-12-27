@@ -34,7 +34,7 @@ test("이어지는 말은 분명해 보여도 AI가 앞의 대화를 보고 답�
   expect([...shownIn(cheaper)].sort()).toEqual([...shownIn(first)].sort());
 
   clerk.state.script = [calling(["find_clothes", { kinds: ["skirt"], colors: ["black"] }])];
-  expect(saidIn(await clerk.talk("치마", { who: "guest", conversationId }))[0]).toContain("검은색, 치마 조건으로");
+  expect(saidIn(await clerk.talk("치마", { who: "guest", conversationId }))[0]).toContain("검은색, 스커트 조건으로");
   expect(clerk.state.heard).toHaveLength(2);
 });
 

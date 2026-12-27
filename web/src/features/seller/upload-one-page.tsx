@@ -58,7 +58,7 @@ function Bring({ onRead }: { onRead: (draft: Draft) => void }) {
   );
 }
 
-const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
+const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "아우터", pants: "바지", skirt: "스커트", dress: "원피스" };
 const kindOptions = (Object.keys(kindNames) as GarmentKind[]).map((value) => ({ value, label: kindNames[value] }));
 
 /** 자료 없이 적을 때 먼저 고르는 것. 나머지는 자료를 읽었을 때와 같은 화면에서 묻는다. */

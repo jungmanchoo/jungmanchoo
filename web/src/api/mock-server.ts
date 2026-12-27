@@ -1,6 +1,6 @@
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOf } from "@/features/catalog/color-family";
-import { kindNames, sorted } from "@/features/catalog/listing";
+import { kindWords, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct } from "@/features/catalog/products";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -34,7 +34,7 @@ function listProducts(params: URLSearchParams): Page<Product> {
   const { member } = useShop.getState();
   const base = findProduct(text("similarTo") || text("boughtWith"));
   let found = allProducts().filter((product) => {
-    const about = `${product.brand} ${product.name} ${product.note} ${kindNames[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
+    const about = `${product.brand} ${product.name} ${product.note} ${kindWords[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
     return words.every((word) => about.includes(word))
       && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
