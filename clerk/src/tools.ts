@@ -11,7 +11,6 @@ import { readQuery } from "./search/read-query.js";
 import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
-import { type Shopper, wearerOf } from "./shopper.js";
 
 /*
  * AI가 부를 수 있는 도구. 도구는 화면에 이벤트를 보낼 뿐 장바구니나 주문을 바꾸지 않는다.
