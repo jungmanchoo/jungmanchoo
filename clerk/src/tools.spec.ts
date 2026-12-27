@@ -111,6 +111,16 @@ test("아이 옷으로 채운 뒤 옷이 없으면 대상을 풀어 어른 옷�
   expect(asked[0]!.conditions.target).toBe("키즈");
 });
 
+test("이 중에 별로라며 다른 종류의 옷을 찾으면 보여 준 옷에서만 고르지 않는다", async () => {
+  const isAmongShown = async (text: string) => {
+    const { turn, events } = turnOf(text);
+    await runTool("find_clothes", { colors: ["black"] }, { ...turn, conversation: { ...turn.conversation, shownIds: ["dress"] } });
+    return events.some((event) => event.type === "say" && event.text.startsWith("보여 드린 옷 가운데"));
+  };
+  for (const text of ["이 중에 검정 있어요?", "그중에 다른 코트보다 싼 거", "그중에 다른 검정 코트보다 싼 거", "그중에 다른 반팔티보다 싼 거", "이 중에 다른 색 원피스 있어요?", "그중에 색이 다른 겨울 코트"]) expect(await isAmongShown(text), text).toBe(true);
+  for (const word of ["바지", "겉옷", "아우터", "치마", "스커트", "원피스", "재킷", "코트", "니트", "검정 아우터", "겨울 검은색 코트"]) expect(await isAmongShown(`이 중에 별로예요. 검정으로 다른 ${word}`), word).toBe(false);
+});
+
 test("손님이 종류를 말하지 않았고 다른 단서도 없으면 모델이 짐작한 종류로 좁히지 않는다", async () => {
   const kindsFor = async (text: string, over: Partial<Turn> = {}, rest = "후리스, 플리스") => {
     const { turn, asked } = turnOf(text);
@@ -135,6 +145,9 @@ test("모델이 종류를 빠뜨리면 손님이 말한 종류로 채우고, 빼
   };
   expect(await conditionsFor("힙한 바지")).toEqual({ kinds: ["pants"] });
   expect(await conditionsFor("힙한 바지", { types: ["카고팬츠"] })).toEqual({ types: ["카고팬츠"] });
+  // 다른 재킷을 찾는 말은 재킷을 빼 달라는 말이 아니다.
+  expect(await conditionsFor("힙한 다른 재킷")).toEqual({ kinds: ["outer"] });
+  expect(await conditionsFor("아이 입힐 다른 원피스")).toMatchObject({ target: "키즈" });
   for (const text of ["바지 말고 힙한 거", "치마는 싫고 시원한 거", "바지는 안 입어요. 편한 거 추천해 주세요", "치마 제외하고 시원한 거", "바지랑 같이 입을 후리스"]) expect(await conditionsFor(text), text).toEqual({});
 });
 

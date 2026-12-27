@@ -80,8 +80,15 @@ test("로그인하지 않으면 401, 체형이 없으면 409, 사이즈를 빼�
 });
 
 test("목록을 잘못 적으면 500이고, 상품 상세는 그대로 나온다", async () => {
-  write({ presets: [slim], models: [fileOf("m-slim", { garmentUrl: undefined })] });
-  expect(await model(await shopper())).toMatchObject({ status: 500 });
+  const cookie = await shopper();
+  for (const list of [
+    { presets: [slim], models: [fileOf("m-slim", { garmentUrl: undefined })] },
+    { presets: [slim], models: [fileOf("m-slmi")] },
+    { presets: [{ ...slim, forHeightCm: [180, 170] }], models: [fileOf("m-slim")] },
+  ]) {
+    write(list);
+    expect(await model(cookie)).toMatchObject({ status: 500 });
+  }
   expect(await app.ask("GET", `/products/${productId}`)).toMatchObject({ status: 200 });
 });
 

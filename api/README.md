@@ -1,6 +1,6 @@
 # 쇼핑몰 서버 (api)
 
-떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃, 내 정보(`/me`), 사진으로 체형 재기(`/me/body/photos`), 상품 목록과 상세(`/products`), 옷을 입힌 3D 파일의 주소(`/products/:id/model`), 비슷한 체형의 3D 몸 파일의 주소(`/me/body/model`), 찜(`/me/wishes`), 장바구니(`/cart`), 주문(`/orders`, `/repair-shops`), 반품 신청(`/returns`), 입점 신청과 옷 올리기(`/seller/shop`, `/seller/products`), 판매자의 주문과 반품(`/seller/shipments`, `/seller/returns`), 운영자 확인(`/ops/shops`, `/ops/products`, `/ops/returns`)이 됩니다. 장바구니는 로그인하지 않아도 쓰고, 로그인하면 회원의 장바구니에 합칩니다. 주문하면 결제 없이 바로 결제된 것으로 봅니다. 받는 사람의 정보를 암호화하기 전이므로 실제 이름, 전화번호, 주소로 주문하지 않습니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
+떼껄룩의 쇼핑몰 서버입니다. NestJS, TypeScript를 씁니다. 지금은 가입, 로그인, 로그아웃, 내 정보(`/me`), 사진으로 체형 재기(`/me/body/photos`), 상품 목록과 상세(`/products`), 인기 검색어(`/searches`), 옷을 입힌 3D 파일의 주소(`/products/:id/model`), 비슷한 체형의 3D 몸 파일의 주소(`/me/body/model`), 찜(`/me/wishes`), 장바구니(`/cart`), 주문(`/orders`, `/repair-shops`), 반품 신청(`/returns`), 입점 신청과 옷 올리기(`/seller/shop`, `/seller/products`), 판매자의 주문과 반품(`/seller/shipments`, `/seller/returns`), 운영자 확인(`/ops/shops`, `/ops/products`, `/ops/returns`)이 됩니다. 장바구니는 로그인하지 않아도 쓰고, 로그인하면 회원의 장바구니에 합칩니다. 주문하면 결제 없이 바로 결제된 것으로 봅니다. 받는 사람의 정보를 암호화하기 전이므로 실제 이름, 전화번호, 주소로 주문하지 않습니다. 주소와 값은 [docs/api.md](../docs/api.md)에 있습니다.
 
 ## 실행
 Node.js 22(22.22.3 이상), 24(24.15.0 이상), 26 이상 중 하나와 pnpm이 필요합니다. 아래 명령은 `api/` 폴더에서 실행합니다.
@@ -33,6 +33,13 @@ curl "http://localhost:4000/products?kind=pants&sort=cheap"
 ```
 
 로그인한 손님이 본 옷과 입어 본 옷은 `POST /products/:id/views`와 `/tries`로 남기고, `GET /products/recent`가 그 기록과 닮은 옷을 골라 줍니다. 고르는 식은 `src/products/recommend.ts`에 있습니다.
+
+손님이 찾은 말은 `POST /searches`로 세고, `GET /searches/popular`가 최근 7일의 인기 검색어를 줍니다. 두 번 이상 찾은 말만 나옵니다. 첫 명령을 두 번 실행한 뒤 둘째 명령을 실행하면 `슬랙스`가 보입니다.
+
+```bash
+curl -H "Content-Type: application/json" -d '{"q":"슬랙스"}' http://localhost:4000/searches
+curl http://localhost:4000/searches/popular
+```
 
 `fit`, `similarTo`, `boughtWith` 조건과 `sort=fitting`은 아직 만들지 않아서 400을 답합니다. 상세의 `viewerCount`와 `similarBodies`는 아직 세지 않아서 늘 `null`입니다.
 

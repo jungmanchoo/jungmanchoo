@@ -154,6 +154,9 @@ export const api = {
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
   suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
+  /** 서버에 연결하지 않으면 모은 검색어가 없어서 순위도 없다. */
+  popularSearches: () => (SERVER ? request<Page<string>>("GET", "/searches/popular") : Promise.resolve({ items: [], nextCursor: null, total: 0 })),
+  countSearch: (q: string) => (SERVER ? request<void>("POST", "/searches", { q }) : Promise.resolve()),
   memories: () => askPractice<Page<Memory>>("GET", "/me/memories"),
   remember: (memory: NewMemory) => askPractice<Memory>("POST", "/me/memories", memory),
   forget: (id: string) => askPractice<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),

@@ -19,7 +19,8 @@ import { Choices, Toggle } from "@/features/shell/ui";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
-import { mixed, PhotoWall, type RowShape, SplitPhotos, WallLoading, wallSize } from "./photo-wall";
+import { ColorPanels } from "./color-panels";
+import { mixed, PhotoWall, type RowShape, SplitPhotos, WallLoading, wallPages } from "./photo-wall";
 import { NewShopStrip, useNewShop } from "./new-shop";
 
 function Section({ title, more, children }: { title: string; more?: string; children: ReactNode }) {
@@ -42,21 +43,20 @@ function Loaded({ query, loading = <ProductsLoading />, children }: { query: Ret
 }
 
 /** 줄마다 모양이 다른 목록. 단추를 누르면 그 자리에서 다음 옷들로 바뀐다. beside는 다른 구역의 옷이고, 여기서는 빼고 보여 준다. */
-function WallSection({ title, more, query, shapes, beside }: { title: string; more: string; query: ReturnType<typeof useProductList>; shapes: RowShape[]; beside?: ReturnType<typeof useProductList> }) {
+function WallSection({ title, more, query, wanted, beside, most = 1 }: { title: string; more: string; query: ReturnType<typeof useProductList>; wanted: RowShape[]; beside?: ReturnType<typeof useProductList>; most?: number }) {
   const [page, setPage] = useState(0);
-  const size = wallSize(shapes);
-  const loading = <WallLoading shapes={shapes} hasMore />;
+  const loading = <WallLoading wanted={wanted} hasMore={most > 1} />;
   return (
     <Section title={title} more={more}>
       {beside?.isPending ? loading : <Loaded query={query} loading={loading}>{(all) => {
         const others = all.filter(({ id }) => !beside?.data?.items.some((product) => product.id === id));
+        const apart = wallPages(mixed(others), wanted, most);
         // 옷이 몇 벌 없는 가게에서는 빈칸보다 겹치는 편이 낫다.
-        const products = mixed(others.length < size ? all : others);
-        const pages = Math.max(1, Math.min(3, Math.floor(products.length / size)));
-        const current = page % pages;
+        const pages = apart[0]?.length === wanted.length ? apart : wallPages(mixed(all), wanted, most);
+        const current = page % Math.max(1, pages.length);
         return <>
-          <div key={current} className="enter"><PhotoWall products={products.slice(current * size, (current + 1) * size)} shapes={shapes} /></div>
-          {pages > 1 && <button type="button" onClick={() => setPage(current + 1)} className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 font-medium hover:border-ink"><RotateCw size={17} />다른 옷 보기 <span className="tabular-nums text-stone-600">{current + 1} / {pages}</span></button>}
+          <div key={current} className="enter"><PhotoWall lines={pages[current]} products={all} /></div>
+          {pages.length > 1 && <button type="button" onClick={() => setPage(current + 1)} className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 font-medium hover:border-ink"><RotateCw size={17} />다른 옷 보기 <span className="tabular-nums text-stone-600">{current + 1} / {pages.length}</span></button>}
         </>;
       }}</Loaded>}
     </Section>
@@ -103,8 +103,7 @@ function Brands() {
     </>
   );
 }
-const saleShapes: RowShape[] = ["four", "wideFirst"];
-const OnSale = () => <Loaded query={useProductList({ onSale: true, sort: "sale", limit: 24 })} loading={<WallLoading shapes={saleShapes} />}>{(products) => <PhotoWall products={mixed(products)} shapes={saleShapes} />}</Loaded>;
+const Sale = () => <WallSection title="세일 특가" more="/list/sale" query={useProductList({ onSale: true, sort: "sale", limit: 24 })} wanted={["big", "six"]} />;
 
 const pictureOf = (id: string) => sampleProducts.find((product) => product.id === id)!;
 
@@ -146,14 +145,15 @@ export function HomePage() {
       <KindShortcuts />
       <div className="wrap pt-8">
         <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-7 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href}><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
-        <div className="-mt-6"><WallSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} shapes={["wideFirst", "four"]} /></div>
-        <WallSection title="신상품" more="/list/new" query={newest} beside={chosen} shapes={["three", "wideLast"]} />
+        <div className="-mt-6"><WallSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={["strip", "six"]} /></div>
+        <WallSection title="신상품" more="/list/new" query={newest} beside={chosen} wanted={["trio", "six"]} most={3} />
+        <Later place={place} name="colors" height={560}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}
         <Later place={place} name="ranking" height={430}><Section title="베스트 랭킹" more="/list/ranking"><Ranking /></Section></Later>
         {newShop?.place === "홈 신규 입점" && <Section title="신규 입점"><NewShopStrip /></Section>}
         <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>
         {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
-        <Later place={place} name="sale" height={1060}><Section title="세일 특가" more="/list/sale"><OnSale /></Section></Later>
+        <Later place={place} name="sale" height={1060}><Sale /></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}
         {(member || account) && <div className="mt-14 border-t border-stone-300 pt-4"><Toggle label="맞춤 추천받기" checked={personalized} onChange={(value) => personalize.mutate(value)} />{personalize.error && <p role="alert" className="font-bold text-alert">바꾸지 못했어요. {personalize.error.message}</p>}</div>}
       </div>

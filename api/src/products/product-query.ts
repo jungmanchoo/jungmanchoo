@@ -39,10 +39,13 @@ const notYet = z.undefined("아직 만들지 않은 조건이에요.").optional(
 const cursorSchema = z.tuple([z.enum(Object.keys(sortKeys) as Sort[]), z.number(), z.uuid()]);
 export type ProductCursor = z.infer<typeof cursorSchema>;
 
+/** 검색어 */
+export const searchSchema = text.refine((q) => wordsOf(q).length <= MAX_WORDS, `낱말은 ${MAX_WORDS}개까지 찾을 수 있어요.`);
+
 /** GET /products의 조건. docs/api.md 3번 */
 export const productQuerySchema = z
   .object({
-    q: text.refine((q) => wordsOf(q).length <= MAX_WORDS, `낱말은 ${MAX_WORDS}개까지 찾을 수 있어요.`),
+    q: searchSchema,
     kind: z.enum(GarmentKind),
     gender: z.enum(GarmentGender),
     brand: many(text),
@@ -70,13 +73,14 @@ export const productQuerySchema = z
   });
 export type ProductQuery = z.output<typeof productQuerySchema>;
 
-/** 조건에 맞는 상품의 번호와 견줄 값 */
-export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, onSale, sort }: ProductQuery) {
+/** 조건에 맞는 상품의 번호와 견줄 값. phrase는 앞뒤가 띄어 있는 채로 옷에 그대로 적혀 있어야 하는 말 */
+export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, onSale, sort, phrase }: Omit<ProductQuery, "after" | "limit"> & { phrase?: string }) {
   const where = [Prisma.sql`p.status = 'selling' AND b.status = 'approved'`];
   // 낱말이 모두 들어 있는 옷을 찾는다. LIKE와 달리 %와 _도 글자 그대로 찾는다.
   const kindWord = Prisma.sql`CASE p.kind ${Prisma.join(Object.entries(kindWords).map(([kind, words]) => Prisma.sql`WHEN ${kind}::garment_kind THEN ${words}`), " ")} END`;
   const about = Prisma.sql`lower(concat_ws(' ', b.name, p.name, p.note, ${kindWord}, (SELECT string_agg(c.name, ' ') FROM product_colors c WHERE c.product_id = p.id)))`;
   for (const word of wordsOf(q ?? "")) where.push(Prisma.sql`strpos(${about}, lower(${word})) > 0`);
+  if (phrase) where.push(Prisma.sql`strpos(' ' || ${about} || ' ', lower(${` ${phrase} `})) > 0`);
   if (kind) where.push(Prisma.sql`p.kind = ${kind}::garment_kind`);
   if (gender === "unisex") where.push(Prisma.sql`p.gender = 'unisex'`);
   else if (gender) where.push(Prisma.sql`(p.gender IS NULL OR p.gender IN (${gender}::garment_gender, 'unisex'))`);

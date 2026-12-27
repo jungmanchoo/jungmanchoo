@@ -3,16 +3,14 @@ import { Camera, ChevronRight, Search, Store, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useSuggestions } from "@/api/queries";
+import { api } from "@/api/client";
+import { usePopularSearches, useSuggestions } from "@/api/queries";
 import { useLife } from "@/features/shell/life-store";
 
-/* 추천 키워드와 급상승 검색어는 서버가 생기기 전까지 정해 둔 값이다. 숫자는 한 시간 전보다 오르내린 칸 수. */
+/* 추천 키워드는 서버가 생기기 전까지 정해 둔 값이다. */
 const suggested = ["코트", "재킷", "와이드", "니트", "플리츠 스커트"];
-const rising: [string, number][] = [["싱글 롱 코트", 3], ["코듀로이 팬츠", 5], ["라운드 니트", 0], ["와이드 데님", -1], ["크롭 재킷", 2], ["브이넥 니트", -2], ["일자 슬랙스", 0], ["플리츠 스커트", 1], ["셔츠 재킷", -3], ["옥스퍼드 셔츠", 0]];
-
-const Moved = ({ by }: { by: number }) => by === 0
-  ? <span aria-label="그대로" className="hidden w-7 text-center text-stone-500 sm:block">-</span>
-  : <span aria-label={`${Math.abs(by)}칸 ${by > 0 ? "오름" : "내림"}`} className={`hidden w-7 text-center text-sm sm:block font-bold tabular-nums ${by > 0 ? "text-alert" : "text-[#1d5fb8]"}`}>{by > 0 ? "▲" : "▼"}{Math.abs(by)}</span>;
+/** 이보다 적으면 순위로 보이지 않아서 보여 주지 않는다. */
+const MIN_POPULAR = 5;
 
 /** 찾는 말과 같은 글자를 도드라지게 한다. */
 function Matched({ text, word }: { text: string; word: string }) {
@@ -20,13 +18,13 @@ function Matched({ text, word }: { text: string; word: string }) {
   return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{word}</b>{text.slice(at + word.length)}</>;
 }
 
-/** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 급상승 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */
+/** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 인기 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */
 export function SearchBox() {
   const router = useRouter();
   const params = useSearchParams();
   const path = usePathname();
   const search = path === "/search" ? params.get("q") ?? "" : "";
-  const { searches, put } = useLife();
+  const { searches, counted, put } = useLife();
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   useEffect(() => setText(search), [search]);
@@ -38,6 +36,7 @@ export function SearchBox() {
     return () => window.clearTimeout(timer);
   }, [text]);
   const { brands, names } = useSuggestions(asked).data ?? { brands: [], names: [] };
+  const popular = usePopularSearches(isOpen).data ?? [];
 
   const typed = text.trim();
   const go = (word: string) => {
@@ -46,12 +45,23 @@ export function SearchBox() {
     if (word) put({ searches: [word, ...searches.filter((item) => item !== word)].slice(0, 5) });
     router.push(word ? `/search?q=${encodeURIComponent(word)}` : "/list/all");
   };
+  /** 직접 적어서 찾은 말만 센다. 추천 키워드나 순위를 누른 것까지 세면 이미 보이는 말만 계속 올라간다. 누른 말이 검색창에 채워진 채로 Enter를 눌러도 세지 않는다. */
+  const count = (word: string) => {
+    const day = new Date().toDateString();
+    const words = counted.day === day ? counted.words : [];
+    if (!word || words.includes(word)) return;
+    put({ counted: { day, words: [...words, word] } });
+    // 세지 못해도 검색은 그대로 된다.
+    void api.countSearch(word).catch(() => {});
+  };
+  /** 지운 검색어는 센 말에서도 지워 브라우저에 남기지 않는다. */
+  const forget = (word: string) => put({ searches: searches.filter((item) => item !== word), counted: { ...counted, words: counted.words.filter((item) => item !== word) } });
   const row = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-stone-100";
 
   return (
     <form role="search" className="relative order-last w-full md:order-none md:max-w-xl md:flex-1"
       onFocus={() => setIsOpen(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
-      onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)} onSubmit={(event) => { event.preventDefault(); go(typed); }}>
+      onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)} onSubmit={(event) => { event.preventDefault(); if (typed !== search) count(typed); go(typed); }}>
       <div className="flex h-12 items-center rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun">
         <label htmlFor="site-search" className="sr-only">상품 검색</label>
         <input id="site-search" autoComplete="off" value={text} onChange={(event) => { setText(event.target.value); setIsOpen(true); }} placeholder="슬랙스, 니트, 브랜드 이름" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-500" />
@@ -66,17 +76,17 @@ export function SearchBox() {
             {names.map((name) => <li key={name}><button type="button" onClick={() => go(name)} className={row}><Search size={18} className="shrink-0 text-stone-500" /><span className="flex-1"><Matched text={name} word={typed} /></span></button></li>)}
           </ul> : <div className="grid gap-7 p-5 sm:p-6">
             {searches.length > 0 && <section>
-              <div className="flex min-h-11 items-center justify-between"><h2 className="text-lg font-black">최근 검색어</h2><button type="button" onClick={() => put({ searches: [] })} className="min-h-11 px-1 text-[15px] text-stone-600 underline underline-offset-4">전체 삭제</button></div>
-              <ul className="mt-1 flex flex-wrap gap-2">{searches.map((word) => <li key={word} className="flex items-center rounded-full border border-stone-300 hover:border-ink"><button type="button" onClick={() => go(word)} className="min-h-11 pl-4 pr-1">{word}</button><button type="button" aria-label={`${word} 지우기`} onClick={() => put({ searches: searches.filter((item) => item !== word) })} className="grid h-11 w-10 place-items-center text-stone-500"><X size={16} /></button></li>)}</ul>
+              <div className="flex min-h-11 items-center justify-between"><h2 className="text-lg font-black">최근 검색어</h2><button type="button" onClick={() => put({ searches: [], counted: { day: "", words: [] } })} className="min-h-11 px-1 text-[15px] text-stone-600 underline underline-offset-4">전체 삭제</button></div>
+              <ul className="mt-1 flex flex-wrap gap-2">{searches.map((word) => <li key={word} className="flex items-center rounded-full border border-stone-300 hover:border-ink"><button type="button" onClick={() => go(word)} className="min-h-11 pl-4 pr-1">{word}</button><button type="button" aria-label={`${word} 지우기`} onClick={() => forget(word)} className="grid h-11 w-10 place-items-center text-stone-500"><X size={16} /></button></li>)}</ul>
             </section>}
             <section>
               <h2 className="text-lg font-black">추천 키워드</h2>
               <ul className="mt-2 flex flex-wrap gap-2">{suggested.map((word) => <li key={word}><button type="button" onClick={() => go(word)} className="min-h-11 rounded-full bg-sunlight px-4 font-medium hover:bg-sun">{word}</button></li>)}</ul>
             </section>
-            <section>
-              <div className="flex items-baseline justify-between"><h2 className="text-lg font-black">급상승 검색어</h2><span className="text-sm text-stone-600">오늘 21:00 기준</span></div>
-              <ol className="mt-2 grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-2 sm:gap-x-5">{rising.map(([word, moved], index) => <li key={word}><button type="button" onClick={() => go(word)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 sm:gap-3 text-left hover:bg-stone-100"><b className={`w-6 text-center text-lg tabular-nums ${index < 3 ? "text-alert" : ""}`}>{index + 1}</b><span className="min-w-0 flex-1 truncate">{word}</span><Moved by={moved} /></button></li>)}</ol>
-            </section>
+            {popular.length >= MIN_POPULAR && <section>
+              <div className="flex items-baseline justify-between"><h2 className="text-lg font-black">인기 검색어</h2><span className="text-sm text-stone-600">최근 7일</span></div>
+              <ol className="mt-2 grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-2 sm:gap-x-5">{popular.map((word, index) => <li key={word}><button type="button" onClick={() => go(word)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 sm:gap-3 text-left hover:bg-stone-100"><b className={`w-6 text-center text-lg tabular-nums ${index < 3 ? "text-alert" : ""}`}>{index + 1}</b><span className="min-w-0 flex-1 truncate">{word}</span></button></li>)}</ol>
+            </section>}
           </div>}
         </div>
       )}
