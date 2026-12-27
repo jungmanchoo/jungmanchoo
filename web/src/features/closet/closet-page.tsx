@@ -28,7 +28,7 @@ const backdrops = {
   street: { label: "낮 거리", background: "linear-gradient(#bfe0f2 0 58%, #e9e4d8 58% 82%, #c9c5bd 82%)" },
   evening: { label: "저녁 불빛", background: "radial-gradient(circle at 70% 18%, #ffd9a0 0, #d58f6b 34%, #6d4c63 82%)" },
 };
-const slotNames: Record<Slot, string> = { top: "상의", bottom: "하의", outer: "겉옷" };
+const slotNames: Record<Slot, string> = { top: "상의", bottom: "하의", outer: "아우터" };
 
 export function ClosetPage() {
   const router = useRouter();

@@ -162,7 +162,7 @@ export async function* practiceAgent({ conversationId, text, page }: ClerkReques
 
 /** 말을 걸기 어려운 손님이 눌러서 시작하는 말 */
 export function starters(path: string): ClerkOffer[] {
-  const words = path.startsWith("/products/") ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 찾아 줘"] : ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 겉옷 추천해 줘"];
+  const words = path.startsWith("/products/") ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 찾아 줘"] : ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"];
   return words.map((label) => ({ kind: "say", label }));
 }
 
