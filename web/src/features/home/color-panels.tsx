@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ColorFamily } from "@/api/contract";
 import type { Product } from "@/features/catalog/catalog-types";
-import { colorFamilies, familyOf } from "@/features/catalog/color-family";
+import { colorFamilies, familyOfColor } from "@/features/catalog/color-family";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { mixed } from "./photo-wall";
 
@@ -11,6 +11,9 @@ import { mixed } from "./photo-wall";
 const order: ColorFamily[] = ["blue", "khaki", "brown", "red", "pink", "green", "beige", "purple", "yellow", "navy", "black", "gray", "white"];
 const PANELS = 4;
 const PICTURES = 4;
+
+/** 입은 사진을 써도 되는 옷인가. 바지와 치마의 입은 사진은 다른 색 윗옷이 크게 보여서 쓰지 않는다. */
+const wearable = ({ wornUrl, kind }: Product) => Boolean(wornUrl) && kind !== "pants" && kind !== "skirt";
 
 /** worn이면 입은 사진을 보여 준다. 입은 사진이 없거나 열리지 않으면 옷 사진을 보여 준다. */
 function Picture({ product, worn }: { product: Product; worn: boolean }) {
@@ -24,9 +27,9 @@ function Picture({ product, worn }: { product: Product; worn: boolean }) {
 export function ColorPanels({ products }: { products: Product[] }) {
   const each = [...new Map(products.map((product) => [product.id, product])).values()];
   const panels = order.flatMap((family) => {
-    const items = mixed(each.filter(({ colors }) => colors[0] && familyOf(colors[0].hex) === family));
+    const items = mixed(each.filter(({ colors }) => colors[0] && familyOfColor(colors[0]) === family));
     // 입은 사진이 있는 옷을 첫 칸에 둔다.
-    const first = items.find(({ wornUrl }) => wornUrl);
+    const first = items.find(wearable);
     const shown = (first ? [first, ...items.filter((item) => item !== first)] : items).slice(0, PICTURES);
     return shown.length < PICTURES ? [] : [{ family, shown }];
   }).slice(0, PANELS);
@@ -44,7 +47,7 @@ export function ColorPanels({ products }: { products: Product[] }) {
                 <span className="grid grid-cols-2 gap-0.5">
                   {shown.map((product, index) => (
                     <span key={product.id} aria-hidden className="relative block aspect-[3/4] overflow-hidden">
-                      <Picture product={product} worn={index === 0} />
+                      <Picture product={product} worn={index === 0 && wearable(product)} />
                     </span>
                   ))}
                 </span>
