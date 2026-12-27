@@ -24,6 +24,7 @@ export type Product = {
   colors: { name: string; hex: string }[];
   sizes: Garment[];
   imageUrls: string[];
+  wornUrl: string | null;
   detail: string;
   createdAt: string;
   soldCount: number;
@@ -89,6 +90,7 @@ export async function readProducts(db: Connection, ids: string[]): Promise<Produ
         ...Object.fromEntries(partsOf[kind].map((part) => [cmName(part), measurements.find((each) => each.part === part)?.cm ?? null])),
       })),
       imageUrls: row.images.map(({ url }) => url),
+      wornUrl: row.images.find(({ kind }) => kind === "worn")?.url ?? null,
       createdAt: (row.listedAt ?? row.createdAt).toISOString(),
       soldCount: count.sold,
       reviewCount: count.reviews,
