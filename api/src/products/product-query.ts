@@ -4,7 +4,7 @@ import { ColorFamily, GarmentGender, GarmentKind } from "../generated/prisma/enu
 import { limitSchema, readCursor, textSchema } from "../page.js";
 import { counts } from "./product.js";
 
-const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
+export const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "겉옷", pants: "바지", skirt: "치마", dress: "원피스" };
 
 /** 옷마다 늘 같은, 0보다 크거나 같고 1보다 작은 값. 올린 때와 상관없이 순서를 섞을 때 쓴다. */
 const shuffled = Prisma.sql`('x' || left(md5(p.id::text), 6))::bit(24)::int / 16777216.0`;
