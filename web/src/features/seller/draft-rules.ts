@@ -82,7 +82,7 @@ function toGarment(draft: Draft, row: Draft["rows"][number]): Garment {
 export function toProduct(draft: Draft, shopName: string): Product {
   return {
     id: draft.id, brand: shopName, name: draft.name.trim(), kind: draft.kind, gender: draft.gender ?? null, price: priceOf(draft), salePrice: priceOf(draft), salePercent: 0, fabric: draft.fabric, note: draft.note,
-    colors: draft.colors, sizes: draft.rows.map((row) => toGarment(draft, row)), imageUrls: draft.imageUrls ?? [], detail: draft.detail, createdAt: new Date().toISOString(), soldCount: 0, reviewCount: 0, starAverage: null, reserveShipDate: null,
+    colors: draft.colors, sizes: draft.rows.map((row) => toGarment(draft, row)), imageUrls: draft.imageUrls ?? [], wornUrl: null, detail: draft.detail, createdAt: new Date().toISOString(), soldCount: 0, reviewCount: 0, starAverage: null, reserveShipDate: null,
   };
 }
 

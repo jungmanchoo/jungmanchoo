@@ -44,7 +44,7 @@ test("상세는 모르는 치수를 null로, 추정한 치수의 이름을 estim
     { productId: pants.id, colorId: colors[0].id, sizeId: sizes[1].id, stock: null },
     { productId: pants.id, colorId: colors[0].id, sizeId: sizes[0].id, stock: 3 },
   ] });
-  await db.productImage.createMany({ data: [{ productId: pants.id, kind: "back", url: "b.jpg", sortOrder: 1 }, { productId: pants.id, kind: "front", url: "a.jpg", sortOrder: 0 }] });
+  await db.productImage.createMany({ data: [{ productId: pants.id, kind: "back", url: "b.jpg", sortOrder: 1 }, { productId: pants.id, kind: "worn", url: "c.jpg", sortOrder: 2 }, { productId: pants.id, kind: "front", url: "a.jpg", sortOrder: 0 }] });
 
   const unknown = { waistFlatCm: null, hipFlatCm: null, thighFlatCm: null, hemFlatCm: null, frontRiseCm: null, backRiseCm: null, inseamCm: null, lengthCm: null };
   expect(await ask(`/products/${pants.id}`)).toEqual({
@@ -54,7 +54,7 @@ test("상세는 모르는 치수를 null로, 추정한 치수의 이름을 estim
         id: pants.id, brand: "상세가게", name: "슬랙스", kind: "pants", gender: null, price: 99000, salePrice: 69000, salePercent: 30, fabric: "", note: "", detail: "crease",
         colors: [{ name: "차콜", hex: "#6c6e74" }, { name: "블랙", hex: "#000000" }],
         sizes: [{ size: "M", kind: "pants", estimated: ["frontRiseCm"], ...unknown, waistFlatCm: 40, frontRiseCm: 28.5 }, { size: "L", kind: "pants", estimated: [], ...unknown }],
-        imageUrls: ["a.jpg", "b.jpg"], createdAt: "2026-12-20T00:00:00.000Z", reserveShipDate: "2027-01-08", soldCount: 0, reviewCount: 0, starAverage: null,
+        imageUrls: ["a.jpg", "b.jpg", "c.jpg"], wornUrl: "c.jpg", createdAt: "2026-12-20T00:00:00.000Z", reserveShipDate: "2027-01-08", soldCount: 0, reviewCount: 0, starAverage: null,
       },
       stock: [{ size: "M", colorName: "차콜", left: 3 }, { size: "M", colorName: "블랙", left: 0 }, { size: "L", colorName: "차콜", left: null }],
       viewerCount: null,
