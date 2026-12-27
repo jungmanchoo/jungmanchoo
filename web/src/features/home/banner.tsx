@@ -95,7 +95,7 @@ const shownBrand = ({ brand }: Product) => (SERVER ? brand : null);
 function Garment({ product, className }: { product: Product; className: string }) {
   const url = useCutOut(product);
   if (url === undefined) return null;
-  if (url === null) return <ProductPicture product={product} drawing={null} className={`mix-blend-normal! mask-x-from-90% mask-x-to-100% mask-y-from-90% mask-y-to-100% ${className}`} />;
+  if (url === null) return <span className={`flex justify-center ${className}`}><ProductPicture product={product} drawing={null} className="max-h-full max-w-full mix-blend-normal! mask-x-from-90% mask-x-to-100% mask-y-from-90% mask-y-to-100%" /></span>;
   return <img src={url} alt={product.name} className={`object-contain drop-shadow-[0_8px_10px_#0004] ${className}`} />;
 }
 
@@ -108,9 +108,9 @@ function Garments({ products, isRanked }: { products: Product[]; isRanked?: bool
     <div className="absolute inset-x-0 bottom-14 flex h-[270px] items-end justify-center sm:bottom-[5%] sm:left-[39%] sm:h-[90%]">
       {shown.map(({ product, rank }, index) => (
         <Link key={product.id} href={`/products/${product.id}`} className={`relative -mx-[4%] flex h-full w-[41%] flex-col items-center only:w-3/4 ${index === 1 ? "-top-3 z-1" : ""}`}>
-          <span className="relative min-h-0 w-full flex-1"><Garment product={product} className="absolute inset-0 size-full object-bottom" /></span>
+          <span className="relative min-h-0 w-full flex-1"><Garment product={product} className="absolute inset-0 size-full items-end object-bottom" /></span>
           <span className="relative mt-2 max-w-[78%] rounded-lg bg-white px-2 py-1 text-center text-[13px] leading-tight text-ink sm:px-3 sm:text-[15px]">
-            {isRanked && <b className="absolute -left-3 -top-5 grid size-8 place-items-center rounded-full bg-ink text-base font-black tabular-nums text-white sm:-left-6 sm:-top-6 sm:size-11 sm:text-lg">{rank}</b>}
+            {isRanked && <b className="absolute -left-6 -top-6 grid size-8 place-items-center rounded-full bg-ink text-base font-black tabular-nums text-white sm:-left-8 sm:-top-8 sm:size-11 sm:text-lg">{rank}</b>}
             {shownBrand(product) && <span className="block truncate">{shownBrand(product)}</span>}<b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}<span className="max-sm:block">{won(product.salePrice)}</span></b>
           </span>
         </Link>
@@ -128,7 +128,7 @@ function PopularGarments({ kind }: { kind?: "pants" }) {
 /** 옷이 비친 전신 거울. 점선은 핏을 잴 때 보는 자리다. 우리 옷 사진이 없으면 다른 옷 사진을 비춘다. */
 const ArchMirror = ({ product }: { product?: Product }) => (
   <div className="absolute bottom-12 left-1/2 aspect-[4/5] h-[262px] -translate-x-1/2 overflow-hidden rounded-t-full border-8 border-[#6b4320] bg-[linear-gradient(115deg,#fff_30%,#eef1f2_30%_44%,#fff_44%)] shadow-2xl sm:bottom-4 sm:left-auto sm:right-[8%] sm:h-[90%] sm:translate-x-0">
-    {!product ? <img src={hungShirt.src} alt="" className="absolute inset-0 size-full object-cover object-top" /> : <><Garment product={product} className="absolute inset-x-[8%] top-[22%] h-[70%] w-[84%] object-top" />
+    {!product ? <img src={hungShirt.src} alt="" className="absolute inset-0 size-full object-cover object-top" /> : <><Garment product={product} className="absolute inset-x-[8%] top-[22%] h-[70%] w-[84%] items-start object-top" />
       {[["어깨", "top-[38%]"], ["가슴", "top-[54%]"]].map(([name, top]) => <span key={name} className={`absolute inset-x-[10%] flex items-center justify-center before:absolute before:inset-x-0 before:border-t-3 before:border-dashed before:border-sun ${top}`}><b className="relative rounded-full bg-sun px-3 py-0.5 text-[15px]">{name}</b></span>)}</>}
   </div>
 );
