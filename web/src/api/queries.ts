@@ -249,6 +249,7 @@ export const useSaveListing = () => useWorkChange(api.saveListing);
 export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
 export const usePrepareShipment = () => useWorkChange(api.prepareShipment);
 export const useSendShipment = () => useWorkChange(api.sendShipment);
+export const useRefuseShipment = () => useWorkChange(api.refuseShipment);
 export const useDecideReturn = () => useWorkChange(api.decideReturn);
 export const useDecideShop = () => useWorkChange(api.decideShop);
 export const useDecideListings = () => useWorkChange(api.decideListings);

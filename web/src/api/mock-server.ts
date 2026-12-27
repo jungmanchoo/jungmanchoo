@@ -123,7 +123,7 @@ const orderNumberOf = (order: Order) => `${new Date(Date.parse(order.orderedAt) 
 /** 취소하면 쓴 쿠폰을 돌려주고, 맡긴 수선과 반품 신청도 없앤다. */
 function cancelOrder(order: Order) {
   if (order.canceled) return;
-  if (shipmentsOf(order).some(({ status }) => status !== "paid")) refuse(409, "ALREADY_PREPARING", "판매자가 준비를 시작해서 취소할 수 없어요.");
+  if (shipmentsOf(order).some(({ status, canceledAt }) => !canceledAt && status !== "paid")) refuse(409, "ALREADY_PREPARING", "판매자가 준비를 시작해서 취소할 수 없어요.");
   const ids = order.lines.map(({ id }) => id);
   const { mark, put, repairs } = useLife.getState();
   const { returns, cancelReturn } = useWork.getState();
@@ -136,7 +136,10 @@ function cancelOrder(order: Order) {
 function shipmentsOf(order: Order): Shipment[] {
   const brandOf = (line: CartLine) => findProduct(line.productId)?.brand;
   const brands = [...new Set(order.lines.flatMap((line) => brandOf(line) ?? []))];
-  return brands.map((brand) => ({ id: `${order.id}:${brand}`, brand, itemIds: order.lines.filter((line) => brandOf(line) === brand).map(({ id }) => id), status: statusOf(order, brand), carrier: null, trackingNumber: null }));
+  return brands.map((brand) => {
+    const refused = order.refused?.find((one) => one.brand === brand);
+    return { id: `${order.id}:${brand}`, brand, itemIds: order.lines.filter((line) => brandOf(line) === brand).map(({ id }) => id), status: statusOf(order, brand), carrier: null, trackingNumber: null, canceledAt: refused?.at ?? null, cancelReason: refused?.reason ?? null };
+  });
 }
 
 function orderView(order: Order): OrderView {

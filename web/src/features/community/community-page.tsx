@@ -7,7 +7,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { type Look, type Outfit, type Paper, type Post, useLife, useMark, type View } from "@/features/shell/life-store";
 import { MemberOnly, refit } from "@/features/shell/parts";
-import { type Member, type Slot, useMyName, useShop } from "@/features/shell/shop-store";
+import { boughtLines, type Member, type Slot, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { Counts, CutTitle, papers, Scrap, Tape, views } from "./scrap";
 
@@ -103,7 +103,7 @@ function NewPost({ member }: { member: Member }) {
   const [view, setView] = useState<View>("mannequin");
   const look = options.find(({ id }) => id === lookId);
   if (!look) return <Diary back><Empty title="먼저 옷장에서 옷을 입어 주세요"><ButtonLink href="/closet">옷장 가기</ButtonLink></Empty></Diary>;
-  const boughtIds = new Set(orders.filter((order) => !order.canceled).flatMap((order) => order.lines).map((line) => line.productId));
+  const boughtIds = new Set(boughtLines(orders).map((line) => line.productId));
   const bought = Object.values(look.outfit).some((choice) => choice && boughtIds.has(choice.productId));
   const draft: Post = { id: `m${posts.length}`, author: member.name, body: member.body, heightCm: member.info.heightCm, text: text.trim(), outfit: look.outfit, bought, wants: 0, isShort, mine: true, paper, view };
   return (
