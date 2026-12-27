@@ -39,35 +39,31 @@ export function mixed(products: Product[]): Product[] {
 const clothSpot = ({ kind }: Product) => (["pants", "skirt", "dress"].includes(kind) ? "object-center" : "object-top");
 
 /** 사진 여러 장을 겹쳐 두고 한 장만 보인다. 아직 볼 차례가 아닌 사진은 받지 않는다. */
-function Photos({ product, tint, turn, first, runs }: { product: Product; tint: string; turn: number; first: "worn" | "cloth"; runs: boolean }) {
+function Photos({ product, tint, turn, runs }: { product: Product; tint: string; turn: number; runs: boolean }) {
   const [broken, setBroken] = useState<string[]>([]);
-  const cloth = product.imageUrls.slice(0, 2);
-  const worn = product.wornUrl ? [product.wornUrl] : [];
-  const urls = (first === "worn" ? [...worn, ...cloth] : [...cloth.slice(0, 1), ...worn, ...cloth.slice(1)]).filter((url) => !broken.includes(url));
+  const urls = product.imageUrls.slice(0, 2).filter((url) => !broken.includes(url));
   if (urls.length === 0) return <div className="size-full p-5" style={{ background: tint }}><ProductPicture product={{ ...product, imageUrls: [] }} className="size-full" /></div>;
   const shown = turn % urls.length;
   return urls.map((url, index) => {
     const isReady = index === shown || index <= turn || (runs && index === shown + 1);
     return (
-      <span key={url} aria-hidden={index !== shown} className={`absolute inset-0 transition-opacity duration-500 ${index === shown ? "opacity-100" : "opacity-0"}`} style={{ background: url === product.wornUrl ? "#e7e5e4" : tint }}>
+      <span key={url} aria-hidden={index !== shown} className={`absolute inset-0 transition-opacity duration-500 ${index === shown ? "opacity-100" : "opacity-0"}`} style={{ background: tint }}>
         {isReady && <img src={url} alt={index === shown ? product.name : ""} loading="lazy" onError={() => setBroken((before) => [...before, url])}
-          className={`size-full object-cover transition-transform duration-300 group-hover:scale-[1.04] ${url === product.wornUrl ? "object-[50%_20%]" : `${clothSpot(product)} mix-blend-multiply`}`} />}
+          className={`size-full object-cover mix-blend-multiply transition-transform duration-300 group-hover:scale-[1.04] ${clothSpot(product)}`} />}
       </span>
     );
   });
 }
 
-/** 가로로 긴 카드. 왼쪽은 입은 사진, 오른쪽은 옷만 나온 사진이다. 입은 사진이 없으면 오른쪽에 옷감을 가까이 보여 준다. */
+/** 가로로 긴 카드. 왼쪽은 옷 사진, 오른쪽은 그 사진을 키워 가까이 본 옷감이다. */
 export function SplitPhotos({ product, order }: { product: Product; order: number }) {
   const tint = tintOf(product, order);
   const url = product.imageUrls[0];
   if (!url) return <div className="size-full p-5" style={{ background: tint }}><ProductPicture product={product} className="size-full" /></div>;
-  const cloth = <span className="relative overflow-hidden" style={{ background: tint }}><img src={url} alt={product.name} loading="lazy" className={`absolute inset-0 size-full object-cover mix-blend-multiply ${clothSpot(product)}`} /></span>;
   return (
     <span className="grid size-full grid-cols-2">
-      {product.wornUrl
-        ? <><span className="relative overflow-hidden bg-stone-200"><img src={product.wornUrl} alt={`${product.name} 입은 모습`} loading="lazy" className="absolute inset-0 size-full object-cover object-[50%_20%]" /></span>{cloth}</>
-        : <>{cloth}<span className="relative overflow-hidden bg-[#f1efec]"><img src={url} alt="" loading="lazy" className="absolute inset-0 size-full scale-[2.6] object-cover" /></span></>}
+      <span className="relative overflow-hidden" style={{ background: tint }}><img src={url} alt={product.name} loading="lazy" className={`absolute inset-0 size-full object-cover mix-blend-multiply ${clothSpot(product)}`} /></span>
+      <span className="relative overflow-hidden bg-[#f1efec]"><img src={url} alt="" loading="lazy" className="absolute inset-0 size-full scale-[2.6] object-cover" /></span>
     </span>
   );
 }
@@ -104,7 +100,7 @@ function Row({ products, shape, start }: { products: Product[]; shape: RowShape;
           <li key={product.id} className={index === wide ? "col-span-2" : "min-w-0"}>
             <ProductCard product={product} badge={<Badge product={product} />} compact={shape === "three"}
               box={index === wide ? "aspect-[4/3] lg:aspect-[588/387]" : "aspect-[3/4]"}
-              photo={index === wide ? <SplitPhotos product={product} order={start + index} /> : <Photos product={product} tint={tint} turn={turnOf(index)} runs={runs} first={(start + index) % 2 === 0 ? "cloth" : "worn"} />} />
+              photo={index === wide ? <SplitPhotos product={product} order={start + index} /> : <Photos product={product} tint={tint} turn={turnOf(index)} runs={runs} />} />
           </li>
         );
       })}
