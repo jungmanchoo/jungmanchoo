@@ -179,7 +179,7 @@ export type ServerListing = { id: string; shopName: string; product: Product; st
 /** PATCH /me. 답은 Me */
 export type MeChange = Partial<Pick<Me, "name" | "taste" | "personalized">>;
 
-/** POST /me/memories. 손님이 껄룩이의 "기억해 줘"를 눌렀을 때만 보낸다. 같은 내용을 다시 보내면 있던 것이 온다. */
+/** POST /me/memories. 손님이 껄룩이의 "기억해 줘"를 눌렀을 때만 보낸다. text가 같은 것을 다시 보내면 새로 만들지 않고 지금 저장한 것으로 고친다. */
 export type NewMemory = {
   /** 손님에게 다시 보여 줄 문장. 예: "치마는 안 입어요" */
   text: string;
