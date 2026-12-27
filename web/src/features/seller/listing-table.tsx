@@ -107,7 +107,7 @@ function ListingTable({ listings, openId, onOpen }: { listings: Row[] } & Open) 
               <button type="button" aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : listing.id)} className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-stone-100 sm:gap-4">
                 <span className="h-16 w-13 shrink-0 rounded-lg bg-[#f1efec] p-1"><ProductPicture product={listing.product} className="size-full" /></span>
                 <span className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1fr)_110px_90px] sm:items-center sm:gap-4">
-                  <b className="block">{listing.product.name}{listing.step}</b><span className="mr-3 sm:mr-0 sm:text-right">{won(listing.product.price)}</span><span className="text-stone-700">{statusNames[listing.status]}</span>
+                  <b className="block wrap-anywhere">{listing.product.name}{listing.step}</b><span className="mr-3 sm:mr-0 sm:text-right">{won(listing.product.price)}</span><span className="text-stone-700">{statusNames[listing.status]}</span>
                 </span>
                 <span className="whitespace-nowrap">재고 <b>{listing.left === null ? "모름" : `${listing.left}벌`}</b></span><ChevronDown size={20} className={isOpen ? "rotate-180" : ""} />
               </button>

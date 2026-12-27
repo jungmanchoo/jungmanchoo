@@ -8,7 +8,7 @@ beforeAll(async () => {
 afterAll(() => app?.close());
 
 const info = { sex: "male", heightCm: 176, weightKg: 70, age: 27 };
-const guessed = { heightCm: 176, shoulderCm: 45, chestGirthCm: 96, waistGirthCm: 78, hipGirthCm: 97, inseamCm: 79 };
+const guessed = { heightCm: 176, shoulderCm: 40, chestGirthCm: 93, waistGirthCm: 80, hipGirthCm: 95, inseamCm: 79 };
 const input = { info, body: guessed, measuredParts: [] as string[], preference: "snug" };
 const save = (cookie: string, body: object) => app.ask("PUT", "/me/body", { cookie, body });
 const me = async (cookie: string) => (await app.ask("GET", "/me", { cookie })).body.bodyProfile;
@@ -57,7 +57,7 @@ test("DB에 짐작한 값이 있어도 새로 계산한 값을 준다", async ()
   const { id: userId, cookie } = await join(app);
   await save(cookie, input);
   await app.db.bodyMeasurement.create({ data: { userId, part: "shoulder", source: "estimated", cm: 99 } });
-  expect((await me(cookie)).body.shoulderCm).toBe(45);
+  expect((await me(cookie)).body.shoulderCm).toBe(40);
 });
 
 test("로그인하지 않았거나 값이 틀리면 저장하지 않는다", async () => {

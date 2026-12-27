@@ -22,7 +22,7 @@ const json = (status: number, body: unknown): RequestListener => (_, response) =
 
 const minjun = {
   kind: "member", id: "7b1f6c0e-3c52-4f7e-9a55-0d6b2f1c8e41", personalized: true, taste: "neat", sex: "male",
-  bodyProfile: { body: { heightCm: 176, shoulderCm: 45, chestGirthCm: 96, waistGirthCm: 80, hipGirthCm: 97, inseamCm: 79 }, measuredParts: ["waistGirthCm"], preference: "snug" },
+  bodyProfile: { body: { heightCm: 176, shoulderCm: 40, chestGirthCm: 93, waistGirthCm: 80, hipGirthCm: 95, inseamCm: 79 }, measuredParts: ["waistGirthCm"], preference: "snug" },
 };
 
 test("예시 손님 세 명을 약속한 대로 읽는다", async () => {

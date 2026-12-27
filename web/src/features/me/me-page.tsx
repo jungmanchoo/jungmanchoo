@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { OrderItem, Shipment } from "@/api/contract";
-import { useCancelOrder, useForget, useLogout, useMe, useMemories, useOrders, useReceived } from "@/api/queries";
+import { useCancelOrder, useForget, useLogout, useMe, useMemories, useOrders, useReceived, useReturns } from "@/api/queries";
 import { SERVER } from "@/api/server";
+import { ItemReturn } from "./item-return";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
 import { findProduct } from "@/features/catalog/products";
@@ -80,6 +81,7 @@ function Orders({ member }: { member: Member }) {
   const { data: orders, error, isPending, refetch } = useOrders();
   const cancel = useCancelOrder();
   const receive = useReceived();
+  const returns = useReturns();
   const [reviewing, setReviewing] = useState<OrderItem | null>(null);
   if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
   if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
@@ -100,11 +102,12 @@ function Orders({ member }: { member: Member }) {
               {order.shipments.length > 1 && <h3 className="font-bold">{brand}</h3>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
               <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
-                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}</li>)}</ul>
+                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
+              {!canceled && status === "preparing" && <p className="text-stone-600">준비를 시작해서 취소할 수 없어요. 옷을 보낸 뒤에 반품할 수 있어요.</p>}
               {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
               </section>; })}
               {cancel.error && cancel.variables === order.id && <p role="alert" className="mt-3 font-bold text-alert">{cancel.error.message}</p>}
-              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status }) => status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}{!SERVER && <Link href="/closet" className="inline-flex min-h-11 items-center underline underline-offset-4">교환과 반품</Link>}</div>}
+              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status }) => status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}</div>}
             </li>
           );
         })}

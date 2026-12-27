@@ -10,7 +10,7 @@ import { Guests } from "./guests.js";
 /** 화면의 MAX_HEM_CUT_CM(web/src/features/fit/fit-rules.ts)과 같아야 한다. */
 const MAX_HEM_CUT_CM = 6;
 
-const hemSchema = z.int("줄일 길이는 정수로 적어 주세요.").min(0, "줄일 길이는 0부터예요.").max(MAX_HEM_CUT_CM, `밑단은 ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요.`);
+export const hemSchema = z.int("줄일 길이는 정수로 적어 주세요.").min(0, "줄일 길이는 0부터예요.").max(MAX_HEM_CUT_CM, `밑단은 ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요.`);
 const newItemSchema = z.object({
   productId: z.uuid("상품 번호가 아니에요."),
   size: textSchema("사이즈를 골라 주세요."),
@@ -24,7 +24,7 @@ const changeSchema = z.object({
 }).partial();
 
 const EMPTY: Page<CartItem> = { items: [], nextCursor: null, total: 0 };
-const onlyPants = () => new BadRequestException(["hemCutCm: 밑단은 바지만 줄일 수 있어요."]);
+export const onlyPants = () => new BadRequestException(["hemCutCm: 밑단은 바지만 줄일 수 있어요."]);
 const noItem = () => new HttpException({ code: "NOT_FOUND", message: "장바구니에 없는 옷이에요." }, 404);
 
 /** 로그인하지 않아도 쓴다. 주인이 누구인지는 Guests가 쿠키로 찾는다. */

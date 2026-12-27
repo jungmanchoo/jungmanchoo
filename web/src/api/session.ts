@@ -20,8 +20,8 @@ export function leave(returnTo: string | null = null) {
   useShop.getState().set({ returnTo });
   useLife.getState().reset();
   // 질문은 판매자도 보는 값이라 지우지 않고, 내 것이라는 표시만 뺀다.
-  // 서버에 올리려던 옷은 앞사람의 것이라 비운다.
-  useWork.setState(({ questions, editing }) => ({ editing: SERVER ? null : editing, questions: questions.map((question) => ({ ...question, isMine: false })) }));
+  // 서버에 올리려던 옷은 앞사람의 것이라 비운다. 예시 주문을 위에서 지웠으니 예시 가게도 닫아, 다음에 함께 다시 열리게 한다.
+  useWork.setState(({ questions, editing, shop }) => ({ editing: SERVER ? null : editing, shop: SERVER ? null : shop, questions: questions.map((question) => ({ ...question, isMine: false })) }));
   useClerk.setState({ lines: [], sizes: null, request: "" });
   endConversation();
 }
