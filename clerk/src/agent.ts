@@ -16,7 +16,7 @@ const PLAIN_WAIT_MS = 10_000;
 /** 두 번까지 시도하는 시간이 답 전체의 시간(60초)을 다 쓰지 않게 한다. */
 const SEE_WAIT_MS = 30_000;
 /** AI 없이 규칙으로 답할 때 앞에 붙이는 말 */
-export const GUESS_NOTE = "지금은 낱말로만 알아들었어요. ";
+export const GUESS_NOTE = "지금은 간단한 말만 알아들을 수 있어요. ";
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
 const MAX_SEEN = 12;
 const NO_GARMENT = "옷 없음";
@@ -57,7 +57,7 @@ export class Clerk {
     }
 
     const said: string[] = [];
-    const turn: Turn = { store: this.store, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); send(event); } };
+    const turn: Turn = { store: this.store, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); if (event.type === "products") turn.missed = undefined; send(event); } };
     const [looking, ...visible] = await this.seen(request);
     // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
     signal.throwIfAborted();
@@ -79,7 +79,7 @@ export class Clerk {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
         this.logger.error(`AI 없이 답함: ${nameOf(error)}`);
-        if (plain) { Object.assign(turn, { prepared: plain, unsaid: [] }); continue; }
+        if (plain) { Object.assign(turn, { prepared: plain, unsaid: [], missed: undefined }); continue; }
         if (turn.unsaid?.length) { turn.unsaid.splice(0).forEach(turn.send); break; }
         turn.send({ type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." });
         turn.send({ type: "offer", offers: sureOffers(looking) });
@@ -98,6 +98,7 @@ export class Clerk {
       turn.prepared = undefined;
     }
     if (said.length === 0) await this.speak("", turn, looking ?? null, guest);
+    if (turn.missed) turn.send({ type: "notFound", conditions: turn.missed });
     return [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
   }
 

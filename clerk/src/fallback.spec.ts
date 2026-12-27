@@ -25,16 +25,18 @@ test("분명한 말은 규칙으로 찾거나 재고, 그렇다고 알린다", a
   clerk.state.script = [down()];
   const found = await clerk.talk("검은색 바지", { who: "guest" });
   expect(found.map(({ type }) => type)).toEqual(["working", "say", "products", "done"]);
-  expect(saidIn(found)).toEqual(["지금은 낱말로만 알아들었어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
+  expect(saidIn(found)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
   for (const id of shownIn(found)) expect(garment(id)).toMatchObject({ kind: "pants", colors: expect.arrayContaining(["black"]) });
 
   clerk.state.script = [down()];
   const measured = await clerk.talk("이거 저한테 맞아요?", { page: slacks });
-  expect(saidIn(measured)).toEqual([expect.stringMatching(/^지금은 낱말로만 알아들었어요\. M이 맞아요\./)]);
+  expect(saidIn(measured)).toEqual([expect.stringMatching(/^지금은 간단한 말만 알아들을 수 있어요\. M이 맞아요\./)]);
   expect(labelsIn(measured)).toContain("차콜 M 담기");
 
   clerk.state.script = [down()];
-  expect(saidIn(await clerk.talk("1천원 이하 바지", { who: "guest" }))).toEqual(["지금은 낱말로만 알아들었어요. 1,000원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?"]);
+  const missed = await clerk.talk("1천원 이하 바지", { who: "guest" });
+  expect(saidIn(missed)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 1,000원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?"]);
+  expect(missed.slice(-2)).toEqual([{ type: "notFound", conditions: ["1,000원 이하", "바지"] }, { type: "done" }]);
   expect(clerk.state.heard).toHaveLength(3);
 });
 
@@ -84,7 +86,7 @@ test("10초가 지나면 분명한 말만 규칙으로 답하고, 나머지는 �
   });
   clerk.state.script = [slow];
   const events = await clerk.talk("검은색 바지", { who: "guest" });
-  expect(saidIn(events)).toEqual(["지금은 낱말로만 알아들었어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
+  expect(saidIn(events)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
 
   waits.mockClear();
   clerk.state.script = [saying("환불은 주문 내역에서 하실 수 있어요.")];

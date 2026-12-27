@@ -30,6 +30,8 @@ export type Turn = {
   basis?: Basis;
   /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
   unsaid?: Say[];
+  /** 옷을 못 찾았을 때 알아들은 조건. AI가 조건을 바꿔 여러 번 찾아도 처음 것을 둔다. 뒤의 것은 손님이 말한 조건이 아닐 수 있다. */
+  missed?: string[];
   /** 바로 앞에서 못 찾아 AI가 조건을 바꿔 다시 찾는 중 */
   isRetry?: boolean;
   /** AI가 아니라 코드가 정한 부름을 돌리는 중 */
@@ -182,6 +184,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = raw.fitsMe === true && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
+    turn.missed ??= words.conditions;
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) } };
   }
@@ -202,7 +205,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
 }
 
 /** 무엇으로 찾았는지. 실제로 쓴 조건만 말한다. 함께 입을 옷의 종류와 색은 손님이 말한 것이 아니라 AI가 골랐을 수 있어 말하지 않는다. */
-function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, similarTo?: Garment): { found: string; missing: string } {
+function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, similarTo?: Garment): { found: string; missing: string; conditions?: string[] } {
   const missing = (what: string) => `${what} 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?`;
   if (similarTo) return { found: "이 옷과 비슷한 옷으로", missing: "비슷한 옷을 못 찾았어요." };
   if (base) {
@@ -210,9 +213,10 @@ function soughtWords({ conditions, rest }: ReadQuery, base: Garment | null, simi
     const garments = [`${base.name}에 어울리는`, ...conditionWords({ minPrice, maxPrice, season }), "옷"].join(" ");
     return { found: `${garments}으로`, missing: missing(`${garments}을`) };
   }
-  const said = conditionWords(conditions).join(", ");
+  const words = conditionWords(conditions);
+  const said = words.join(", ");
   if (!said) return { found: "말씀하신 것에 가까운 옷으로", missing: missing("말씀하신 옷을") };
-  return { found: rest ? `${said} 조건에서 말씀하신 것에 가까운 옷으로` : `${said} 조건으로`, missing: missing(`${said} 조건에 맞는 옷을`) };
+  return { found: rest ? `${said} 조건에서 말씀하신 것에 가까운 옷으로` : `${said} 조건으로`, missing: missing(`${said} 조건에 맞는 옷을`), conditions: words };
 }
 
 const whyNotMeasured = (shopper: Shopper) =>
