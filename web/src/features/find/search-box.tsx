@@ -7,7 +7,7 @@ import { useSuggestions } from "@/api/queries";
 import { useLife } from "@/features/shell/life-store";
 
 /* 추천 키워드와 급상승 검색어는 서버가 생기기 전까지 정해 둔 값이다. 숫자는 한 시간 전보다 오르내린 칸 수. */
-const suggested = ["코트", "재킷", "와이드", "니트", "플리츠 스커트", "느린오후"];
+const suggested = ["코트", "재킷", "와이드", "니트", "플리츠 스커트"];
 const rising: [string, number][] = [["싱글 롱 코트", 3], ["코듀로이 팬츠", 5], ["라운드 니트", 0], ["와이드 데님", -1], ["크롭 재킷", 2], ["브이넥 니트", -2], ["일자 슬랙스", 0], ["플리츠 스커트", 1], ["셔츠 재킷", -3], ["옥스퍼드 셔츠", 0]];
 
 const Moved = ({ by }: { by: number }) => by === 0
