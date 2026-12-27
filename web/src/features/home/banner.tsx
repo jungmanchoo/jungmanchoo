@@ -14,6 +14,7 @@ import { GuessMark } from "@/features/fit/guess-mark";
 import { useKept } from "@/features/shell/place";
 import { type Member, useMyName } from "@/features/shell/shop-store";
 import { useAutoNext } from "./auto-next";
+import { useCutOut } from "./cutout";
 import { useNewShop } from "./new-shop";
 // 사진은 모두 Pexels에서 받았다(Pexels 라이선스). 뒤의 번호를 https://www.pexels.com/photo/번호/ 에 넣으면 원본이 나온다.
 // 우리가 파는 옷이 아니므로 사진 위에 상품 이름, 값, 할인율을 적지 않는다.
@@ -90,23 +91,28 @@ const hasPhoto = ({ imageUrls }: Product) => imageUrls.length > 0;
 /** 배너에 적을 브랜드 이름. 연습 서버의 이름은 지어낸 것이라 적지 않는다. */
 const shownBrand = ({ brand }: Product) => (SERVER ? brand : null);
 
-/** 옷 사진의 네모난 가장자리를 흐린다. 사진을 밝게 하면 흰 옷이 바탕과 함께 사라지므로 색은 건드리지 않는다. */
-const softEdge = "[&:is(img)]:mask-x-from-94% [&:is(img)]:mask-x-to-100% [&:is(img)]:mask-y-from-85% [&:is(img)]:mask-y-to-100%";
+/** 바탕을 지운 우리 옷. 바탕을 지우지 못한 사진은 네모난 가장자리를 흐려서 그대로 보여 준다. */
+function Garment({ product, className }: { product: Product; className: string }) {
+  const url = useCutOut(product);
+  if (url === undefined) return null;
+  if (url === null) return <ProductPicture product={product} drawing={null} className={`mix-blend-normal! mask-x-from-90% mask-x-to-100% mask-y-from-90% mask-y-to-100% ${className}`} />;
+  return <img src={url} alt={product.name} className={`object-contain drop-shadow-[0_8px_10px_#0004] ${className}`} />;
+}
 
-/** 배경 위에 크게 놓는 우리 옷. 흰 빛 위에 사진을 놓아 옷 색을 그대로 보여 준다. 겹친 사진은 더 어두운 쪽만 남겨서 회색 바탕끼리 겹쳐도 띠가 생기지 않는다. 링크에 translate나 opacity를 주면 이 효과가 끊긴다. */
+/** 배경 위에 크게 놓는 우리 옷 */
 function Garments({ products, isRanked }: { products: Product[]; isRanked?: boolean }) {
   // 사진이 없는 옷을 빼기 전에 번호를 매겨야 랭킹 목록의 순위와 같다. 순위를 매길 때는 1위를 가운데에 둔다.
   const row = products.map((product, index) => ({ product, rank: index + 1 })).filter(({ product }) => hasPhoto(product)).slice(0, 3);
   const shown = isRanked && row.length === 3 ? [row[1], row[0], row[2]] : row;
   return (
-    <div className="absolute -inset-x-3 bottom-14 flex h-[270px] items-center justify-center sm:bottom-0 sm:left-[40%] sm:right-0 sm:h-full">
-      {/* 배경에 바로 곱하면 옅은 색 옷이 배경색으로 보여서 뒤에 흰 빛을 깐다. */}
-      {shown.length > 0 && <div aria-hidden className="absolute inset-x-[3%] inset-y-[2%] rounded-[50px] bg-white blur-xl sm:inset-x-[1%] sm:inset-y-[9%] sm:rounded-[90px] sm:blur-2xl" />}
+    <div className="absolute inset-x-0 bottom-14 flex h-[270px] items-end justify-center sm:bottom-[5%] sm:left-[39%] sm:h-[90%]">
       {shown.map(({ product, rank }, index) => (
-        <Link key={product.id} href={`/products/${product.id}`} className={`group relative -mx-[3.5%] block w-[41%] only:w-[82%]! sm:-mx-[5.5%] sm:w-[45%] ${index === 1 ? "-top-4" : "top-2"}`}>
-          <ProductPicture product={product} drawing={null} className={`aspect-[2/3] w-full object-cover! group-only:aspect-[6/5] ${softEdge} mix-blend-darken!`} />
-          {isRanked && <b className="absolute left-1/2 top-0 grid size-9 -translate-x-1/2 place-items-center rounded-full bg-ink text-lg font-black tabular-nums text-white sm:top-[6%] sm:size-11">{rank}</b>}
-          <span className="absolute bottom-[1%] left-1/2 w-max max-w-[72%] -translate-x-1/2 rounded-lg bg-white px-2 py-1 text-center text-[13px] leading-tight text-ink sm:px-3 sm:text-[15px]">{shownBrand(product) && <span className="block truncate">{shownBrand(product)}</span>}<b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}<span className="max-sm:block">{won(product.salePrice)}</span></b></span>
+        <Link key={product.id} href={`/products/${product.id}`} className={`relative -mx-[4%] flex h-full w-[41%] flex-col items-center only:w-3/4 ${index === 1 ? "-top-3 z-1" : ""}`}>
+          <span className="relative min-h-0 w-full flex-1"><Garment product={product} className="absolute inset-0 size-full object-bottom" /></span>
+          <span className="relative mt-2 max-w-[78%] rounded-lg bg-white px-2 py-1 text-center text-[13px] leading-tight text-ink sm:px-3 sm:text-[15px]">
+            {isRanked && <b className="absolute -left-3 -top-5 grid size-8 place-items-center rounded-full bg-ink text-base font-black tabular-nums text-white sm:-left-6 sm:-top-6 sm:size-11 sm:text-lg">{rank}</b>}
+            {shownBrand(product) && <span className="block truncate">{shownBrand(product)}</span>}<b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}<span className="max-sm:block">{won(product.salePrice)}</span></b>
+          </span>
         </Link>
       ))}
     </div>
@@ -122,7 +128,7 @@ function PopularGarments({ kind }: { kind?: "pants" }) {
 /** 옷이 비친 전신 거울. 점선은 핏을 잴 때 보는 자리다. 우리 옷 사진이 없으면 다른 옷 사진을 비춘다. */
 const ArchMirror = ({ product }: { product?: Product }) => (
   <div className="absolute bottom-12 left-1/2 aspect-[4/5] h-[262px] -translate-x-1/2 overflow-hidden rounded-t-full border-8 border-[#6b4320] bg-[linear-gradient(115deg,#fff_30%,#eef1f2_30%_44%,#fff_44%)] shadow-2xl sm:bottom-4 sm:left-auto sm:right-[8%] sm:h-[90%] sm:translate-x-0">
-    {!product ? <img src={hungShirt.src} alt="" className="absolute inset-0 size-full object-cover object-top" /> : <><ProductPicture product={product} drawing={null} className={`absolute left-0 top-[4%] w-full object-cover! ${softEdge}`} />
+    {!product ? <img src={hungShirt.src} alt="" className="absolute inset-0 size-full object-cover object-top" /> : <><Garment product={product} className="absolute inset-x-[8%] top-[22%] h-[70%] w-[84%] object-top" />
       {[["어깨", "top-[38%]"], ["가슴", "top-[54%]"]].map(([name, top]) => <span key={name} className={`absolute inset-x-[10%] flex items-center justify-center before:absolute before:inset-x-0 before:border-t-3 before:border-dashed before:border-sun ${top}`}><b className="relative rounded-full bg-sun px-3 py-0.5 text-[15px]">{name}</b></span>)}</>}
   </div>
 );
@@ -180,13 +186,13 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     { key: "fit", color: "bg-stone-800 text-white", label: "핏 확인", go: name && !member ? "/join" : pick ? `/products/${pick.id}` : "/list/all",
       title: ofWearer ? <>{ofWearer.name} 님께 맞는<br /><span className="line-clamp-1 sm:line-clamp-2">{ofWearer.pick.name}</span></> : <>사기 전에<br />내 몸에 입혀 보세요</>, note: ofWearer ? [shownBrand(ofWearer.pick), fitLabel(ofWearer.fit)].filter(Boolean).join(", ") : "체형을 넣으면 옷마다 맞는지 알려 줘요",
       backdrop: <Photo src={fittingRoom.src} phoneSrc={fittingRoomPhone.src} className="object-center" />, children: ofWearer && <FitCard product={ofWearer.pick} fit={ofWearer.fit} /> },
-    ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 겉옷</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 겉옷만 모아 보기",
+    ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 겉옷</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 아우터만 모아 보기",
       ...(isReal ? { color: "bg-linear-to-b from-[#8fc3e8] to-[#d9edf8] to-75% text-[#12324a]", backdrop: <Ground path="M0 385C300 325 620 405 900 365S1300 330 1440 370V480H0Z" color="#fff" />, children: <><Snow /><Garments products={sale} /></> } : onPhoto(jacketRow.src, "object-[50%_45%]")) }] : []),
     { key: "clerk", color: "bg-[#0b1028] text-white", label: "AI 점원 껄룩이", go: () => callClerk(), title: <>어떤 옷을 찾는지<br />껄룩이에게 말해요</>, note: "말로 부탁하면 옷을 찾아 와요",
-      backdrop: <Photo src={snowNight.src} className="object-[60%_50%] sm:object-[50%_78%]" />, children: <Clerk says="세일하는 겉옷 찾아 줘" /> },
+      backdrop: <Photo src={snowNight.src} className="object-[60%_50%] sm:object-[50%_78%]" />, children: <Clerk says="세일하는 아우터 찾아 줘" /> },
     ...(newest.length > 0 || !isReal ? [{ key: "new", label: "신상품", go: "/list/new", title: <>옷장에 새로<br />걸어 둘 옷</>, note: "새로 들어온 옷을 먼저 만나 보세요",
       ...(isReal ? { color: "bg-linear-to-b from-[#f5d3ba] from-82% to-[#dba985] to-82% text-[#4a2413]", backdrop: <div className="absolute inset-0 bg-[linear-gradient(112deg,transparent_46%,#fff5_46%_56%,transparent_56%_58%,#fff5_58%_68%,transparent_68%)]" />, children: <Garments products={newest} /> } : onPhoto(lightRack.src, "object-[82%_50%] sm:object-[50%_72%]")) }] : []),
-    { key: "outer", color: "bg-[#2b6470] text-white", label: "겉옷", go: "/list/outer", title: <>바람 부는 날엔<br />단단히 여며 입어요</>, note: "겉옷만 모아 보기", backdrop: <Photo src={snowField.src} className="object-[68%_50%] sm:object-[50%_62%]" />, children: <Snow /> },
+    { key: "outer", color: "bg-[#2b6470] text-white", label: "아우터", go: "/list/outer", title: <>바람 부는 날엔<br />단단히 여며 입어요</>, note: "아우터만 모아 보기", backdrop: <Photo src={snowField.src} className="object-[68%_50%] sm:object-[50%_62%]" />, children: <Snow /> },
     { key: "today", color: "bg-[#2f4a5a] text-white", label: "오늘 뭐 입지", go: "/today", title: <>나가기 전에<br />옷부터 골라 드려요</>, note: "날씨와 가는 곳만 고르세요", backdrop: <Photo src={snowyCrossing.src} className="object-[84%_50%] sm:object-[50%_52%]" /> },
     { key: "ranking", label: "랭킹", go: "/list/ranking", title: <>지금 많이<br />찾는 옷이에요</>, note: "인기 순서대로 모았어요",
       ...(isReal ? { color: "bg-linear-to-b from-[#bfe3cb] from-82% to-[#8fc4a2] to-82% text-[#173d27]", backdrop: <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_45%,#fffc_0_16%,#fff6_16%_27%,transparent_27%)] max-sm:bg-[radial-gradient(circle_at_50%_66%,#fffc_0_22%,#fff6_22%_36%,transparent_36%)]" />, children: <PopularGarments /> } : onPhoto(fullRack.src, "object-[50%_40%]")) },
