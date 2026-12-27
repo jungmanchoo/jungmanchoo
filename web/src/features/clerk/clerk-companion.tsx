@@ -18,7 +18,7 @@ import { ClerkMotion } from "./clerk-motion";
 import { type Line, useClerk } from "./clerk-store";
 import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
-import { conditionsIn, conditionsSaid, dropsOf, findWith, SEARCHING } from "./drop-condition";
+import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords, starters } from "./practice-agent";
 
@@ -197,7 +197,7 @@ export function ClerkCompanion() {
 
   /** 지금 듣고 있는 답. 손님이 새로 말하면 멈춘다. */
   const listening = useRef<AbortController | null>(null);
-  const listen = useCallback(async (text: string, conditions: string[], answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>) => {
+  const listen = useCallback(async (text: string, answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>) => {
     listening.current?.abort();
     const mine = new AbortController();
     listening.current = mine;
@@ -206,11 +206,10 @@ export function ClerkCompanion() {
     set({ open: true, target: null, working: "듣고 있어요" });
     add({ from: "guest", text });
     let said = null as Omit<Line, "id"> | null;
-    let searched = false;
     try {
       for await (const event of answer(mine.signal)) {
         if (mine.signal.aborted) return;
-        if (event.type === "working") { searched ||= event.text === SEARCHING; set({ working: event.text }); }
+        if (event.type === "working") set({ working: event.text });
         else if (event.type === "go") router.push(event.path);
         else if (event.type === "point") set({ target: event.target });
         else if (event.type === "say") { if (said) add(said); said = { from: "clerk", text: event.text, basis: event.basis }; }
@@ -219,13 +218,9 @@ export function ClerkCompanion() {
           said = { from: "clerk", text: "", ...said, productIds: event.productIds };
         }
         else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
+        else if (event.type === "notFound") said = { from: "clerk", text: "", ...said, drops: await dropsOf(event.conditions) };
       }
       if (mine.signal.aborted) return;
-      if (said && !said.productIds && !said.offers) {
-        const told = conditionsIn(said.text);
-        said.drops = await dropsOf(told.length > 0 ? told : searched ? conditions : []);
-        if (mine.signal.aborted) return;
-      }
       if (said) add(said);
     } catch (error) {
       if (mine.signal.aborted) return;
@@ -238,9 +233,9 @@ export function ClerkCompanion() {
   }, [add, router, set]);
   const ask = useCallback(async (words: string) => {
     const text = words.trim();
-    if (text) await listen(text, conditionsSaid(text), (signal) => askAgent({ conversationId: conversationId(), text, imageUrls: [], page: readPage(pathNow.current) }, signal));
+    if (text) await listen(text, (signal) => askAgent({ conversationId: conversationId(), text, imageUrls: [], page: readPage(pathNow.current) }, signal));
   }, [listen]);
-  const dropCondition = ({ condition, left }: Drop) => void listen(`${condition} 빼고 찾아 줘`, left, (signal) => findWith(left, signal));
+  const dropCondition = ({ condition, left }: Drop) => void listen(`${dropWords(condition)} 찾아 줘`, (signal) => findWith(left, signal));
 
   // 다른 화면의 단추가 부탁한 말
   useEffect(() => { if (request) { set({ request: "" }); void ask(request); } }, [request, ask, set]);
@@ -424,7 +419,7 @@ const Offers = ({ offers, onTake }: { offers: ClerkOffer[]; onTake: (offer: Cler
 
 /** 누르면 그 조건을 빼고 다시 찾는다. */
 const Drops = ({ drops, onDrop }: { drops: Drop[]; onDrop: (drop: Drop) => void }) => (
-  <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${drop.condition} 빼고 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
+  <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${dropWords(drop.condition)} 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
 );
 
 function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void }) {

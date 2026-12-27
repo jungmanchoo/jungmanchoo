@@ -165,13 +165,14 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
 
 function Check({ draft, request, isFix, isSending = false, failure, onChange, onBack, onDone }: { draft: Draft; request: string | null; isFix: boolean; isSending?: boolean; failure?: ReactNode; onChange: (draft: Draft) => void; onBack: () => void; onDone: () => void }) {
   const [answers, setAnswers] = useState<Answer[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
+  // 팔고 있던 옷을 스스로 고치러 왔으면 적은 내용을 펼쳐 둔다.
+  const [isOpen, setIsOpen] = useState(isFix && !request);
   const left = countLeft(draft);
   const last = answers.at(-1);
 
   return (
     <div className="wrap max-w-5xl pt-10">
-      <h1 className="title">{left > 0 ? `${left}개만 답하면 올릴 수 있어요` : isFix ? "이제 다시 보낼 수 있어요" : "이제 올릴 수 있어요"}</h1>
+      <h1 className="title">{left > 0 ? `${left}개만 답하면 올릴 수 있어요` : isFix ? (request ? "이제 다시 보낼 수 있어요" : "바꿀 내용을 고쳐 주세요") : "이제 올릴 수 있어요"}</h1>
       {request && <p className="mt-2 text-lg">운영자가 고쳐 달라고 했어요. <b>{request.replace(/[.]$/, "")}.</b></p>}
       <button type="button" onClick={onBack} className="mt-1 min-h-11 font-bold underline underline-offset-4">{isFix ? "판매자 홈으로" : "자료 다시 고르기"}</button>
       <div className="mt-4 grid items-start gap-6 grid-cols-[minmax(0,1fr)] md:grid-cols-[260px_minmax(0,1fr)]">

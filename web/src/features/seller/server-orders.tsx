@@ -43,7 +43,7 @@ function OrderCard({ shipment, tab }: { shipment: SellerShipment; tab: ShipmentT
       {prepare.error && <p role="alert" className="error">{prepare.error.message}</p>}
       {status === "preparing" && tab === "new" && <ParcelForm shipment={shipment} />}
       {tab === "new" && <CancelForm isPending={refuse.isPending} error={refuse.error} onClose={refuse.reset} onCancel={(reason) => refuse.mutate({ id, reason })} />}
-      {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{cancelReason ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line">{cancelReason}</span></> : <b>손님이 취소했어요</b>}</p>}
+      {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{cancelReason ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line wrap-anywhere">{cancelReason}</span></> : <b>손님이 취소했어요</b>}</p>}
       {tab === "sent" && (isFixing ? <ParcelForm shipment={shipment} onDone={() => setIsFixing(false)} />
         : <p className="mt-3 text-stone-600">{trackingNumber && <>{carrier}, 송장 번호 <span className="tabular-nums">{trackingNumber}</span> </>}<button type="button" onClick={() => setIsFixing(true)} className="min-h-11 font-bold text-ink underline underline-offset-4">송장 번호 고치기</button></p>)}
     </li>
