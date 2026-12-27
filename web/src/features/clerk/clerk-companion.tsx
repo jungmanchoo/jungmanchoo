@@ -98,15 +98,15 @@ function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
     measure();
     if (!isOut.current) motion.put(innerWidth, floor());
     const start = setTimeout(() => { isOut.current = true; move(freeSpot(innerWidth - width - 10, floor(), width, height), floor()); }, 60);
-    const settle = () => { measure(); const x = Math.min(motion.x, innerWidth - width - 10); motion.put(x, floor()); place(x, floor(), 0); };
+    const settle = () => { measure(); const x = Math.max(4, Math.min(motion.x, innerWidth - width - 10)); motion.put(x, floor()); place(x, floor(), 0); setHeld(false); };
     motion.onLand = () => { setHeld(false); if (!motion.isMoving || Math.abs(motion.y - floor()) < 2) place(motion.x, motion.y, 0); };
     window.addEventListener("resize", settle);
     return () => { clearTimeout(start); window.removeEventListener("resize", settle); };
   }, [motion, floor, move, place, width, height]);
 
   useEffect(() => {
-    // 다시 켤 때 시각을 새로 재므로, 돌아오면 멈춘 자세에서 그대로 이어진다.
-    if (away) return;
+    // 다시 켤 때 시각을 새로 재므로, 돌아오면 멈춘 자세에서 그대로 이어진다. 들려 있었으면 바닥에 내려온 다음에 멈춘다.
+    if (away && !held) return;
     const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let before = performance.now();
@@ -122,7 +122,7 @@ function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [motion, height, away]);
+  }, [motion, height, away, held]);
 
   // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다.
   useEffect(() => {
@@ -338,15 +338,19 @@ export function ClerkCompanion() {
 
   // 끌어서 옮기기. 거의 움직이지 않았으면 누른 것으로 본다.
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drop = () => { if (drag.current?.moved) motion.release(); };
+  useEffect(() => { if (away) motion.release(); }, [away, motion]);
   const grab = (event: ReactPointerEvent) => { if (event.button !== 0) return; drag.current = { x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); };
   const pull = (event: ReactPointerEvent) => {
+    // 끄는 중에 오른쪽 단추를 누르거나 창 밖에서 놓으면 놓았다는 신호가 오지 않을 때가 있다. 왼쪽 단추만 눌린 상태가 아니면 놓은 것으로 본다.
+    if (event.buttons !== 1) drop();
+    if (!(event.buttons & 1)) drag.current = null;
     const start = drag.current;
     if (!start) return motion.pet(Math.hypot(event.movementX, event.movementY));
     if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
     if (!start.moved) { start.moved = true; setHeld(true); set({ target: null }); motion.grab(event.clientX, event.clientY); }
     motion.pull(event.clientX, event.clientY);
   };
-  const drop = () => { if (drag.current?.moved) motion.release(); };
   const press = () => {
     const moved = drag.current?.moved;
     drag.current = null;
@@ -359,7 +363,7 @@ export function ClerkCompanion() {
 
   return (
     <aside aria-label="점원 껄룩이">
-      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onClick={press}
+      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onLostPointerCapture={drop} onClick={press}
         className={`fixed left-0 top-0 [view-transition-name:clerk] touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
         style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
