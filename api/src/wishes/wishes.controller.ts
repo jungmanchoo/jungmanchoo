@@ -3,7 +3,7 @@ import { z } from "zod";
 import { LoginGuard, UserId } from "../auth/login.guard.js";
 import { Db } from "../db.js";
 import { limitSchema, type Page, readCursor, writeCursor } from "../page.js";
-import { type Product, readProducts } from "../products/product.js";
+import { onSale, type Product, readProducts } from "../products/product.js";
 
 /** 마지막에 본 찜의 시각과 상품 번호. PostgreSQL에는 0년이 없다. */
 const cursorSchema = z.tuple([z.iso.datetime().refine((time) => !time.startsWith("0000")), z.uuid()]);
@@ -26,7 +26,7 @@ export class WishesController {
   /** 나중에 찜한 옷부터. 그만 파는 옷은 상세를 열 수 없으므로 뺀다. */
   @Get()
   async list(@UserId() userId: string, @Query({ schema: listSchema }) { limit, cursor }: z.output<typeof listSchema>): Promise<Page<Product>> {
-    const mine = { userId, product: { status: "selling" } } as const;
+    const mine = { userId, product: onSale };
     const [createdAt, productId] = cursor ?? [];
     const [rows, total] = await Promise.all([
       this.db.wish.findMany({
@@ -48,7 +48,7 @@ export class WishesController {
   @Put(":productId")
   @HttpCode(204)
   async add(@UserId() userId: string, @Param("productId") productId: string) {
-    const isSelling = z.uuid().safeParse(productId).success && (await this.db.product.count({ where: { id: productId, status: "selling" } })) > 0;
+    const isSelling = z.uuid().safeParse(productId).success && (await this.db.product.count({ where: { id: productId, ...onSale } })) > 0;
     if (!isSelling) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." }, 404);
     await this.db.wish.createMany({ data: { userId, productId }, skipDuplicates: true });
   }

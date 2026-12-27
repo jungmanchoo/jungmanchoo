@@ -6,7 +6,7 @@ import { hemSchema, onlyPants } from "../cart/cart.controller.js";
 import { Db } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { type Page, textSchema, writeCursor } from "../page.js";
-import { type Product, readProducts } from "./product.js";
+import { onSale, type Product, readProducts } from "./product.js";
 import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
 import { alikeFor } from "./recommend.js";
 
@@ -58,7 +58,7 @@ export class ProductsController {
   async recent(@Req() request: Request): Promise<{ seen: Product[]; alike: Product[] }> {
     const userId = await this.sessions.userIdOf(request);
     if (!userId) return { seen: [], alike: [] };
-    const views = await this.db.productView.findMany({ where: { userId, product: { status: "selling" } }, orderBy: [{ viewedAt: "desc" }, { productId: "desc" }], take: SEEN_COUNT });
+    const views = await this.db.productView.findMany({ where: { userId, product: onSale }, orderBy: [{ viewedAt: "desc" }, { productId: "desc" }], take: SEEN_COUNT });
     const seen = views.map(({ productId }) => productId);
     const alike = await alikeFor(this.db, userId, { skip: seen, count: ALIKE_COUNT });
     return { seen: await readProducts(this.db, seen), alike: await readProducts(this.db, alike) };
@@ -86,7 +86,7 @@ export class ProductsController {
   }
 
   private async selling(id: string) {
-    const product = z.uuid().safeParse(id).success && (await this.db.product.findUnique({ where: { id, status: "selling" }, select: { id: true, kind: true, sizes: { select: { label: true } }, colors: { select: { name: true } } } }));
+    const product = z.uuid().safeParse(id).success && (await this.db.product.findUnique({ where: { id, ...onSale }, select: { id: true, kind: true, sizes: { select: { label: true } }, colors: { select: { name: true } } } }));
     if (!product) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." }, 404);
     return product;
   }
@@ -94,7 +94,7 @@ export class ProductsController {
   @Get(":id")
   async read(@Param("id") id: string): Promise<ProductDetail> {
     const found = z.uuid().safeParse(id).success && (await this.db.product.findUnique({
-      where: { id, status: "selling" },
+      where: { id, ...onSale },
       select: { variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
     }));
     const [product] = found ? await readProducts(this.db, [id]) : [];
