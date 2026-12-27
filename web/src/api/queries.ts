@@ -270,7 +270,8 @@ function useWorkChange<Input, Output>(mutationFn: (input: Input) => Promise<Outp
     onSettled: () => { for (const name of ["me", "seller", "ops", "products", "product", "cart", "orders", "order", "returns"]) void client.invalidateQueries({ queryKey: [name] }); },
   });
 }
-export const useApplyShop = () => useWorkChange(api.applyShop);
+/** 새로 받기 전에 거절됐다는 화면이 다시 보이지 않도록 받은 가게를 바로 적는다. */
+export const useApplyShop = () => useWorkChange(api.applyShop, (shop, client) => client.setQueryData<Me>(["me"], (me) => me && { ...me, shop }));
 export const useWriteNote = () => useMutation({ mutationFn: api.writeNote });
 export const useSaveListing = () => useWorkChange(api.saveListing);
 export const useChangeStock = () => useWorkChange(api.changeStock, (changed, client) => client.setQueryData<ServerListing[]>(myListingsKey, (old) => old?.map((listing) => (listing.id === changed.id ? changed : listing))));
