@@ -50,7 +50,7 @@ export type ModelFiles = {
   /** 압력 값(.bin). 화면은 아직 쓰지 않는다. */
   pressureUrl: string | null;
 };
-/** GET /products/:id/model?size=&colorName=. 손님과 비슷한 체형에 입힌 3D. 서버에는 아직 없는 초안이다(docs/api.md 12번). */
+/** GET /products/:id/model?size=&colorName=. 손님과 비슷한 체형에 입힌 3D. docs/api.md 12번. */
 export type ProductModel = {
   status: "making" | "ready" | "failed";
   reason: string | null;
