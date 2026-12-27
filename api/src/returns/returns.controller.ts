@@ -20,9 +20,10 @@ const askSchema = z.object({
 const answerSchema = z.object({ answer: z.string("answer 칸이 없어요.").trim().min(1, "답을 적어 주세요.").max(200, "200자까지 적을 수 있어요.").regex(/^(\P{Cc}|\n)*$/u, "쓸 수 없는 글자가 있어요.") });
 
 const refuse = (code: string, message: string) => new HttpException({ code, message }, 409);
+const ofBuyer = (userId: string, id?: string) => ({ id, orderItem: { shipment: { order: { userId } } } });
 const noReturn = () => new HttpException({ code: "RETURN_NOT_FOUND", message: "없는 반품 신청이에요." }, 404);
 
-/** 손님의 반품 신청. 판매자가 받거나 묻는 주소는 아직 없다(docs/api.md 8번). */
+/** 손님의 반품 신청. 판매자가 받거나 묻는 주소는 seller/seller-returns.controller.ts에 있다. */
 @Controller("returns")
 @UseGuards(LoginGuard)
 export class ReturnsController {
@@ -31,7 +32,7 @@ export class ReturnsController {
   /** 한 손님의 반품은 많지 않아서 나누지 않고 한 번에 다 준다. */
   @Get()
   async list(@UserId() userId: string): Promise<Page<ReturnView>> {
-    const items = await readReturns(this.db, userId);
+    const items = await readReturns(this.db, ofBuyer(userId));
     return { items, nextCursor: null, total: items.length };
   }
 
@@ -46,7 +47,7 @@ export class ReturnsController {
       if (item.hemCutCm > 0) throw refuse("NOT_RETURNABLE", "수선한 옷은 반품할 수 없어요.");
       if (item.returns.reduce((sum, one) => sum + one.quantity, quantity) > item.quantity) throw refuse("ALREADY_REQUESTED", "이미 반품을 신청한 옷이에요.");
       const { id } = await tx.returnRequest.create({ data: { orderItemId, quantity, ...reason } });
-      return (await readReturns(tx, userId, id))[0];
+      return (await readReturns(tx, ofBuyer(userId, id)))[0];
     });
   }
 
@@ -57,7 +58,7 @@ export class ReturnsController {
       const [request] = await this.find(tx, userId, id);
       const { count } = await tx.returnRequest.updateMany({ where: { id: request.id, status: "question" }, data: { answer, status: "asked" } });
       if (count === 0) throw refuse("NOT_ASKED", "판매자가 물어본 것이 없어요.");
-      return (await readReturns(tx, userId, id))[0];
+      return (await readReturns(tx, ofBuyer(userId, id)))[0];
     });
   }
 
@@ -73,7 +74,7 @@ export class ReturnsController {
   }
 
   private async find(tx: Parameters<typeof readReturns>[0], userId: string, id: string) {
-    const found = z.uuid().safeParse(id).success ? await readReturns(tx, userId, id) : [];
+    const found = z.uuid().safeParse(id).success ? await readReturns(tx, ofBuyer(userId, id)) : [];
     if (found.length === 0) throw noReturn();
     return found;
   }
