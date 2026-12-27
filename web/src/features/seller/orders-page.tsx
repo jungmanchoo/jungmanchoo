@@ -61,7 +61,7 @@ function Orders() {
                 {isHeld(marks, order.id) ? <p className="w-full rounded-xl bg-sunlight px-4 py-3"><b>운영자가 이 주문을 확인하고 있어요</b><br />확인이 끝나면 보낼 수 있어요.</p> : step === 0 ? <Button onClick={() => mark(keyOf(order.id), "1")}>준비 시작하기</Button> : <Button onClick={() => { mark(keyOf(order.id), "2"); mark(`invoice:${keyOf(order.id)}`, String(Date.now()).slice(-10)); }}>{company}에 보내기</Button>}
               </div>}
               {tab === "new" && <CancelForm onCancel={(reason) => refuse(order, reason)} />}
-              {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{reasonOf(order) ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line">{reasonOf(order)}</span></> : <b>손님이 취소했어요</b>}</p>}
+              {tab === "canceled" && <p className="border-t border-stone-200 pt-3">{reasonOf(order) ? <><b>우리 가게가 취소했어요</b><br /><span className="whitespace-pre-line wrap-anywhere">{reasonOf(order)}</span></> : <b>손님이 취소했어요</b>}</p>}
               {tab === "sent" && <p className="mt-3 text-stone-600">{company}, 송장 번호 {marks[`invoice:${keyOf(order.id)}`]}</p>}
             </li>
           );

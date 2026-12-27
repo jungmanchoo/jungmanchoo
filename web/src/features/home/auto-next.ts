@@ -10,7 +10,7 @@ const NEXT_MS = 4000;
  * 화면 밖에 있거나 다른 창을 쓸 때, 움직임을 줄이도록 설정한 손님에게도 넘기지 않는다.
  * index가 바뀌면 시간을 처음부터 다시 재서, 손님이 직접 넘긴 것이 바로 넘어가지 않는다.
  */
-export function useAutoNext(box: RefObject<HTMLElement | null>, index: number, onNext: () => void): boolean {
+export function useAutoNext(box: RefObject<HTMLElement | null>, index: number, onNext: () => void, everyMs = NEXT_MS): boolean {
   const away = useAway();
   const [calm, setCalm] = useState(true);
   const [seen, setSeen] = useState(false);
@@ -48,8 +48,8 @@ export function useAutoNext(box: RefObject<HTMLElement | null>, index: number, o
   const runs = seen && !calm && !away && !busy.mouse && !busy.touch && !busy.keyboard;
   useEffect(() => {
     if (!runs) return;
-    const timer = window.setInterval(() => latest.current(), NEXT_MS);
+    const timer = window.setInterval(() => latest.current(), everyMs);
     return () => window.clearInterval(timer);
-  }, [runs, index]);
+  }, [runs, index, everyMs]);
   return runs;
 }
