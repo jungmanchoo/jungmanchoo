@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import type { Fitting } from "./fitting-list";
 
@@ -9,10 +10,10 @@ export function FittingLink({ productId, kind, size, fitting, similar }: { produ
   const { body, garment } = fitting;
   if (!garment || garment.sizes.size < 2 || !label[kind]) return null;
   return (
-    <a href={`/fitting/fit_compare.html?${new URLSearchParams({ body: body.id, product: garment.id, size: garment.sizes.get(size) ?? "", item: productId })}`}
+    <Link href={`/products/${productId}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: garment.sizes.get(size) ?? "" })}`}
       className="press mt-3 flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 border-ink px-5 font-bold">
       <span>{label[kind]} 사이즈별 비교 및 추천<span className="block text-[15px] font-normal text-stone-600">{similar ? `비슷한 체형(키 ${body.heightCm}cm)이` : `키 ${body.heightCm}cm 아바타가`} 입고 움직이는 모습</span></span>
       <ChevronRight aria-hidden size={20} />
-    </a>
+    </Link>
   );
 }
