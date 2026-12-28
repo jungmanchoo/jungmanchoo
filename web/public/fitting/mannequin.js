@@ -116,13 +116,6 @@ export class Lens{
 /** 매끈하게 다듬은 겉면의 방향을 쓴다 */
 export const DOLL_N="if(doll.a>.5)objectNormal=dollN;";
 
-/** 바지나 치마만 입었을 때 하체 마네킹의 허리 위를 둥글게 닫는다 */
-export const HALF={value:new T.Vector2(9,0)},RING={value:new T.Vector2(.15,.1)};
-const AT="vec3 b_=position+dollP;float cap_=clamp((b_.y-half_.x)/.1,0.,1.)*1.5708,on_=smoothstep(half_.x-.06,half_.x-.01,b_.y);vec2 u_=normalize((b_.xz-vec2(0.,half_.y))/ring_+vec2(0.,1e-5));";
-export const HALF_N=AT+"if(doll.a>.5)objectNormal=dollN;if(on_>0.)objectNormal=normalize(mix(normalize(objectNormal),normalize(vec3(u_.x/ring_.x,0.,u_.y/ring_.y)),on_)*cos(cap_)+vec3(0.,sin(cap_),0.));";
-export const HALF_P="if(on_>0.){transformed.xz=mix(transformed.xz,vec2(0.,half_.y)+u_*ring_,on_);transformed.xz=mix(vec2(0.,half_.y),transformed.xz,cos(cap_));if(cap_>0.)transformed.y=half_.x+.035*sin(cap_);}";
-export function halfAt(body,belt){const P=body.geometry.attributes.position,D=body.geometry.attributes.dollP,aw=body.geometry.attributes.aw,cut=belt+.065;let x=0,z0=9,z1=-9;for(let i=0;i<P.count;i++)if(aw.getX(i)<.1&&Math.abs(P.getY(i)-belt-.005)<.015){const z=P.getZ(i)+D.getZ(i);x=Math.max(x,Math.abs(P.getX(i)+D.getX(i)));z0=Math.min(z0,z);z1=Math.max(z1,z)}return{cut,mid:(z0+z1)/2,ring:[x,(z1-z0)/2]}}
-
 /** 손이 옷에 파묻히지 않게 팔을 어깨에서 바깥으로 조금 더 벌린다. 자세를 잡은 뒤 그리는 뼈만 돌리므로 착용감 계산은 그대로다.
     옷의 옆면을 높이와 앞뒤로 2.5cm씩 나눠 가장 바깥을 재고, 손과 팔뚝이 모두 그 밖으로 나오는 가장 작은 각도를 찾는다 */
 export class Arms{
