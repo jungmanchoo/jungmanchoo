@@ -15,7 +15,7 @@ import { won } from "@/features/catalog/sample-products";
 import { CouponCard } from "@/features/checkout/coupon-card";
 import { coupons, payWays, sellerCouponOf } from "@/features/checkout/order-rules";
 import { preferenceNames } from "@/features/fit/fit-rules";
-import { type Taste, tastes } from "@/features/today/taste-page";
+import { type Taste, tastes } from "@/features/today/looks";
 import { useWork } from "@/features/seller/work-store";
 import { isHeld, isMine, useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
