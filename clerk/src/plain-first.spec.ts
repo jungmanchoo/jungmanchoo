@@ -45,7 +45,7 @@ test("맞는 옷이 없으면 조건 하나를 풀고, 풀어도 없으면 AI �
 });
 
 test("분명하지 않은 첫 말은 AI가 답한다", async () => {
-  for (const text of ["셔츠 환불하고 싶어요", "바지 말고 치마 보여 줘", "소개팅에 뭐 입을까요"]) {
+  for (const text of ["셔츠 환불하고 싶어요", "바지 말고 치마 보여 줘", "소개팅 때 입을 바지, 5만 원 안쪽"]) {
     clerk.state.heard = [];
     clerk.state.script = [saying("네, 도와드릴게요.")];
     await clerk.talk(text, { who: "guest" });

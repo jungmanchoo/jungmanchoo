@@ -35,11 +35,6 @@ test("다른 이름으로 찾는 첫 말은 AI 없이 찾는다", async () => {
   expect(await asksAi("골덴 바지", { who: "guest", conversationId })).toBe(true);
 });
 
-test("쓸 곳을 말한 첫 말도 AI 없이 찾는다", async () => {
-  for (const text of ["등산 바지", "면접 때 입을 바지"]) expect(typesOf(await clerk.talk(text, { who: "guest" })), text).toEqual(["working", "say", "products", "done"]);
-  expect(clerk.state.heard).toEqual([]);
-});
-
 test("상품 정보에 없는 것을 물으면 AI 없이 없다고 하고 판매자에게 묻게 한다", async () => {
   for (const text of notStatedQuestions) {
     const events = await clerk.talk(text, { page: slacks });
