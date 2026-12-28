@@ -40,7 +40,7 @@ export function StylesPage() {
             const items = (["outer", "top", "bottom"] as const).flatMap((slot) => look[slot]?.product ?? []);
             return (
               <li key={name} className="flex min-w-0 flex-col">
-                <div className="flex flex-1 flex-col rounded-2xl p-3" style={{ background: bg }}><Tag>{tag}</Tag><LookPicture look={look} className="mt-2 flex-1" /></div>
+                <div className="flex flex-1 flex-col rounded-2xl p-3" style={{ background: bg }}><div><Tag>{tag}</Tag></div><LookPicture look={look} className="mt-2 flex-1" /></div>
                 <h2 className="mt-3 text-lg font-black">{name}</h2>
                 <ul className="mt-1">{items.map((product) => <li key={product.id}><Link href={`/products/${product.id}`} className="flex min-h-11 items-center justify-between gap-2 text-[15px] hover:underline hover:underline-offset-4"><span className="min-w-0 truncate">{product.name}</span><span className="shrink-0 tabular-nums">{won(product.salePrice)}</span></Link></li>)}</ul>
                 <p className="flex justify-between border-t border-stone-300 pt-2 font-bold"><span>한 벌</span><span className="tabular-nums">{won(items.reduce((sum, { salePrice }) => sum + salePrice, 0))}</span></p>
