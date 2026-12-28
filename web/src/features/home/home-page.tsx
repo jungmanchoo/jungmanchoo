@@ -10,6 +10,7 @@ import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit } from "@/features/fit/fit-rules";
 import { PostCard } from "@/features/community/community-page";
+import { showLooklog } from "@/features/community/looklog";
 import { useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { Later, usePlace } from "@/features/shell/place";
@@ -147,11 +148,11 @@ export function HomePage() {
         <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-7 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href}><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
         <div className="-mt-6"><WallSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={["strip", "six"]} /></div>
         <WallSection title="신상품" more="/list/new" query={newest} beside={chosen} wanted={["trio", "six"]} most={3} />
-        <Later place={place} name="colors" height={840}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
+        <Later place={place} name="colors" height={1390}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}
         <Later place={place} name="ranking" height={430}><Section title="베스트 랭킹" more="/list/ranking"><Ranking /></Section></Later>
         {newShop?.place === "홈 신규 입점" && <Section title="신규 입점"><NewShopStrip /></Section>}
-        <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>
+        {showLooklog && <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>}
         {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
         <Later place={place} name="sale" height={1060}><Sale /></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}

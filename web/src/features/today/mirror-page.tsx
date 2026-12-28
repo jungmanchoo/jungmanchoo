@@ -3,6 +3,7 @@ import { Camera, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
+import { showLooklog } from "@/features/community/looklog";
 import { ArView } from "@/features/fit/ar-view";
 import type { Outfit } from "@/features/shell/life-store";
 import { bestChoice, MemberOnly, Tag } from "@/features/shell/parts";
@@ -34,7 +35,7 @@ function Mirror({ member }: { member: Member }) {
               return <li key={id}><button type="button" aria-label={product.name} aria-pressed={on} onClick={() => setOutfit({ ...outfit, [slot]: on ? undefined : bestChoice(member, id) })} className="w-22 rounded-xl border-3 border-transparent bg-white p-1.5 aria-pressed:border-sun lg:w-full"><ProductPicture product={product} className="h-24 w-full" /></button></li>;
             })}
           </ul>
-          <div className="mt-6 grid gap-3"><Button tone="yellow" className="text-ink" onClick={() => setShots(shots + 1)}><Camera size={21} />사진 남기기{shots > 0 && ` ${shots}`}</Button><Button tone="line" className="text-ink" aria-pressed={isFine} onClick={() => setIsFine(!isFine)}><Sparkles size={20} />{isFine ? "바로 움직이게 보기" : "고화질로 보기"}</Button>{shots > 0 && <ButtonLink href="/community/new" onClick={wearShot} tone="line" className="text-ink">찍은 모습 자랑하기</ButtonLink>}</div>
+          <div className="mt-6 grid gap-3">{showLooklog && <Button tone="yellow" className="text-ink" onClick={() => setShots(shots + 1)}><Camera size={21} />사진 남기기{shots > 0 && ` ${shots}`}</Button>}<Button tone="line" className="text-ink" aria-pressed={isFine} onClick={() => setIsFine(!isFine)}><Sparkles size={20} />{isFine ? "바로 움직이게 보기" : "고화질로 보기"}</Button>{shots > 0 && <ButtonLink href="/community/new" onClick={wearShot} tone="line" className="text-ink">찍은 모습 자랑하기</ButtonLink>}</div>
         </div>
       </div>
     </div>

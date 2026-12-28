@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { showLooklog } from "@/features/community/looklog";
 import { Page, Part, Tag } from "@/features/shell/parts";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
@@ -9,7 +10,7 @@ import { Button } from "@/features/shell/ui";
 type Row = [title: string, href: string, features: string, tag?: string];
 const groups: { title: string; rows: Row[] }[] = [
   { title: "찾기", rows: [
-    ["홈", "/", "넘기는 배너, 바로가기, 취향 맞춤 추천, 랭킹, 룩로그, 브랜드, 세일, 최근 본 상품, 개인화 끄기"],
+    ["홈", "/", `넘기는 배너, 바로가기, 취향 맞춤 추천, 랭킹, ${showLooklog ? "룩로그, " : ""}브랜드, 세일, 최근 본 상품, 개인화 끄기`],
     ["껄룩이", "/", "모든 쇼핑 화면을 같이 다니는 점원. 말로 옷 찾기, 옷과 사이즈 가리키기, 상품 질문에 답하기, 담기와 입어 보기 돕기, 모르면 판매자에게 묻기", "팀이 정할 것"],
     ["옷 목록", "/list/all", "종류, 브랜드, 가격, 색으로 고르기, 순서, 내가 입은 모습으로 보기, 이어서 불러오기"],
     ["검색", "/search", "자동 완성, 최근 검색"],
@@ -26,7 +27,7 @@ const groups: { title: string; rows: Row[] }[] = [
     ["내 옷장", "/closet", "여러 벌 겹쳐 입기, 룩북, 배경과 조명, 자세, 친구와 함께 입기, 반품 신청", "3D 담당"],
     ["내 옷 등록하기", "/closet/add", "사진으로 옷장에 넣기"],
     ["거울로 보기", "/mirror", "카메라로 비춰 보는 자리", "AR 담당"],
-    ["룩로그", "/community", "잡지와 다이어리처럼 붙인 사람들의 룩, 마네킹과 AR, 종이 고르기, 자랑하기, 숏폼, 댓글, 좋아요, 신고", "팀이 정할 것"],
+    ...(showLooklog ? [["룩로그", "/community", "잡지와 다이어리처럼 붙인 사람들의 룩, 마네킹과 AR, 종이 고르기, 자랑하기, 숏폼, 댓글, 좋아요, 신고", "팀이 정할 것"] as Row] : []),
   ] },
   { title: "사고 받기", rows: [
     ["장바구니", "/cart", "고른 옷만 주문하기, 수선 길이 바꾸기"],
@@ -45,7 +46,7 @@ const groups: { title: string; rows: Row[] }[] = [
     ["수선 / 맞춤 제작", "/me/repairs", "맡긴 옷 보기"],
     ["선물", "/me/gifts", "보낸 선물의 상태"],
     ["내가 쓴 후기", "/me/reviews", "후기 보기와 지우기"],
-    ["내 룩로그", "/me/posts", "올린 모습 모아 보기"],
+    ...(showLooklog ? [["내 룩로그", "/me/posts", "올린 모습 모아 보기"] as Row] : []),
     ["내 질문", "/me/questions", "판매자에게 물은 것과 답"],
     ["껄룩이가 기억하는 취향", "/me/memories", "껄룩이에게 기억해 달라고 한 취향 보기와 지우기"],
     ["알림", "/alerts", "알림함, 받을 시각과 종류 고르기, 재입고 기다리기"],

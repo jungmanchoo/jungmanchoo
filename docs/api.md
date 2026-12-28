@@ -196,6 +196,8 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 * GET  /products/suggestions?q=    { brands: string[], names: string[] }
 * GET  /searches/popular          Page<string>   최근 7일 동안 많이 찾은 말. 10개까지
 * POST /searches                  { q }   찾은 말 세기 (204)
+* GET  /lag                       { avg, last }   3D 피팅룸의 지연 기록
+* POST /lag                       { run, mode, version, top, pants, rows }  지연 기록 남기기 (204)
 * GET  /products/recent            { seen: Product[], alike: Product[] }
 * POST /products/:id/views         본 기록 (204)
   POST /products/:id/tries         { size, colorName, hemCutCm }  입어 본 기록 (204)
@@ -219,6 +221,8 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - `POST /searches`는 손님이 검색창에 직접 적어서 찾은 말만 보냅니다. 누가 찾았는지는 받지도 적지도 않습니다. 화면은 한 브라우저에서 같은 말을 하루에 한 번만 보내고, 서버는 이것을 확인하지 못합니다.
 - `POST /searches`는 찾은 옷이 없는 말과 한 글자도 204이고 적지 않습니다. 한 글자 조각이 있는 말(`롱 코트`)은 옷에 그대로 적혀 있을 때만 적습니다. 대소문자와 띄어쓰기 수만 다른 말은 같은 말로 셉니다. `q`의 한도는 `GET /products`의 `q`와 같습니다.
 - `GET /searches/popular`는 두 번 이상 찾은 말만 많이 찾은 순서로 줍니다. 화면은 다섯 개가 안 되면 순위를 보여 주지 않습니다.
+- `POST /lag`는 3D 피팅룸이 잰 숫자만 받습니다. 영상, 몸 치수, 누가 쟀는지는 받지 않습니다. 화면은 주소에 `lag`를 붙였을 때만 보냅니다. `mode`는 `avatar`(아바타 혼자), `webcam`, `compare`(사이즈 비교 화면) 중 하나이고, `rows`는 동작마다 한 줄씩 30줄까지입니다. 재지 못한 값은 `null`이고, -100만부터 100만까지만 받습니다. 같은 `run`의 같은 동작은 다시 보내도 한 번만 남습니다. 재는 값의 이름은 `api/src/lag/lag.controller.ts`에 있습니다.
+- `GET /lag`의 `avg`는 방식, 버전, 동작마다 잰 횟수(`n`)와 평균이고, `last`는 방식마다 마지막에 잰 것입니다. 화면의 지연 측정 창만 써서 목록 모양(`Page`)이 아닙니다.
 - 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
 - 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.

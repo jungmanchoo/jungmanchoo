@@ -33,16 +33,23 @@ pnpm dev
 둘은 따로 켜고 끕니다. 껄룩이만 이을 때는 껄룩이 서버의 `EXAMPLE_SHOPPER`를 `guest`로 둡니다. 까닭은 [`clerk/README.md`](../clerk/README.md)에 있습니다.
 
 ## 확인
-PR을 올리기 전에 두 명령이 오류 없이 끝나는지 봅니다. 자동 테스트는 아직 없습니다.
+PR을 올리기 전에 아래 명령이 차례대로 오류 없이 끝나는지 봅니다.
 
 ```bash
 pnpm typecheck
+pnpm test
 pnpm build
+pnpm test:pages
 ```
+
+`pnpm test:pages`는 빌드한 화면을 켜고 `/screens`에 있는 모든 화면을 열어, 오류가 나거나 비어 있는 화면을 알려 줍니다. 컴퓨터에 Chrome이 설치되어 있어야 합니다. `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`을 비운 빌드에서 돌립니다.
 
 ## 폴더
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
 - `src/app/globals.css`: 색, 글꼴처럼 모든 화면이 함께 쓰는 모양입니다.
+
+## 숨긴 화면
+룩로그는 12월 30일 발표에서 보여 주지 않아 숨겨 두었습니다. 코드는 그대로 있고, `src/features/community/looklog.ts`의 `showLooklog`를 `true`로 바꾸면 메뉴, 홈, 상품 화면, 마이페이지, 옷장, 거울에 다시 나옵니다. 숨긴 동안 `/community` 주소를 직접 열면 홈으로 갑니다.
 
 ## 3D 피팅 화면
 `public/fitting/`은 Next.js를 거치지 않고 그대로 열리는 화면입니다. 계산은 모두 보는 사람의 브라우저에서 합니다.
@@ -55,6 +62,7 @@ pnpm build
 
 상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다.
 
+- 목록에는 옷을 만든 색이 없어서 아바타의 옷은 고른 색으로 바뀌지 않습니다. 색이 두 개 이상인 상품에는 색이 다를 수 있다고 적습니다.
 - 체형은 성별이 같고 키가 가장 가까운 것을 고릅니다. 손님의 치수로 만든 몸은 아닙니다.
 - 목록에 없는 옷은 `bare`를 붙여 몸만 보여 주고, 아직 입혀 볼 수 없다고 적습니다.
 - 비교 버튼은 고른 체형에 두 사이즈 넘게 만들어 둔 옷에만 나옵니다.
@@ -74,5 +82,5 @@ pnpm build
 ```
 
 - 추천 기준은 상품 화면과 같습니다. `src/features/fit/fit-rules.ts`의 숫자를 바꾸면 `public/fitting/fit-rule.js`도 같이 바꿉니다. 다르면 `pnpm test`가 실패합니다.
-- 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나옵니다.
+- 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나오고, 잰 숫자를 쇼핑몰 서버의 `/lag`로 보냅니다. 서버의 주소는 `public/fitting/lag.js`에 있습니다. 지연 측정 창의 "지연 개선"은 방금 읽은 관절 숫자나 정해진 동작을 설정만 바꿔 가며 다시 틀고, 가장 빠른 설정을 그 브라우저에 저장합니다(`public/fitting/tune.js`). 관절 숫자는 서버로 보내지 않습니다.
 - 천을 계산하는 `cloth.wasm`의 원본은 `fitting-engine/`에 있고, `fitting-engine/build.sh`로 다시 만듭니다.
