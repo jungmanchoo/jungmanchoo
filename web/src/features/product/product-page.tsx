@@ -304,7 +304,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         <Link href={`/list/${kind}`} className="inline-flex min-h-11 items-center hover:underline">{kindNames[kind]}</Link><ChevronRight size={15} className="lg:hidden" /><span className="truncate lg:hidden">{product.brand} {product.name}</span>
       </nav>
       <div className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-        <ViewTransition name={shown === "fit" ? photoName(product.id) : undefined} share="product-photo" default="none">
+        <ViewTransition name={shown === "fit" ? `detail-${photoName(product.id)}` : undefined} share="product-photo" default="none">
           <div className="relative min-w-0">
             <div className="absolute inset-x-4 top-4 z-1 flex justify-center">
               <Choices hideLegend legend="보기" value={shown} onChange={setShown} options={[{ value: "fit", label: "입은 모습" }, { value: "picture", label: "상품 사진" }]} />
