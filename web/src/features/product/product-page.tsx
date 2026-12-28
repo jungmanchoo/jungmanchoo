@@ -140,7 +140,7 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
 function LoginToWear({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="enter grid h-[clamp(420px,56vw,720px)] place-content-center rounded-2xl bg-[#f1efec] px-6 text-center">
-      <p className="text-xl font-black">로그인하면 내 체형에 입힌 모습을 볼 수 있어요</p>
+      <p className="text-xl font-black">로그인하면 나와 비슷한 체형이 입은 모습을 볼 수 있어요</p>
       <div className="mt-5 flex justify-center gap-2"><ButtonLink href="/join" tone="line" onClick={onLeave}>회원가입</ButtonLink><ButtonLink href="/login" onClick={onLeave}>로그인</ButtonLink></div>
     </div>
   );
