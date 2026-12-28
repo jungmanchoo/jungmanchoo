@@ -1,5 +1,6 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { api, ApiError } from "@/api/client";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { exampleGuest, type Member } from "@/features/shell/shop-store";
 import type { Sex } from "./body";
@@ -101,6 +102,23 @@ export function useFitting(product: Product, member: Member | null): Fitting | n
   const { data, isPending } = useLists();
   if (isPending) return undefined;
   return data ? choose(data, product, member) : null;
+}
+
+export type Wearable = { product: Product; fitting: Fitting & { garment: NonNullable<Fitting["garment"]> } };
+
+/** 3D로 만들어 둔 옷 가운데 이 손님의 체형에 입혀 볼 수 있는 옷 모두. hasLists가 false면 서버에 3D가 없다. */
+export function useWearables(member: Member) {
+  const { data: lists, isPending } = useLists();
+  const ids = lists ? Object.keys(lists.products).filter((id) => lists.products[id].bodies.some((made) => lists.bodies.some((body) => body.id === made && body.sex === member.info.sex))) : [];
+  const answers = useQueries({ queries: ids.map((id) => ({ queryKey: ["product", id], queryFn: () => api.product(id) })) });
+  const items = answers.flatMap(({ data }): Wearable[] => {
+    if (!data || !lists) return [];
+    const fitting = choose(lists, data.product, member);
+    return fitting?.garment ? [{ product: data.product, fitting: { ...fitting, garment: fitting.garment } }] : [];
+  });
+  // 판매를 멈춘 옷은 서버가 404로 답한다. 이 옷은 빼고 보여 준다.
+  const failed = answers.filter(({ error }) => error && !(error instanceof ApiError && error.status === 404));
+  return { items, hasLists: !!lists, isPending: isPending || answers.some((answer) => answer.isPending), error: failed[0]?.error, retry: () => failed.forEach((answer) => void answer.refetch()) };
 }
 
 /** 키 차이가 이보다 크면 "비슷한 체형"이라고 하지 않는다. 임시 값 (cm) */
