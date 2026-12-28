@@ -79,9 +79,7 @@ export class Clerk {
     signal.throwIfAborted();
     conversation.known.push(...[...(looking ? [looking] : []), ...visible].map((one) => JSON.stringify(brief(one))));
 
-    // AI 회사는 앞 호출과 똑같이 시작하는 글을 싸게 다시 쓴다. 말할 때마다 바뀌는 화면 정보는 맨 뒤에 붙이고, 대화에는 남기지 않는다.
-    const system: Message = { role: "system", content: instruction };
-    const now: Message = { role: "user", content: [text, ...situation(shopper, looking, visible)].join("\n") };
+    const system: Message = { role: "system", content: `${instruction}\n\n${situation(shopper, looking, visible)}` };
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
@@ -98,7 +96,7 @@ export class Clerk {
       trace.by = !turn.prepared ? "AI" : turn.prepared.isGuess ? "AI 대신 규칙" : turn.prepared.byRules ? "규칙" : "단추";
       if (!turn.prepared) trace.calls++;
       try {
-        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, now, ...messages.slice(1)], tools, plain ? AbortSignal.any([signal, AbortSignal.timeout(PLAIN_WAIT_MS)]) : signal);
+        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, plain ? AbortSignal.any([signal, AbortSignal.timeout(PLAIN_WAIT_MS)]) : signal);
       } catch (error) {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
@@ -226,18 +224,17 @@ export class Clerk {
 }
 
 /** 몸 치수는 AI 회사로 보내지 않는다. 성별과 취향도 맞춤 추천을 켠 손님만 알려 준다. */
-function situation(shopper: Shopper, looking: Garment | undefined, visible: Garment[]): string[] {
+function situation(shopper: Shopper, looking: Garment | undefined, visible: Garment[]): string {
   const wearer = wearerOf(shopper);
   const personal = shopper.kind === "member" && shopper.personalized
     ? [wearer && `손님 성별: ${wearer}. 누가 입을지 말하지 않으면 target에 넣는다.`, shopper.taste && `손님 취향: ${tasteWords[shopper.taste]}. 추천할 때 참고한다.`]
     : [];
-  // 손님의 말 바로 뒤에 "보이는 옷: 없음"이 오면, AI가 앞에서 보여 준 옷도 사라진 줄 알고 답하지 못한다. 없으면 적지 않는다.
-  const facts = [
+  // "보이는 옷: 없음"이라고 적으면 AI가 앞에서 보여 준 옷도 사라진 줄 안다. 없으면 적지 않는다.
+  return [
     looking && `지금 보고 있는 상품: ${JSON.stringify(brief(looking))}`,
     visible.length > 0 && `화면에 보이는 옷: ${JSON.stringify(visible.map(({ id, name }) => ({ id, name })))}`,
     ...personal,
-  ].filter((fact) => typeof fact === "string");
-  return facts.length > 0 ? ["\n[손님이 한 말이 아니라 가게가 알려 주는 자료]", ...facts] : [];
+  ].filter(Boolean).join("\n");
 }
 
 /** 오류의 글에는 손님의 말이 들어 있을 수 있어서 이름과 번호만 로그에 남긴다. */
