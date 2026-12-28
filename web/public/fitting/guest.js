@@ -171,10 +171,9 @@
     const first = ["", "walk", "sit"], acts = $("acts");
     const rest = make("button", { type: "button", textContent: "더 보기", id: "restActs", onclick: () => { acts.classList.toggle("all"); rest.textContent = acts.classList.contains("all") ? "접기" : "더 보기"; } });
     const setActs = () => {
-      if (!acts.children.length || rest.isConnected) return;
+      if (!acts.children.length || acts.querySelector(".first")) return;
       for (const name of first) { const button = acts.querySelector(`[data-a="${name}"]`); button.classList.add("first"); acts.append(button); }
       for (const button of acts.querySelectorAll("button:not(.first)")) acts.append(button);
-      acts.after(rest);
     };
     watch(acts, { childList: true }, setActs);
 
@@ -200,9 +199,19 @@
     };
     // 어디가 조이는지는 이 화면의 핵심이라 켠 채로 시작한다. 여유 공간은 옷이 비쳐 보여서 끈 채로 시작한다
     const tight = tightSwitch(() => showTight(), "tight", "조이는 곳 보기", true), roomy = tightSwitch(() => showTight(), "roomy", "여유 공간 보기");
-    $("go").before(tight, roomy);
+    // 왼쪽 한 칸: 위에 동작, 가운데 아바타, 아래에 켜고 끄는 단추. 오른쪽 칸: 추천, 사이즈끼리 견준 표, 다음에 할 일
+    const board = document.querySelector("main"), moves = make("div", { id: "moves" }, acts, rest);
+    board.before(moves);
+    document.body.append(make("div", { id: "switches" }, tight, roomy));
+    const chart = make("table", { id: "chart" }), buy = make("button", { type: "button", id: "buy", hidden: true, onclick: () => parent.postMessage({ buy: true }, location.origin) });
+    // 담기는 바깥의 상품 화면이 한다(fitting-page.tsx). 여기서는 추천한 사이즈를 알리고, 받은 글을 단추에 적는다
+    let told;
+    const tellPick = (size) => { if (told !== size) parent.postMessage({ pick: told = size }, location.origin); };
+    $("go").before(chart, buy);
     addEventListener("message", ({ origin, source, data }) => {
-      if (origin !== location.origin || !data?.ready) return;
+      if (origin !== location.origin) return;
+      if (source === parent && data?.buy) { buy.hidden = !data.buy.text; buy.disabled = data.buy.isOff; buy.textContent = data.buy.text ?? ""; }
+      if (!data?.ready) return;
       if (data.more) tight.hidden = roomy.hidden = false;
       setTimeout(() => showTight([source]));
     });
@@ -248,26 +257,33 @@
         : byFeel.includes("거의 같아요") ? "조이는 정도가 비슷해서 작은 쪽을 골랐어요"
         : "입을 수 있는 사이즈 중 가장 작아요");
     };
-    /** 카드의 착용감 한 줄. 계산한 글에서 숫자를 덜어 낸다. 예: "앉을 때 허리가 가장 조여요", "가장 덜 조이지만 3.6cm 더 흘러내려요" */
-    const feeling = (lines) => {
-      const all = lines.join("\n"), where = all.match(/^(.+ 때|계단에서) (\S+)[을를] (가장 세게|\S+보다 덜)? ?조여요/m), slip = all.match(/([\d.]+cm 더 흘러내려요)/)?.[1];
-      const isLight = /가장 덜 조여요|조이는 곳이 거의 없어요|보다 덜 조여요/.test(all);
-      const text = all.match(/^가장 덜 조여요/m)?.[0] ?? all.match(/^움직여도 조이는 곳이 거의 없어요/m)?.[0]
-        ?? (where ? `${where[1]} ${josa(where[2], "이", "가")} ${where[3] ? `${where[3].replace("가장 세게", "가장")} ` : ""}조여요` : "");
-      if (!text || !slip) return text || slip || "";
-      // 흘러내린다는 말까지 붙으면 길어서, 다른 사이즈와 견준 줄에서는 언제 어디인지를 뺀다
-      const short = where?.[3]?.endsWith("보다 덜") ? `${where[3]} 조여요` : text;
-      return `${short.replace(/거의 없어요$/, "거의 없").replace(/조여요$/, "조이")}${isLight ? "지만" : "고"} ${slip}`;
+    /** 카드의 긴 글에서 표에 넣을 값만 뽑는다. 부위마다 남는 cm, 움직일 때 가장 조이는 곳, 흘러내리는 정도 */
+    const factsOf = (lines) => {
+      const all = lines.join("\n"), where = all.match(/^(?:(.+) 때|(계단)에서) (\S+)[을를] (가장 세게|\S+보다 덜)? ?조여요/m), slip = all.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
+      const facts = lines.flatMap((line) => { const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/); return found ? [[`${found[1]} 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : []; });
+      const tightest = /^가장 덜 조여요/m.test(all) ? "가장 적음" : /거의 없어요/.test(all) ? "거의 없음" : where ? where[4]?.endsWith("보다 덜") ? "중간" : `${where[1] ?? where[2]} 때 ${where[3]}` : null;
+      if (tightest) facts.push(["조임", tightest]);
+      if (slip) facts.push(["흘러내림", `${slip}cm 더`]);
+      else if (/가장 덜 흘러내려요/.test(all)) facts.push(["흘러내림", "가장 적음"]);
+      return new Map(facts);
     };
-    // 카드마다 사이즈, 착용감 한 줄, 남는 cm만 먼저 보인다. 원래 글과 숫자는 "착용감·치수 비교"에서 보인다
+    // 아바타 위에는 사이즈 이름만 두고, 값은 오른쪽 표에 모은다. 원래 글과 숫자는 "착용감·치수 비교"에서 보인다
     const shorten = () => {
-      for (const card of document.querySelectorAll("main:not(.off) section")) {
-        const text = card.querySelector(".text"), title = text?.querySelector("h2");
-        if (!title || text.querySelector(".brief")) continue;
-        const lines = [...text.querySelectorAll("li")].map((item) => item.textContent);
-        const parts = lines.flatMap((line) => { const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/); return found ? [[found[1], Number(found[2]) * (found[3] === "커요" ? 1 : -1)]] : []; });
-        title.after(make("div", { className: "brief" }, make("strong", { textContent: title.textContent.split(" ")[0] }), ...(card.classList.contains("best") ? [make("em", { textContent: "추천" })] : []), make("b", { textContent: feeling(lines) }), make("span", { textContent: brief(parts) })));
-      }
+      const cards = [...document.querySelectorAll("main:not(.off) section")], titles = cards.map((card) => card.querySelector(".text h2"));
+      if (!titles.length || !titles.every(Boolean) || cards.every((card) => card.querySelector(".brief"))) return;
+      const columns = cards.map((card, at) => {
+        const name = titles[at].textContent.split(" ")[0], best = card.classList.contains("best");
+        card.querySelector(".brief")?.remove();
+        titles[at].after(make("div", { className: "brief" }, make("b", { textContent: best ? `${name} 추천` : name })));
+        return { name, best, facts: factsOf([...card.querySelectorAll(".text li")].map((item) => item.textContent)) };
+      });
+      // 자세히 볼 때는 탭마다 추천 표시가 달라져서, 표와 담을 사이즈는 처음에 정한 것을 그대로 둔다
+      if (root.classList.contains("deep")) return;
+      const rows = [...new Set(columns.flatMap(({ facts }) => [...facts.keys()]))];
+      const cell = (tag, { best }, text) => make(tag, { className: best ? "best" : "", textContent: text });
+      chart.replaceChildren(make("tr", {}, make("td"), ...columns.map((column) => cell("th", column, column.name))), ...rows.map((row) => make("tr", {}, make("th", { textContent: row }), ...columns.map((column) => cell("td", column, column.facts.get(row) ?? "모름")))));
+      const pick = columns.filter(({ best }) => best);
+      tellPick(pick.length === 1 ? pick[0].name : null);
     };
     watch(document.body, { childList: true, subtree: true }, () => { explain(); wrap(); shorten(); });
   }

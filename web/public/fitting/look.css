@@ -110,34 +110,39 @@ html.guest.webcam #answer>.fold{margin:0;border:0}html.guest.webcam #answer>.fol
 html.guest.webcam #quick{left:8px;bottom:8px;gap:4px;flex-wrap:nowrap}html.guest.webcam #quick button{padding:4px 10px;font-size:14px;white-space:nowrap}
 html.guest.webcam #after{top:126px}}
 
-/* 비교 화면: 상품 상세와 목록처럼. 큰 제목, 밑줄 탭, 테두리 없는 사진 칸과 그 아래 글. 추천한 사이즈의 칸만 햇빛색이다 */
-html.guest.compare #back,html.guest.compare #alone{display:none}
-html.guest.compare header{gap:0 24px}
-html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
-html.guest.compare #reason{flex:1 1 calc(100% - 380px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
-html.guest.compare #go{order:0;align-self:flex-end;gap:8px}
-html.guest.compare #go a{min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#f5f5f4;font-size:16px;font-weight:500}html.guest.compare #go a:hover{background:#e7e5e4}
-html.guest.compare :is(#acts,#restActs,#tight,#roomy,#deep){order:3;margin-top:20px}html.guest.compare #acts{flex:0 1 auto;gap:0 24px}html.guest.compare #tight{order:4;margin-left:auto}html.guest.compare #roomy{order:4}html.guest.compare #deep{order:5}html.guest.compare header:has(#tight[hidden]) #deep{margin-left:auto}
-html.guest.compare :is(#acts button,#restActs){min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:17px;font-weight:500}
-html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}html.guest.compare :is(#acts button,#restActs):hover{color:var(--ink)}
-html.guest.compare #acts:not(.all) button:not(.first){display:none}
-html.guest.compare #deep{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:16px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
-html.guest.compare :is(#tabs:not(.none),#pick){order:6}
+/* 비교 화면: 상품 상세와 같은 두 칸. 왼쪽은 회색 칸 하나에 아바타를 나란히, 오른쪽은 추천, 견준 표, 다음에 할 일 */
+html.guest.compare :is(#back,#alone){display:none}
+html.guest.compare body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:48px;align-items:start}
+html.guest.compare header{grid-area:1/2/-1/3;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0}
+html.guest.compare h1{flex:none;font-size:28px;font-weight:900;line-height:1.25;letter-spacing:-.025em}
+html.guest.compare #reason{margin:16px 0 0;padding:16px 20px;border-radius:12px;background:var(--sunlight)}html.guest.compare #reason strong{display:block;font-size:24px;font-weight:900;line-height:1.25}html.guest.compare #reason span{display:block;margin-top:6px}
+html.guest.compare #chart{width:100%;margin-top:20px;border-collapse:collapse;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}
+html.guest.compare #chart :is(th,td){padding:11px 6px;border-top:1px solid #e7e5e4}html.guest.compare #chart tr:first-child>*{border-top:0;border-bottom:2px solid var(--ink);font-size:18px;font-weight:900}
+html.guest.compare #chart tr>:first-child{width:30%;padding-left:0;text-align:left;font-weight:500;color:var(--soft)}html.guest.compare #chart .best{background:var(--sunlight);font-weight:700}html.guest.compare #chart tr:first-child .best{border-radius:12px 12px 0 0}
+html.guest.compare #buy{min-height:52px;margin-top:24px;border:0;background:var(--ink);color:#fff;font-weight:700}html.guest.compare #buy:hover{background:#000}html.guest.compare #buy:disabled{opacity:1;background:#e7e5e4;color:#78716c}
+html.guest.compare #go{order:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}html.guest.compare #go a{justify-content:center;min-height:52px;padding:6px 8px;border:2px solid var(--ink)}
+html.guest.compare #buy[hidden]+#go{margin-top:24px}
+html.guest.compare #deep{order:0;color:var(--ink);align-self:flex-start;min-height:44px;margin-top:12px;padding:0;border:0;background:none;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+html.guest.compare :is(#moves,main,#switches){grid-column:1;margin:0;background:var(--paper)}
+html.guest.compare #moves{grid-row:1;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:16px 16px 0;border-radius:16px 16px 0 0}html.guest.compare #acts{display:contents}html.guest.compare #acts:not(.all) button:not(.first){display:none}
+html.guest.compare #moves button{min-height:44px;padding:4px 16px;border-radius:12px;font-size:16px}
+html.guest.compare #switches{grid-row:3;display:flex;justify-content:center;flex-wrap:wrap;gap:0 28px;min-height:20px;padding:8px 16px 12px;border-radius:0 0 16px 16px}
+html.guest.compare main:not(.off){grid-row:2;gap:0;padding:16px 8px 0}
+html.guest.compare :is(section,section.best){grid-template-rows:auto auto;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}html.guest.compare section+section{border-left:2px dashed #a8a29e}
+html.guest.compare .view{grid-row:2;height:clamp(340px,var(--screen,900px) - 430px,600px);background:none}html.guest.compare .view:has(>iframe.on)>span{display:none}
+html.guest.compare :is(.text,.short .text){grid-row:1;justify-items:center;padding:0 8px 10px;overflow:visible}
+html.guest.compare .brief{grid-column:1/-1}html.guest.compare .brief b{display:inline-block;padding:1px 16px;border:2px solid transparent;border-radius:999px;color:var(--soft);font-size:18px}html.guest.compare section.best .brief b{border-color:var(--ink);background:var(--sun);color:var(--ink)}
 html.guest.compare:not(.deep) :is(#tabs,#pick,.unit,.bar,footer,.now,.text h2,.text ul,.text dl){display:none!important}
-html.guest.compare:not(.deep):not(.roomy) .gap:not(.mend){display:none!important}html.guest.compare.deep :is(.brief,#tight,#roomy,#why.all .h){display:none!important}html.guest.compare.deep #deep{margin-left:auto}html.guest.compare #pick p{padding:4px 0;background:none;font-weight:500}
+html.guest.compare:not(.deep):not(.roomy) .gap:not(.mend){display:none!important}
+/* 자세히 볼 때: 표 자리에 탭과 까닭이 나오고, 숫자는 아바타 아래에 붙는다 */
+html.guest.compare.deep :is(.brief,#chart,#reason,#switches>*,#why.all .h){display:none!important}html.guest.compare.deep :is(.text,.short .text){grid-row:2;justify-items:stretch;padding:12px 16px 0}html.guest.compare.deep .view{grid-row:1}
+html.guest.compare.deep h1{order:-2}html.guest.compare.deep :is(#tabs,#pick){order:-1}html.guest.compare.deep #tabs{margin-top:8px}
+html.guest.compare #deep:is([aria-pressed=true]){background:none;color:var(--ink)}
+html.guest.compare #pick p{padding:16px 0 0;background:none;font-weight:500}
 /* 켜고 끄는 단추는 사이트의 Toggle(src/features/shell/ui.tsx)과 같은 크기와 색 */
 html.guest :is(#tight,#roomy){min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:10px}html.guest :is(#tight,#roomy)[hidden]{display:none}
 html.guest :is(#tight,#roomy)::before{content:"";flex:none;width:48px;height:28px;border-radius:999px;background:radial-gradient(circle at 14px 50%,#fff 9.5px,transparent 10.5px),#d6d3d1;transition:background-color .2s}
 html.guest :is(#tight,#roomy)[aria-pressed=true]::before{background:radial-gradient(circle at 34px 50%,#fff 9.5px,transparent 10.5px),var(--ink)}
-html.guest.compare main{padding-top:14px}
-html.guest.compare :is(section,section.best){grid-template-rows:auto auto;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}
-html.guest.compare .view{height:clamp(340px,min(46vw,var(--screen,900px) - 522px),580px);border-radius:16px;overflow:hidden;background:var(--paper)}html.guest.compare section.best .view{background:var(--sunlight)}html.guest.compare .view:has(>iframe.on)>span{display:none}
-html.guest.compare :is(.text,.short .text){align-content:start;padding:12px 2px 0;overflow:visible}
-/* 사이즈마다 입은 느낌이 첫 화면에 보이게 아바타 위에 둔다. 글이 두 줄이 되는 칸이 있어도 아바타의 위쪽은 나란하다 */
-html.guest.compare:not(.deep) main{row-gap:12px}html.guest.compare:not(.deep) :is(section,section.best){grid-row:span 2;grid-template-rows:subgrid}html.guest.compare:not(.deep) :is(.text,.short .text){grid-row:1;padding:0 2px}html.guest.compare:not(.deep) .view{grid-row:2}
-html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font-size:22px;font-weight:900;line-height:1.4}
-html.guest.compare .brief em{padding:1px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font-size:14px;font-style:normal;font-weight:700}
-html.guest.compare .brief :is(b,span){flex-basis:100%}html.guest.compare .brief b{margin-top:2px;font-size:16px;font-weight:500}html.guest.compare .brief span{font-size:15px;color:var(--soft)}html.guest.compare .brief :empty{display:none}
 /* 피팅룸 화면도 같은 모양: 밑줄 탭과 흰 칸 */
 html.guest.webcam body{background:var(--paper)}
 html.guest.webcam #bar{gap:0 24px;padding:0 4px;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 24px;padding:0 4px}
@@ -150,8 +155,8 @@ html.guest.webcam #answer .sizes em{margin-left:6px;padding:1px 8px;border:2px s
 html.guest.webcam #answer>p{font-weight:500}html.guest.webcam #answer #tight{margin-top:6px}
 html.guest.webcam #answer .fold{margin-top:4px;border:0}html.guest.webcam #answer .fold>summary{font-weight:500}
 @media(max-width:760px){html.guest.webcam #answer{width:auto;padding:8px 14px 6px}html.guest.webcam #answer .sizes :is(button,strong){font-size:19px;min-height:40px;line-height:40px}html.guest.webcam #bar{gap:0 16px;right:auto}html.guest.webcam #bar button{flex:none;font-size:15px}html.guest.webcam #quick{gap:0 16px}html.guest.webcam #quick button{padding:0;font-size:15px}}
-html.guest.compare:not(.answered) :is(#pick,#reason){visibility:hidden}
-@media(max-width:760px){html.guest.compare h1{font-size:15px}html.guest.compare #reason{flex-basis:100%}html.guest.compare #reason span{font-size:16px}
-html.guest.compare #go{margin-top:12px}html.guest.compare :is(#acts,#restActs,#tight,#roomy,#deep){margin-top:8px}html.guest.compare #acts{gap:0 18px}html.guest.compare #restActs{flex:1 0 auto;white-space:nowrap;text-align:left}html.guest.compare :is(#tight,#roomy){flex:1 0 40%;margin-left:0;white-space:nowrap}html.guest.compare :is(#tight,#roomy,#deep){margin-top:0}html.guest.compare :is(header,#go){column-gap:12px}html.guest.compare #go a{white-space:nowrap}
-html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;gap:8px 12px;overflow-x:auto;scrollbar-width:none}
-html.guest.compare:not(.deep) .view{height:320px}html.guest.compare .brief b{font-size:15px}html.guest.compare .brief span{font-size:14px}}
+html.guest.compare:not(.answered) :is(#pick,#reason,#chart){visibility:hidden}
+@media(max-width:860px){html.guest.compare body{display:flex;flex-direction:column;align-items:stretch}html.guest.compare header{display:contents}
+html.guest.compare h1{font-size:22px}html.guest.compare #reason{margin:12px 0 16px}html.guest.compare :is(#chart,#buy,#go,#deep){order:2}html.guest.compare.deep :is(#tabs,#pick){order:1}html.guest.compare.deep h1{margin-bottom:12px}
+html.guest.compare #moves{gap:6px;padding:12px 8px 0}html.guest.compare #moves button{padding:4px 12px;font-size:15px}html.guest.compare #switches{gap:0 16px;padding:4px 8px 8px}html.guest #switches>*{font-size:15px}
+html.guest.compare main:not(.off){grid-template-columns:repeat(var(--n),minmax(150px,1fr))!important;overflow-x:auto;scrollbar-width:none}html.guest.compare .view{height:340px}html.guest.compare #go a{font-size:15px}}

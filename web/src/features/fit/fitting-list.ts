@@ -39,7 +39,7 @@ const load = async (): Promise<Lists | null> => {
 };
 
 /** 사이트의 사이즈 "M(30)"은 3D 목록에 "M"으로 적혀 있다. */
-const fileSize = (size: Size, made: string[]) => [size, size.replace(/\(.*\)$/, "")].find((name) => made.includes(name));
+export const fileSize = (size: Size, made: string[]) => [size, size.replace(/\(.*\)$/, "")].find((name) => made.includes(name));
 
 /** 준비한 체형의 몸 둘레. 그 체형에 입혀 둔 옷에 함께 적혀 있다. 없으면 모르는 값이다. */
 const girthOf = ({ items }: Lists, bodyId: string, part: Part) => {

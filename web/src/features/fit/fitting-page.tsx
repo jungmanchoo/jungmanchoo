@@ -1,9 +1,27 @@
 "use client";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useAddToCart, useProduct } from "@/api/queries";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
+import { fileSize } from "./fitting-list";
+
+/** 비교 화면이 추천한 사이즈를 담는 단추. 단추는 안쪽 화면(guest.js)에 있고, 글과 하는 일은 여기서 정한다. */
+function useBuy(productId: string, pick: string | null) {
+  const router = useRouter();
+  const add = useAddToCart();
+  const { data } = useProduct(productId);
+  const size = pick && data?.product.sizes.find((garment) => fileSize(garment.size, [pick]))?.size;
+  if (!data || !size) return { text: null, isOff: true, run: () => {} };
+  const { colors } = data.product;
+  // 어느 색을 살지 모르면 대신 고르지 않고 상품 화면에서 고르게 한다.
+  if (colors.length > 1) return { text: "상품에서 색 고르기", isOff: false, run: () => router.push(`/products/${productId}`) };
+  if (data.stock.find((item) => item.size === size && item.colorName === colors[0].name)?.left === 0) return { text: `${pick} 품절`, isOff: true, run: () => {} };
+  if (add.isSuccess) return { text: "장바구니 보기", isOff: false, run: () => router.push("/cart") };
+  return { text: add.isError ? "담지 못했어요. 다시 담기" : `${pick} 장바구니에 담기`, isOff: add.isPending, run: () => add.mutate({ productId, size, colorName: colors[0].name, hemCutCm: 0 }) };
+}
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
 const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
@@ -17,14 +35,23 @@ export function FittingPage({ productId, bodyId, garmentId, size }: { productId:
   const [height, setHeight] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const watch = useRef<ResizeObserver>(null);
+  // 안쪽 화면이 새로 열리면 같은 사이즈를 다시 알려 온다. 그때도 단추를 다시 그리게 객체로 둔다.
+  const [pick, setPick] = useState<{ size: string | null }>({ size: null });
+  const buy = useBuy(productId, pick.size);
+  const press = useEffectEvent(() => { if (!buy.isOff) buy.run(); });
   const canOpen = !!bodyId && !!garmentId;
   useEffect(() => {
     const listen = ({ origin, source, data }: MessageEvent) => {
-      if (origin === window.location.origin && source === frame.current?.contentWindow && data?.fail) setState("failed");
+      if (origin !== window.location.origin || source !== frame.current?.contentWindow) return;
+      if (data?.fail) setState("failed");
+      if (data && "pick" in data) setPick({ size: data.pick });
+      if (data?.buy) press();
     };
     window.addEventListener("message", listen);
     return () => { window.removeEventListener("message", listen); watch.current?.disconnect(); };
   }, []);
+
+  useEffect(() => { frame.current?.contentWindow?.postMessage({ buy: { text: buy.text, isOff: buy.isOff } }, window.location.origin); }, [pick, buy.text, buy.isOff]);
 
   // 안에서 비교 화면과 웹캠 화면을 오갈 때마다 불린다.
   const fitHeight = () => {
