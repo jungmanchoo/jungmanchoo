@@ -33,8 +33,8 @@ export function mould(body,limbs,{from=null,soft=false}){
   body.userData.toes={};for(const side of[-1,1]){const own=[];let az=0,c=0,z1=-9;for(let i=0;i<n;i++){if(at[3*i]*side<=0||at[3*i+1]>.14||arm[i]>.05)continue;if(at[3*i+1]>.09){az+=at[3*i+2];c++}if(foot[i]>.02){own.push(i);z1=Math.max(z1,at[3*i+2])}}if(!c||!own.length)continue;az/=c;
     const N=24,front=az+.015,seam=front+.055,len=z1-front,cut=Array.from({length:N+1},(_,j)=>{const z=front+len*j/N;let a=9,b=-9,h=0;for(const i of own)if(at[3*i+1]<.1&&Math.abs(at[3*i+2]-z)<.012){a=Math.min(a,at[3*i]);b=Math.max(b,at[3*i]);h=Math.max(h,at[3*i+1])}return[a,b,h]});
     let rows=cut.map((q,j)=>q[0]>8?cut[j-1]:q);for(let t=0;t<12;t++)rows=rows.map((q,j)=>q.map((_,e)=>(rows[Math.max(0,j-1)][e]+2*q[e]+rows[Math.min(N,j+1)][e])/4));
-    /** 앞뒤 자리 z에서 자른 모양: 가운데, 폭의 절반, 아래, 위 */const slice=z=>{const f=Math.max(0,Math.min(N-.001,(z-front)/len*N)),j=f|0,g=e=>rows[j][e]*(1-f%1)+rows[j+1][e]*(f%1),toe=Math.max(0,(z-z1+.05)/.05),end=Math.sqrt(Math.max(0,1-toe**2.3)),h=g(2),c=.35*h;return[(g(0)+g(1))/2,(g(1)-g(0))/2*end,c*(1-end),c+(h-c)*end]};body.userData.toes[side]={slice,from:seam-.032,to:z1};
-    for(const i of own){const x=at[3*i],y=at[3*i+1],z=at[3*i+2],k=smooth(z,front-.01,seam-.035)*(1-smooth(y,.075,.11)),[cx,w,lo,hi]=slice(Math.min(z,seam)),u=(x-cx)/w,v=(y-lo)/(hi-lo)*2-1,q=Math.pow(Math.abs(u)**ROUND+Math.abs(v)**ROUND,1/ROUND)||1,tuck=z>seam?.4:1/q;
+    /** 앞뒤 자리 z에서 자른 모양: 가운데, 폭의 절반, 아래, 위 */const slice=z=>{const f=Math.max(0,Math.min(N-.001,(z-front)/len*N)),j=f|0,g=e=>rows[j][e]*(1-f%1)+rows[j+1][e]*(f%1),toe=Math.max(0,(z-z1+.05)/.05),end=Math.max(0,1-toe**2.6)**.42,h=g(2),c=.35*h;return[(g(0)+g(1))/2,(g(1)-g(0))/2*end,c*(1-end),c+(h-c)*end]};body.userData.toes[side]={slice,from:seam-.032,to:z1};
+    for(const i of own){const x=at[3*i],y=at[3*i+1],z=at[3*i+2],k=smooth(z,front-.045,seam-.03)*(1-smooth(y,.075,.11)),[cx,w,lo,hi]=slice(Math.min(z,seam)),u=(x-cx)/w,v=(y-lo)/(hi-lo)*2-1,q=Math.pow(Math.abs(u)**ROUND+Math.abs(v)**ROUND,1/ROUND)||1,tuck=z>seam?.4:1/q;
       at[3*i]+=(cx+u*tuck*w-x)*k;at[3*i+1]+=((v*tuck+1)/2*(hi-lo)+lo-y)*k;if(z>seam)at[3*i+2]=seam-.004;at[3*i+1]=sole(at[3*i+1]);
       face[3*i]=Math.sign(u)*Math.abs(u/q)**(ROUND-1)/w;face[3*i+1]=Math.sign(v)*Math.abs(v/q)**(ROUND-1)*2/(hi-lo);face[3*i+2]=0;sure[i]=smooth(k,.5,1)}}
   let mid=0;{let c=0;for(let i=0;i<n;i++)if(near[id[i]]<.1&&at[3*i+1]>hip+.1&&at[3*i+1]<shoulder){mid+=at[3*i+2];c++}mid/=c||1}
@@ -53,7 +53,7 @@ export function mould(body,limbs,{from=null,soft=false}){
   const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(N3[3*k],N3[3*k+1],N3[3*k+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=N3[3*k+c]/l}}
   g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3));}
 
-const ROUND=2.6,sole=y=>y-.022*(1-smooth(y,0,.05));
+const ROUND=2.3,sole=y=>y-.022*(1-smooth(y,0,.05));
 /** 긴 바지의 밑단을 뚫고 나오지 않게, 발등은 조금 뒤에 있는 것으로 그린다 */
 export const BACK="{vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.075*smoothstep(.012,.04,position.y)*(1.-smoothstep(.06,.1,position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;}";
 /** 신발(putShoes) 자리에 마네킹의 앞코를 놓는다. 발목뼈에 붙어 함께 움직이는 것은 신발과 같다 */
