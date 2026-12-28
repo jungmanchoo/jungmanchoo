@@ -6,6 +6,7 @@ import { useProductList } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ProductPicture } from "@/features/catalog/product-card";
+import { isForSex } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { ClerkHello } from "@/features/clerk/clerk-face";
 import { callClerk } from "@/features/clerk/clerk-store";
@@ -178,7 +179,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const sale = isReal ? onSale.filter(hasPhoto) : onSale;
   const wearer = personalized ? member : null;
   const fitOf = (product: Product) => (wearer ? bestFit(wearer.body, product, wearer.preference) : null);
-  const pick = products.find((product) => fitOf(product)?.wearable) ?? products.at(0);
+  const pick = products.find((product) => isForSex(product, wearer?.info.sex) && fitOf(product)?.wearable) ?? products.at(0);
   const pickFit = pick && fitOf(pick);
   const newest = mixBrands(products.filter((product) => product !== pick && hasPhoto(product))).slice(0, 3);
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
