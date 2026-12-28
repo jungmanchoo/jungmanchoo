@@ -336,6 +336,26 @@ model SearchCount {
   @@map("search_counts")
 }
 
+/// 3D 피팅룸에서 옷이 몸보다 얼마나 늦게 따라오는지 잰 기록. 동작마다 한 줄입니다. 누가 쟀는지와 영상은 적지 않습니다.
+model LagRecord {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 한 번 잰 것을 묶는 이름. 화면이 만듭니다. 같은 기록을 다시 보내도 한 번만 남습니다.
+  run       String
+  /// avatar: 아바타 혼자, webcam: 직접 움직여 보기와 직접 입어 보기
+  mode      String
+  motion    String
+  /// 잰 화면의 버전. 고치기 전과 후를 견줍니다.
+  version   String
+  top       String?
+  pants     String?
+  /// 잰 값. 이름과 단위는 src/lag/lag.controller.ts에 있습니다. 재지 못한 값은 null입니다.
+  numbers   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([run, motion])
+  @@map("lag_records")
+}
+
 // ---------- 장바구니와 주문 ----------
 
 /// 로그인하지 않았지만 옷을 담은 손님. 가입하거나 로그인하면 담은 옷을 옮기고 지웁니다.
