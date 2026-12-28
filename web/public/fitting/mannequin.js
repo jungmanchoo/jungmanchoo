@@ -7,27 +7,28 @@ const smooth=T.MathUtils.smoothstep,FLAT=/upperarm|lowerarm|wrist|finger|metacar
 
 /** 몸의 점마다 옮길 거리와 새 방향을 만든다. from: 이 높이부터 위의 몸통을 매끈하게 한다(옷이 덮은 곳은 그대로), soft: 치마나 맨몸일 때 골반도 매끈하게 */
 export function mould(body,limbs,{from=null,soft=false}){
-  const g=body.geometry,P=g.attributes.position,I=g.attributes.skinIndex,W=g.attributes.skinWeight,n=P.count,names=body.skeleton.bones.map(b=>b.name),arm=new Float32Array(n),head=new Float32Array(n),at=P.array.slice(),hip=limbs[0].home.y,shoulder=limbs[4].home.y;
+  const g=body.geometry,P=g.attributes.position,I=g.attributes.skinIndex,W=g.attributes.skinWeight,n=P.count,names=body.skeleton.bones.map(b=>b.name),arm=new Float32Array(n),head=new Float32Array(n),at=P.array.slice(),/* 새 모양의 식에서 바로 구한 방향과 그 비율. 접힌 세부(입, 배꼽)의 면은 방향이 뒤집혀 자국이 남는다 */face=new Float32Array(3*n),sure=new Float32Array(n),hip=limbs[0].home.y,shoulder=limbs[4].home.y;
   for(let i=0;i<n;i++)for(let k=0;k<4;k++){const b=names[I.getComponent(i,k)],w=W.getComponent(i,k);if(FLAT.test(b))arm[i]+=w;if(HEAD.test(b))head[i]+=w}
   // 머리: 이목구비 없이 달걀 모양
   {let y0=9,y1=-9,z0=9,z1=-9,x1=0;const own=[];for(let i=0;i<n;i++)if(head[i]>=.5){own.push(i);y0=Math.min(y0,at[3*i+1]);y1=Math.max(y1,at[3*i+1]);z0=Math.min(z0,at[3*i+2]);z1=Math.max(z1,at[3*i+2])}
     for(const i of own)if(at[3*i+1]>y0+(y1-y0)*.45)x1=Math.max(x1,Math.abs(at[3*i]));
     const H=y1-y0,cy=y0+H*.52,cz=(z0+z1)/2-.012,rx=x1*.84,rz=(z1-z0)/2*.88;
-    for(const i of own){let x=at[3*i]/rx,y=at[3*i+1]-cy,z=(at[3*i+2]-cz)/rz;const ry=y>0?H*.5:H*.56;y/=ry;const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;const t=1+.16*Math.max(-1,Math.min(1,y));at[3*i]=x*rx*t;at[3*i+1]=cy+y*ry;at[3*i+2]=cz+z*rz*t}}
+    for(const i of own){let x=at[3*i]/rx,y=at[3*i+1]-cy,z=(at[3*i+2]-cz)/rz;const ry=y>0?H*.5:H*.56;y/=ry;const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;const t=1+.16*Math.max(-1,Math.min(1,y));at[3*i]=x*rx*t;at[3*i+1]=cy+y*ry;at[3*i+2]=cz+z*rz*t;face[3*i]=x/rx;face[3*i+1]=y/ry;face[3*i+2]=z/rz;sure[i]=smooth(head[i],.5,.8)}}
   // 몸통: 높이마다 바깥을 감싼 매끈한 모양으로 옮긴다. 가슴과 배의 굴곡, 골이 남지 않는다
   if(from!==null){const DY=.01,A=48,lo=hip-.12,N=Math.ceil((shoulder+.06-lo)/DY)+1,sup=Array.from({length:N},()=>new Float32Array(A).fill(-9)),zc=new Float32Array(N),zn=new Float32Array(N),row=y=>Math.max(0,Math.min(N-1.001,(y-lo)/DY)),dirs=Array.from({length:A},(_,a)=>[Math.cos(a/A*2*Math.PI),Math.sin(a/A*2*Math.PI)]);
     for(let i=0;i<n;i++)if(arm[i]<.15&&at[3*i+1]>=lo&&at[3*i+1]<=lo+(N-1)*DY){const k=Math.round(row(at[3*i+1]));for(const j of[k-1,k,k+1])if(sup[j]){zc[j]+=at[3*i+2];zn[j]++;for(let a=0;a<A;a++)sup[j][a]=Math.max(sup[j][a],at[3*i]*dirs[a][0]+at[3*i+2]*dirs[a][1])}}
     const S=7,flat=sup.map((_,j)=>Float32Array.from({length:A},(_,a)=>{let s=0,w=0;for(let d=-S;d<=S;d++){const q=sup[j+d];if(!q||q[a]<-8)continue;const e=Math.exp(-d*d/(2*3.2*3.2));s+=e*q[a];w+=e}return w?s/w:0}));
     for(let j=0;j<N;j++)zc[j]=zn[j]?zc[j]/zn[j]:0;
-    const reach=(j,c,s,x0,z0)=>{let r=9;for(let a=0;a<A;a++){const d=dirs[a][0]*c+dirs[a][1]*s;if(d>.2)r=Math.min(r,(flat[j][a]-x0*dirs[a][0]-z0*dirs[a][1])/d)}return r};
-    for(let i=0;i<n;i++){const y=at[3*i+1],k=smooth(y,from,from+.05)*(1-smooth(y,shoulder-.045,shoulder+.03))*(1-smooth(arm[i],.02,.3));if(k<=0)continue;const f=row(y),j=f|0,u=f-j,z0=zc[j],x=at[3*i],z=at[3*i+2]-z0,l=Math.hypot(x,z)||1,r=reach(j,x/l,z/l,0,z0)*(1-u)+reach(j+1,x/l,z/l,0,z0)*u;if(r>8)continue;const q=1+(r/l-1)*k;at[3*i]=x*q;at[3*i+2]=z0+z*q}}
+    const reach=(j,c,s,z0)=>{let r=9;for(let a=0;a<A;a++){const d=dirs[a][0]*c+dirs[a][1]*s;if(d>.2)r=Math.min(r,(flat[j][a]-z0*dirs[a][1])/d)}return r},shell=(f,t)=>{f=Math.max(0,Math.min(N-1.001,f));const j=f|0,u=f-j,z0=zc[j]*(1-u)+zc[j+1]*u,c=Math.cos(t),s=Math.sin(t),q=reach(j,c,s,z0)*(1-u)+reach(j+1,c,s,z0)*u;return new T.Vector3(q*c,lo+f*DY,z0+q*s)};
+    for(let i=0;i<n;i++){const y=at[3*i+1],k=smooth(y,from,from+.05)*(1-smooth(y,shoulder-.045,shoulder+.03))*(1-smooth(arm[i],.2,.55));if(k<=0)continue;const f=row(y),z0=zc[f|0]*(1-f%1)+zc[(f|0)+1]*(f%1),t=Math.atan2(at[3*i+2]-z0,at[3*i]),q=shell(f,t);if(q.length()>8)continue;at[3*i]+=(q.x-at[3*i])*k;at[3*i+2]+=(q.z-at[3*i+2])*k;
+      const up=shell(f+1.5,t).sub(shell(f-1.5,t)),round=shell(f,t+.12).sub(shell(f,t-.12)),o=up.cross(round).normalize();if(o.x*q.x+o.z*(q.z-z0)<0)o.negate();o.toArray(face,3*i);sure[i]=k}}
   // 같은 자리의 점을 묶어 이웃과 고르게 하고, 새 모양에 맞는 방향을 구한다
   const key=new Map(),id=new Uint32Array(n);let m=0;for(let i=0;i<n;i++){const k=Math.round(P.getX(i)*2e4)+","+Math.round(P.getY(i)*2e4)+","+Math.round(P.getZ(i)*2e4);if(!key.has(k))key.set(k,m++);id[i]=key.get(k)}
-  const p=new Float32Array(3*m),ease=new Float32Array(m);for(let i=0;i<n;i++){const y=at[3*i+1],k=id[i];for(let c=0;c<3;c++)p[3*k+c]=at[3*i+c];const chest=from===null?0:smooth(y,from,from+.04)*(1-smooth(y,shoulder+.02,shoulder+.09)),low=soft?smooth(y,hip-.3,hip-.2)*(1-smooth(y,hip+.12,hip+.2)):0,neck=smooth(head[i],.02,.3)*(1-smooth(y,shoulder+.16,shoulder+.24));ease[k]=Math.max(Math.max(chest,low)*(1-smooth(arm[i],.3,.7)),neck)*.6}
+  const p=new Float32Array(3*m),ease=new Float32Array(m);for(let i=0;i<n;i++){const y=at[3*i+1],k=id[i];for(let c=0;c<3;c++)p[3*k+c]=at[3*i+c];const chest=from===null?0:smooth(y,from,from+.04)*(1-smooth(y,shoulder+.02,shoulder+.09)),low=soft?smooth(y,hip-.3,hip-.2)*(1-smooth(y,hip+.12,hip+.2)):0,neck=smooth(head[i],.02,.3)*(1-smooth(y,shoulder+.16,shoulder+.24));ease[k]=Math.max(Math.max(chest,low)*(1-smooth(arm[i],.3,.7)),neck)*.6*(1-sure[i])}
   const ix=(body.userData.full??g.index).array,sum=new Float32Array(3*m),cnt=new Float32Array(m);
   for(let t=0;t<30;t++){sum.fill(0);cnt.fill(0);for(let e=0;e<ix.length;e+=3)for(let k=0;k<3;k++){const a=id[ix[e+k]],b=id[ix[e+(k+1)%3]];if(!ease[a]&&!ease[b])continue;for(let c=0;c<3;c++){sum[3*a+c]+=p[3*b+c];sum[3*b+c]+=p[3*a+c]}cnt[a]++;cnt[b]++}for(let a=0;a<m;a++)if(ease[a]&&cnt[a])for(let c=0;c<3;c++)p[3*a+c]+=(sum[3*a+c]/cnt[a]-p[3*a+c])*ease[a]}
   const nr=new Float32Array(3*m),u=new T.Vector3(),v=new T.Vector3();for(let e=0;e<ix.length;e+=3){const[a,b,c]=[id[ix[e]],id[ix[e+1]],id[ix[e+2]]];u.set(p[3*b]-p[3*a],p[3*b+1]-p[3*a+1],p[3*b+2]-p[3*a+2]);v.set(p[3*c]-p[3*a],p[3*c+1]-p[3*a+1],p[3*c+2]-p[3*a+2]);u.cross(v);for(const q of[a,b,c]){nr[3*q]+=u.x;nr[3*q+1]+=u.y;nr[3*q+2]+=u.z}}
-  const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(nr[3*k],nr[3*k+1],nr[3*k+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=nr[3*k+c]/l}}
+  const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(nr[3*k],nr[3*k+1],nr[3*k+2])||1;{const h=Math.hypot(face[3*i],face[3*i+1],face[3*i+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=nr[3*k+c]/l*(1-sure[i])+face[3*i+c]/h*sure[i]}}}
   g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3))}
 
 /** 신발도 몸과 같은 색으로 칠한다 */
