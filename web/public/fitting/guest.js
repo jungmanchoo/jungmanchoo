@@ -308,7 +308,9 @@
         if (!view.querySelector(".cut")) view.append(make("canvas", { className: "cut", hidden: true }));
         const { size, fit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = [mode !== "feel" && fit && `치수 ${fit}`, mode !== "size" && !isMended && feel && `착용감 ${feel}`].filter(Boolean).join(" · ");
-        const badge = isMended ? "수선하면 맞아요" : card.classList.contains("best") ? "추천" : "", said = [size, words, badge].join("|");
+        const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
+        const badge = isMended ? "수선하면 맞아요" : card.classList.contains("best") ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
+        card.classList.toggle("own", isOwn);
         let cap = card.querySelector(".cap");
         if (!cap) card.prepend(cap = make("div", { className: "cap" }));
         if (cap.dataset.said === said) continue;

@@ -193,3 +193,4 @@ html.guest.compare main section,html.guest.compare main section.best{grid-templa
 html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:0 2px 8px}html.guest.compare .cap strong{font-size:24px;font-weight:900}html.guest.compare .cap em{padding:1px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font-size:14px;font-style:normal;font-weight:700}html.guest.compare .cap span{flex-basis:100%;font-size:16px}
 html.guest.compare .text h2,html.guest.compare .gap:not(.mend){display:none!important}html.guest.compare .gap.mend{top:auto!important;bottom:12px;left:12px;right:auto;max-width:44%}
 @media(max-width:760px){html.guest.compare #acts .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}html.guest.compare #acts .group :is(i,button){flex:none;white-space:nowrap}}
+html.guest.compare section.own .view{box-shadow:0 0 0 4px var(--sun)}
