@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { SERVER } from "@/api/server";
 import type { BodyPart, Memory, NewMemory, PayWay, Receiver } from "@/api/contract";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { estimateBody, type BasicInfo, type Body, type FitPreference } from "@/features/fit/body";
@@ -71,9 +72,12 @@ type ShopState = {
   reset: () => void;
 };
 
+/** 연습 서버의 옷장에 처음부터 있는 예시 옷. 쇼핑몰 서버에 이으면 손님이 산 적 없는 옷이라 넣지 않는다. */
+const sampleOwned: Owned[] = [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }];
+
 const empty = {
   member: null, account: null, accountId: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
-  owned: [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }] as Owned[],
+  owned: SERVER ? [] : sampleOwned,
   personalized: true, bodyFirst: false, photoAsked: false,
   returnTo: null, alerts: [], declinedAlerts: [], memories: [],
 };
@@ -145,7 +149,14 @@ export const useShop = create<ShopState>()(
       set: (change) => set(change),
       reset: () => set(empty),
     }),
-    { name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage) },
+    {
+      name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage), version: 1,
+      // 예시 옷이 이미 적힌 브라우저에서도 뺀다.
+      migrate: (saved) => {
+        const state = saved as ShopState;
+        return SERVER ? { ...state, owned: state.owned.filter((item) => !sampleOwned.some((sample) => sameChoice(sample, item))) } : state;
+      },
+    },
   ),
 );
 

@@ -51,7 +51,7 @@ export function ClosetPage() {
   const router = useRouter();
   const { alerts, stopAlert } = useShop();
   const { member, recent, wearing, wear, photoAsked, set } = useShop();
-  const { owned, error, retry } = useOwned();
+  const { owned, isFetching, error, retry } = useOwned();
   const wishes = useWishes().data;
   const add = useAddToCart();
   const [list, setList] = useState<ListName>("owned");
@@ -156,9 +156,9 @@ export function ClosetPage() {
               );
             })}
           </ul>
-          {choices[list].length === 0 && <p className="py-8 text-center text-stone-600">{list === "wishes" ? "하트를 누른 옷이 여기에 모여요." : "아직 본 옷이 없어요."}<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
+          {choices[list].length === 0 && !(list === "owned" && (isFetching || error)) && <p className="py-8 text-center text-stone-600">{{ wishes: "하트를 누른 옷이 여기에 모여요.", owned: "산 옷이 여기에 모여요.", recent: "아직 본 옷이 없어요." }[list]}<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
           {list === "owned" && photoClothes.length > 0 && <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">{photoClothes.map((cloth) => <li key={cloth.id} className="text-center text-sm"><ProductPicture product={findProduct(cloth.productId)!} className="h-20 w-full rounded-lg bg-[#e5dccb] p-1" />{cloth.name}</li>)}</ul>}
-          <div className="mt-5 border-t border-stone-300 pt-3">
+          <div hidden={looks.length === 0} className="mt-5 border-t border-stone-300 pt-3">
             <h2 className="font-bold">룩북</h2>
             <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink">{fittings ? <LookPictures outfit={look.outfit} /> : <Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />}{look.name}</button></li>)}</ul>
           </div>
@@ -191,7 +191,7 @@ export function ClosetPage() {
             <label className="flex w-full items-center gap-3 font-medium">조명<input type="range" aria-label="조명" min={20} max={100} value={Number(light || 100)} onChange={(event) => setLight(event.target.value)} className="h-11 flex-1 accent-ink" /></label>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.length}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
+            <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.filter(({ id }) => id !== "look1").length + 1}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
             {showLooklog && <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>}
             <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
           </div>
