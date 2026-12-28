@@ -15,7 +15,7 @@ import { slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
-import { type Line, useClerk } from "./clerk-store";
+import { type Line, turnOffClerk, useClerk, useClerkOff } from "./clerk-store";
 import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
 import { dropsOf, dropWords, findWith } from "./drop-condition";
@@ -25,7 +25,7 @@ import { betweenSizes, firstWords, starters } from "./practice-agent";
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
 const deskSize = { wide: 360, tall: 300 };
 /** 결제와 가입처럼 손님이 집중해야 하는 화면에서는 나오지 않는다. */
-const quietPlaces = ["/checkout", "/join", "/login", "/screens"];
+export const quietPlaces = ["/checkout", "/join", "/login", "/screens"];
 
 const targetSelector = (target: PointTarget) =>
   target.kind === "product" ? `[data-clerk="product:${target.productId}"]` : target.kind === "size" ? `[data-clerk="size:${target.size}"]` : "#sizes";
@@ -197,6 +197,8 @@ export function ClerkCompanion() {
 
   /** 지금 듣고 있는 답. 손님이 새로 말하면 멈춘다. */
   const listening = useRef<AbortController | null>(null);
+  // 답하는 중에 끄면 듣던 답도 멈춘다. 판매자 센터처럼 껄룩이가 없는 화면으로 갈 때는 끝까지 듣는다.
+  useEffect(() => () => { if (useClerkOff.getState().off) listening.current?.abort(); }, []);
   const listen = useCallback(async (text: string, answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>) => {
     listening.current?.abort();
     const mine = new AbortController();
@@ -378,7 +380,9 @@ export function ClerkCompanion() {
       {(open || nudge) && !resting && !held && (
         <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk}>
           {open
-            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })} />
+            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
+                // 누른 단추가 사라지므로, 키보드를 쓰는 손님은 다시 켜는 단추에서 이어 간다.
+                onOff={() => { turnOffClerk(); requestAnimationFrame(() => document.getElementById("clerk-on")?.focus()); }} />
             : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
         </Bubble>
       )}
@@ -422,7 +426,7 @@ const Drops = ({ drops, onDrop }: { drops: Drop[]; onDrop: (drop: Drop) => void 
   <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${dropWords(drop.condition)} 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
 );
 
-function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRest }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void }) {
+function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRest, onOff }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void; onOff: () => void }) {
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -432,7 +436,7 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRe
   useEffect(() => { if (end.current && !desk) end.current.scrollTop = end.current.scrollHeight; }, [lines.length, working, desk]);
   return (
     <>
-      {desk ? <CloseButton label="말풍선 닫기" onClick={onClose} /> : <div className="flex shrink-0 items-center justify-between pl-4 pr-1 pt-1"><b>껄룩이</b><span className="flex items-center"><button type="button" onClick={onRest} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">쉬게 하기</button><button type="button" aria-label="말풍선 닫기" onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button></span></div>}
+      {desk ? <CloseButton label="말풍선 닫기" onClick={onClose} /> : <div className="flex shrink-0 items-center justify-between pl-4 pr-1 pt-1"><b>껄룩이</b><span className="flex items-center"><button type="button" onClick={onRest} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">쉬게 하기</button><button type="button" onClick={onOff} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">끄기</button><button type="button" aria-label="말풍선 닫기" onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button></span></div>}
       <div ref={end} aria-live="polite" className={`grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-1 ${desk ? "pr-12 pt-3" : ""}`}>
         {lines.length === 0 && !working && <div><p className="text-[17px]">어서 오세요! 어떤 옷 찾으세요?</p><Offers offers={starters(path)} onTake={onTake} /></div>}
         {lines.map((line, index) => line.from === "guest"

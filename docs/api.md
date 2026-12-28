@@ -135,7 +135,7 @@ type Settings = {
 
 ```
 GET    /me/memories        Page<Memory>
-POST   /me/memories        MemoryInput    Memory (201). text가 같으면 새로 만들지 않고 있던 것을 줌
+POST   /me/memories        MemoryInput    Memory (201)
 DELETE /me/memories/:id    204
 ```
 
@@ -148,7 +148,10 @@ type MemoryInput = {
 type Memory = MemoryInput & { id: string; createdAt: string };
 ```
 
-- 취향은 나누지 않고 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
+- 취향은 나누지 않고 나중에 저장한 것부터 한 번에 다 줍니다. `nextCursor`는 늘 `null`입니다.
+- `text`가 같으면 새로 만들지 않고 `likes`, `conditions`, `createdAt`을 지금 저장한 것으로 고칩니다. 껄룩이는 나중에 한 말을 따릅니다.
+- 한 손님이 50개까지 저장합니다. 넘으면 409 `TOO_MANY_MEMORIES`입니다.
+- `conditions`의 `kinds`, `types`, `colors`는 각각 20개까지, `types`의 낱말은 20자까지입니다. 넘으면 400입니다.
 - `types`에 쓸 낱말은 아직 정하지 않았습니다. 14번에 있습니다.
 
 ### 찜과 알림
@@ -1153,7 +1156,6 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 추천 키워드 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
 | 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
 | `types`에 쓸 옷 종류 낱말 | 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
-| 한 손님이 저장할 수 있는 취향의 수 | 적지 않음 | 준호, 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 

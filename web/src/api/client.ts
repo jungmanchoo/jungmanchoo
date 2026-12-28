@@ -114,6 +114,9 @@ export const api = {
   answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
   disputeReturn: (id: string, dispute: string) => request<ReturnView>("POST", `/returns/${id}/dispute`, { dispute }),
   cancelReturn: (id: string) => request<void>("DELETE", `/returns/${id}`),
+  memories: () => request<Page<Memory>>("GET", "/me/memories"),
+  remember: (memory: NewMemory) => request<Memory>("POST", "/me/memories", memory),
+  forget: (id: string) => request<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
 
   /* 판매자와 운영자. 연습 모드의 화면은 부르지 않고 work-store.ts를 쓴다. */
   shop: () => request<SellerShop>("GET", "/seller/shop"),
@@ -156,9 +159,6 @@ export const api = {
   /** 서버에 연결하지 않으면 모은 검색어가 없어서 순위도 없다. */
   popularSearches: () => (SERVER ? request<Page<string>>("GET", "/searches/popular") : Promise.resolve({ items: [], nextCursor: null, total: 0 })),
   countSearch: (q: string) => (SERVER ? request<void>("POST", "/searches", { q }) : Promise.resolve()),
-  memories: () => askPractice<Page<Memory>>("GET", "/me/memories"),
-  remember: (memory: NewMemory) => askPractice<Memory>("POST", "/me/memories", memory),
-  forget: (id: string) => askPractice<void>("DELETE", `/me/memories/${encodeURIComponent(id)}`),
 
   /* 본 옷과 입어 본 옷. 로그인하지 않은 손님의 것은 이 브라우저에만 둔다. */
   recentProducts: () => (isKnown() ? keeping(request<Recent>("GET", "/products/recent"), ({ seen, alike }) => [...seen, ...alike]) : askPractice<Recent>("GET", "/products/recent")),

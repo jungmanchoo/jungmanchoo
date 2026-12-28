@@ -6,12 +6,12 @@
 ## 상태
 - DB에 연결되어 있고 가입, 로그인, 로그아웃, 내 정보(`/me`)가 됩니다. [V] (`src/auth/auth.controller.ts`, `src/me/me.controller.ts`)
 - 입점 신청, 옷 올리기, 운영자 확인이 됩니다. 사업자 서류, 계좌, 옷 사진은 아직 받지 않습니다. [V] (`src/seller/seller.spec.ts`)
-- 손님의 행동 기록(`product_actions`)과 기억하는 취향(`memories`)은 DB 표만 있고 주소는 없습니다. [V] (`prisma/schema.prisma`)
+- 껄룩이가 기억하는 취향을 저장하고, 보고, 지웁니다. 한 손님이 50개까지입니다. [V] (`src/me/memories.spec.ts`)
 - 화면은 아직 이 서버에 연결하지 않았습니다. 이슈 #55에서 합니다.
 
 ## 다음 할 일
 1. 상품 목록과 상세(#50), 찜(#51), 장바구니(#52, #54), 주문(#53) 주소를 만듭니다.
-2. `/me/memories`, `GET /products/changes`, `POST /recommendations/rank`를 만듭니다. 껄룩이 서버가 씁니다. 추천 주소는 `types`에 쓸 낱말을 먼저 정해야 합니다(`docs/api.md` 14번).
+2. `GET /products/changes`, `POST /recommendations/rank`를 만듭니다. 껄룩이 서버가 씁니다. 추천 주소는 `types`에 쓸 낱말을 먼저 정해야 합니다(`docs/api.md` 14번).
 
 ## 가입을 열기 전에 할 일
 - 로그인을 여러 번 틀렸을 때 막습니다.
