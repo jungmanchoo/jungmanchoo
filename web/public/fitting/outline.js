@@ -1,8 +1,11 @@
 // 바지의 겉면을 다듬어 그린다. 옷 계산은 점을 줄여서 하므로 옆선이 계단처럼 꺾이고, 밑단은 옷 파일부터 들쭉날쭉하다.
 // 화면에 그리는 점만 옮긴다. 옷 계산, 착용감, 여유를 재는 점(A.x)은 그대로다
 
-/** 되풀이하는 횟수(겉면, 테두리). 한 번은 이웃 쪽으로 옮기기와 되돌리기 한 쌍이라 바지통이 가늘어지지 않는다 */
-const ROUNDS = 4, RIM = 16, IN = 0.6, OUT = -0.62;
+/**
+ * 한 번 옮길 때마다 이웃 쪽으로 가는 비율. 음수는 되돌리기다. 더하면 거의 0이라 바지통이 가늘어지지 않는다.
+ * 겉면은 점이 많아 네 번만 옮긴다. 0.6과 -0.62를 네 번 되풀이한 것과 비슷하게 매끈해지는 값을 찾아 넣었다
+ */
+const FACE = [0.743, -1.571, 0.647, 0.16], RIM = Array.from({ length: 32 }, (_, i) => (i % 2 ? -0.62 : 0.6));
 
 /** tri: 삼각형, rest: 옷본의 점 자리. 점 자리 x를 받아 다듬은 자리를 돌려주는 함수를 만든다 */
 export function outline(tri, rest) {
@@ -36,9 +39,8 @@ export function outline(tri, rest) {
     start[a + 1] = next.length;
   }
   const to = Uint32Array.from(next), part = Float32Array.from(share), y = new Float32Array(3 * n), moved = new Float32Array(3 * n);
-  const blend = (list, rounds) => {
-    for (let round = 0; round < 2 * rounds; round++) {
-      const k = round % 2 ? OUT : IN;
+  const blend = (list, steps) => {
+    for (const k of steps) {
       for (const a of list) {
         let X = 0, Y = 0, Z = 0;
         for (let i = start[a], end = start[a + 1]; i < end; i++) { const b = to[i], w = part[i]; X += y[b] * w; Y += y[b + 1] * w; Z += y[b + 2] * w; }
@@ -49,5 +51,5 @@ export function outline(tri, rest) {
     }
   };
   const rims = Uint32Array.from(edge), faces = Uint32Array.from(face);
-  return (x) => { y.set(x); blend(rims, RIM); blend(faces, ROUNDS); return y; };
+  return (x) => { y.set(x); blend(rims, RIM); blend(faces, FACE); return y; };
 }
