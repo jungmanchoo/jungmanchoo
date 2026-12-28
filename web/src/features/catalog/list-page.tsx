@@ -12,7 +12,7 @@ import { useNear, usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { RangeBar } from "@/features/shell/range-bar";
 import { Button, Empty, Sheet, Toggle } from "@/features/shell/ui";
-import { guessesGirth } from "@/features/fit/body";
+import { guessesGirth, type Sex } from "@/features/fit/body";
 import { ClerkPanic } from "@/features/clerk/clerk-face";
 import { NewShopStrip, useNewShop } from "@/features/home/new-shop";
 import type { GarmentKind } from "./catalog-types";
@@ -55,8 +55,10 @@ function List({ name, q }: { name: string; q: string }) {
   const hasPrice = minPrice > 0 || maxPrice < topPrice;
   const colors = params.getAll("color").filter((value): value is ColorFamily => value in colorFamilies);
   const onlyFit = !!member && params.get("fit") === "only";
+  // 홈의 맞춤 추천에서 "더 보기"로 오면 홈처럼 손님의 성별에 맞는 옷만 보여 준다.
+  const gender = onlyFit ? pick<Sex>(params.get("gender"), { female: true, male: true }) : undefined;
   const query: ProductQuery = {
-    q: q || undefined, kind: kind ?? undefined, brand: brands.length ? brands : undefined, minPrice: minPrice || undefined, maxPrice: maxPrice < topPrice ? maxPrice : undefined, color: colors.length ? colors : undefined,
+    q: q || undefined, kind: kind ?? undefined, gender, brand: brands.length ? brands : undefined, minPrice: minPrice || undefined, maxPrice: maxPrice < topPrice ? maxPrice : undefined, color: colors.length ? colors : undefined,
     onSale: list.onlySale, fit: onlyFit ? "only" : member && bodyFirst ? "first" : undefined, sort,
   };
   const { data, error, isPending, isPlaceholderData, isFetchNextPageError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = useProductPages(query);
@@ -139,7 +141,7 @@ function List({ name, q }: { name: string; q: string }) {
           <button type="button" onClick={() => setFilterOpen(true)} className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
         </div>
       </div>
-      {onlyFit && <p className="mb-6 text-stone-700">맞는 사이즈가 있는 옷만 모았어요. 치수를 모르는 옷과 원피스는 맞는지 알 수 없어서 뺐어요.{guessesGirth(member) && " 짐작한 치수로 골라서 실제와 다를 수 있어요."}</p>}
+      {onlyFit && <p className="mb-6 text-stone-700">맞는 사이즈가 있는 옷만 모았어요. 치수를 모르는 옷과 원피스는 맞는지 알 수 없어서 뺐어요.{guessesGirth(member) && " 짐작한 치수로 골라서 실제와 다를 수 있어요."}{gender && <> 다른 성별의 옷도 뺐어요. <button type="button" onClick={() => change("gender", [])} className="min-h-11 font-bold text-ink underline underline-offset-4">다른 성별의 옷도 보기</button></>}</p>}
       <div className={isPlaceholderData ? "opacity-50 transition-opacity delay-100" : ""}>
         {isPending ? <ProductsLoading count={8} />
           : !data ? <LoadFailed what="옷을" error={error} onRetry={() => void refetch()} />

@@ -185,7 +185,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
 
   const upper = newest.find(({ kind }) => kind === "top" || kind === "outer");
-  const ofWearer = wearer && pick && pickFit?.wearable ? { name: wearer.name, pick, fit: pickFit } : null;
+  const ofWearer = wearer && pick && isForSex(pick, wearer.info.sex) && pickFit?.wearable ? { name: wearer.name, pick, fit: pickFit } : null;
 
   const scenes: Scene[] = [
     { key: "fit", color: "bg-stone-800 text-white", label: "핏 확인", go: name && !member ? "/join" : pick ? `/products/${pick.id}` : "/list/all",
