@@ -13,6 +13,7 @@ import { bestFit, guessesLength, hemToSuggest, isShorts, knowsLength, MAX_HEM_CU
 import { subject } from "@/features/fit/fit-words";
 import { useLists } from "@/features/fit/fitting-list";
 import { GuessMark } from "@/features/fit/guess-mark";
+import { mendText } from "@/features/fit/mending";
 import { pickScene } from "@/features/fit/scene";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -99,7 +100,8 @@ export function ClosetPage() {
       colorHex: product.colors.find((color) => color.name === choice.colorName)!.hex, detail: product.detail, hemCutCm: choice.hemCutCm,
     };
   });
-  const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, choice));
+  // 허리나 품을 고치기로 한 것만 다르면 같은 옷이다
+  const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, { ...choice, mend: undefined }));
   const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice) && canBuy(choice.productId));
   const buy = async () => {
     try {
@@ -159,7 +161,7 @@ export function ClosetPage() {
           {list === "owned" && photoClothes.length > 0 && <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">{photoClothes.map((cloth) => <li key={cloth.id} className="text-center text-sm"><ProductPicture product={findProduct(cloth.productId)!} className="h-20 w-full rounded-lg bg-[#e5dccb] p-1" />{cloth.name}</li>)}</ul>}
           <div className="mt-5 border-t border-stone-300 pt-3">
             <h2 className="font-bold">룩북</h2>
-            <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink">{fittings ? <LookPictures outfit={look.outfit} /> : <Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />}{look.name}{Object.values(look.outfit).map((choice) => choice?.mend && <span key={choice.productId} className="block text-xs font-medium text-stone-600">{choice.mend}</span>)}</button></li>)}</ul>
+            <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink">{fittings ? <LookPictures outfit={look.outfit} /> : <Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />}{look.name}{Object.values(look.outfit).map((choice) => choice?.mend && <span key={choice.productId} className="block text-xs font-medium text-stone-600">{mendText(choice)}</span>)}</button></li>)}</ul>
           </div>
           {shows.alerts && alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
         </section>
@@ -224,6 +226,7 @@ export function ClosetPage() {
             )}
             {owned.some((item) => item.fromOrder && sameChoice(item, choice)) && <Link href="/me/orders" className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">주문 내역에서 반품하기</Link>}
           </>}
+          {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>
             {buyable.length > 0 ? "입은 옷 장바구니에 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}

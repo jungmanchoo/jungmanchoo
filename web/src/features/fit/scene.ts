@@ -12,9 +12,10 @@ const rules: [RegExp, Scene][] = [
   [/테니스|tennis/i, { room: "tennis", act: "tennis" }],
   [/수영|래시가드|swim/i, { room: "pool", act: "swim" }],
   [/등산|트레킹|하이킹|아웃도어|코오롱스포츠|kolon ?sport/i, { room: "mountain", act: "hike" }],
-  [/조거|트레이닝|트랙|우븐|레깅스|스웨트 ?팬츠/i, { room: "gym", act: "squat" }],
-  [/슬랙스|정장|수트|치노|셔츠|블레이저|재킷|자켓/i, { room: "office", act: "walk" }],
-  [/원피스|드레스|블라우스|트위드/i, { room: "wedding", act: "guest" }],
+  [/조거|트레이닝|트랙 ?(팬츠|재킷|자켓|탑|수트)|레깅스|스웨트 ?팬츠/i, { room: "gym", act: "squat" }],
+  [/원피스|(?<!어)드레스(?! ?셔츠)|트위드/i, { room: "wedding", act: "guest" }],
+  // 티셔츠, 스웨트셔츠, 데님 재킷, 바람막이 재킷은 출근복이 아니다
+  [/슬랙스|정장|(?<!스웨트 ?|점프 ?)수트|치노|블라우스|블레이저|(?<!티 ?|스웨트 ?|피케 ?)셔츠(?! ?재킷)|(?<!데님 ?|청 ?|바람막이 ?|나일론 ?|셔츠 ?)(재킷|자켓)/i, { room: "office", act: "walk" }],
 ];
 const outside: Scene = { room: "out", act: "walk" };
 const sceneOf = ({ brand, name }: Product) => rules.find(([pattern]) => pattern.test(`${brand} ${name}`))?.[1];

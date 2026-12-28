@@ -194,3 +194,6 @@ html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;gap:0 10p
 html.guest.compare .text h2,html.guest.compare .gap:not(.mend){display:none!important}html.guest.compare .gap.mend{top:auto!important;bottom:12px;left:12px;right:auto;max-width:44%}
 @media(max-width:760px){html.guest.compare #acts .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}html.guest.compare #acts .group :is(i,button){flex:none;white-space:nowrap}}
 html.guest.compare section.own .view{box-shadow:0 0 0 4px var(--sun)}
+html.guest.compare section .keep{justify-self:start;margin-top:8px;min-height:44px;padding:6px 16px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:700}html.guest.compare section .keep:disabled{border-color:var(--line);color:var(--soft)}
+/* 휴대폰의 3D 피팅룸: 좁은 화면에서도 두 단추가 잘리지 않게 반씩 나눠 두 줄로 적는다 */
+@media(max-width:480px){html.guest.webcam #bar{right:8px;flex-wrap:nowrap}html.guest.webcam #bar :is(#follow,#start),html.guest.webcam #bar :is(#follow,#start):is([aria-pressed=true],.wanted){flex:1 1 0;min-width:0;white-space:normal;word-break:keep-all;font-size:14px}html.guest.webcam #bar :is(#follow,#start) svg{flex:none}html.guest.webcam #quick{left:8px;right:8px;gap:6px;flex-wrap:wrap}html.guest.webcam #quick button{padding:4px 8px;font-size:14px}}

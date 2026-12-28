@@ -110,7 +110,9 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
   const lists = useLists().data;
   const { recent, owned, wearing } = useShop();
   const { room } = pickScene([product], [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id)));
-  const pairOf = lists && garment && pairWith(lists, body.id, garment.id, wearing);
+  // 함께 입힌 옷의 3D 파일을 못 불러오면 그 옷 없이 이 상품만 입힌다
+  const [isAlone, setIsAlone] = useState(false);
+  const pairOf = !isAlone && lists && garment && pairWith(lists, body.id, garment.id, wearing);
   const wearingOf = (size: string) => (!pairOf ? { garment: garment!.id, size } : product.kind === "pants" || product.kind === "skirt" ? { garment: pairOf.garment, size: pairOf.size, lower: { garment: garment!.id, size } } : { garment: garment!.id, size, lower: pairOf });
   // 손님의 몸이 아니라 준비해 둔 몸이므로 누구인지 적는다.
   const who = <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isSimilar(fitting, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>;
@@ -134,7 +136,7 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
               <SizeName name={shownSize} picked={shownSize === size} />
               {garment && (file
-                ? <><AvatarView bodyId={body.id} wearing={wearingOf(file)} room={room} label={`${product.name} ${shownSize} 사이즈를 입은 3D 아바타`} group={group} className={wornHeight} />{who}</>
+                ? <><AvatarView bodyId={body.id} wearing={wearingOf(file)} room={room} onPairFail={pairOf ? () => setIsAlone(true) : undefined} label={`${product.name} ${shownSize} 사이즈를 입은 3D 아바타`} group={group} className={wornHeight} />{who}</>
                 : <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">{small ? `키 ${body.heightCm}cm 아바타보다 ${subject(small.label)} ${small.cm}cm 작아서 입혀 볼 수 없어요.` : "이 사이즈는 아직 3D로 입혀 볼 수 없어요."}</p>)}
               {lines(shownSize)}
             </div>
@@ -326,7 +328,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
           <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} fitting={avatar} /></div>
-          {avatar && <FittingLink product={product} size={shownSize} fitting={avatar} />}
+          {avatar && <FittingLink product={product} size={shownSize} colorName={colorName} fitting={avatar} />}
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, sizes.length)}, minmax(0, 1fr))` }}>

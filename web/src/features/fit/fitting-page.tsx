@@ -10,6 +10,7 @@ import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 import type { Garment3d } from "./dress-up";
 import type { CameraStart } from "./fitting-link";
+import { splitMend } from "./mending";
 import { pickScene, type Scene } from "./scene";
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
@@ -19,9 +20,10 @@ const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
  * camera가 있으면 비교를 건너뛰고 피팅룸을 연다. 열자마자 카메라를 켠다. 값은 옷이 상의인지 하의인지고, start가 없으면(3D 피팅룸) 아바타가 내 동작을 따라 하는 화면부터 켠다. under는 상의와 함께 입은 하의다.
  * mend는 옷장에 수선해서 저장한 옷의 고친 곳이다. 비교 화면에서 "수선 후 옷장에 저장"을 누르면 룩북에 넣고 옷장에서 입혀 둔다.
+ * color는 상품 화면에서 고른 색이고, 저장한 옷에 적는다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
  */
-export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under, mend }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null; mend: { text: string; isTop: boolean } | null }) {
+export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under, mend, color }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null; mend: { text: string; isTop: boolean } | null; color: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -47,14 +49,24 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
       // 3D 파일의 사이즈 "M"은 사이트에서 "M(30)"일 수 있다.
       const garment = product?.sizes.find(({ size }) => size === data?.keep?.size || size.replace(/\(.*\)$/, "") === data?.keep?.size);
       if (!product || !garment || typeof data.keep.mend !== "string") return;
-      const choice = { productId, size: garment.size, colorName: product.colors[0].name, hemCutCm: 0, mend: data.keep.mend };
+      const colorName = (product.colors.find(({ name }) => name === color) ?? product.colors[0]).name;
+      const choice = { productId, size: garment.size, colorName, ...splitMend(data.keep.mend, product.kind) };
       const slot = slotOf(product.kind);
-      wear(slot, choice);
-      put({ looks: [{ id: crypto.randomUUID(), name: `수선한 ${garment.size}`, outfit: { [slot]: choice } }, ...looks] });
+      // 저장 공간이 차거나 막히면 오류가 난다. 저장됐는지를 비교 화면에 알려야 "저장했어요"라고 적는다
+      let isKept = true;
+      try {
+        put({ looks: [{ id: crypto.randomUUID(), name: `수선한 ${garment.size}`, outfit: { [slot]: choice } }, ...looks] });
+        wear(slot, choice);
+      } catch {
+        isKept = false;
+        // 화면에만 남은 옷은 도로 뺀다
+        try { put({ looks }); } catch { /* 이번에도 저장 공간에는 못 쓴다 */ }
+      }
+      frame.current?.contentWindow?.postMessage({ kept: { size: data.keep.size, isKept } }, window.location.origin);
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [product, productId, wear, looks, put]);
+  }, [product, productId, color, wear, looks, put]);
   useEffect(() => () => watch.current?.disconnect(), []);
 
   // 안에서 비교 화면과 웹캠 화면을 오갈 때마다 불린다.

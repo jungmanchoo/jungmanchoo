@@ -270,12 +270,20 @@
     const reason = make("p", { id: "reason" });
     // 수선: 고치면 몸에 맞는 옷이면 처음부터 알려 주고, 고친 모습을 켜 보고 옷장에 넣을 수 있다
     const mendText = make("span"), after = make("button", { type: "button", id: "after", textContent: "모든 사이즈 수선 후 보기", onclick: () => $("trim").click() });
-    const keep = make("button", { type: "button", id: "keep", textContent: "수선 후 옷장에 저장", onclick: () => {
-      const { mend, mendSize } = $("why").dataset;
-      parent.postMessage({ keep: { size: mendSize, mend: mend.replace(/ → [\d.]+cm/g, "") } }, location.origin);
-      keep.textContent = "옷장에 저장했어요";
-      keep.disabled = true;
-    } });
+    const keepText = "수선 후 옷장에 저장", plain = (mend) => mend.replace(/ → [\d.]+cm/g, "");
+    const save = (button, size, mend) => { button.disabled = true; button.textContent = "저장하는 중"; button.dataset.size = size; parent.postMessage({ keep: { size, mend: plain(mend) } }, location.origin); };
+    const keep = make("button", { type: "button", id: "keep", className: "keep", textContent: keepText, onclick: () => save(keep, $("why").dataset.mendSize, $("why").dataset.mend) });
+    // 저장됐다는 답을 사이트에서 받은 다음에 저장했다고 적는다
+    addEventListener("message", ({ origin, source, data }) => {
+      if (origin !== location.origin || source !== parent || !data?.kept) return;
+      const { size, isKept } = data.kept;
+      for (const button of document.querySelectorAll(".keep")) if (button.disabled && button.dataset.size === size) {
+        button.textContent = isKept ? "옷장에 저장했어요" : "저장하지 못했어요. 다시 누르기";
+        button.disabled = isKept;
+      }
+    });
+    /** 옷을 늘려야 하는 수선은 시접이 남아 있어야 할 수 있어서 맞는다고 하지 않는다 */
+    const isOut = (mend = "") => mend.includes("늘림"), ask = "늘릴 수 있는지 수선집에 확인";
     const mending = make("div", { id: "mending", hidden: true }, make("i", { textContent: "수선 추천" }), mendText, after, keep);
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
     $("name").after(reason, mending);
@@ -288,10 +296,10 @@
     const explain = () => {
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
       if (!why.classList.contains("all") || !heads.length) return;
-      const mendSaid = `${why.dataset.mendSize} 사이즈: ${why.dataset.mend}`;
+      const mendSaid = `${why.dataset.mendSize} 사이즈: ${why.dataset.mend}${isOut(why.dataset.mend) ? `. ${ask}하세요` : ""}`;
       if (mendText.textContent !== mendSaid) {
         // 다른 옷이나 사이즈로 바뀌면 다시 저장할 수 있다
-        if (mendSaid.replace(/ → [\d.]+cm/g, "") !== mendText.textContent.replace(/ → [\d.]+cm/g, "")) { keep.textContent = "수선 후 옷장에 저장"; keep.disabled = false; }
+        if (plain(mendSaid) !== plain(mendText.textContent)) { keep.textContent = keepText; keep.disabled = false; }
         mendText.textContent = mendSaid;
       }
       const bySize = why.querySelector(".r")?.textContent ?? "";
@@ -309,8 +317,17 @@
         const { size, fit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = [mode !== "feel" && fit && `치수 ${fit}`, mode !== "size" && !isMended && feel && `착용감 ${feel}`].filter(Boolean).join(" · ");
         const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        const badge = isMended ? "수선하면 맞아요" : card.classList.contains("best") ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
+        const badge = isMended ? (isOut(mend) ? ask : "수선하면 맞아요") : card.classList.contains("best") ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn);
+        // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
+        const canKeep = isMended && size !== $("why").dataset.mendSize;
+        let extra = card.querySelector(".keep");
+        if (!canKeep) extra?.remove();
+        else {
+          if (!extra) card.append(extra = make("button", { type: "button", className: "keep", textContent: keepText }));
+          extra.onclick = () => save(extra, size, mend);
+          if (extra.dataset.of !== size + plain(mend)) { extra.dataset.of = size + plain(mend); extra.textContent = keepText; extra.disabled = false; }
+        }
         let cap = card.querySelector(".cap");
         if (!cap) card.prepend(cap = make("div", { className: "cap" }));
         if (cap.dataset.said === said) continue;
