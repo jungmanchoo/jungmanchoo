@@ -73,3 +73,35 @@ export const typeRules: [RegExp, string, Kind][] = [
   [/티셔츠|롱슬리브|t-?shirt/i, "긴팔티", "top"], [/셔츠|shirt/i, "셔츠", "top"], [/anorak/i, "맨투맨", "top"],
   [/자켓|재킷|점퍼|jacket|jumper|MA-1|풀집업/i, "재킷", "outer"],
 ];
+
+/**
+ * 후기에서 찾는 이야기 하나. "길다는 말"을 물으면 "길어서 줄였어요"를 찾아야 해서, 손님이 묻는 꼴과 후기에 적힌 꼴을 따로 적는다.
+ * asked는 손님이 묻는 낱말 하나("길다는", "작단", "기장은"), written은 후기에 적힌 말이다. sides는 "길다"와 "짧다"처럼 맞서는 말이라, 물은 쪽을 먼저 보여 준다.
+ */
+const reviewTopic = (about: string, names: string, written: string, ...sides: [stem: string, written: string][]) => {
+  const quoting = (stem: string) => `(?:${stem})(?:다는|단|다던|다고)`;
+  return {
+    about,
+    asked: new RegExp(`^(?:${[`(?:${names})(?:은|는|이|가|도|에)?`, ...sides.map(([stem]) => quoting(stem))].join("|")})$`),
+    written: new RegExp([written, ...sides.map(([, words]) => words)].join("|")),
+    sides: sides.map(([stem, words]) => ({ asked: new RegExp(quoting(stem)), written: new RegExp(words) })),
+  };
+};
+/** 낱말의 첫머리에 있을 때만 맞는 말. "길게", "길더라고요"처럼 뒤는 여러 꼴로 이어지고, "생긴"의 "긴"과 "시작"의 "작"은 뺀다. */
+const starting = (stems: string) => `(?<![가-힣])(?:${stems})`;
+export const reviewTopics = [
+  reviewTopic("길이", "길이|기장|총장", "기장|총장", ["길", `길[어이었]|${starting("길(?!거리)|긴")}`], ["짧", "짧"]),
+  reviewTopic("크기", "사이즈|크기|핏", "사이즈|핏|딱 ?맞", ["크", `커[요서]|컸|넉넉|헐렁|${starting("크(?!림|롭|로)|큰|커(?!피|버|튼|플|프)")}`], ["작", `작[아았]|끼[어지고]|낀|${starting("작(?!년|업|품)")}`]),
+  reviewTopic("두께", "두께", "두께", ["두껍|도톰하", "두껍|두꺼|도톰"], ["얇", "얇"]),
+  reviewTopic("보온", "보온|보온성", "보온|겨울", ["따뜻하|따듯하", "따뜻|따듯"], ["춥", "춥|추[워운울웠]"], ["덥", "덥|더[워운울웠]"]),
+  reviewTopic("비침", "비침", "비[치쳐침칠쳤]", ["비친", "비친"]),
+  reviewTopic("신축성", "신축성|스판", "신축|스판", ["늘어난", "늘[어었더]"]),
+  reviewTopic("세탁", "세탁|빨래", "세탁|빨[아래면았고]|드라이|건조기", ["줄어든", "줄[지어었더]"]),
+  reviewTopic("촉감", "촉감", "촉감", ["까끌거린|까끌하|까끌까끌하|따갑", "까끌|따가|따갑|뻣뻣"], ["부드럽", "부드"]),
+  reviewTopic("무게", "무게", "무게", ["무겁", "무겁|무거"], ["가볍", "가볍|가벼"]),
+  reviewTopic("보풀", "보풀", "보풀"),
+  reviewTopic("구김", "구김|주름", "구김|주름", ["구겨진", "구겨"]),
+  reviewTopic("냄새", "냄새", "냄새"),
+  reviewTopic("허리", "허리", "허리"),
+  reviewTopic("어깨", "어깨", "어깨"),
+];

@@ -2,6 +2,7 @@ import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOfColor } from "@/features/catalog/color-family";
 import { kindWords, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct } from "@/features/catalog/products";
+import { hasWord } from "@/features/catalog/search-words";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
@@ -28,14 +29,14 @@ const fitsMember = (product: Product) => {
 
 function listProducts(params: URLSearchParams): Page<Product> {
   const text = (key: string) => params.get(key) ?? "";
-  const words = text("q").split(/\s+/).filter(Boolean);
+  const words = text("q").normalize("NFC").split(/\s+/).filter(Boolean);
   const brands = params.getAll("brand");
   const colors = params.getAll("color");
   const { member } = useShop.getState();
   const base = findProduct(text("similarTo") || text("boughtWith"));
   let found = allProducts().filter((product) => {
-    const about = `${product.brand} ${product.name} ${product.note} ${kindWords[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`;
-    return words.every((word) => about.includes(word))
+    const about = `${product.brand} ${product.name} ${product.note} ${kindWords[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`.toLowerCase();
+    return words.every((word) => hasWord(about, product.kind, word))
       && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
       && (!text("minPrice") || product.salePrice >= Number(text("minPrice"))) && (!text("maxPrice") || product.salePrice <= Number(text("maxPrice")))

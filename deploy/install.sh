@@ -7,6 +7,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 files=(
   "compose.yml /srv/jungmanchoo/compose.yml 644"
   "front/default.conf /srv/jungmanchoo/front/default.conf 644"
+  "photos.conf /srv/jungmanchoo/photos.conf 644"
   "deploy.sh /srv/jungmanchoo/deploy.sh 755"
   "backup.sh /srv/jungmanchoo/backup.sh 755"
   "alert.sh /srv/jungmanchoo/alert.sh 755"

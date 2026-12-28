@@ -233,7 +233,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 
 ```
-q                    검색어. 100자, 낱말 10개까지
+q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 붙여 쓴 "검정바지"는 "검정 바지"로도 찾음. 표는 api/src/products/search-words.ts
 kind                 top, outer, pants, skirt, dress
 gender               female, male, unisex. female과 male에는 unisex와 성별을 모르는 옷(null)도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
@@ -1189,7 +1189,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 
 서버를 붙일 때 `web/`에서 같이 고칩니다.
 
-- 옷장과 거울은 아직 그림 마네킹만 씁니다. 상품 화면처럼 3D 파일이 있으면 3D로 보여 줍니다. 이때도 "비슷한 체형에 입힌 모습"이라고 적고, 남는 cm는 손님의 치수로 계산합니다.
+- 옷장은 아직 그림 마네킹만 씁니다. 상품 화면처럼 3D 파일이 있으면 3D로 보여 줍니다. 이때도 "비슷한 체형에 입힌 모습"이라고 적고, 남는 cm는 손님의 치수로 계산합니다.
 - 판매자 주문 화면에 `orderNumber`를 보여 줍니다.
 - 선물을 받을 때 색을 고르는 곳이 없고, 선물 보내기에 결제 방법과 받을 곳을 고르는 화면이 없습니다.
 - 정산 화면에 쿠폰으로 깎아 준 돈이 없습니다. `coupons`를 보여 줍니다.

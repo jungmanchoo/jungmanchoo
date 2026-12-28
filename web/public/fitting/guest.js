@@ -1,13 +1,17 @@
-/* 상품 화면(/products/...)에 끼워 넣었을 때만 쓰는 손님용 차림. 처음에는 아바타, 이 사이즈가 맞는지, 자주 쓰는 동작만 보이고 나머지는 접어 둔다.
+/* 상품 화면(/products/...)과 옷장(/closet)에 끼워 넣었을 때만 쓰는 손님용 차림. 처음에는 아바타, 이 사이즈가 맞는지, 자주 쓰는 동작만 보이고 나머지는 접어 둔다.
    기능은 하나도 지우지 않는다. 원래 단추를 그대로 두고 대신 눌러 준다. 이 파일을 주소로 바로 열면 아무 일도 하지 않는다. */
 (() => {
   const root = document.documentElement;
-  try { if (top === self || !top.location.pathname.startsWith("/products/")) return; } catch { return; }
+  try { if (top === self || !/^\/(products\/|closet$)/.test(top.location.pathname)) return; } catch { return; }
   // 손님에게는 밝은 배경을 보여 준다. 비교 화면 안의 아바타 창도 같다
   root.classList.add("bright");
   // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "착용감·치수 비교"에서만 보인다
   if (root.classList.contains("em")) {
-    const outer = parent.document.documentElement, calm = () => root.classList.toggle("calm", outer.classList.contains("guest") && !outer.classList.contains("deep"));
+    const outer = parent.document.documentElement, calm = () => {
+      const isBrief = outer.classList.contains("guest") && !outer.classList.contains("deep");
+      root.classList.toggle("tidy", isBrief);
+      root.classList.toggle("calm", isBrief && !outer.classList.contains("feeling"));
+    };
     new MutationObserver(calm).observe(outer, { attributes: true, attributeFilter: ["class"] });
     return calm();
   }
@@ -34,12 +38,15 @@
 
   /** 앞말의 받침에 맞춰 조사를 붙인다. 사이즈는 읽는 소리로 본다: L(엘), M(엠), 78(칠십팔)은 받침이 있고 S(에스), XS, 82(팔십이)는 없다 */
   const josa = (word, a, b) => word + ((/[A-Za-z\d]$/.test(word) ? /[LMNR013678]$/i.test(word) : (word.charCodeAt(word.length - 1) - 44032) % 28) ? a : b);
-  /** 조이는 곳을 아바타에 한 가지 색으로 보여 주는 단추. 색이 준비된 옷에서만 나온다 */
-  const tightSwitch = (run, id = "tight", name = "조이는 곳 보기", on = false) => {
+  /** 켜고 끄는 단추. 처음에는 숨겨 두고, 색이 준비된 옷에서만 보여 준다 */
+  const toggle = (run, id, name, on = false) => {
     const button = make("button", { type: "button", id, textContent: name, hidden: true, onclick: () => { press(button, button.getAttribute("aria-pressed") !== "true"); run(button.getAttribute("aria-pressed") === "true"); } });
     press(button, on);
     return button;
   };
+
+  /** 색마다 무슨 뜻인지. webcam_tryon.html의 HUES와 같은 색이다 */
+  const hueText = '<i style="background:#f0281e"></i>조임 <i style="background:#ffc400"></i>늘어남 <i style="background:#3f7dff"></i>당김 <i class="dot"></i>닿음';
 
   // ---------- 웹캠 화면 ----------
   function webcam() {
@@ -48,10 +55,10 @@
 
     // 위: 보는 방법 세 가지
     const avatar = make("button", { type: "button", onclick: () => { if (isCamera()) $("moveb").click(); else close(); } });
-    label(avatar, "avatar", "아바타", "아바타로 보기");
-    label($("start"), "camera", "카메라", "카메라로 입어 보기");
-    label($("follow"), "follow", "따라 하기", "내 동작 따라 하기");
-    $("bar").prepend(avatar);
+    label(avatar, "avatar", "아바타<span class=\"long\">&nbsp;혼자 움직여 보기</span>", "아바타 혼자 움직여 보기");
+    label($("start"), "camera", "직접 입어 보기", "카메라로 내 몸에 입어 보기");
+    label($("follow"), "follow", "직접 움직여 보기", "카메라로 내 동작 따라 하기");
+    $("bar").prepend(avatar, $("follow"), $("start"));
 
     // 아래: 자주 쓰는 동작. 나머지 동작과 옷은 단추를 눌러야 나온다
     const quick = make("div", { id: "quick" });
@@ -86,17 +93,25 @@
     // 오른쪽 위: 이 사이즈가 맞는지
     const head = make("div", { className: "sizes" }), line = make("p"), body = make("div"), link = make("a", { textContent: "사이즈 비교" });
     const more = make("details", { className: "fold" }, make("summary", { textContent: "자세히" }), body, $("info"), link);
-    // 조이는 곳 보기: 접어 둔 단추 가운데 "조임" 하나만 켠다. 다섯 가지를 견주는 원래 단추를 열면 원래 색으로 돌아간다
-    const pressing = $("feels").querySelector("[data-f=press]");
-    const tight = tightSwitch((on) => {
-      feel.open = false;
-      for (const button of $("feels").querySelectorAll("[data-f]")) if ((button.getAttribute("aria-pressed") === "true") !== (on && button === pressing)) button.click();
+    // 착용감 보기: 접어 둔 "전체" 단추를 대신 누른다. 끄면 하나씩 켠 것까지 모두 끈다
+    const kinds = [...$("feels").querySelectorAll("[data-f]"), $("space")], isOn = (button) => button.getAttribute("aria-pressed") === "true";
+    const calm = () => root.classList.toggle("calm", !feel.open && !kinds.some(isOn));
+    const hues = make("p", { id: "hues" });
+    const feeling = toggle((on) => {
+      // 색을 칠하기 전에 옅은 차림부터 푼다
+      if (on) root.classList.remove("calm");
+      if (on !== isOn($("feelAll"))) $("feelAll").click();
+      if (!on) for (const button of kinds) if (isOn(button)) button.click();
+    }, "feeling", "착용감 보기");
+    watch($("feels"), { attributes: true, subtree: true, attributeFilter: ["hidden", "aria-pressed"] }, () => {
+      const on = kinds.some(isOn);
+      feeling.hidden = $("feels").hidden;
+      press(feeling, on);
+      hues.innerHTML = on ? hueText + (isOn($("space")) ? " <span>비치는 천은 여유</span>" : "") : "";
+      calm();
     });
-    watch($("feels"), { attributes: true, subtree: true, attributeFilter: ["hidden", "aria-pressed"] }, () => { tight.hidden = $("feels").hidden; press(tight, !feel.open && pressing.getAttribute("aria-pressed") === "true"); });
-    const calm = () => root.classList.toggle("calm", !feel.open);
     feel.addEventListener("toggle", calm);
-    calm();
-    const card = make("div", { id: "answer", hidden: true }, head, line, tight, more);
+    const card = make("div", { id: "answer", hidden: true }, head, line, feeling, hues, more);
     document.body.append(card);
     const answer = () => {
       const row = document.querySelector('#items [aria-label="고른 상의 사이즈"],#items [aria-label="고른 하의 사이즈"]');
@@ -158,8 +173,8 @@
     tab("size").textContent = "치수";
     tab("feel").textContent = "착용감";
     $("tabs").prepend(tab("all"));
-    label(document.querySelector("#go [data-go=wear]"), "camera", "카메라", "카메라로 입어 보기");
-    label(document.querySelector("#go [data-go=follow]"), "follow", "따라 하기", "내 동작 따라 하기");
+    label(document.querySelector("#go [data-go=wear]"), "camera", "웹캠으로 직접 입어 보기", "카메라에 비친 내 몸에 입어 보기");
+    label(document.querySelector("#go [data-go=follow]"), "camera", "웹캠으로 아바타 움직여 보기", "아바타가 카메라에 비친 내 동작 따라 하기");
 
     // 이 창은 내용만큼 길어서 손님 화면의 높이를 모른다. 아바타가 첫 화면에 들어오게 look.css에 알려 준다
     const setScreen = () => root.style.setProperty("--screen", `${top.innerHeight}px`);
@@ -167,14 +182,12 @@
     addEventListener("pagehide", () => top.removeEventListener("resize", setScreen));
     setScreen();
 
-    // 동작은 셋만 먼저 보인다
+    // 동작은 모두 보인다. 자주 쓰는 셋을 앞에 둔다
     const first = ["", "walk", "sit"], acts = $("acts");
-    const rest = make("button", { type: "button", textContent: "더 보기", id: "restActs", onclick: () => { acts.classList.toggle("all"); rest.textContent = acts.classList.contains("all") ? "접기" : "더 보기"; } });
     const setActs = () => {
-      if (!acts.children.length || rest.isConnected) return;
-      for (const name of first) { const button = acts.querySelector(`[data-a="${name}"]`); button.classList.add("first"); acts.append(button); }
-      for (const button of acts.querySelectorAll("button:not(.first)")) acts.append(button);
-      acts.after(rest);
+      if (!acts.children.length || acts.dataset.sorted) return;
+      acts.dataset.sorted = "true";
+      acts.prepend(...first.map((name) => acts.querySelector(`[data-a="${name}"]`)));
     };
     watch(acts, { childList: true }, setActs);
 
@@ -185,26 +198,29 @@
       deep.textContent = on ? "간단히" : "착용감·치수 비교";
       press(deep, on);
       // 아바타 창이 달라진 모습을 알아챈 다음에 다시 그린다
-      setTimeout(() => { tab("all").click(); showTight(); });
+      setTimeout(() => { tab("all").click(); showFeel(); });
     };
     press(deep, false);
     document.querySelector("header").append(deep);
 
-    // 조이는 곳 보기: 아바타 창에 바로 알린다. 새로 입힌 아바타에도 같은 모습을 알린다
-    const isRoomy = () => !root.classList.contains("deep") && roomy.getAttribute("aria-pressed") === "true";
-    const isTight = () => !root.classList.contains("deep") && tight.getAttribute("aria-pressed") === "true";
-    const showTight = (frames = [...document.querySelectorAll("main:not(.off) iframe")].map((frame) => frame.contentWindow)) => {
+    // 착용감 보기: 아바타 창에 바로 알린다. 새로 입힌 아바타에도 같은 모습을 알린다
+    const isShown = (button) => !root.classList.contains("deep") && button.getAttribute("aria-pressed") === "true";
+    const showFeel = (frames = [...document.querySelectorAll("main:not(.off) iframe")].map((frame) => frame.contentWindow)) => {
       if (root.classList.contains("deep")) return;
-      for (const frame of frames) frame?.postMessage({ kind: isTight() ? "press" : "", kinds: ["press"], space: isRoomy() }, location.origin);
-      root.classList.toggle("roomy", isRoomy());
+      root.classList.toggle("feeling", isShown(feel));
+      root.classList.toggle("roomy", isShown(roomy));
+      hues.hidden = feel.hidden || !isShown(feel);
+      // 아바타 창이 달라진 차림을 알아챈 다음에 칠한다
+      setTimeout(() => { for (const frame of frames) frame?.postMessage({ kind: isShown(feel) ? "many" : "", kinds: ["press", "stretch", "pull", "touch"], space: isShown(roomy) }, location.origin); });
     };
-    // 어디가 조이는지는 이 화면의 핵심이라 켠 채로 시작한다. 여유 공간은 옷이 비쳐 보여서 끈 채로 시작한다
-    const tight = tightSwitch(() => showTight(), "tight", "조이는 곳 보기", true), roomy = tightSwitch(() => showTight(), "roomy", "여유 공간 보기");
-    $("go").before(tight, roomy);
+    // 착용감은 이 화면의 핵심이라 네 가지를 모두 켠 채로 시작한다. 여유 공간은 옷이 비쳐 보여서 끈 채로 시작한다
+    const feel = toggle(() => showFeel(), "feeling", "착용감 보기", true), roomy = toggle(() => showFeel(), "roomy", "여유 공간 보기");
+    const hues = make("p", { id: "hues", innerHTML: hueText, hidden: true });
+    $("go").before(feel, roomy, hues);
     addEventListener("message", ({ origin, source, data }) => {
       if (origin !== location.origin || !data?.ready) return;
-      if (data.more) tight.hidden = roomy.hidden = false;
-      setTimeout(() => showTight([source]));
+      if (data.more) feel.hidden = roomy.hidden = false;
+      setTimeout(() => showFeel([source]));
     });
 
     // 추천을 정할 값이 오면 추천부터 보여 준다
@@ -213,7 +229,7 @@
       if (isSet || !$("fits").children.length || $("tabs").hidden) return;
       isSet = true;
       tab("all").click();
-      showTight();
+      showFeel();
       root.classList.add("answered");
     });
 
@@ -222,7 +238,6 @@
     const wrap = () => {
       for (const line of document.querySelectorAll(".text li, #why .r, #why .h")) for (const node of [...line.childNodes]) {
         if (node.nodeType !== Node.TEXT_NODE) continue;
-        if (node.data === "종합 추천") node.data = "추천 사이즈";
         const parts = node.data.split(units);
         if (parts.length > 1) node.replaceWith(...parts.map((part, at) => at % 2 ? make("span", { className: "unit", textContent: part }) : part));
       }
@@ -230,10 +245,13 @@
     // 추천한 까닭을 한 문장으로 줄인다. 긴 글(#why)의 뜻을 바꾸지 않고 고른 기준만 남긴다
     const reason = make("p", { id: "reason" });
     $("name").after(reason);
-    const tell = (title, text) => {
-      if (reason.dataset.said === title + text) return;
-      reason.dataset.said = title + text;
-      reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []));
+    // picks는 [고른 방법, 사이즈, 까닭]. 방법마다 답을 하나씩만 적는다
+    const tell = (title, text, picks = []) => {
+      const said = JSON.stringify([title, text, picks]);
+      if (reason.dataset.said === said) return;
+      reason.dataset.said = said;
+      reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []),
+        ...picks.map(([how, size, note]) => make("span", { className: "by" }, make("i", { textContent: how }), make("b", { textContent: size }), note)));
     };
     const explain = () => {
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
@@ -241,12 +259,13 @@
       const [bySize = "", byFeel = ""] = [...why.querySelectorAll(".r")].map((row) => row.textContent), other = byFeel.match(/착용감으로 보면 (\S+) .*?([\d.]+)cm 더 흘러내려요/);
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
-      if (sizes.length > 1) return tell(heads.map((head, at) => `${head.firstChild.data} ${sizes[at]}`).join(", "), "어떻게 입고 싶은지에 따라 고르면 돼요");
-      tell(`추천 사이즈는 ${sizes[0]}`, why.dataset.only ? why.dataset.only
-        : byFeel.includes("착용감으로 봐도") ? "몸에 맞는 사이즈 중 가장 덜 조여요"
-        : other ? `착용감만 보면 ${josa(other[1], "이", "가")} 덜 조이지만, ${other[2]}cm 더 흘러내려서 ${josa(sizes[0], "을", "를")} 골랐어요`
-        : byFeel.includes("거의 같아요") ? "조이는 정도가 비슷해서 작은 쪽을 골랐어요"
-        : "입을 수 있는 사이즈 중 가장 작아요");
+      const [size] = sizes, isAlone = !!why.dataset.only, isSame = byFeel.includes("거의 같아요"), looser = byFeel.match(/착용감으로 보면 (\S+) 가장 덜/)?.[1];
+      tell(`종합 추천 ${size}`, isAlone ? why.dataset.only
+        : other ? `${josa(looser, "이", "가")} 덜 조이지만, ${other[2]}cm 더 흘러내려서 ${josa(size, "을", "를")} 골랐어요`
+        : looser ? `덜 조이는 옷이 좋으면 ${josa(looser, "을", "를")} 고르세요`
+        : byFeel.includes("착용감으로 봐도") ? "치수로 봐도 착용감으로 봐도 같은 사이즈예요"
+        : "", [["치수 추천", size, isAlone ? "몸에 맞는 사이즈가 하나예요" : "몸에 맞는 사이즈 중 가장 작아요"],
+        ...(isAlone || !/착용감으로/.test(byFeel) ? [] : [["착용감 추천", isSame ? size : looser ?? size, isSame ? "조이는 정도가 비슷해서 치수를 따랐어요" : "몸에 맞는 사이즈 중 가장 덜 조여요"]])]);
     };
     /** 카드의 착용감 한 줄. 계산한 글에서 숫자를 덜어 낸다. 예: "앉을 때 허리가 가장 조여요", "가장 덜 조이지만 3.6cm 더 흘러내려요" */
     const feeling = (lines) => {
