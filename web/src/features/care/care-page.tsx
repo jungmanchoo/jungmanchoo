@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
@@ -54,6 +55,7 @@ function Care({ member, owned }: { member: Member; owned: Owned[] }) {
   return (
     <Page title="수선 / 맞춤 제작">
       <Choices hideLegend legend="할 일" value={tab} onChange={setTab} options={[{ value: "fix", label: "수선" }, { value: "make", label: "맞춤 제작" }]} />
+      {tab === "fix" && !product && <p className="py-10 text-center text-lg text-stone-600">아직 고칠 옷이 없어요. 산 옷이 여기에 모여요.<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
       {tab === "fix" ? product && (
         <div className="mt-6 grid items-start gap-8 md:grid-cols-2">
           <ul className="grid grid-cols-3 gap-2">{owned.map((item, at) => { const row = findProduct(item.productId)!; return <li key={at}><button type="button" aria-pressed={index === at} onClick={() => { setIndex(at); setChosen([]); }} className="w-full rounded-xl border-2 border-stone-200 p-2 text-sm font-bold aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={row} color={row.colors.find(({ name }) => name === item.colorName)} className="h-28 w-full" />{row.name}</button></li>; })}</ul>
