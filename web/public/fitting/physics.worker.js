@@ -15,6 +15,7 @@ onmessage=({data:m})=>{
   for(const c of C)if(c.home){const{ids}=c.home,x=c.x,g=c.pin,v=c.v,u=1/c.home.t;for(const k of ids){if(!c.w[k])continue;for(let j=3*k;j<3*k+3;j++){x[j]+=(g[j]-x[j])*u;v[j]*=.5}c.forget(k)}if(--c.home.t<1||c.held)c.home=null}
   if(m.wind)C.forEach(c=>W.wind(c,...m.wind));
   // 화면이 늦어 dt가 길면 두 번으로 나눠 풀어 튀지 않게 한다. 속도가 모자라면 나누는 횟수를 줄인다
+  if(m.steps)for(const c of C)c.S=(c.S0??=c.S)*m.steps; // 지연 개선에서 고른 만큼 덜 잘게 푼다. 가장 거친 한 단계(FINE)보다 거칠어지지는 않는다
   const ms=W.step(m.M,m.dt);
   /* 천과 팔이 같은 순간일 때 본다. 계산 전에 보면 팔만 먼저 가 있어, 빠른 동작을 뚫린 것으로 잘못 알고 멀쩡한 소매를 흩뜨린다 */fixed=0;for(const a of m.arms||[])if(!C[a.i].held)/* 손으로 집고 있을 때는 끼우지 않는다: 당긴 소매가 확 구겨진다 */tube(C[a.i],a);
   send(ms,m.seq)};
