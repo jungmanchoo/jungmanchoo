@@ -16,7 +16,7 @@ export function PostCard({ post }: { post: Post }) {
   const [view, setView] = useState<View>(post.view ?? "mannequin");
   const next = view === "ar" ? "마네킹" : "AR";
   return (
-    <div className="relative">
+    <div className="relative isolate">
       <Link href={`/community/${post.id}`} className="press-card block"><Scrap post={post} view={view} footer={<Counts post={post} />} /></Link>
       <button type="button" aria-label={view === "ar" ? "마네킹으로 보기" : "AR로 보기"} onClick={() => setView(view === "ar" ? "mannequin" : "ar")} className="absolute -right-1.5 -top-2 z-20 flex min-h-11 items-center gap-1 rounded-full border-2 border-ink bg-white px-2.5 text-sm font-bold"><Repeat2 size={16} />{next}</button>
     </div>
