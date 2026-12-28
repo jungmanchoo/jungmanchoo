@@ -62,7 +62,7 @@ function verdict(){const parts=z=>PART().filter(([k])=>k!=="thigh").map(([k,ko])
   if(!sizes.some(z=>PART().some(([k])=>fitAt(z,k))))return{top:H("치수표가 없는 옷이에요"),why:[],z:[]};
   if(stretchy(P))return{top:H("추천하지 않는 옷"),why:[STRETCH],z:[]};
   if(!ok.length){const z=nearest(),m=mendSay(z).filter(t=>!t.includes("기장"));return{top:H("맞는 사이즈가 없어요"),why:[noFit().replace("맞는 사이즈가 없어요. ",""),...(m.length?[`${z} 사이즈를 입으려면 수선: ${m.join(", ")}${m.some(t=>t.includes("늘림"))?". 늘릴 수 있는지는 수선집에 확인":""}`]:[])],z:[]}}
-  const a=ok[0];$("why").dataset.only=ok.length<2?onlyOne(a):"";const one=`<b>사이즈로 보면 ${a}</b> ${ok.length<2?"입을 수 있는 사이즈는 이것뿐이에요":"입을 수 있는 것 중 가장 작아요"}. ${cm(a)}`,L=feels().filter(q=>ok.includes(q.z)),A_=L.find(q=>q.z===a);if(!A_)return{top:H("종합 추천",a),why:[one,"<b>착용감</b> 아직 계산하지 않았어요"],z:[a]};if(L.length<2)return{top:H("종합 추천",a),why:[one,`<b>착용감</b> 맞는 사이즈가 하나라 견줄 것이 없어요`],z:[a]};
+  const a=ok[0];$("why").dataset.only=ok.length<2?onlyOne(a):"";const one=`<b>사이즈로 보면 ${a}</b> ${ok.length<2?document.documentElement.classList.contains("guest")?onlyOne(a):"입을 수 있는 사이즈는 이것뿐이에요":"입을 수 있는 것 중 가장 작아요"}. ${cm(a)}`,L=feels().filter(q=>ok.includes(q.z)),A_=L.find(q=>q.z===a);if(!A_)return{top:H("종합 추천",a),why:[one,"<b>착용감</b> 아직 계산하지 않았어요"],z:[a]};if(L.length<2)return{top:H("종합 추천",a),why:[one,`<b>착용감</b> 맞는 사이즈가 하나라 견줄 것이 없어요`],z:[a]};
   const m=L.reduce((p,q)=>q.k<p.k?q:p),k=q=>`${q.k.toFixed(q.k<1?2:1)} kPa`;if(L.every(q=>q.k<FAINT)||A_.k-m.k<.05)return{top:H("종합 추천",a),why:[one,"<b>착용감으로 보면</b> 조이는 정도가 사이즈끼리 거의 같아요"],z:[a]};
   if(m.z===a)return{top:H("종합 추천",a),why:[one,`<b>착용감으로 봐도 ${a}</b> 가장 덜 조여요 (${k(m)})`],z:[a]};
   const d=m.slip!=null&&A_.slip!=null?m.slip-A_.slip:0,two=`<b>착용감으로 보면 ${m.z}</b> 가장 덜 조여요 (${a} ${k(A_)}, ${m.z} ${k(m)})`;
