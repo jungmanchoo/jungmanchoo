@@ -17,13 +17,17 @@ class IfBroken extends Component<{ files: ModelFiles; instead: ReactNode; childr
 }
 
 /** 옷을 입은 모습. 3D 파일이 있으면 3D로, 없거나 아직 받는 중이면 instead를 보여 준다. */
-export function WornView({ model, instead, className, ...view }: {
+export function WornView({ model, instead, className, caption = (heightCm: number) => `비슷한 체형(키 ${heightCm}cm)에 입힌 모습`, ...view }: {
   model: ProductModel | undefined;
   instead: ReactNode;
   angle: number;
   onTurn: (by: number) => void;
   label: string;
   className?: string;
+  /** 3D 아래에 적는 말. 체형의 키를 받는다. */
+  caption?: (heightCm: number) => string;
+  /** 참이면 손님이 만지지 않을 때 몸이 저절로 돈다. */
+  spins?: boolean;
 }) {
   if (!model?.files) return instead;
   return (
@@ -31,7 +35,7 @@ export function WornView({ model, instead, className, ...view }: {
       <Suspense fallback={instead}>
         <WornModel files={model.files} className={className} {...view} />
         {/* 손님의 몸이 아니므로 누구에게 입혔는지 적는다. */}
-        <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />비슷한 체형(키 {model.presetBody.heightCm}cm)에 입힌 모습</p>
+        <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{caption(model.presetBody.heightCm)}</p>
       </Suspense>
     </IfBroken>
   );

@@ -165,6 +165,12 @@ export function useProductModels(id: string, sizes: Size[], colorName: string) {
   return useQueries({ queries: member ? sizes.map((size) => ({ queryKey: ["model", id, size, colorName, member.info, member.body], queryFn: () => api.productModel(id, size, colorName) })) : [] }).map(({ data }) => data);
 }
 
+/** 비슷한 체형의 3D 몸. 체형이 바뀌면 예전 체형의 3D를 이어 보여 주지 않게 체형도 열쇠에 넣는다. */
+export function useBodyModel() {
+  const member = useShop((state) => state.member);
+  return useQuery({ queryKey: ["model", "body", member?.info, member?.body], queryFn: api.bodyModel, enabled: !!member });
+}
+
 const cartKey = ["cart"];
 export const useCart = () => useQuery({ queryKey: cartKey, queryFn: api.cart, select: (page) => page.items });
 

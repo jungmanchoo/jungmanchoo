@@ -9,7 +9,7 @@ import { reasonOf } from "@/features/seller/seller-types";
 import { useWork } from "@/features/seller/work-store";
 import { fakeNumber, shipKey, useLife } from "@/features/shell/life-store";
 import { type CartLine, exampleGuest, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, ReturnView, Shipment } from "./contract";
+import type { ApiErrorBody, BodyModel, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, ReturnView, Shipment } from "./contract";
 
 /* NEXT_PUBLIC_API_URL이 비어 있을 때 쇼핑몰 서버와 같은 주소, 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. */
 
@@ -118,6 +118,11 @@ function modelOf(product: Product, params: URLSearchParams): ProductModel {
     status: "ready", reason: null, presetId: "practice", presetBody: exampleGuest.body,
     files: { bodyUrl: "/practice-3d/body.glb", garmentUrl: `/practice-3d/slacks-${size}.glb`, pressureUrl: null },
   };
+}
+
+/** 임시: 3D 자리를 켜 보려고 도형으로 만든 몸뿐이다. 진짜 3D 파일을 주는 서버가 생기면 public/practice-3d와 함께 지운다. */
+function bodyModelOf(): BodyModel {
+  return { presetId: "practice", presetBody: exampleGuest.body, bodyUrl: "/practice-3d/body.glb" };
 }
 
 const statuses = ["paid", "preparing", "shipped", "delivered"] as const;
@@ -284,6 +289,7 @@ async function route(method: string, path: string, body: unknown, headers: Recor
     }
     case "GET me": case "POST me": case "PUT me": case "DELETE me": {
       if (method === "POST" && id === "body" && child === "photos") refuse(503, "BODY_SERVER_UNAVAILABLE", "연습 화면에서는 사진을 잴 수 없어요. 쇼핑몰 서버와 이으면 잴 수 있어요.");
+      if (method === "GET" && id === "body" && child === "model") return { status: 200, data: bodyModelOf() };
       if (id === "wishes") {
         if (method === "GET") return { status: 200, data: pageOf(shop.wishes.flatMap((wished) => findProduct(wished) ?? [])) };
         shop.wish(known(child).id, method === "PUT");
