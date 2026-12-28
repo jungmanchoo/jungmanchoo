@@ -82,7 +82,7 @@ test("짧은 상품 정보는 적힌 그대로 말하고, 짐작한 값은 짐�
 test("손님이 말한 대상과 아이 옷은 풀지 않는다", async () => {
   for (const [text, target] of [["남자 원피스 있어요?", "남성"], ["원피스 있어요?", "키즈"]]) {
     const { turn, asked, events } = turnOf(text!);
-    expect(await runTool("find_clothes", { kinds: ["dress"], target }, turn), text).toEqual({ content: { found: [] } });
+    expect(await runTool("find_clothes", { kinds: ["dress"], target }, turn), text).toEqual({ content: { found: [] }, ends: true });
     expect(asked).toHaveLength(1);
     expect(events).toEqual([]);
   }
@@ -106,9 +106,9 @@ test("모델이 적은 대상은 아이 옷이라는 말로 바꾸지 않는다"
 
 test("아이 옷으로 채운 뒤 옷이 없으면 대상을 풀어 어른 옷을 찾지 않는다", async () => {
   const { turn, asked } = turnOf("아이 입힐 겨울 바지");
-  expect(await runTool("find_clothes", { kinds: ["pants"], season: "winter" }, turn)).toEqual({ content: { found: [] } });
-  expect(asked).toHaveLength(1);
-  expect(asked[0]!.conditions.target).toBe("키즈");
+  expect(await runTool("find_clothes", { kinds: ["pants"], season: "winter" }, turn)).toEqual({ content: { found: [] }, ends: true });
+  // 계절은 풀어 보지만 대상은 풀지 않는다.
+  expect(asked.map(({ conditions }) => [conditions.target, conditions.season])).toEqual([["키즈", "winter"], ["키즈", undefined]]);
 });
 
 test("이 중에 별로라며 다른 종류의 옷을 찾으면 보여 준 옷에서만 고르지 않는다", async () => {

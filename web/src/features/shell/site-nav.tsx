@@ -7,7 +7,9 @@ import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { sampleProducts } from "@/features/catalog/sample-products";
+import { showLooklog } from "@/features/community/looklog";
 import { BottomBar } from "./bottom-bar";
+import { shows } from "./unready";
 
 /** 종류마다 가장 인기 있는 옷의 사진. 받지 못하면 그림으로 대신한다. */
 function KindPicture({ kind, drawing }: { kind: GarmentKind; drawing?: null }) {
@@ -34,7 +36,7 @@ export const KindShortcuts = () => (
   </nav>
 );
 
-const tabs = [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/list/sale", "세일"], ["/community", "룩로그"], ["/today", "오늘 뭐 입지"]];
+const tabs = [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/list/sale", "세일"], ...(showLooklog ? [["/community", "룩로그"]] : []), ...(shows.today ? [["/today", "오늘 뭐 입지"]] : [])];
 
 /** 검색 줄 아래의 메뉴 줄. 넓은 화면의 홈에서는 종류 목록이 배너 왼쪽에 늘 펼쳐져 있다. */
 export function MenuRow({ path }: { path: string }) {

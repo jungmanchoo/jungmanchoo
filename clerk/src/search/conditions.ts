@@ -30,10 +30,15 @@ const listOf = <T extends string>(value: unknown, allowed: readonly T[]): T[] | 
   const kept = Array.isArray(value) ? allowed.filter((one) => value.includes(one)) : [];
   return kept.length > 0 ? kept : undefined;
 };
+/** 하나만 고르는 칸을 모델이 ["키즈"]처럼 목록으로 적을 때가 있다. 버리면 아이 겉옷을 찾는 손님에게 어른 옷이 나온다. */
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined => {
+  const chosen: unknown = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  return allowed.find((one) => one === chosen);
+};
 const priceOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined);
 
 /** 고를 수 없는 종류("스커트", "플리츠스커트")를 적었으면 넓은 종류로 바꾼다. 버리면 조건 없이 아무 옷이나 나온다. */
-function kindsOf(raw: unknown): Kind[] | undefined {
+export function kindsOf(raw: unknown): Kind[] | undefined {
   const known = [...typeRules.map(([, type, kind]) => ({ type, kind })), ...typeWords];
   const found = Array.isArray(raw) ? kinds.filter((kind) => known.some((one) => one.kind === kind && raw.includes(one.type))) : [];
   return found.length > 0 ? found : undefined;
@@ -49,7 +54,7 @@ export function readConditions(raw: Record<string, unknown>): ReadQuery {
   const chosen = listOf(raw.types, types);
   const found = {
     kinds: chosen ? undefined : listOf(raw.kinds, kinds) ?? kindsOf(raw.types), types: chosen, colors: listOf(raw.colors, colors), notColors: listOf(raw.notColors, colors),
-    minPrice, maxPrice, target: targets.find((one) => one === raw.target), season: seasons.find((one) => one === raw.season),
+    minPrice, maxPrice, target: oneOf(raw.target, targets), season: oneOf(raw.season, seasons),
   };
   return { conditions: Object.fromEntries(Object.entries(found).filter(([, value]) => value !== undefined)), rest: typeof raw.rest === "string" ? raw.rest.slice(0, 200) : "" };
 }

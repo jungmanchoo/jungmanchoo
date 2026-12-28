@@ -38,9 +38,10 @@ jobs:
           cache-dependency-path: ${{ matrix.folder }}/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      # web에는 아직 테스트가 없습니다. test 스크립트가 생기면 자동으로 돕니다.
-      - run: pnpm run --if-present test
+      - run: pnpm test
       - run: pnpm build
+      - if: matrix.folder == 'web'
+        run: pnpm test:pages
 
   # 모델과 torch가 없어도 도는 테스트만 합니다. 진짜 사진으로 재는 것은 body-3d/README.md대로 직접 확인합니다.
   body-3d:
@@ -60,6 +61,47 @@ jobs:
           cache-dependency-path: body-3d/requirements-test.txt
       - run: pip install -r requirements-test.txt
       - run: python -m pytest -q
+
+  # 팀원이 Windows, 맥, 리눅스를 함께 써서, 다른 컴퓨터에서도 확인 명령이 도는지 봅니다. 리눅스는 위의 check가 봅니다.
+  # 배포는 리눅스에만 하므로 아직 all-checks에 넣지 않습니다. 실패해도 합칠 수 있습니다.
+  # develop에서도 돌리면 맥 컴퓨터를 기다리는 동안 다음 배포가 시작하지 못해서 PR에서만 돌립니다.
+  team-os:
+    name: ${{ matrix.folder }} (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows, macos]
+        folder: [web, api, clerk]
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ${{ matrix.folder }}/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ${{ matrix.folder }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      # GitHub의 Windows와 맥에서는 리눅스 이미지를 Docker로 켤 수 없어서, api 테스트가 쓸 DB를 직접 켭니다.
+      - if: matrix.folder == 'api'
+        id: db
+        uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df # v9
+        with:
+          postgres-version: "18"
+      - run: pnpm test
+        env:
+          TEST_DATABASE_URL: ${{ steps.db.outputs.connection-uri }}
+      - run: pnpm build
 
   deploy-scripts:
     runs-on: ubuntu-latest

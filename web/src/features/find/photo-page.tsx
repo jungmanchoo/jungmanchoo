@@ -3,6 +3,7 @@ import { Camera } from "lucide-react";
 import { useState } from "react";
 import { ProductGrid } from "@/features/catalog/product-card";
 import { findProduct, useProducts } from "@/features/catalog/products";
+import { showLooklog } from "@/features/community/looklog";
 import { samplePosts } from "@/features/shell/life-store";
 import { Page, Part, Worn } from "@/features/shell/parts";
 import { type Slot } from "@/features/shell/shop-store";
@@ -25,9 +26,9 @@ export function PhotoPage() {
           <label className="press flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-400 text-lg font-bold hover:border-ink focus-within:border-ink"><Camera size={34} />사진 넣기
             <input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setPhoto({ url: URL.createObjectURL(file), index: 3 }); setSlot("bottom"); } event.target.value = ""; }} />
           </label>
-          <h2 className="mt-5 font-bold">룩로그에서 고르기</h2>
-          <ul aria-label="룩로그 사진" className="mt-2 grid grid-cols-4 gap-2 lg:grid-cols-3">
-            {samplePosts.slice(0, 6).map((post, index) => <li key={post.id} className="max-lg:[&:nth-child(n+5)]:hidden"><button type="button" aria-label={`룩로그 사진 ${index + 1}`} aria-pressed={photo?.index === index && !photo.url} onClick={() => { setPhoto({ index }); setSlot("bottom"); }} className="w-full rounded-xl border-2 border-transparent bg-[#dfe6ea] p-1 aria-pressed:border-ink"><Worn body={post.body} outfit={post.outfit} label="" className="h-28 w-full" /></button></li>)}
+          <h2 className="mt-5 font-bold">{showLooklog ? "룩로그" : "예시"}에서 고르기</h2>
+          <ul aria-label={showLooklog ? "룩로그 사진" : "예시 사진"} className="mt-2 grid grid-cols-4 gap-2 lg:grid-cols-3">
+            {samplePosts.slice(0, 6).map((post, index) => <li key={post.id} className="max-lg:[&:nth-child(n+5)]:hidden"><button type="button" aria-label={`${showLooklog ? "룩로그" : "예시"} 사진 ${index + 1}`} aria-pressed={photo?.index === index && !photo.url} onClick={() => { setPhoto({ index }); setSlot("bottom"); }} className="w-full rounded-xl border-2 border-transparent bg-[#dfe6ea] p-1 aria-pressed:border-ink"><Worn body={post.body} outfit={post.outfit} label="" className="h-28 w-full" /></button></li>)}
           </ul>
         </div>
         {photo && outfit ? (

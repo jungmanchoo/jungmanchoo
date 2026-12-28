@@ -34,6 +34,9 @@ export const kindWords: { kind: Kind; words: string[] }[] = [
   { kind: "outer", words: ["겉옷", "아우터", "외투", "재킷", "자켓", "잠바"] },
   { kind: "top", words: ["상의", "윗옷", "윗도리"] },
 ];
+/** 긴 말부터 봐야 "청바지"에서 "바지"만 읽지 않는다. */
+export const longestFirst = (words: string[]) => [...new Set(words)].sort((a, b) => b.length - a.length);
+export const garmentWords = longestFirst([...typeWords, ...kindWords].flatMap(({ words }) => words));
 export const colorWords: Record<Color, string[]> = {
   black: ["검은색", "검정색", "검정", "검은", "까만", "블랙"],
   gray: ["회색", "그레이", "차콜", "먹색"],

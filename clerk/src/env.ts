@@ -10,7 +10,7 @@ export type Env = {
   chat: ChatSettings;
   /** 없으면 뜻으로 찾기를 빼고 낱말로만 찾는다. */
   embed: EmbedSettings | null;
-  /** 쇼핑몰 서버 주소나, 그 서버가 생기기 전에 쓰는 예시 손님 */
+  /** 쇼핑몰 서버 주소나, 그 서버 없이 켤 때 쓰는 예시 손님 */
   shopper: { shopApiUrl: string } | { example: ExampleShopper };
   /** 손님 사진을 받아 올 수 있는 주소. 비어 있으면 사진을 받지 않는다. */
   imageOrigins: string[];
