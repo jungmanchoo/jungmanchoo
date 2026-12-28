@@ -14,6 +14,9 @@ export type Member = {
   /** 사진으로 잰 치수. 옛 저장값에는 없다. */
   photoParts?: BodyPart[];
 };
+/** 핏을 재는 둘레 가운데 키와 몸무게로 짐작한 값이 있는지 */
+export const guessesGirth = ({ measuredParts = [], photoParts = [] }: Pick<Member, "measuredParts" | "photoParts">) =>
+  (["chestGirthCm", "waistGirthCm", "hipGirthCm"] as const).some((part) => !measuredParts.includes(part) && !photoParts.includes(part));
 export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */
 export type Owned = Choice & { fromOrder?: boolean };
