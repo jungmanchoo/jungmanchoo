@@ -120,7 +120,7 @@ html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:
 html.guest.compare #go{gap:20px}html.guest.compare #acts:not(.all) button:not(.first){display:none}
 html.guest.compare :is(#tabs:not(.none),#pick){order:6}
 html.guest.compare:not(.deep) :is(#tabs,#pick,.unit,.gap:not(.mend),.bar,footer,.now,.text h2,.text ul,.text dl){display:none!important}
-html.guest.compare.deep :is(.brief,#tight){display:none!important}
+html.guest.compare.deep :is(.brief,#tight,#why.all .h){display:none!important}html.guest.compare.deep #go{margin-left:auto}html.guest.compare #pick p{padding:4px 0;background:none;font-weight:500}
 html.guest #tight{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:8px}html.guest #tight[hidden]{display:none}
 html.guest #tight::before{content:"";width:40px;height:24px;box-sizing:border-box;border:3px solid transparent;border-radius:999px;background:radial-gradient(circle at 9px 50%,#fff 8px,transparent 9px) border-box,#b9b6b1 border-box;transition:background-color .2s}
 html.guest #tight[aria-pressed=true]::before{background:radial-gradient(circle at 31px 50%,#fff 8px,transparent 9px) border-box,#d8505f border-box}
