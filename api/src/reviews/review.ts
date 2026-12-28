@@ -17,11 +17,8 @@ export type Review = {
   createdAt: string;
 };
 
-/** 후기는 로그인하지 않아도 보이므로 이름은 첫 글자만 남긴다. */
-const hideName = (name: string) => {
-  const [first = "", ...rest] = name;
-  return first + "*".repeat(Math.max(1, rest.length));
-};
+/** 후기는 로그인하지 않아도 보이므로 이름은 첫 글자만 남긴다. 별의 수로 이름의 길이가 드러나지 않게 늘 두 개를 붙인다. */
+const hideName = (name: string) => `${[...name][0]}**`;
 
 /** 조건에 맞는 후기를 최근 것부터 읽는다. readerId는 지금 보는 회원 */
 export async function readReviews(db: Connection, readerId: string | null, where: Prisma.ReviewWhereInput, take?: number): Promise<Review[]> {

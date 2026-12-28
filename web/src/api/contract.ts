@@ -151,7 +151,7 @@ export type NewReview = { orderItemId: string; stars: number; fit: ReviewFit; te
 export type ReviewView = {
   id: string;
   product: { id: string; name: string };
-  /** 첫 글자만 남긴 이름. "민*" */
+  /** 첫 글자만 남긴 이름. "민**" */
   name: string;
   heightCm: number | null;
   size: Size;

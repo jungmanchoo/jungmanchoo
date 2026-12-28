@@ -44,13 +44,14 @@ export class ReviewsController {
     return this.page(userId, { userId }, query);
   }
 
-  /** 받은 옷에만 쓴다. 키는 손님이 보여 주겠다고 했을 때만, 쓴 때의 값을 남긴다. */
+  /** 받은 옷에만 쓰고, 판매자는 자기 가게의 옷에 쓰지 못한다. 키는 손님이 보여 주겠다고 했을 때만, 쓴 때의 값을 남긴다. */
   @Post("reviews")
   @UseGuards(LoginGuard)
   write(@UserId() userId: string, @Body({ schema: writeSchema }) { orderItemId, showHeight, ...words }: z.infer<typeof writeSchema>): Promise<Review> {
     return changeAlone(this.db, { userId }, async (tx) => {
-      const item = await tx.orderItem.findFirst({ where: { id: orderItemId, shipment: { order: { userId } } }, include: { review: true, shipment: true } });
+      const item = await tx.orderItem.findFirst({ where: { id: orderItemId, shipment: { order: { userId } } }, include: { review: true, shipment: { include: { brand: true } } } });
       if (!item) throw new HttpException({ code: "ORDER_ITEM_NOT_FOUND", message: "주문한 옷이 아니에요." }, 404);
+      if (item.shipment.brand.ownerId === userId) throw refuse("OWN_PRODUCT", "내 가게의 옷에는 후기를 쓸 수 없어요.");
       if (item.shipment.status !== "delivered") throw refuse("NOT_DELIVERED", "옷을 받은 뒤에 후기를 쓸 수 있어요.");
       if (item.review) throw refuse("ALREADY_REVIEWED", "이미 후기를 쓴 옷이에요.");
       const body = showHeight ? await tx.bodyProfile.findUnique({ where: { userId }, select: { heightCm: true } }) : null;

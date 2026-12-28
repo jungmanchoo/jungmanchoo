@@ -46,7 +46,7 @@ test("받은 옷에 후기를 쓰면 상품, 별점, 주문, 내 후기에 보�
   const productId = await shirt();
   const { cookie, orderItemId } = await buyer(productId);
   const made = await write(cookie, orderItemId, { stars: 4, fit: "large", text: " 조금 커요.\n그래도 예뻐요. " });
-  expect(made).toMatchObject({ status: 201, body: { product: { id: productId, name: "셔츠" }, name: "민*", heightCm: null, size: "M", stars: 4, fit: "large", text: "조금 커요.\n그래도 예뻐요.", answer: null, mine: true } });
+  expect(made).toMatchObject({ status: 201, body: { product: { id: productId, name: "셔츠" }, name: "민**", heightCm: null, size: "M", stars: 4, fit: "large", text: "조금 커요.\n그래도 예뻐요.", answer: null, mine: true } });
   expect((await app.ask("GET", "/me/reviews", { cookie })).body).toEqual({ items: [made.body], nextCursor: null, total: 1 });
   // 로그인하지 않은 손님에게도 보인다.
   expect((await app.ask("GET", `/products/${productId}/reviews`)).body).toEqual({ items: [{ ...made.body, mine: false }], nextCursor: null, total: 1 });
@@ -76,6 +76,24 @@ test("받기 전이거나 남의 옷이면 쓸 수 없고, 동시에 눌러도 �
   const all = await Promise.all([1, 2, 3].map(() => write(cookie, orderItemId)));
   expect(all.map(({ status }) => status).sort()).toEqual([201, 409, 409]);
   expect(await write(cookie, orderItemId)).toMatchObject({ status: 409, body: { code: "ALREADY_REVIEWED" } });
+});
+
+test("이름의 길이는 드러나지 않고, 이모지로 시작해도 깨지지 않는다", async () => {
+  const { userId, cookie, orderItemId } = await buyer(await shirt());
+  await app.db.user.update({ where: { id: userId }, data: { name: "😺고양이를좋아하는사람" } });
+  expect((await write(cookie, orderItemId)).body.name).toBe("😺**");
+});
+
+test("판매자는 자기 가게의 옷에 후기를 쓸 수 없다", async () => {
+  const productId = await shirt();
+  const { userId, cookie, orderItemId } = await buyer(productId);
+  const { brandId } = await app.db.product.findUniqueOrThrow({ where: { id: productId } });
+  await app.db.brand.update({ where: { id: brandId }, data: { ownerId: userId } });
+  expect(await write(cookie, orderItemId)).toMatchObject({ status: 409, body: { code: "OWN_PRODUCT" } });
+  // 다른 가게의 옷에는 쓸 수 있다.
+  const other = await buyer(await shirt());
+  await app.db.order.updateMany({ where: { userId: other.userId }, data: { userId } });
+  expect((await write(cookie, other.orderItemId)).status).toBe(201);
 });
 
 test("틀린 값은 받지 않는다", async () => {

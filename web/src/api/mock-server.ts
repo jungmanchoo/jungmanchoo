@@ -199,7 +199,7 @@ const myName = () => { const { account, member } = useShop.getState(); return me
 function reviewView(productId: string, { name, heightCm, size, stars, text, fit }: Omit<WrittenReview, "productId" | "fit"> & { fit?: string }): ReviewView {
   const id = reviewKey(productId, name);
   return {
-    id, product: { id: productId, name: findProduct(productId)?.name ?? "" }, name: name[0] + "*".repeat(Math.max(1, name.length - 1)), heightCm: heightCm || null, size, stars, text,
+    id, product: { id: productId, name: findProduct(productId)?.name ?? "" }, name: `${[...name][0]}**`, heightCm: heightCm || null, size, stars, text,
     fit: (Object.keys(reviewFitNames) as ReviewFit[]).find((key) => reviewFitNames[key] === fit) ?? null,
     answer: useLife.getState().marks[`answer:${id}`] || null, mine: name === myName(), createdAt: new Date().toISOString(),
   };
@@ -210,7 +210,7 @@ const reviewsOn = (productId: string) => {
   return [...reviews.filter((review) => review.productId === productId), ...reviewsOf(productId)].map((review) => reviewView(productId, review)).filter(({ id }) => !marks[`hide:${id}`]);
 };
 const myReviews = () => useLife.getState().reviews.map((review) => reviewView(review.productId, review)).filter(({ mine }) => mine);
-/** 연습 서버는 후기를 상품과 이름으로 구분해서, 같은 상품에는 한 번만 쓴다. */
+/** 연습 서버는 후기를 상품과 이름으로 구분해서, 같은 상품에는 한 번만 쓴다. 한 사람이 손님과 판매자를 모두 해 보므로 내 가게의 옷에도 쓸 수 있다. */
 function writeReview({ orderItemId, stars, fit, text, showHeight }: NewReview): ReviewView {
   const order = myOrders().find(({ lines }) => lines.some(({ id }) => id === orderItemId)) ?? refuse(404, "ORDER_ITEM_NOT_FOUND", "주문한 옷이 아니에요.");
   if (!shipmentsOf(order).some(({ itemIds, status }) => itemIds.includes(orderItemId) && status === "delivered")) refuse(409, "NOT_DELIVERED", "옷을 받은 뒤에 후기를 쓸 수 있어요.");

@@ -477,8 +477,9 @@ POST   /questions              { productId, topic, title, question }  Question (
 - 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`, 거절한 뒤에 취소하면 409 `ALREADY_REFUSED`
 - 판매자가 이유를 적어 거절하면(`refused`) 손님은 운영자에게 한 번 부탁할 수 있습니다(`disputed`). 거절한 반품이 아니거나 운영자가 이미 정했으면 409 `NOT_REFUSED`(2026-12-26 소망)
 - 후기는 받은 옷(`delivered`)에만 쓰고, 산 옷 하나에 한 번만 씁니다. 받기 전이면 409 `NOT_DELIVERED`, 두 번째는 409 `ALREADY_REVIEWED`, 산 옷이 아니면 404 `ORDER_ITEM_NOT_FOUND`
+- 판매자가 자기 가게의 옷에 쓰면 409 `OWN_PRODUCT`(2026-12-28 소망)
 - `text`는 1자부터 300자까지입니다. 후기는 고치지 않고 지운 뒤 다시 씁니다. 내 후기가 아니면 404 `REVIEW_NOT_FOUND`
-- 후기는 누구나 보므로 `name`은 첫 글자만 남기고(`민*`), `heightCm`은 `showHeight`가 `true`일 때만 쓴 때의 키를 남깁니다. 아니면 `null`입니다.
+- 후기는 누구나 보므로 `name`은 첫 글자만 남기고(`민**`, 별은 늘 두 개), `heightCm`은 `showHeight`가 `true`일 때만 쓴 때의 키를 남깁니다. 아니면 `null`입니다.
 - 나와 키가 비슷한 사람의 후기는 화면이 받은 후기에서 고릅니다. 후기 신고(`/reviews/:id/report`)와 판매자의 답글은 서버에 아직 없습니다.
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
 

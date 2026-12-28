@@ -51,14 +51,15 @@ export function ReviewList({ product, similarBodies, member }: { product: Produc
   return (
     <>
       <h2 className="text-2xl font-black">후기 {reviews.length}</h2>
-      {reviews.length > 1 && <div className="mt-4 rounded-2xl bg-sunlight p-5"><p className="flex items-center gap-2 font-black"><Sparkles size={19} />후기 요약</p><p className="mt-1 text-lg">{reviews[0].text.split(/\. |\n/)[0].replace(/\.$/, "")}라는 말이 있어요. 별점은 평균 {(reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length).toFixed(1)}점이에요.</p></div>}
+      {reviews.length > 1 && <div className="mt-4 rounded-2xl bg-sunlight p-5"><p className="flex items-center gap-2 font-black"><Sparkles size={19} />후기 요약</p><p className="mt-1 text-lg wrap-anywhere">{reviews[0].text.split(/\. |\n/)[0].replace(/\.$/, "")}라는 말이 있어요. 별점은 평균 {(reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length).toFixed(1)}점이에요.</p></div>}
       {member && similarBodies && <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-stone-300 p-5"><span className="flex-1 text-lg">나와 비슷한 몸 {similarBodies.total}명 중 <b>{similarBodies.count}명이 {similarBodies.size} 사이즈</b>를 골랐어요</span><span className="flex w-28"><Bar percent={(similarBodies.count / similarBodies.total) * 100} /></span></div>}
       {showLooklog && posts.length > 0 && <ul className="diary mt-6 grid grid-cols-2 items-start gap-5 rounded-2xl p-5 pt-7 sm:grid-cols-3">{posts.map((post) => <li key={post.id}><PostCard post={post} /></li>)}</ul>}
       {reviews.length === 0 ? <p className="mt-4 rounded-xl bg-stone-100 px-5 py-8 text-center">새로 들어온 옷이라 아직 후기가 없어요.</p> : <>
         {member && <div className="mt-6"><Choices hideLegend legend="후기 고르기" value={near} onChange={setNear} options={[{ value: "all", label: "모두" }, { value: "near", label: "나와 비슷한 키" }]} /></div>}
         <ul className="mt-4 border-t-2 border-ink">
+          {/* 연습 서버는 이름이 같은 두 사람의 후기에 같은 번호를 준다. */}
           {shown.map((review) => { const key = `reviewReport:${review.id}`; return (
-            <li key={review.id} className="grid gap-x-8 gap-y-1 border-b border-stone-200 py-5 sm:grid-cols-[190px_minmax(0,1fr)]">
+            <li key={review.id + review.text} className="grid gap-x-8 gap-y-1 border-b border-stone-200 py-5 sm:grid-cols-[190px_minmax(0,1fr)]">
               <p><b>{review.name}</b> <span className="text-stone-600">{review.heightCm !== null && `키 ${review.heightCm}cm, `}{review.size} 구매</span></p>
               <div><Stars value={review.stars} /><p className="mt-1 whitespace-pre-line text-[17px] wrap-anywhere">{review.fit && <b>사이즈가 {reviewFitNames[review.fit]}. </b>}{review.text}</p>{review.answer && <p className="mt-2 rounded-xl bg-stone-100 px-4 py-3"><b>{product.brand}</b> {review.answer}</p>}{!SERVER && !review.mine && <button type="button" disabled={!!marks[key]} onClick={() => mark(key, "yes")} className="min-h-11 text-[15px] text-stone-600 underline underline-offset-4 disabled:no-underline">{marks[key] ? "신고했어요" : "신고"}</button>}</div>
             </li>); })}
