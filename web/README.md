@@ -53,7 +53,7 @@ pnpm build
 
 3D 옷과 체형, 몸을 읽는 모델은 레포에 올리지 않고 서버의 `/photos/3d/`에 둡니다. 없으면 상품 화면의 "입은 모습"에 그림 마네킹이 나오고, 비교 버튼은 나오지 않습니다.
 
-상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다.
+상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다. 로그인하지 않은 손님에게는 3D와 비교 버튼, 핏을 보여 주지 않고 상품 사진과 로그인 안내를 보여 줍니다.
 
 - 체형은 성별이 같고 키가 가장 가까운 것을 고릅니다. 손님의 치수로 만든 몸은 아닙니다.
 - 목록에 없는 옷은 `bare`를 붙여 몸만 보여 주고, 아직 입혀 볼 수 없다고 적습니다.
