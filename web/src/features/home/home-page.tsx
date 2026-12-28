@@ -117,7 +117,9 @@ const pictureOf = (id: string) => sampleProducts.find((product) => product.id ==
 
 const shortcuts = [
   ...(shows.today ? [{ href: "/today", label: "오늘 뭐 입지", icon: CloudSun }] : []), ...(shows.photoSearch ? [{ href: "/photo", label: "사진으로 찾기", icon: Camera }] : []), { href: "/taste", label: "추구미 찾기", icon: Sparkles }, { href: "/styles", label: "스타일 입기", icon: Shirt },
-  { href: "/mirror", label: "3D 피팅룸", icon: ScanFace }, ...(shows.gift ? [{ href: "/gift/knit", label: "선물하기", icon: Gift }] : []), { href: "/me/coupons", label: "쿠폰", icon: Ticket },
+  { href: "/mirror", label: "3D 피팅룸", icon: ScanFace }, ...(shows.gift ? [{ href: "/gift/knit", label: "선물하기", icon: Gift }] : []),
+  // 서버에는 가진 쿠폰을 모아 보는 주소가 없다. 쓸 수 있는 쿠폰은 주문할 때 보인다.
+  ...(SERVER ? [] : [{ href: "/me/coupons", label: "쿠폰", icon: Ticket }]),
 ];
 
 /** "인기 상품"의 줄. "신상품"이 여기 놓인 옷을 뺄 때도 쓴다. */

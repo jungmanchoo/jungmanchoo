@@ -66,7 +66,7 @@ export function ClosetPage() {
   // 서버에 3D 목록이 없으면 그림 마네킹을 보여 준다.
   const { data: fittings, isPending: isFittingsPending } = useLists();
   const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
-  const friend = friends.find(({ id, shares }) => id === togetherId && shares);
+  const friend = shows.friends ? friends.find(({ id, shares }) => id === togetherId && shares) : undefined;
   // 3D 아바타 뒤에는 입은 옷과 본 옷에 어울리는 장소를 세운다. 장소와 동작을 바꾸는 일은 3D 피팅룸에서 한다.
   const room = pickScene(Object.values(wearing).map((choice) => choice && findProduct(choice.productId)), [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id))).room;
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
@@ -127,11 +127,11 @@ export function ClosetPage() {
 
   return (
     <div className="wrap pt-8">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href={product ? `/mirror?product=${product.id}` : "/mirror"} tone="yellow" className="!min-h-11">3D 피팅룸</ButtonLink></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href={product ? `/mirror?product=${product.id}` : "/mirror"} tone="blue" className="!min-h-11">3D 피팅룸</ButtonLink></div></div>
       {!photoAsked && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sunlight px-5 py-4">
           <p className="max-w-2xl"><b>{fittings ? "적어 주신 키와 비슷한 아바타예요." : "적어 주신 키와 몸무게로 만든 마네킹이에요."}</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> {fittings && "사이즈를 "}더 정확하게 맞춰 드려요.</p>
-          <Button tone="line" onClick={() => set({ photoAsked: true })}>이대로 입어 보기</Button>
+          <Button tone="line" onClick={() => set({ photoAsked: true })}>나중에 할게요</Button>
         </div>
       )}
 
@@ -197,7 +197,7 @@ export function ClosetPage() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.filter(({ id }) => id !== "look1").length + 1}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
             {showLooklog && <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>}
-            <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
+            {shows.friends && <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />}
           </div>
         </section>
 
