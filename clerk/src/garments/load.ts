@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Db } from "../db.js";
-import { sizeParts, type Garment, type SizePart } from "../garment.js";
+import { sizeParts, type Garment, type SizePart, type SizeRow } from "../garment.js";
 import type { Embed } from "../llm.js";
 import { kinds } from "../search/conditions.js";
 import { textOf, tokens } from "../search/tokens.js";
@@ -18,7 +18,12 @@ export function problemOf(garment: Garment): string | null {
   if (!garment.name?.trim()) return "이름이 비어 있음";
   if (!Number.isInteger(garment.price) || garment.price <= 0 || garment.price > 2_147_483_647) return `가격 ${garment.price}`;
   if (!kinds.includes(garment.kind)) return "종류를 알 수 없음";
-  for (const row of garment.sizes) {
+  return sizeProblemOf(garment.sizes);
+}
+
+/** 말이 안 되는 치수. 없으면 null */
+export function sizeProblemOf(sizes: SizeRow[]): string | null {
+  for (const row of sizes) {
     for (const part of sizeParts) {
       const value = row[part];
       const max = lengths.includes(part) ? 180 : 100;
