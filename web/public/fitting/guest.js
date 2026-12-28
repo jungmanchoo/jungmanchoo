@@ -1,8 +1,8 @@
-/* 상품 화면(/products/...)에 끼워 넣었을 때만 쓰는 손님용 차림. 처음에는 아바타, 이 사이즈가 맞는지, 자주 쓰는 동작만 보이고 나머지는 접어 둔다.
+/* 상품 화면(/products/...)과 옷장(/closet)에 끼워 넣었을 때만 쓰는 손님용 차림. 처음에는 아바타, 이 사이즈가 맞는지, 자주 쓰는 동작만 보이고 나머지는 접어 둔다.
    기능은 하나도 지우지 않는다. 원래 단추를 그대로 두고 대신 눌러 준다. 이 파일을 주소로 바로 열면 아무 일도 하지 않는다. */
 (() => {
   const root = document.documentElement;
-  try { if (top === self || !top.location.pathname.startsWith("/products/")) return; } catch { return; }
+  try { if (top === self || !/^\/(products\/|closet$)/.test(top.location.pathname)) return; } catch { return; }
   // 손님에게는 밝은 배경을 보여 준다. 비교 화면 안의 아바타 창도 같다
   root.classList.add("bright");
   // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "착용감·치수 비교"에서만 보인다
