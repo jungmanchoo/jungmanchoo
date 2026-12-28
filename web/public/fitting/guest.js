@@ -160,6 +160,12 @@
     label(document.querySelector("#go [data-go=wear]"), "camera", "카메라", "카메라로 입어 보기");
     label(document.querySelector("#go [data-go=follow]"), "follow", "따라 하기", "내 동작 따라 하기");
 
+    // 이 창은 내용만큼 길어서 손님 화면의 높이를 모른다. 아바타가 첫 화면에 들어오게 look.css에 알려 준다
+    const setScreen = () => root.style.setProperty("--screen", `${top.innerHeight}px`);
+    top.addEventListener("resize", setScreen);
+    addEventListener("pagehide", () => top.removeEventListener("resize", setScreen));
+    setScreen();
+
     // 동작은 셋만 먼저 보인다
     const first = ["", "walk", "sit"], acts = $("acts");
     const rest = make("button", { type: "button", textContent: "더 보기", id: "restActs", onclick: () => { acts.classList.toggle("all"); rest.textContent = acts.classList.contains("all") ? "접기" : "더 보기"; } });
