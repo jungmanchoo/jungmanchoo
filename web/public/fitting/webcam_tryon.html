@@ -405,7 +405,7 @@ function cloth(dt){const began=performance.now();
     }
   }
   A.tprev.set(tgt);
-  if(!rp)tugged(x,false);const p=A.cloth.geometry.attributes.position,nn=A.cloth.geometry.attributes.normal,ix=A.cloth.geometry.index.array,N=A.nr,/* 마네킹에게는 겉면을 다듬어 그린다 */y=DOLL?(A.even??=outline(Uint32Array.from(ix,i=>map[i]),A.pRest))(x):x;N.fill(0);
+  if(!rp)tugged(x,false);const p=A.cloth.geometry.attributes.position,nn=A.cloth.geometry.attributes.normal,ix=A.cloth.geometry.index.array,N=A.nr,/* 마네킹에게는 겉면을 다듬어 그린다. 옷 없이 몸만 보여 줄 때는 다듬을 천이 없다 */y=DOLL&&A.pRest?(A.even??=outline(Uint32Array.from(ix,i=>map[i]),A.pRest))(x):x;N.fill(0);
   for(let i=0;i<ix.length;i+=3){const a=map[ix[i]]*3,b=map[ix[i+1]]*3,c=map[ix[i+2]]*3,ux=y[b]-y[a],uy=y[b+1]-y[a+1],uz=y[b+2]-y[a+2],wx=y[c]-y[a],wy=y[c+1]-y[a+1],wz=y[c+2]-y[a+2];
     const X=uy*wz-uz*wy,Y=uz*wx-ux*wz,Z=ux*wy-uy*wx;for(const q of[a,b,c]){N[q]+=X;N[q+1]+=Y;N[q+2]+=Z}}
   for(let i=0;i<map.length;i++){const k=map[i]*3;p.array[3*i]=y[k];p.array[3*i+1]=y[k+1];p.array[3*i+2]=y[k+2];const m=len3(N[k],N[k+1],N[k+2])||1;nn.array[3*i]=N[k]/m;nn.array[3*i+1]=N[k+1]/m;nn.array[3*i+2]=N[k+2]/m}
