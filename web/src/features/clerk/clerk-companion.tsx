@@ -21,7 +21,7 @@ import { askAgent, conversationId } from "./agent-client";
 import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords } from "./practice-agent";
-import { kindOn, screenQuestions, toOffers } from "./screen-questions";
+import { keptOffers, kindOn, productOn, screenQuestions, toOffers } from "./screen-questions";
 
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
 const deskSize = { wide: 360, tall: 300 };
@@ -42,7 +42,7 @@ function findTarget(target: PointTarget): HTMLElement | undefined {
 }
 function readPage(path: string): PageView {
   const visible = [...document.querySelectorAll<HTMLElement>('[data-clerk^="product:"]')].filter((item) => isOnScreen(item.getBoundingClientRect()));
-  const productId = path.match(/^\/products\/(.+)/)?.[1];
+  const productId = productOn(path);
   const size = document.querySelector<HTMLElement>('[data-clerk^="size:"][aria-pressed="true"]')?.dataset.clerk?.slice(5) as PageView["size"];
   const colorName = document.querySelector<HTMLElement>('[data-clerk^="color:"]')?.dataset.clerk?.slice(6);
   return { path, productId, size, colorName, visibleProductIds: [...new Set(visible.map((item) => item.dataset.clerk!.slice(8)))] };
@@ -325,7 +325,6 @@ export function ClerkCompanion() {
 
   const take = async (offer: ClerkOffer) => {
     setNudge(null);
-    set({ askedOn: screen });
     if (offer.kind === "say") return void ask(offer.label);
     if (offer.kind === "open") { if (offer.path === "/join" || offer.path === "/login") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
     if (offer.kind === "askSeller") { useWork.getState().askSeller(offer.productId, offer.topic, offer.title, offer.question); return add({ from: "clerk", text: "판매자님께 여쭤봤어요. 답이 오면 마이페이지의 내 질문에 넣어 둘게요." }); }
@@ -472,8 +471,7 @@ function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, 
               <p className="text-[17px]">{line.text}</p>
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
               {line.productIds && <Found ids={line.productIds} isWide={desk} />}
-              {/* "저한테 맞아요?" 같은 말은 화면을 옮기면 무엇을 묻는지 알 수 없어서 뺀다. */}
-              {line.offers && index === lines.length - 1 && !working && <Offers offers={hasMoved ? line.offers.filter((offer) => offer.kind !== "say") : line.offers} onTake={onTake} />}
+              {line.offers && index === lines.length - 1 && !working && <Offers offers={keptOffers(line.offers, hasMoved)} onTake={onTake} />}
               {!!line.drops?.length && index === lines.length - 1 && !working && <Drops drops={line.drops} onDrop={onDrop} />}
             </div>)}
         {showsNew && <div><p className="text-[15px] text-stone-600">이 화면에서는 이렇게 물어보세요</p><Offers offers={questions} onTake={onTake} /></div>}

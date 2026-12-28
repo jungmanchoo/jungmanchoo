@@ -183,10 +183,12 @@ const isForShopper = (target: Conditions["target"], shopper: Shopper, text: stri
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
 };
 
+/** 이 옷들을 견준 부위를 손님이 직접 재지 않았는지 */
+const isGuessedFor = (found: Garment[], { measuredParts }: BodyProfile) => found.some(({ kind }) => !measuredParts.includes(mainPart(kind) === "waist" ? "waistGirthCm" : "chestGirthCm"));
 /** 보여 준 옷 가운데 몇 벌이 치수에 맞는지. 견준 부위를 직접 재지 않았으면 짐작이라고 말한다. 치수는 말하지 않는다. */
-function fitNote(found: Garment[], fits: (garment: Garment) => boolean, { measuredParts }: BodyProfile, isByPrice: boolean): string {
+function fitNote(found: Garment[], fits: (garment: Garment) => boolean, profile: BodyProfile, isByPrice: boolean): string {
   const count = found.filter(fits).length;
-  const isGuessed = found.some(({ kind }) => !measuredParts.includes(mainPart(kind) === "waist" ? "waistGirthCm" : "chestGirthCm"));
+  const isGuessed = isGuessedFor(found, profile);
   const start = isGuessed ? "짐작한 치수로 보면 " : "";
   const about = isGuessed ? "" : "치수에 ";
   if (count === 0) return ` ${start}이 가운데 ${about}맞는 옷은 없어요.`;
@@ -311,7 +313,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     used.dropped && !(base && used.dropped.colors && !used.dropped.colors.some((color) => said.colors?.includes(color))) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
-    onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
+    onlyFitting && profile && (isGuessedFor(found, profile) ? " 짐작한 치수로 보고 맞는 옷만 골랐어요." : " 치수를 보고 몸에 맞는 옷만 골랐어요."),
     putsFirst(used.conditions.target) && fitNote(found, fits!, profile!, options.cheapestFirst),
     why(),
     options.cheapestFirst && " 싼 것부터 보여 드릴게요.",

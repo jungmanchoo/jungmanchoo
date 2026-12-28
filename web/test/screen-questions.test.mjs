@@ -1,7 +1,7 @@
 // 껄룩이가 화면마다 그 화면에 맞는 질문을 보여 주는지 본다
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindOn, productQuestions, screenQuestions } from "../src/features/clerk/screen-questions.ts";
+import { keptOffers, kindOn, productOn, productQuestions, screenQuestions } from "../src/features/clerk/screen-questions.ts";
 
 const common = ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"];
 
@@ -25,6 +25,18 @@ test("치수로 고를 수 없는 손님에게는 치수로 고르는 질문을 
 test("상품 화면과 그 밖의 화면", () => {
   for (const path of ["/products/slacks", "/products/slacks/fitting"]) assert.deepEqual(screenQuestions(path, null, true), ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 찾아 줘"]);
   for (const path of ["/", "/closet", "/me/orders", "/listing"]) assert.deepEqual(screenQuestions(path, null, true), common, path);
+});
+
+test("피팅 화면에서도 보고 있는 상품의 번호만 읽는다", () => {
+  for (const path of ["/products/slacks", "/products/slacks/fitting"]) assert.equal(productOn(path), "slacks", path);
+  for (const path of ["/products/", "/list/pants", "/"]) assert.equal(productOn(path), undefined, path);
+});
+
+test("화면을 옮기면 담기는 남기고, 무엇을 묻는지 알 수 없는 말은 뺀다", () => {
+  const add = { kind: "addToCart", label: "블랙 M 담기", item: { productId: "slacks", size: "M", colorName: "블랙", hemCutCm: 0 } };
+  const say = { kind: "say", label: "저한테 맞아요?" };
+  assert.deepEqual(keptOffers([say, add], true), [add]);
+  assert.deepEqual(keptOffers([say, add], false), [say, add]);
 });
 
 test("종류는 주소의 이름이 먼저고, 없으면 ?kind=를 본다", () => {
