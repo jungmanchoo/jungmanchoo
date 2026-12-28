@@ -54,9 +54,8 @@ test("적힌 정보는 AI 없이 그대로 말하고, 긴 정보는 AI가 간추
   const facts = { material: "면 100%", thickness: "보통", stretch: "있음", lining: "없음", waistBanding: "있음", washing: "손세탁", other: "원산지는 한국이에요." };
   await clerk.memory.query("update search_products set facts = $1 where id = 'oxford'", [facts]);
   const page = { path: "/products/oxford", productId: "oxford" };
-  const cases = [["소재 뭐예요?", facts.material], ["두께 어때요?", ""], ["이거 두꺼워요?", facts.thickness], ["스판 있어요?", facts.stretch], ["안감 있어요?", facts.lining], ["밴딩 있어요?", facts.waistBanding], ["세탁 어떻게 해요?", facts.washing]];
+  const cases = [["소재 뭐예요?", facts.material], ["두께 어때요?", facts.thickness],["이거 두꺼워요?", facts.thickness], ["스판 있어요?", facts.stretch], ["안감 있어요?", facts.lining], ["밴딩 있어요?", facts.waistBanding], ["세탁 어떻게 해요?", facts.washing]];
   for (const [text, value] of cases) {
-    if (!value) { expect(await asksAi(text!, { page }), text).toBe(true); continue; }
     expect(saidIn(await clerk.talk(text!, { page }))[0], text).toContain(`'${value}'`);
   }
   // "그 밖의 정보"는 간추려야 해서, 코드가 읽고 AI가 말한다.

@@ -4,7 +4,7 @@ import type { Conversation } from "../conversations.js";
 import { slacks } from "../fit/fixtures.spec-util.js";
 import type { Garment } from "../garment.js";
 import type { Message } from "../llm.js";
-import { notTastes, tasteQuestions } from "../score/questions.js";
+import { judgedByPeople, notStatedQuestions, notTastes, outfitQuestions, searchQuestions, sizeQuestions, tasteQuestions, twoWishes } from "../score/questions.js";
 import type { Shopper } from "../shopper.js";
 import { fitCall, hintedSearch, questionCall } from "./known.js";
 
@@ -21,9 +21,9 @@ test("상품 질문은 주제마다 읽을 칸을 고른다", () => {
     ["안감 있어요?", "lining", "안감"], ["허리 밴딩 있나요?", "waistBanding", "허리 밴딩"], ["세탁기에 돌려도 돼요?", "washing", "세탁"], ["다림질해도 돼요?", "washing", "세탁"],
     ["물 빠짐 있어요?", "washing", "세탁"], ["비치나요?", "other", "비침"], ["언제 도착해요?", "other", "배송"], ["환불 돼요?", "other", "교환과 환불"],
     ["재입고 언제 돼요?", "other", "재입고"], ["원산지가 어디예요?", "other", "원산지"], ["모델 키가 몇이에요?", "other", "모델 키"], ["무게가 몇 그램이에요?", "other", "무게"],
-    ["이 바지 소재 알려 주세요", "material", "소재"], ["이 슬랙스는 두께가 어느 정도", "", ""], ["이 옷은 소재가 뭐예요", "material", "소재"], ["혹시 두께는요?", "thickness", "두께"],
+    ["이 바지 소재 알려 주세요", "material", "소재"], ["이 슬랙스는 두께가 어느 정도", "thickness", "두께"], ["이 옷은 소재가 뭐예요", "material", "소재"], ["혹시 두께는요?", "thickness", "두께"],
   ];
-  for (const [text, field, about] of cases) expect(questionCall(text, pants, talked()), text).toEqual(field ? { name: "read_product", args: { field, about }, byRules: true } : null);
+  for (const [text, field, about] of cases) expect(questionCall(text, pants, talked()), text).toEqual({ name: "read_product", args: { field, about }, byRules: true });
   // 신축성 칸이 비어 있으면 소재를 읽는다.
   expect(questionCall("스판 있어요?", pants, talked())?.args).toEqual({ field: "material", about: "신축성" });
   expect(questionCall("늘어나요?", { ...pants, facts: { stretch: "좋음", material: "면" } }, talked())?.args).toEqual({ field: "stretch", about: "신축성" });
@@ -121,13 +121,14 @@ test("규칙이 고르면 안 되는 말과 취향을 말하는 말은 어느 �
   const refused = [...notPlain, ...notPlainFit, ...tasteQuestions.map(({ text }) => text), ...notTastes.map(({ text }) => text)];
   for (const looking of [pants, knit]) {
     expect(refused.filter((text) => fitCall(text, looking, talked()))).toEqual([]);
-    expect(refused.filter((text) => questionCall(text, looking, talked()))).toEqual([]);
+    // 니트 화면의 "니트 세탁"은 보고 있는 옷을 묻는 말이다.
+    expect(refused.filter((text) => questionCall(text, looking, talked()))).toEqual(looking === knit ? ["니트 세탁 어떻게 해요?"] : []);
   }
   expect(refused.filter((text) => hintedSearch(text, guest))).toEqual([]);
 });
 
 test("가장 긴 말(1,000자)에도 바로 답한다", () => {
-  const long = ["가", "이거 ", "이 바지 ", "소재 ", "면 ", "후리스 ", "밑단 ", "M", "1 ", " ", "?"].map((unit) => `${unit.repeat(1_000).slice(0, 990)} 사면 돼요`);
+  const long = ["가", "이거 ", "이 바지 ", "소재 ", "면 ", "후리스 ", "밑단 ", "두꺼운 ", "사이즈 ", "맞", "M", "1 ", " ", "?"].map((unit) => `${unit.repeat(1_000).slice(0, 990)} 사면 돼요`);
   const started = performance.now();
   for (const text of long) {
     fitCall(text, pants, talked());
@@ -135,4 +136,79 @@ test("가장 긴 말(1,000자)에도 바로 답한다", () => {
     hintedSearch(text, guest);
   }
   expect(performance.now() - started).toBeLessThan(1_000);
+});
+
+/* 바지 화면의 첫 말. 주제별로 적었다. */
+const accepted: Record<string, string[]> = {
+  소재: ["소재 뭐예요?", "재질이 어떻게 되나요", "이거 원단 뭐예요?", "옷감 알려주세요", "혼용률 궁금해요", "이거 면이에요?", "면 100%인가요?", "폴리에스터예요?", "이건 무슨 천이에요?", "제질이 뭐에요", "소재 좋아요?"],
+  두께: ["두꺼워요?", "이거 많이 얇은가요", "두께감 어때요", "도톰한 편이에요?", "이거 두꺼운 건가요?", "얇은 편인가요?", "얼마나 두꺼워요?", "두께가 어떻게 돼요", "두꺼운거예요?"],
+  신축성: ["신축성 좋아요?", "잘 늘어나요?", "스판끼 있어요?", "이거 늘어나는 편이에요?", "쭉쭉 늘어나요?", "신축성은요", "탄력 있나요"],
+  안감: ["안감 있어요?", "안감 없나요", "이거 안감 처리 돼 있어요?", "근데 안감은요?"],
+  "허리 밴딩": ["허리 밴딩이에요?", "밴딩 처리 돼 있나요", "허리에 고무줄 있어요?", "허리벤딩 있어요?"],
+  세탁: ["세탁 어떻게 해야 돼요?", "집에서 빨아도 되나요", "물세탁 가능해요?", "손빨래 해야 하나요", "드라이 맡겨야 돼요?", "건조기 써도 괜찮아요?", "다리미 써도 돼요?", "스팀 다리미 가능한가요", "빨면 물 빠지나요", "색 빠짐 있어요?", "이염 되나요", "세탁기에돌려도돼요", "새탁기 돌려도 돼요?"],
+  비침: ["비침 있어요?", "많이 비치나요", "속옷 비쳐요?", "흰 속옷 입으면 비칠까요", "속 보이나요?", "시스루예요?"],
+  배송: ["배송 얼마나 걸려요?", "오늘 출고 되나요", "언제 받을 수 있어요?", "이거 언제 와요?", "도착 예정일이 언제예요", "발송은 언제 해요?"],
+  "교환과 환불": ["반품 가능한가요?", "교환 돼요?", "환불 받을 수 있나요", "교환은 가능해요?", "반품 되나요?"],
+  재입고: ["재입고 예정 있어요?", "다시 들어와요?", "입고 언제 돼요", "재 입고 되나요"],
+  원산지: ["어디 제품이에요?", "어느 나라에서 만드나요", "제조국이 어디예요", "중국산이에요?", "국산인가요"],
+  "모델 키": ["모델 키 몇이에요?", "모델분 키가 어떻게 돼요"],
+  무게: ["무거워요?", "많이 무겁나요", "가벼운가요"],
+  보풀: ["보풀 잘 일어나요?", "보풀 생기나요"],
+  구김: ["구김 잘 가요?", "잘 구겨지나요"],
+  냄새: ["냄새 나요?"],
+  정전기: ["정전기 일어나요?"],
+};
+/* 위의 말과 가깝지만 AI가 답해야 하는 말 */
+const rejected = [
+  // 다른 옷을 찾거나 가리킨다.
+  "두꺼운 거 있어요?", "더 얇은 거 없어요?", "안 비치는 걸로 추천해 주세요", "신축성 좋은 바지 있어요?", "스판 되는 옷 보여 줘", "안감 있는 것도 있나요", "세탁기 돌릴 수 있는 옷 찾아요", "면 소재 다른 거 있어요?", "두께 비슷한 거 찾아 줘", "따뜻하고 안 얇은 거",
+  "그거 소재 뭐예요?", "저 바지 두꺼워요?", "아까 그 옷 세탁 어떻게 해요?", "두 번째 거 비쳐요?", "이 셔츠 비침 있어요?", "청바지 물 빠져요?", "니트 보풀 나요?", "같이 온 벨트 소재 뭐예요?", "양말 두꺼워요?", "위에 입은 티 소재 뭐예요?",
+  // 견주거나 두 가지를 말한다.
+  "이게 더 두꺼워요?", "여름에 입기엔 두께 어때요? 그리고 색은요", "소재랑 두께 알려 주세요", "세탁하고 건조기 돌리면 줄어요?", "빨면 줄어드나요", "두께 괜찮은데 가격이 얼마예요", "비침 있으면 반품 돼요?", "환불이랑 교환 둘 다 돼요?", "소재 뭐예요? 따뜻해요?", "면이랑 폴리 중에 뭐예요",
+  // 주문했거나 받은 것이다.
+  "배송 왜 안 와요", "배송 조회 어떻게 해요", "배송지 바꾸고 싶어요", "주문한 거 언제 와요?", "배송이 너무 늦어요", "어제 시켰는데 배송 언제 와요", "교환 신청할게요", "반품 접수해 주세요", "환불 언제 들어와요", "빨았더니 늘어났어요",
+  "세탁했는데 물 빠졌어요", "받아 보니 얇아서 반품하려고요", "재입고 알림 신청해 줘", "환불 어떻게 받아요",
+  // 손님의 몸이나 남의 이야기다.
+  "허벅지가 두꺼운데 괜찮을까요", "제 다리에 두꺼워 보일까요", "허리 늘어나요?", "뱃살 있는데 비쳐요?", "키 160인데 모델 키 몇이에요", "몸무게 늘면 늘어나요?", "남편이 입을 건데 두꺼워요?", "아이가 입어도 안감 괜찮아요?", "선물인데 교환 돼요?",
+  // 늘 그렇다는 말, 의견, 불만, 담기와 값
+  "두꺼운 옷은 싫어해요", "원래 얇은 것만 입어요", "소재 별로예요", "생각보다 얇네요", "원단이 이상해요", "너무 비쳐요 ㅠㅠ", "두꺼운지 보고 담아 줘", "배송비 무료예요?", "세일하면 언제 와요",
+  // 주제가 없거나 적힌 칸이 답하지 않는다.
+  "따뜻해요?", "이거 어때요?", "색상 뭐 있어요?", "길이 어때요", "사이즈 교환 돼요?", "M 두꺼워요?", "저한테 두께 맞아요?", "밑단 수선 돼요?", "이거 뭐랑 입어요?", "드라이브 갈 때 입기 좋아요?",
+  // 해 달라는 말, 바라는 말, 상황
+  "세탁해 줄 수 있어요?", "이거 다림질 해 줘", "배송 빨리 해 주세요", "환불 부탁해요", "반품하러 가요", "교환하고파요", "도착하면 알려 줘", "두꺼워야 해요", "신축성 있어야 하는데", "냄새 나서 못 입겠어요",
+  "두께 때문에 망설여져요", "보풀 때문에 속상해요", "저 소재 알레르기 있어요", "무거운 짐 들 때 입어도 돼요?", "드라이 비용 얼마나 들어요", "소재 말곤 다 좋아요",
+  "이거 세탁 방법이 궁금한데 혹시 집에서 그냥 돌려도 괜찮은 건지 알 수 있을까요",
+];
+
+test("보고 있는 옷 하나의 정보를 묻는 말은 낱말 끝이 달라도 답한다", () => {
+  const wrong = Object.entries(accepted).flatMap(([about, texts]) => texts.filter((text) => questionCall(text, pants, talked())?.args.about !== about));
+  expect(wrong).toEqual([]);
+  expect(Object.values(accepted).flat().length).toBeGreaterThanOrEqual(80);
+});
+
+test("비슷해도 뜻이 다른 말은 답하지 않는다", () => {
+  expect(rejected.filter((text) => questionCall(text, pants, talked()) || fitCall(text, pants, talked()))).toEqual([]);
+  expect(rejected.length).toBeGreaterThanOrEqual(80);
+});
+
+test("맞는지 묻는 말은 재고, 재서 만든 문장이 답하지 않는 것은 AI에게 넘긴다", () => {
+  const fit = (text: string, looking = pants) => fitCall(text, looking, talked());
+  for (const text of ["저한테 맞을까요?", "이거 잘 맞나요", "나한테 낄까요?", "저한테 헐렁할까요", "제가 입으면 클까요", "허리 맞을까요?", "M 괜찮을까요?", "L 입으면 작을까요", "S 저한테 맞아요?", "사이즈 추천해 주세요", "사이즈 좀 골라 줘", "어떤 사이즈로 해야 해요?", "몇 사이즈 입어야 돼요"])
+    expect(fit(text), text).not.toBeNull();
+  expect(fit("가슴 맞을까요?", knit)).not.toBeNull();
+  for (const text of [
+    "이거 커요?", "이거 맞아요?", "라지 사면 돼요?", "M이랑 L 중에 뭐 사요", "M 있어요?", "M 품절이면 뭐 사야 돼요", "XXL 입으면 맞을까요", "30 사면 돼요?", "저한테 길까요?", "저한테 어울릴까요", "허벅지 낄까요?", "가슴 맞을까요?", "안에 니트 입어도 맞을까요",
+    "살 찌면 작을까요", "크게 나왔어요?", "저한테 맞는 색 추천해 줘", "저한테 맞는 바지 있어요?", "저번에 산 거 작았어요", "M 사면 돼요? 색은요", "남친한테 맞을까요", "저한테 맞아요? 비쳐요?",
+  ]) expect(fit(text), text).toBeNull();
+});
+
+/* 점수를 매기는 질문. 상품 화면에서 옷을 찾는 말과 취향을 말하는 말은 고르지 않고, 칸이 없는 것과 사이즈를 묻는 말은 모두 고른다. */
+test("score/questions.ts의 말", () => {
+  const others = [...searchQuestions, ...outfitQuestions, ...tasteQuestions, ...notTastes].map(({ text }) => text).concat(twoWishes, judgedByPeople);
+  for (const looking of [pants, knit, { ...pants, kind: "outer" as const, type: "코트" }, { ...pants, kind: "skirt" as const, type: "미니스커트" }, { ...pants, kind: "dress" as const, type: "원피스" }]) {
+    expect(others.filter((text) => questionCall(text, looking, talked())), looking.type).toEqual([]);
+    expect(others.filter((text) => fitCall(text, looking, talked())), looking.type).toEqual([]);
+  }
+  expect(notStatedQuestions.filter((text) => !questionCall(text, pants, talked()))).toEqual([]);
+  for (const { text, asked } of sizeQuestions) expect(fitCall(text, pants, talked())?.args, text).toEqual(asked ? { size: asked } : {});
 });

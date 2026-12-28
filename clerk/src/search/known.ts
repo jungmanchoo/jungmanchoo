@@ -1,28 +1,31 @@
 import { isRecord } from "../contract.js";
 import type { Conversation } from "../conversations.js";
+import { mainPart } from "../fit/room.js";
 import { findSize } from "../fit/words.js";
 import type { Prepared } from "../fixed.js";
 import type { Garment } from "../garment.js";
 import { type Shopper, wearerOf } from "../shopper.js";
 import { namesOther, saidBefore } from "../tools.js";
-import { isPlainFit, isPlainSearch } from "./plain.js";
+import { isPlainSearch } from "./plain.js";
 import { readQuery } from "./read-query.js";
 import { garmentWords, kindWords, longestFirst, typeWords } from "./words.js";
 
 /*
- * 아는 말만으로 된 상품 질문, 사이즈 질문, 다른 이름이나 쓸 곳으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
- * 모르는 낱말이 하나라도 있거나 어느 옷인지 분명하지 않으면 null이고, AI가 답한다.
+ * 상품 질문, 사이즈 질문, 다른 이름이나 쓸 곳으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
+ * 뜻이나 어느 옷인지가 분명하지 않으면 null이고, AI가 답한다.
  */
 
-/** 문장부호와 띄어쓰기를 고르게 하고, "이 옷", "이 바지"처럼 보고 있는 옷을 가리키는 말을 "이거"로 바꾼다. "바지" 화면의 "이 셔츠"는 그대로 둔다. */
-function spoken(text: string, { kind, type }: Garment): string {
-  const own = longestFirst(["옷", ...(kindWords.find((one) => one.kind === kind)?.words ?? []), ...typeWords.filter((one) => one.type === type).flatMap(({ words }) => words)]);
-  return text.replace(/[\s?.!~,]+/g, " ").trim().replace(new RegExp(`(?<![^ ])이 ?(?:${own.join("|")})(은|는)?`, "g"), (_, particle) => (particle ? "이건" : "이거"));
+/** 문장부호와 띄어쓰기를 고르게 하고, "이 옷", "이 바지"처럼 보고 있는 옷을 가리키는 말을 "이거"로 바꾼다. "바지" 화면의 "이 셔츠"와 "이 옷걸이"는 그대로 둔다. */
+function spoken(text: string, looking: Garment): string {
+  const own = longestFirst(ownWords(looking));
+  return text.replace(/[\s?.!~,]+/g, " ").trim()
+    .replace(new RegExp(`(?<![^ ])이 ?(?:${own.join("|")})(은|는)?(?=(?:이|가|도|를|을|에|만)?(?: |$))`, "g"), (_, particle) => (particle ? "이건" : "이거"));
 }
+const ownWords = ({ kind, type }: Garment) => ["옷", ...(kindWords.find((one) => one.kind === kind)?.words ?? []), ...typeWords.filter((one) => one.type === type).flatMap(({ words }) => words)];
 
 /** 첫 말이 아니면 어느 옷인지 분명해야 한다. "이거"라고 했거나, 바로 앞 답이 이 옷을 재거나 읽은 것뿐이어야 한다. */
 function isAboutPage(said: string, { id }: Garment, { turns }: Conversation): boolean {
-  if (turns.length === 0 || /(?<![^ ])(?:이거|이건)/.test(said)) return true;
+  if (turns.length === 0 || /(?<![^ ])(?:이거|이건|이게|이걸)/.test(said)) return true;
   const calls = turns.at(-1)!.flatMap((message) => (message.role === "assistant" ? message.tool_calls ?? [] : []));
   return calls.length > 0 && calls.every((call) => call.type === "function" && (call.function.name === "measure_size" || call.function.name === "read_product") && isAbout(call.function.arguments, id));
 }
@@ -36,66 +39,121 @@ function isAbout(given: string, id: string): boolean {
   }
 }
 
-const sizedFit = /^(?:(?:이거|이건) )?([0-9a-z()]+) ?(?:사이즈)? ?(?:를|로)? ?사면 ?(?:돼요?|되나요|될까요)$/i;
-const addFitting = /^(?:(?:이거|이건) )?(?:저한테|나한테) 맞는 (?:걸로|거로) ?담아 ?(?:줘|줄래요?|주세요)$/;
+/*
+ * 보고 있는 옷을 묻는 말은 낱말의 앞부분(두껍, 늘어나, 비치)으로 주제를 알아본다. 주제가 하나뿐이고, 말이 짧고,
+ * 아래의 막는 말이 하나도 없을 때만 답한다. 잘못 알아듣고 답하는 것이 AI에게 넘기는 것보다 훨씬 나쁘다.
+ */
 
-/** 보고 있는 옷이 맞는지, 물은 사이즈를 사도 되는지, 맞는 것을 담아 달라는 말 */
-export function fitCall(text: string, looking: Garment, conversation: Conversation): Prepared | null {
-  const said = spoken(text, looking);
-  const size = said.match(sizedFit)?.[1];
-  // 이 옷에 없는 사이즈는 화면에서 고른 사이즈로 답하게 되므로 AI에게 넘긴다.
-  if (size ? !findSize(looking, size) : !isPlainFit(said) && !addFitting.test(said)) return null;
-  // "아빠 드릴 거예요" 다음의 "무슨 사이즈 사야 돼요?"는 손님의 몸으로 잴 말이 아니다.
-  if (!isAboutPage(said, looking, conversation) || [...saidBefore(conversation), text].some((one) => namesOther.test(one))) return null;
-  return { name: "measure_size", args: size ? { size } : {}, byRules: true };
+/** 띄어쓰기를 고른 뒤의 글자 수. 주제 하나만 묻는 말은 25자 안팎이면 되고, 더 길면 막는 말로 다 걸러낼 수 없는 사정이나 다른 부탁이 섞인다. */
+const MAX_QUESTION = 30;
+
+type Topic = { field: string; about: string; said: RegExp };
+const fiber = "(?<![가-힣])(?:순?면|울|폴리(?:에스터)?|나일론|린넨|리넨|실크|캐시미어|(?:진짜 ?)?가죽)";
+const topics: Topic[] = [
+  { field: "material", about: "소재", said: new RegExp(`소재|[재제]질|원단|옷감|혼용|섬유|무슨 ?천|${fiber}(?: ?100 ?(?:%|퍼센트|프로)|이에요|인가요|예요|이야|인지|이죠| ?맞(?:아|나|죠|는))`) },
+  { field: "thickness", about: "두께", said: /두께|두껍|두꺼|얇|도톰|두툼/ },
+  { field: "stretch", about: "신축성", said: /신축|스판|늘어[나날남난납]|잘 ?늘어|쭉쭉|탄력/ },
+  { field: "lining", about: "안감", said: /안감/ },
+  { field: "waistBanding", about: "허리 밴딩", said: /[밴벤]딩|허리 ?밴드|고무줄/ },
+  { field: "washing", about: "세탁", said: /[세새]탁|빨래|[손물]빨|빨(?:아|면| ?때| ?수)|드라이(?!브)|건조(?!해|하)|다림|다리미|다려|스팀|물 ?빠|색 ?빠|이염|(?<![가-힣])물 ?들/ },
+  { field: "other", about: "비침", said: /비(?:치|침|쳐|칠|친|춰)(?!웨|백|룩)|시스루|속 ?(?:이 )?보[이여]/ },
+  { field: "other", about: "배송", said: /배송|도착|발송|출고|언제 ?(?:와|오|받)/ },
+  { field: "other", about: "교환과 환불", said: /교환|환불|반품/ },
+  { field: "other", about: "재입고", said: /입고|다시 ?들어[오와]/ },
+  { field: "other", about: "원산지", said: /원산지|제조국|어느 ?나라|어디 ?(?:산|제)|중국산|국산/ },
+  { field: "other", about: "모델 키", said: /모델.{0,4}(?:키|신장)/ },
+  { field: "other", about: "무게", said: /(?<!몸)무게|무겁|무거[운워울]|가볍(?!게)|가벼[운워울]/ },
+  // 아래는 어느 칸에도 없는 것. 그 밖의 정보가 있으면 AI가 읽고, 없으면 판매자에게 묻게 한다.
+  { field: "other", about: "보풀", said: /보풀/ },
+  { field: "other", about: "구김", said: /구김|구겨/ },
+  { field: "other", about: "냄새", said: /냄새/ },
+  { field: "other", about: "정전기", said: /정전기/ },
+];
+const topicsIn = (said: string) => topics.filter((one) => one.said.test(said));
+
+/** 받침이 이것인 모든 글자를 담은 정규식 조각. 4는 ㄴ, 8은 ㄹ, 20은 ㅆ */
+const withFinal = (...finals: number[]) => `[${Array.from({ length: 399 }, (_, at) => finals.map((final) => String.fromCharCode(0xac00 + at * 28 + final)).join("")).join("")}]`;
+const garmentNouns = longestFirst([...garmentWords, "양말", "신발", "운동화", "구두", "부츠", "모자", "가방", "벨트", "내복", "이너", "스타킹", "목도리", "장갑", "잠옷", "수영복", "정장", "옷걸이"]).join("|");
+const garmentNames = new RegExp(`${garmentNouns}|(?<![가-힣])티(?![가-힣])`, "g");
+
+/** 하나라도 있으면 AI에게 넘기는 말과 그 까닭 */
+type Blocker = [why: string, said: RegExp];
+const blockers: Blocker[] = [
+  ["다른 옷이나 앞의 것을 가리킨다", new RegExp(`[그저][거건게걸]|(?<![가-힣])그(?![가-힣])|(?<![가-힣])저 (?=옷|거|${garmentNouns})|아까|이전|방금|전에|번째|첫|마지막|위에|아래|왼|오른|다른|나머지|둘 ?다|셋|모두|전부|각각|그 ?중|거기|저기|걔|쟤|(?:어느|어떤) ?(?:거|것|게|옷|쪽)`)],
+  ["견준다", /(?<![가-힣])[더덜](?![가-힣])|보다|만큼|비슷|똑같|같은|차이|비교|말고|빼고|제외|대신|아니면|아니고|말[곤구]/],
+  ["다른 옷을 찾는다", /추천|찾|검색|구해|골라 ?[줘주]|보여 ?[줘주줄]|어울|코디|받쳐|매치|같이 ?입|[뭐뭘] ?입/],
+  // "두꺼운 거", "입을 바지". "두꺼운 거예요?"와 "두꺼운 건가요?"는 이 옷을 묻는 말이다.
+  ["꾸미는 말이 붙은 옷을 찾는다", new RegExp(`(?<!이건)(?=${withFinal(4, 8)})[가-힣] ?(?:거(?!(?:예요|에요|죠)$)|것|건(?!조|가요$)|게|걸|옷(?!감)|제품|상품|${garmentNouns})`)],
+  ["지난 일이다", new RegExp(`(?![있겠])${withFinal(20)}`)],
+  ["주문했거나 받은 것이다", /(?<![가-힣])산 (?:거|건|지|옷)|받(?!을)|주문(?!하면)|택배|송장|조회|추적|배송지|주소|아직|지연|늦|상태|바꾸|바꿔|바꿀|변경|취소|신청|접수|요청|알림/],
+  ["남의 이야기다", namesOther],
+  ["남의 이야기다", /아이(?!보리|템|비)|아기|애기|(?<![가-힣])애(?:가|한테|들)|할아버지|선생님|사장님|남자|여자|사람/],
+  ["늘 좋아하거나 싫어하는 것이다", /좋아[해하]|싫|선호|원래|평소|항상|(?<![가-힣])늘(?![가-힣])/],
+  ["두 가지를 말한다", /랑 |하고 |그리고|(?<![가-힣])(?:또|겸)(?![가-힣])|씩/],
+  ["담거나 값을 치르는 말이다", /장바구니|담[아을은기]|결제|카드|구매|살[게래]|사고 ?싶|사 ?줘|쿠폰|적립|포인트|할인|세일|가격|얼마(?!나)|무료/],
+  ["의견이나 불만이다", /별로|좋네|좋다|좋아서|[예이][쁘뻐쁜]|[마맘]음?에 ?[들드]|실망|불만|짜증|최악|불편|불량|때문|고민|망설|귀찮|속상|걱정|알레르기|(?:워|아|져|라|나|해)서(?![가-힣])|하자|찢|뜯|터[져진]|구멍|얼룩|망가|이상[해하한]|왜|너무|[ㅠㅜ]/],
+  // "알려 줘"만 묻는 말이다. "세탁해 줘", "환불 부탁해요"는 해 달라는 말이다.
+  ["해 달라거나 하겠다는 말이다", /(?<!알려 ?)(?:줘|줄래|줄게|줄 수|주세요|주실|주라)|부탁|달라|진행|하러|고 ?파|(?:되면|하면) ?(?:알려|연락|말해)/],
+  ["바라거나 상황을 말한다", /(?:있|없|워|좋|얇|같)[어아]?야|(?<![가-힣])때(?![가-힣])|비용|탁비|지원/],
+  ["아니라고 한다", /(?<![가-힣])[안못](?= |늘|비|두|얇|빨|돼|되|돌|와|오|맞|들)|않|지 ?마|말아/],
+];
+const questionBlockers: Blocker[] = [
+  ["손님의 몸 이야기다", /(?<![가-힣])(?:배|살|목|팔|발)(?:이|가|은|는|도|에)?(?![가-힣])|뱃살|허벅|종아리|(?<![가-힣])다리(?!미|면)|팔뚝|골반|엉덩|어깨|가슴|발목|피부|땀|임신|임산|몸무게|허리(?!에? ?(?:[밴벤]|고무))|(?<![가-힣])[제내저] ?키/],
+  ["사이즈나 핏을 묻는다", /사이즈|치수|핏|[저나](?:한테|에게).*맞|[저나] ?(?:잘 )?맞|클까|커요|작을까|작아|낄까|끼나/],
+  ["색을 묻는다", /색(?:깔|상)?(?:은|는|도|이)? ?(?:있|뭐|몇|없)|컬러/],
+  // "100%"는 뺀 뒤에 본다.
+  ["숫자나 영문이 있다", /[0-9a-z]/i],
+  ["줄거나 줄이는 것은 적힌 칸이 없다", /(?<!고무)줄[어일임이여]|줄[지까면]|수선|밑단/],
+  ["교환이나 환불을 해 달라고 한다", /(?:교환|환불|반품)(?:을|를)? ?(?:해 ?(?:줘|주|야|드|라)|시켜|할[게래]|하고 ?싶|하려)/],
+];
+const fitBlockers: Blocker[] = [
+  ["재서 만든 문장이 답하지 않는다", /색|컬러|핏|[예이][쁘뻐쁜]|길|짧|기장|총장|소매|(?<![가-힣])통|품절|재고|남아 ?있|겹쳐|껴 ?입|안에|살 ?[찌빼쪄]|찌면|빼면|모델|후기|리뷰|크게 ?나|작게 ?나|정 ?사이즈/],
+  ["글자로 쓴 사이즈다", /라지|미디[움엄]|미듐|스몰|엑스|프리 ?사이즈/],
+];
+
+const isBlocked = (said: string, list: Blocker[]) => list.some(([, words]) => words.test(said));
+/** 말이 짧고 한 문장이며, 다른 종류의 옷 이름과 막는 말이 없다. */
+function isSafe(text: string, said: string, looking: Garment, checked: string, list: Blocker[]): boolean {
+  if (said.length > MAX_QUESTION || /[?.!,~]+\s*[^\s?.!,~ㅋㅎ^]/.test(text)) return false;
+  const own = new Set(ownWords(looking));
+  return (checked.match(garmentNames) ?? []).every((word) => own.has(word)) && !isBlocked(checked, blockers) && !isBlocked(checked, list);
 }
 
-type Topic = { field: string; about: string; words: string[] };
-const topics: Topic[] = [
-  { field: "material", about: "소재", words: ["소재", "재질", "원단", "옷감"] },
-  { field: "thickness", about: "두께", words: ["두께", "두꺼워요", "두껍나요", "두꺼운가요", "두꺼워", "얇아요", "얇나요", "얇은가요", "얇아"] },
-  { field: "stretch", about: "신축성", words: ["신축성", "스판", "늘어나요", "늘어나나요", "늘어나", "늘어날까요"] },
-  { field: "lining", about: "안감", words: ["안감"] },
-  { field: "waistBanding", about: "허리 밴딩", words: ["밴딩", "허리밴딩"] },
-  { field: "washing", about: "세탁", words: ["세탁", "세탁기", "빨아도", "드라이", "드라이클리닝", "건조기", "다림질", "물빠짐", "이염"] },
-  { field: "other", about: "비침", words: ["비쳐요", "비치나요", "비쳐", "비칠까요"] },
-  { field: "other", about: "배송", words: ["배송", "도착"] },
-  { field: "other", about: "교환과 환불", words: ["교환", "환불", "반품"] },
-  { field: "other", about: "재입고", words: ["재입고"] },
-  { field: "other", about: "원산지", words: ["원산지"] },
-  { field: "other", about: "모델 키", words: ["모델키"] },
-  { field: "other", about: "무게", words: ["무게"] },
-];
-/** 질문에 함께 써도 뜻이 바뀌지 않는 말. "그거", "보여", "거", "옷"은 다른 옷을 가리키거나 찾는 말이라 넣지 않는다. */
-const questionWords = [
-  "이거", "이건", "혹시", "근데", "어떻게", "어디", "어디예요", "어디에요", "언제", "뭐예요", "뭐에요", "뭐로", "몇", "몇이에요", "몇이예요", "그램", "정도",
-  "있어요", "있어", "있나요", "있을까요", "없어요", "없나요", "돼요", "돼", "되나요", "될까요", "해요", "하나요", "해도", "돌려도", "알려줘", "알려주세요", "궁금해요",
-];
-const known = new Set([...questionWords, ...topics.flatMap(({ words }) => words)]);
-/** 낱말 뒤에 하나만 붙을 수 있는 말 */
-const endings = new Set(["은", "는", "이", "가", "을", "를", "도", "에", "요", "예요", "이에요", "은요", "는요"]);
+/** 손님 말만으로 뜻이 분명한 사이즈 질문 */
+const sizeQuestion = /(?:무슨|어떤|몇) ?(?:사이즈|치수).*(?:사|입|골|시[켜키]|해야|할까|맞|좋)|(?:사이즈|치수) ?(?:좀 )?(?:추천|골라)|맞을까|잘 ?맞/;
+/** "이거 커요?"처럼 누구에게 어떤지가 빠질 수 있는 말. 손님이나 사이즈를 함께 말해야 한다. */
+const looseFit = /맞(?:아|나|겠)|클까|커요|크려나|크나요|작을까|작아|작나요|낄까|끼나요|타이트|헐렁|넉넉/;
+const sizeVerb = /사면|사야|살까|입으면|입어야|괜찮|어때|될까|돼|되나/;
+const myself = /(?<![가-힣])(?:[저나](?:한테|에게|는|도)?|제가?|내가?|전|난)(?![가-힣])/;
+const addFitting = /[저나](?:한테|에게) (?:잘 )?맞는 (?:걸로|거로|사이즈로?) ?담아 ?(?:줘요?|줄래요?|주세요)/;
+const askSize = /(?:사이즈|치수) ?(?:좀 )?(?:추천|골라) ?(?:해 ?)?(?:줘요?|줄래요?|주세요)?/;
 
-/** 아는 낱말로 읽은 조각. 아는 낱말 하나에 아는 낱말이나 끝말이 하나까지 붙을 수 있다. 읽지 못하면 null */
-function partsOf(token: string): string[] | null {
-  if (known.has(token)) return [token];
-  for (let at = 1; at < token.length; at++) {
-    const [head, tail] = [token.slice(0, at), token.slice(at)];
-    if (known.has(head) && (known.has(tail) || endings.has(tail))) return [head, tail];
-  }
-  return null;
+/** 보고 있는 옷이 맞는지, 어떤 사이즈를 살지 묻거나 맞는 것을 담아 달라는 말 */
+export function fitCall(text: string, looking: Garment, conversation: Conversation): Prepared | null {
+  const said = spoken(text, looking);
+  // 담아 달라는 말과 사이즈를 추천해 달라는 말은 "담", "추천"에 막히지 않게 빼고 본다.
+  const checked = said.replace(addFitting, " ").replace(askSize, " ");
+  const otherPart = mainPart(looking.kind) === "waist" ? /가슴|어깨/ : /허리/;
+  if (!isSafe(text, said, looking, checked, fitBlockers) || otherPart.test(said) || /허벅|종아리|엉덩|골반|뱃살|팔뚝|발목|(?<![가-힣])(?:배|팔|목)(?:이|가|은|는|도)?(?![가-힣])/.test(said) || topicsIn(said).length > 0) return null;
+  // 이 옷에 없는 사이즈는 화면에서 고른 사이즈로 답하게 되므로 AI에게 넘긴다. 숫자도 사이즈가 아니면 넘긴다.
+  const named = said.match(/[0-9a-z]+(?:\([0-9a-z]+\))?/gi) ?? [];
+  if (named.length > 1 || (named[0] && !findSize(looking, named[0]))) return null;
+  const size = named[0];
+  const isAsked = addFitting.test(said) || sizeQuestion.test(said) || (size !== undefined && (sizeVerb.test(said) || looseFit.test(said))) || (looseFit.test(said) && myself.test(said));
+  // "아빠 드릴 거예요" 다음의 "무슨 사이즈 사야 돼요?"는 손님의 몸으로 잴 말이 아니다.
+  if (!isAsked || !isAboutPage(said, looking, conversation) || [...saidBefore(conversation), text].some((one) => namesOther.test(one))) return null;
+  return { name: "measure_size", args: size ? { size } : {}, byRules: true };
 }
 
 /** 보고 있는 옷의 정보 하나를 묻는 말 */
 export function questionCall(text: string, looking: Garment, conversation: Conversation): Prepared | null {
   const said = spoken(text, looking);
-  const parts = said.replace(/(모델|물|알려|허리) (?=키|빠짐|줘|주세요|밴딩)/g, "$1").split(" ").map(partsOf);
-  if (!parts.every((part) => part !== null)) return null;
-  const words = parts.flat();
-  const [topic, second] = topics.filter((one) => one.words.some((word) => words.includes(word)));
+  if (!isSafe(text, said, looking, said.replace(/100 ?(?:%|퍼센트|프로)/g, ""), questionBlockers)) return null;
+  const [topic, second] = topicsIn(said);
   if (!topic || second || !isAboutPage(said, looking, conversation)) return null;
   // "환불 어떻게 해요?", "배송 어디예요?"는 이 옷이 아니라 주문한 것을 묻는 말이다.
-  const isOrder = (topic.about === "배송" || topic.about === "교환과 환불") && words.some((word) => word.startsWith("어디") || word === "어떻게");
-  if (isOrder || (words.includes("언제") && words.some((word) => word === "환불" || word === "반품"))) return null;
+  const isReturn = topic.about === "교환과 환불";
+  if (((isReturn || topic.about === "배송") && /어디|어떻게|어[케캐]/.test(said)) || (isReturn && said.includes("언제"))) return null;
   // 신축성이 비어 있으면 소재의 스판으로 답한다. 단추("스판 들어 있어요")와 같다.
   const field = topic.field === "stretch" && !looking.facts.stretch && looking.facts.material ? "material" : topic.field;
   return { name: "read_product", args: { field, about: topic.about }, byRules: true };
