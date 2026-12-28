@@ -17,12 +17,12 @@ const down = () => new Error("401 sk-secret 검은색 바지");
 const slacks = { path: "/products/slacks", productId: "slacks" };
 const labelsIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers.map(({ label }) => label) : []));
 const sorry = "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요.";
-/** 분명한 첫 말은 AI를 부르지 않으므로(plain-first.spec.ts), 인사를 먼저 하고 이어서 말한다. */
+/** 분명한 첫 말은 AI를 부르지 않으므로(plain-first.spec.ts), 다른 말을 먼저 하고 이어서 말한다. */
 const talkLater = async (text: string, options: Parameters<typeof clerk.talk>[1] = {}) => {
   const conversationId = crypto.randomUUID();
   const { script } = clerk.state;
   clerk.state.script = [saying("안녕하세요.")];
-  await clerk.talk("안녕", { ...options, conversationId });
+  await clerk.talk("그렇군요", { ...options, conversationId });
   clerk.state.heard.pop();
   clerk.state.script = script;
   return clerk.talk(text, { ...options, conversationId });
