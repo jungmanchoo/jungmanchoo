@@ -1,6 +1,8 @@
 /* 상품 화면의 "입은 모습"에 끼워 넣은 창(주소에 shop). 배경과 치수표 없이 아바타만 보인다 */
 html.shop,html.shop body{background:transparent!important}
 html.shop:not(.bright) body.embed{background:radial-gradient(ellipse 13vh 2.4vh at 50% 96%,#0004,#0000)!important}/* 발 그림자 */
+/* 배경 칸이 창보다 커서, 몸이 잘리는 쪽은 배경에 스며들게 한다 */
+html.shop.bright[data-range=lower] #stage{mask-image:linear-gradient(transparent,#000 48px)}html.shop.bright[data-range=upper] #stage{mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}
 html.shop .ease{display:none!important}
 /* 아바타 위에서도 손가락으로 화면을 위아래로 넘길 수 있다. 옆으로 밀면 아바타가 돈다 */
 html.shop #stage{touch-action:pan-y!important}
