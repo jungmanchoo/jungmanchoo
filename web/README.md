@@ -71,7 +71,7 @@ pnpm test:pages
 - 목록에 없는 옷은 `bare`를 붙여 몸만 보여 주고, 아직 입혀 볼 수 없다고 적습니다.
 - 한 체형에 한 사이즈만 만들어 둔 옷은 버튼에 "비교" 대신 그 사이즈를 적습니다.
 
-"거울로 보기"(`/mirror`)는 이 목록에서 손님의 체형에 입혀 볼 수 있는 옷만 보여 줍니다. 옷을 고르면 `/products/상품번호/fitting?camera=`이 `webcam_tryon.html?wear`를 끼워 넣고 바로 카메라를 켭니다. `camera`의 값은 상의면 `top`, 하의면 `bottom`입니다. 카메라는 HTTPS 주소나 `localhost`에서만 켜집니다.
+"거울로 보기"(`/mirror`)는 이 목록에서 손님의 체형에 입혀 볼 수 있는 옷만 보여 줍니다. 옷을 고르면 `/products/상품번호/fitting?camera=`이 `webcam_tryon.html`을 끼워 넣습니다. 아바타가 걷는 모습이 먼저 나오고, 위의 단추로 "직접 움직여 보기"와 "직접 입어 보기"를 고르면 카메라를 켭니다. `camera`의 값은 상의면 `top`, 하의면 `bottom`입니다. 카메라는 HTTPS 주소나 `localhost`에서만 켜집니다.
 
 | 자리 | 넣는 것 |
 |---|---|

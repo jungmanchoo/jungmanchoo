@@ -78,6 +78,8 @@ html.guest.webcam :is(#pickb,#moveb,#infoBox,#table){display:none!important}
 html.guest.webcam #bar{gap:0;flex-wrap:nowrap;padding:4px;border-radius:14px;background:#fff;box-shadow:0 1px 6px #0002}
 html.guest.webcam #bar button{border:0;border-radius:10px;background:none;font-weight:500}
 html.guest.webcam #bar button[aria-pressed=true]{background:var(--ink);font-weight:700}
+/* 좁은 화면에서는 "아바타"만 적어 단추 세 개가 한 줄에 들어가게 한다 */
+@media(max-width:560px){html.guest.webcam #bar .long{display:none}}
 html.guest.webcam #quick{position:fixed;left:16px;bottom:16px;z-index:2;display:flex;gap:6px;flex-wrap:wrap}
 html.guest.webcam #quick button{border-radius:999px}
 html.guest.webcam body.mirror #quick{display:none}

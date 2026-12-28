@@ -48,10 +48,10 @@
 
     // 위: 보는 방법 세 가지
     const avatar = make("button", { type: "button", onclick: () => { if (isCamera()) $("moveb").click(); else close(); } });
-    label(avatar, "avatar", "아바타", "아바타로 보기");
+    label(avatar, "avatar", "아바타<span class=\"long\">&nbsp;혼자 움직여 보기</span>", "아바타 혼자 움직여 보기");
     label($("start"), "camera", "직접 입어 보기", "카메라로 내 몸에 입어 보기");
     label($("follow"), "follow", "직접 움직여 보기", "카메라로 내 동작 따라 하기");
-    $("bar").prepend(avatar);
+    $("bar").prepend(avatar, $("follow"), $("start"));
 
     // 아래: 자주 쓰는 동작. 나머지 동작과 옷은 단추를 눌러야 나온다
     const quick = make("div", { id: "quick" });
