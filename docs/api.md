@@ -202,7 +202,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 * POST /products/:id/views         본 기록 (204)
   POST /products/:id/tries         { size, colorName, hemCutCm }  입어 본 기록 (204)
   GET  /products/:id/model         ?size=&colorName=   ProductModel   비슷한 체형에 입힌 3D. 12번
-  GET  /products/:id/reviews       Page<Review>       ?nearMe=true면 나와 키가 비슷한 사람만
+* GET  /products/:id/reviews       Page<Review>       최근 후기부터. 로그인하지 않아도 봄
   GET  /products/:id/questions     Page<Question>     판매자가 답한 것만
   GET  /products/changes           Page<ProductChange>  ?since=  바뀐 옷. 껄룩이 서버가 씀. 10번
   POST /products/by-photo          { imageUrl, slot }  Page<Product>  사진과 비슷한 옷
@@ -213,6 +213,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 없는 상품이면 404 `PRODUCT_NOT_FOUND`, 없는 브랜드면 404 `BRAND_NOT_FOUND`
 - `seen`은 최근 본 옷 8벌까지입니다. 그만 파는 옷은 빠집니다. 로그인하지 않았으면 빈 배열입니다.
 - `alike`는 손님이 본 옷, 입어 본 옷, 담은 옷, 산 옷과 닮은 옷이고, 많이 닮은 것부터 24벌까지입니다. 최근 행동일수록, 보기보다 입어 보기와 담기를 크게 셉니다. `seen`에 있는 옷과 담거나 산 옷, 품절인 옷은 빠집니다. 몸에 맞는지는 서버가 아직 보지 않으니 화면이 안 맞는 옷을 빼고 보여 줍니다.
+- `GET /products/suggestions`는 검색창에 적는 동안 보여 줄 말입니다. 파는 옷이 있는 브랜드 2개까지와 옷 이름을 더해 6개까지 줍니다. 띄어쓰기와 대소문자를 가리지 않고, 뜻이 같은 말(코트와 coat)이 든 이름도 줍니다. 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서이고, 같으면 인기순입니다. 찾은 것이 없으면 마지막 한글을 아직 다 적지 않은 것으로 보고 이어질 수 있는 이름을 줍니다("슬래"로 슬랙스). 이름을 그대로 `q`에 넣으면 그 옷이 나옵니다. `q`가 없거나 `GET /products`의 한도를 넘으면 400입니다.
 - 로그인하지 않았거나, `personalized`가 꺼져 있거나, 기록이 없으면 `alike`는 빈 배열입니다.
 - `views`와 `tries`는 로그인하지 않은 손님이 보내도 204이고 기록하지 않습니다. `tries`의 사이즈나 색이 그 상품에 없거나 바지가 아닌 옷에 `hemCutCm`을 0보다 크게 보내면 400입니다.
 - 입어 본 기록은 판매자의 "입어 본 기록" 화면에 씁니다. 판매자에게는 합친 수만 주고 손님의 치수는 주지 않습니다.
@@ -224,16 +225,16 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - `POST /lag`는 3D 피팅룸이 잰 숫자만 받습니다. 영상, 몸 치수, 누가 쟀는지는 받지 않습니다. 화면은 주소에 `lag`를 붙였을 때만 보냅니다. `mode`는 `avatar`(아바타 혼자), `webcam`, `compare`(사이즈 비교 화면) 중 하나이고, `rows`는 동작마다 한 줄씩 30줄까지입니다. 재지 못한 값은 `null`이고, -100만부터 100만까지만 받습니다. 같은 `run`의 같은 동작은 다시 보내도 한 번만 남습니다. 재는 값의 이름은 `api/src/lag/lag.controller.ts`에 있습니다.
 - `GET /lag`의 `avg`는 방식, 버전, 동작마다 잰 횟수(`n`)와 평균이고, `last`는 방식마다 마지막에 잰 것입니다. 화면의 지연 측정 창만 써서 목록 모양(`Page`)이 아닙니다.
 - 브랜드 이름은 겹치지 않습니다. 그래서 주소에 이름을 씁니다.
-- 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다.
+- 판매 중인 옷만 줍니다. 확인 중인 옷의 번호로 상세를 부르면 404입니다. `GET /products/changes`만 그만 파는 옷의 번호를 `product: null`과 함께 알려 줍니다.
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
 - `cursor`는 받을 때와 같은 `sort`로 보내야 합니다. 다르면 400입니다.
 - `sort=popular`는 팔린 수가 많은 옷이 먼저 나옵니다. 팔린 수가 같은 옷은 올린 때와 상관없이 섞어서, 신상품과 같은 순서로 나오지 않게 합니다. 섞은 순서는 늘 같습니다.
-- `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다.
+- `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다. `fit`은 서버가 만들 때까지 화면이 조건에 맞는 옷을 모두 받아 고릅니다(`web/src/api/client.ts`).
 
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 
 ```
-q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 붙여 쓴 "검정바지"는 "검정 바지"로도 찾음. 표는 api/src/products/search-words.ts
+q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 붙여 쓴 "검정바지"는 "검정 바지"로도 찾음. 브랜드와 옷 이름은 띄어쓰기를 가리지 않음("일자슬랙스"). 표는 api/src/products/search-words.ts
 kind                 top, outer, pants, skirt, dress
 gender               female, male, unisex. female과 male에는 unisex와 성별을 모르는 옷(null)도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
@@ -335,7 +336,7 @@ type Brand = {
   GET    /orders                                            Page<Order>   내 주문, 최근 것부터
 * GET    /orders/:id                                        Order
   POST   /orders/:id/cancel                                 Order
-  POST   /shipments/:id/received                            Order   "잘 받았어요"
+* POST   /shipments/:id/received                            Order   "잘 받았어요"
   GET    /repair-shops                                      Page<RepairShop>
   GET    /me/coupons                                        Page<Coupon>
   POST   /me/coupons/:id/claim                              Coupon  브랜드 쿠폰 받기
@@ -369,6 +370,8 @@ type Brand = {
 | 409 | `OUT_OF_STOCK` | `details`에 `{ itemIds: string[] }` |
 | 409 | `PRICE_CHANGED` | `expectedTotal`이 서버 계산과 다름 |
 | 409 | `ALREADY_PREPARING` | 판매자 한 곳이라도 준비를 시작해서 취소할 수 없음 |
+| 404 | `SHIPMENT_NOT_FOUND` | 받았다고 한 배송이 없거나 남의 배송 |
+| 409 | `NOT_SHIPPED` | 판매자가 보내기 전에 받았다고 함 |
 
 ```ts
 type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number }; // 안 줄이면 0
@@ -442,6 +445,8 @@ type Order = {
 
 `orderNumber`는 주문한 날(한국 시간)과 네 자리 이상의 숫자이고 DB가 만듭니다. 뒤 숫자는 날이 바뀌어도 이어서 늘어나므로 그날 몇 번째 주문인지를 뜻하지 않습니다. 짐작하기 쉬운 번호라서 이 번호로 주문을 찾는 주소는 만들지 않습니다.
 
+택배사와 아직 잇지 않아서, 손님이 "잘 받았어요"를 눌러야 `delivered`가 됩니다. 이미 받은 배송에 다시 눌러도 답은 같습니다.
+
 배송 상태는 주문이 아니라 `Shipment`에 있습니다. 한 번에 두 브랜드의 옷을 사면 두 판매자가 따로 보내기 때문입니다.
 
 결제를 토스페이먼츠로 붙이면 주문이 두 단계가 됩니다. `POST /orders`가 결제 전 주문을 만들고, 손님이 결제창을 마친 뒤 서버가 토스에 승인을 요청합니다. 결제 방식을 정하면 이 부분을 고칩니다.
@@ -457,9 +462,9 @@ PATCH  /returns/:id            { answer }   판매자의 질문에 답하기    
 DELETE /returns/:id            신청 취소 (204)
 POST   /returns/:id/dispute    { dispute }  거절당한 반품을 운영자에게 부탁하기   ReturnRequest
 
-GET    /me/reviews             Page<Review>
-POST   /reviews                { orderItemId, stars, fit, text }    Review (201)
-DELETE /reviews/:id            204
+* GET    /me/reviews             Page<Review>
+* POST   /reviews                { orderItemId, stars, fit, text, showHeight }    Review (201)
+* DELETE /reviews/:id            204
 POST   /reviews/:id/report     204
 
 GET    /me/questions           Page<Question>
@@ -472,7 +477,11 @@ POST   /questions              { productId, topic, title, question }  Question (
 - `misfit`은 `reason`이 `misfit`일 때만, `triedFit`은 `misfit`이 있을 때만 보냅니다.
 - 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`, 거절한 뒤에 취소하면 409 `ALREADY_REFUSED`
 - 판매자가 이유를 적어 거절하면(`refused`) 손님은 운영자에게 한 번 부탁할 수 있습니다(`disputed`). 거절한 반품이 아니거나 운영자가 이미 정했으면 409 `NOT_REFUSED`(2026-12-26 소망)
-- 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
+- 후기는 받은 옷(`delivered`)에만 쓰고, 산 옷 하나에 한 번만 씁니다. 받기 전이면 409 `NOT_DELIVERED`, 두 번째는 409 `ALREADY_REVIEWED`, 산 옷이 아니면 404 `ORDER_ITEM_NOT_FOUND`
+- 판매자가 자기 가게의 옷에 쓰면 409 `OWN_PRODUCT`(2026-12-28 소망)
+- `text`는 1자부터 300자까지입니다. 후기는 고치지 않고 지운 뒤 다시 씁니다. 내 후기가 아니면 404 `REVIEW_NOT_FOUND`
+- 후기는 누구나 보므로 `name`은 첫 글자만 남기고(`민**`, 별은 늘 두 개), `heightCm`은 `showHeight`가 `true`일 때만 쓴 때의 키를 남깁니다. 아니면 `null`입니다.
+- 나와 키가 비슷한 사람의 후기는 화면이 받은 후기에서 고릅니다. 후기 신고(`/reviews/:id/report`)와 판매자의 답글은 서버에 아직 없습니다.
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
 
 ```ts
@@ -497,7 +506,7 @@ type Review = {
   id: string;
   product: { id: string; name: string };
   name: string;
-  heightCm: number | null; // 체형을 안 넣은 손님이면 null
+  heightCm: number | null; // 보여 주지 않기로 했거나 체형을 안 넣은 손님이면 null
   size: Size;
   stars: number;           // 1에서 5
   fit: "small" | "right" | "large";
@@ -1003,8 +1012,10 @@ type ProductChange = {
 
 바뀐 가격과 재고
 
-- 껄룩이 서버가 1분마다 부릅니다. 이름, 사진, 가격, 재고가 바뀌었거나 새로 팔거나 그만 파는 옷이 바뀐 순서대로 나옵니다.
-- `since`를 안 보내면 지금 파는 옷을 모두 줍니다. 처음 한 번만 이렇게 부릅니다.
+- 껄룩이 서버가 1분마다 부릅니다. 이름, 사진, 가격, 재고가 바뀌었거나 새로 팔거나 그만 파는 옷이 먼저 바뀐 것부터 나오고, 바뀐 시각이 같으면 번호 순서입니다. 가게의 입점 승인이 바뀌면 그 가게의 판매 중인 옷도 바뀐 옷으로 나옵니다.
+- `since`를 안 보내면 지금 파는 옷을 모두 줍니다. 껄룩이 서버는 켤 때, 검색 표를 다시 만든 뒤, 1시간마다 이렇게 부릅니다.
+- `since`를 보내면 그 시각이나 그 뒤에 바뀐 옷을 줍니다. 그만 파는 옷은 `product`가 `null`이고 `stock`이 빈 배열입니다. 한 번도 판 적이 없는 옷은 나오지 않습니다.
+- 다음 쪽을 부를 때는 `cursor`와 함께 `since`를 다시 보냅니다. `limit`은 1번과 같고, `total`은 쪽과 상관없이 조건에 맞는 옷의 수입니다. `since`, `limit`, `cursor`가 틀리면 400입니다.
 - 다음에는 마지막으로 받은 `changedAt`에서 1분을 뺀 값을 `since`로 보냅니다. 동시에 바뀐 옷을 놓치지 않기 위해서입니다. 같은 옷이 또 올 수 있으니 `productId`로 덮어씁니다.
 - 손님에게 보여 주는 재고는 화면이 쇼핑몰 서버에서 다시 받습니다.
 
@@ -1118,7 +1129,7 @@ type BodyModel = {
 ```
 
 - 체형을 고르는 기준은 상품 3D와 같습니다. 같은 손님에게는 상품 3D와 이 주소가 같은 `presetId`를 줍니다.
-- 화면에는 손님과 키 차이가 5cm 이하면 "비슷한 체형(키 OOcm)의 3D 몸", 넘으면 "키 OOcm 아바타"라고 적습니다. 몸 파일에는 기본옷이 이미 들어 있고, 화면은 옷을 더 입히지 않습니다.
+- 화면은 3D 몸 아래에 누구의 몸인지 적지 않습니다. 화면을 읽어 주는 프로그램에는 손님과 키 차이가 5cm 이하면 "나와 비슷한 체형의 3D 몸", 넘으면 "3D 아바타"라고 알립니다. 몸 파일에는 기본옷이 이미 들어 있고, 화면은 옷을 더 입히지 않습니다.
 - 치수 숫자와 핏은 `presetBody`가 아니라 손님의 치수로 계산합니다.
 
 ### 3D 서버
@@ -1177,13 +1188,15 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 손님 몸에 맞춰 3D를 새로 만드는 시기 | 30일 발표 뒤. 그때까지는 미리 만든 체형 10개 | 은기, 소망 |
 | 핏 계산을 어디서 하는지 | 화면과 서버가 같은 식을 씀. 서버는 `fit` 조건에 필요함 | 은기, 소망 |
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
-| 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 추천 키워드 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
+| 오늘 뭐 입지, 추천 키워드 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
 | 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
 | `types`에 쓸 옷 종류 낱말 | 기억하는 취향에는 껄룩이 서버의 낱말을 씀. `POST /recommendations/rank`에 쓸 낱말은 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
 입고 있는 옷, 손님마다의 최근 검색어, 옷장의 배경과 조명은 서버에 저장하지 않고 브라우저에만 둡니다.
+
+추구미 찾기와 스타일 입어 보기에는 새 주소가 없습니다. 화면이 `GET /products`로 받은 옷을 `web/src/features/today/looks.ts`의 낱말 규칙으로 맞추고, 찾은 추구미는 `PATCH /me`의 `taste`로 저장합니다.
 
 ## 15. 화면 코드에서 바꿀 것
 

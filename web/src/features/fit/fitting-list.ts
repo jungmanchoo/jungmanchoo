@@ -15,8 +15,10 @@ export type Lists = {
   bodies: PresetBody[];
   products: Record<string, { garment: string; bodies: string[] }>;
   /** 입혀 둔 옷. 이름은 "체형/옷_사이즈" */
-  items: Record<string, { fit?: Partial<Record<Part, { body?: unknown }>> }>;
+  items: Record<string, { fit?: Partial<Record<Part, { body?: unknown; ease?: unknown }>> }>;
   skirts: { id: string; g: string[]; sizes: string[] }[];
+  /** 3D 옷의 종류. 예: "top", "pants" */
+  kinds: Record<string, unknown>;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,8 +29,9 @@ const isList = (data: unknown): data is Pick<Lists, "bodies" | "products"> => is
   && Array.isArray(data.bodies) && data.bodies.every((body) => isRecord(body) && typeof body.id === "string" && typeof body.sex === "string" && typeof body.heightCm === "number")
   && isRecord(data.products) && Object.values(data.products).every((made) => isRecord(made) && typeof made.garment === "string" && areTexts(made.bodies));
 
+/** 옷을 더하면 세 파일이 함께 바뀐다. 브라우저가 하나만 예전 것을 쓰면 다른 체형이 나와서 매번 새것인지 묻는다. */
 const read = async (name: string): Promise<unknown> => {
-  const answer = await fetch(`/photos/3d/${name}`);
+  const answer = await fetch(`/photos/3d/${name}`, { cache: "no-cache" });
   return answer.ok ? answer.json().catch(() => null) : null;
 };
 
@@ -36,7 +39,8 @@ const load = async (): Promise<Lists | null> => {
   const [list, made, setting] = await Promise.all([read("products.json"), read("out/items.json"), read("fitting.json")]);
   if (!isList(list) || !isRecord(made) || !isRecord(made.items)) return null;
   const skirts = isRecord(setting) && Array.isArray(setting.skirts) ? setting.skirts.filter((skirt) => isRecord(skirt) && typeof skirt.id === "string" && areTexts(skirt.g) && areTexts(skirt.sizes)) : [];
-  return { ...list, items: made.items as Lists["items"], skirts };
+  const kinds = Object.fromEntries((Array.isArray(made.products) ? made.products : []).filter(isRecord).map(({ id, kind }) => [String(id), kind]));
+  return { ...list, items: made.items as Lists["items"], skirts, kinds };
 };
 
 /** 사이트의 사이즈 "M(30)"은 3D 목록에 "M"으로 적혀 있다. */

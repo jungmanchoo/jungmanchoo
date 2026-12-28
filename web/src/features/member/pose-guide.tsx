@@ -4,6 +4,8 @@ const outlines = {
   side: "M82.5 10.1L77.3 10.5L74.9 11.5L72.6 13.4L70.5 17.3L70.2 22.2L69.0 25.2L70.7 32.3L72.0 33.4L76.4 34.8L78.4 40.1L77.8 43.1L71.4 55.1L70.4 59.8L71.1 62.8L72.0 77.3L71.8 85.4L73.9 100.1L72.8 114.5L73.3 122.1L75.4 137.0L78.4 146.5L81.4 169.9L81.4 175.4L80.4 179.0L78.8 181.2L73.9 184.5L65.6 187.8L65.2 189.1L66.4 189.8L88.0 189.9L90.5 188.6L91.3 186.4L90.2 173.3L91.3 150.6L90.7 146.0L88.0 136.8L87.8 133.2L91.0 108.6L92.3 105.2L94.9 101.2L95.9 97.0L95.4 92.6L91.3 83.3L90.3 77.2L90.9 69.5L93.7 56.2L94.2 50.0L93.0 43.7L89.0 36.8L87.5 31.1L87.9 27.7L90.9 21.9L91.0 16.7L89.5 13.7L87.8 12.0Z",
 };
 
-export const PoseGuide = ({ view }: { view: keyof typeof outlines }) => (
-  <svg aria-hidden viewBox="0 0 160 200" className="h-48 w-full"><path d={outlines[view]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+export type View = keyof typeof outlines;
+
+export const PoseGuide = ({ view, className = "h-48 w-full" }: { view: View; className?: string }) => (
+  <svg aria-hidden viewBox="0 0 160 200" className={className}><path d={outlines[view]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
 );

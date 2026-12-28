@@ -6,6 +6,7 @@ import { useProductList } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ProductPicture } from "@/features/catalog/product-card";
+import { isForSex } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { ClerkHello } from "@/features/clerk/clerk-face";
 import { callClerk } from "@/features/clerk/clerk-store";
@@ -178,7 +179,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const sale = isReal ? onSale.filter(hasPhoto) : onSale;
   const wearer = personalized ? member : null;
   const fitOf = (product: Product) => (wearer ? bestFit(wearer.body, product, wearer.preference) : null);
-  const pick = products.find((product) => fitOf(product)?.wearable) ?? products.at(0);
+  const pick = products.find((product) => isForSex(product, wearer?.info.sex) && fitOf(product)?.wearable) ?? products.at(0);
   const pickFit = pick && fitOf(pick);
   const newest = mixBrands(products.filter((product) => product !== pick && hasPhoto(product))).slice(0, 3);
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
@@ -202,7 +203,7 @@ export function Banner({ products, member, personalized, place }: { products: Pr
       ...(isReal ? { color: "bg-linear-to-b from-[#bfe3cb] from-82% to-[#8fc4a2] to-82% text-[#173d27]", backdrop: <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_45%,#fffc_0_16%,#fff6_16%_27%,transparent_27%)] max-sm:bg-[radial-gradient(circle_at_50%_66%,#fffc_0_22%,#fff6_22%_36%,transparent_36%)]" />, children: <PopularGarments /> } : onPhoto(fullRack.src, "object-[50%_40%]")) },
     ...(shows.photoSearch ? [{ key: "photo", color: "bg-[#5c6b4c] text-white", label: "사진으로 찾기", go: "/photo", title: <>마음에 든 옷차림<br />사진으로 찾아요</>, note: "찍어 둔 사진을 넣어 보세요", backdrop: <Photo src={phonePhoto.src} className="object-[54%_50%] sm:origin-left sm:scale-125 sm:object-[50%_40%]" /> }] : []),
     { key: "top", color: "bg-[#5a3a2c] text-white", label: "상의", go: "/list/top", title: <>포근하게<br />겹쳐 입는 계절</>, note: "상의만 모아 보기", backdrop: <Photo src={knitStack.src} className="object-[82%_50%] sm:object-[50%_40%]" /> },
-    { key: "mirror", color: "bg-linear-to-b from-sun from-78% to-[#e9b52a] to-78%", label: "거울로 보기", go: "/mirror", title: <>거울 앞에 선 것처럼<br />입어 보세요</>, note: "옷을 바꿔 가며 볼 수 있어요", children: <ArchMirror product={upper} /> },
+    { key: "mirror", color: "bg-linear-to-b from-sun from-78% to-[#e9b52a] to-78%", label: "3D 피팅룸", go: "/mirror", title: <>거울 앞에 선 것처럼<br />입어 보세요</>, note: "옷을 바꿔 가며 볼 수 있어요", children: <ArchMirror product={upper} /> },
     { key: "beige", color: "bg-[#6f6c67] text-white", label: "색으로 고르기", go: "/list/all?color=beige", title: <>톤을 맞춰 입는<br />베이지</>, note: "베이지색 옷만 모아 보기", backdrop: <Photo src={beigeCoats.src} className="object-[88%_50%] sm:object-[50%_60%]" /> },
     { key: "pants", label: "바지", go: "/list/pants", title: <>바지는<br />길이부터 봐요</>, note: "인기 바지부터 모아 보기",
       ...(isReal ? { color: "bg-linear-to-b from-[#d6ccf2] from-82% to-[#a897d6] to-82% text-[#2c1f57]", backdrop: <Glow />, children: <PopularGarments kind="pants" /> } : onPhoto(jeansRow.src, "object-[70%_50%] sm:object-[50%_60%]")) },

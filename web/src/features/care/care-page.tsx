@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Product } from "@/features/catalog/catalog-types";
@@ -6,12 +7,15 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { Mannequin } from "@/features/fit/mannequin";
+import { mendText } from "@/features/fit/mending";
 import type { RepairShop } from "@/api/contract";
 import { daysText, repairShops } from "@/features/checkout/order-rules";
+import { useOwned } from "@/features/closet/use-owned";
 import { useLife } from "@/features/shell/life-store";
+import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { MemberOnly, Page, Stars } from "@/features/shell/parts";
-import { type Member, useShop } from "@/features/shell/shop-store";
-import { Button, Choices } from "@/features/shell/ui";
+import type { Choice, Member, Owned } from "@/features/shell/shop-store";
+import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 
 const works: Record<string, [string, number][]> = {
   bottom: [["밑단 줄이기", 3000], ["허리 줄이기", 9000], ["통 줄이기", 12000], ["무릎 덧대기", 8000]],
@@ -19,6 +23,13 @@ const works: Record<string, [string, number][]> = {
 };
 const fabrics = { cotton: { label: "면", price: 0, detail: "plain" }, denim: { label: "데님", price: 6000, detail: "denim" }, wool: { label: "울", price: 18000, detail: "crease" } } as const;
 const paints = [["블랙", "#3a3a3e"], ["네이비", "#33415f"], ["베이지", "#cdb797"], ["올리브", "#7e8260"], ["와인", "#6f2f3a"]] as const;
+
+/** 비교 화면에서 저장한 "허리 줄임 2.4cm, 바지 기장 줄임 3cm"에서 여기서 맡길 수 있는 일과 그 길이를 고른다. 늘리는 일은 수선집에 물어봐야 해서 고르지 않는다. */
+const workNames: [RegExp, string][] = [[/허리 줄임/, "허리 줄이기"], [/(바지|치마) 기장 줄임/, "밑단 줄이기"], [/소매 기장 줄임/, "소매 줄이기"], [/통 줄임/, "통 줄이기"], [/품 줄임/, "품 줄이기"]];
+const amountsOf = (text = "") => new Map(text.split(", ").flatMap((part) => workNames.filter(([pattern]) => pattern.test(part)).map(([, name]) => [name, part.match(/[\d.]+cm/)?.[0] ?? ""] as const)));
+/** 고칠 수 있는 옷 한 벌. mend는 비교 화면에서 저장한 고친 곳이고, 아직 사지 않은 옷은 맡길 수 없다. */
+type Cloth = Choice & { isOwned: boolean };
+const isSameCloth = (a: Choice, b: Choice) => a.productId === b.productId && a.size === b.size && a.colorName === b.colorName;
 
 export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; value: string | null; onChange: (id: string) => void }) {
   return (
@@ -28,22 +39,32 @@ export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; valu
   );
 }
 
-function Care({ member }: { member: Member }) {
+function Care({ member, owned }: { member: Member; owned: Owned[] }) {
   const router = useRouter();
-  const owned = useShop((state) => state.owned);
-  const { repairs, put } = useLife();
+  const { repairs, looks, put } = useLife();
+  // 비교 화면에서 고쳐 저장한 옷. 룩북에는 비워 둔 칸도 있다. 같은 옷을 여러 번 저장했으면 가장 나중 것을 쓴다
+  const mended = looks.flatMap(({ outfit }) => Object.values(outfit)).filter((choice) => !!choice?.mend && !!findProduct(choice.productId)).filter((choice, at, all) => all.findIndex((one) => isSameCloth(one, choice)) === at);
+  // 가진 옷에는 저장해 둔 고친 곳을 붙인다. 밑단은 주문할 때 이미 줄였으면 다시 고르지 않는다
+  const clothes: Cloth[] = [
+    ...owned.filter(({ productId }) => findProduct(productId)).map((item) => {
+      const saved = mended.find((choice) => isSameCloth(choice, item));
+      return { ...item, isOwned: true, ...(saved && { mend: item.hemCutCm > 0 ? saved.mend : mendText(saved) }) };
+    }),
+    ...mended.filter((choice) => !owned.some((item) => isSameCloth(item, choice))).map((choice) => ({ ...choice, isOwned: false })),
+  ].toSorted((a, b) => Number(!!b.mend) - Number(!!a.mend));
   const [tab, setTab] = useState<"fix" | "make">("fix");
   const [index, setIndex] = useState(0);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>([...amountsOf(clothes[0]?.mend).keys()]);
   const [shopId, setShopId] = useState("a");
   const [fabric, setFabric] = useState<keyof typeof fabrics>("cotton");
   const [paint, setPaint] = useState<string>("네이비");
   const [ease, setEase] = useState<"slim" | "straight" | "wide">("straight");
   const [length, setLength] = useState(0);
   const shop = repairShops.find(({ id }) => id === shopId)!;
-  const cloth = owned[Math.min(index, owned.length - 1)];
+  const cloth = clothes[Math.min(index, clothes.length - 1)];
   const product = cloth && findProduct(cloth.productId)!;
   const kind = product?.kind;
+  const amounts = amountsOf(cloth?.mend);
   const options = works[kind === "pants" || kind === "skirt" ? "bottom" : "upper"];
   const fixPrice = options.filter(([name]) => chosen.includes(name)).reduce((sum, [, price]) => sum + price, 0) + shop.extra;
   const makePrice = 59000 + fabrics[fabric].price;
@@ -53,13 +74,17 @@ function Care({ member }: { member: Member }) {
   return (
     <Page title="수선 / 맞춤 제작">
       <Choices hideLegend legend="할 일" value={tab} onChange={setTab} options={[{ value: "fix", label: "수선" }, { value: "make", label: "맞춤 제작" }]} />
+      {tab === "fix" && !product && <p className="py-10 text-center text-lg text-stone-600">아직 고칠 옷이 없어요. 산 옷이 여기에 모여요.<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
       {tab === "fix" ? product && (
         <div className="mt-6 grid items-start gap-8 md:grid-cols-2">
-          <ul className="grid grid-cols-3 gap-2">{owned.map((item, at) => { const row = findProduct(item.productId)!; return <li key={at}><button type="button" aria-pressed={index === at} onClick={() => { setIndex(at); setChosen([]); }} className="w-full rounded-xl border-2 border-stone-200 p-2 text-sm font-bold aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={row} color={row.colors.find(({ name }) => name === item.colorName)} className="h-28 w-full" />{row.name}</button></li>; })}</ul>
+          <ul className="grid grid-cols-3 gap-2">{clothes.map((item, at) => { const row = findProduct(item.productId)!; return <li key={at}><button type="button" aria-pressed={index === at} onClick={() => { setIndex(at); setChosen([...amountsOf(item.mend).keys()]); }} className="w-full rounded-xl border-2 border-stone-200 p-2 text-sm font-bold aria-pressed:border-ink aria-pressed:bg-sunlight"><ProductPicture product={row} color={row.colors.find(({ name }) => name === item.colorName)} className="h-28 w-full" />{row.name}{item.mend && <span className="mt-1 block font-medium text-stone-600">{item.size}, {item.mend}</span>}</button></li>; })}</ul>
           <div className="grid gap-6">
-            <fieldset><legend className="mb-2 font-bold">고칠 곳</legend>{options.map(([name, price]) => <label key={name} className="flex min-h-13 items-center gap-3 border-b border-stone-200 text-lg"><input type="checkbox" checked={chosen.includes(name)} onChange={(event) => setChosen(event.target.checked ? [...chosen, name] : chosen.filter((item) => item !== name))} className="size-5 accent-ink" /><span className="flex-1">{name}</span><b>{won(price)}</b></label>)}</fieldset>
+            {cloth.mend && <p className="rounded-xl bg-sunlight px-4 py-3"><b>비교 화면에서 저장한 수선: {cloth.mend}</b>{/늘림/.test(cloth.mend) && <span className="block">늘리는 수선은 수선집에 먼저 물어봐야 해서 함께 맡기지 않아요.</span>}</p>}
+            <fieldset><legend className="mb-2 font-bold">고칠 곳</legend>{options.map(([name, price]) => <label key={name} className="flex min-h-13 items-center gap-3 border-b border-stone-200 text-lg"><input type="checkbox" checked={chosen.includes(name)} onChange={(event) => setChosen(event.target.checked ? [...chosen, name] : chosen.filter((item) => item !== name))} className="size-5 accent-ink" /><span className="flex-1">{name}{amounts.get(name) && ` ${amounts.get(name)}`}</span><b>{won(price)}</b></label>)}</fieldset>
             <ShopPick shops={repairShops} value={shopId} onChange={setShopId} />
-            <Button disabled={chosen.length === 0} onClick={() => send(product.name, chosen.join(", "), fixPrice)}>{chosen.length ? `${won(fixPrice)} 맡기기` : "맡기기"}</Button>
+            {cloth.isOwned
+              ? <Button disabled={chosen.length === 0} onClick={() => send(product.name, chosen.map((name) => [name, amounts.get(name)].filter(Boolean).join(" ")).join(", "), fixPrice)}>{chosen.length ? `${won(fixPrice)} 맡기기` : "맡기기"}</Button>
+              : <div className="grid gap-2"><p>아직 사지 않은 옷이에요. 옷을 산 뒤에 맡길 수 있어요.</p><ButtonLink href={`/products/${product.id}`}>상품 보러 가기</ButtonLink></div>}
           </div>
         </div>
       ) : (
@@ -77,4 +102,11 @@ function Care({ member }: { member: Member }) {
     </Page>
   );
 }
-export const CarePage = () => <MemberOnly path="/care">{(member) => <Care member={member} />}</MemberOnly>;
+/** 산 옷이 나중에 끼어들면 고른 옷의 자리가 밀려 다른 옷을 맡기게 되므로, 다 받은 뒤에 고르게 한다. */
+function CareWhenReady({ member }: { member: Member }) {
+  const { owned, isFetching, error, retry } = useOwned();
+  if (isFetching) return <Page title="수선 / 맞춤 제작"><BoxLoading /></Page>;
+  if (error) return <Page title="수선 / 맞춤 제작"><LoadFailed what="산 옷을" error={error} onRetry={retry} /></Page>;
+  return <Care member={member} owned={owned} />;
+}
+export const CarePage = () => <MemberOnly path="/care">{(member) => <CareWhenReady member={member} />}</MemberOnly>;

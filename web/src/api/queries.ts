@@ -49,7 +49,7 @@ export function followStores(client: QueryClient) {
       if (now.orders !== old.orders && client.isMutating() === 0) refresh("product", "cart", "quote", "orders", "order");
     }),
     useWork.subscribe((now, old) => { if (now.listings !== old.listings || now.returns !== old.returns) refresh("products", "product", "brands", "suggestions", "recent", "cart", "quote"); if (now.returns !== old.returns) refresh("returns"); }),
-    useLife.subscribe((now, old) => { if (now.marks !== old.marks) refresh("quote"); if (now.marks !== old.marks || now.reviews !== old.reviews) refresh("orders", "order"); }),
+    useLife.subscribe((now, old) => { if (now.marks !== old.marks) refresh("quote"); if (now.marks !== old.marks || now.reviews !== old.reviews) refresh("orders", "order", "reviews"); }),
   ];
   return () => stops.forEach((stop) => stop());
 }
@@ -221,7 +221,7 @@ export function usePlaceOrder() {
 export const useOrder = (id: string) => useQuery({ queryKey: ["order", id], queryFn: () => api.orderById(id) });
 
 /** 배송 단계는 시간이 지나면 바뀌어서 볼 때마다 새로 받는다. */
-export const useOrders = () => useQuery({ queryKey: ["orders"], queryFn: api.orders, staleTime: 0 });
+export const useOrders = (enabled = true) => useQuery({ queryKey: ["orders"], queryFn: api.orders, staleTime: 0, enabled });
 function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrder>) {
   const client = useQueryClient();
   return useMutation({
@@ -231,7 +231,7 @@ function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrde
   });
 }
 /** 판매자가 묻거나 받으면 바뀌어서 볼 때마다 새로 받는다. */
-export const useReturns = () => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0 });
+export const useReturns = (enabled = true) => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0, enabled });
 function useReturnChange<T>(change: (value: T) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({ mutationFn: change, onSettled: () => client.invalidateQueries({ queryKey: ["returns"] }) });
@@ -243,6 +243,16 @@ export const useCancelReturn = () => useReturnChange(api.cancelReturn);
 
 export const useCancelOrder = () => useOrderChange(api.cancelOrder);
 export const useReceived = () => useOrderChange(api.received);
+
+export const useReviews = (productId: string) => useQuery({ queryKey: ["reviews", productId], queryFn: () => api.reviews(productId) });
+export const useMyReviews = () => useQuery({ queryKey: ["reviews", "mine"], queryFn: api.myReviews });
+function useReviewChange<T>(change: (value: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  // 별점과 후기 수는 상품에도, 후기를 썼는지는 주문에도 있다.
+  return useMutation({ mutationFn: change, onSettled: () => { for (const name of ["reviews", "orders", "order", "product", "products"]) void client.invalidateQueries({ queryKey: [name] }); } });
+}
+export const useWriteReview = () => useReviewChange(api.writeReview);
+export const useRemoveReview = () => useReviewChange(api.removeReview);
 
 const memoriesKey = ["memories"];
 /** 껄룩이가 기억하는 취향 */

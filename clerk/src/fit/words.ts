@@ -45,8 +45,11 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   const bandNote = (part: RoomPart, shown: SizeFit[]) =>
     waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < 0) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
   const basisOf = (part: RoomPart, shown: SizeFit[]): Basis => ({ label: `${partNames[part]} 여유`, value: shown.map((fit) => `${fit.size} ${roomOf(fit, part)}cm`).join(", ") });
-  const measureNote = (part: RoomPart, shown: SizeFit[]) =>
-    garment.sizes.some((row) => shown.some((fit) => fit.size === row.size) && row.guessed?.includes(flatOf[part]!)) ? [`${partNames[part]} 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.`] : [];
+  const measureNote = (part: RoomPart, shown: SizeFit[]) => {
+    const rows = garment.sizes.filter((row) => shown.some((fit) => fit.size === row.size));
+    if (rows.some((row) => row.guessed?.includes(flatOf[part]!))) return [`${partNames[part]} 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.`];
+    return rows.some((row) => row.estimated?.includes(flatOf[part]!)) ? [`${partNames[part]} 치수는 판매자가 어림잡은 값이에요.`] : [];
+  };
   const guessNote = (used: (keyof typeof bodyNames)[]) => {
     const guessed = used.map((key) => bodyNames[key]).filter(([part]) => !profile.measuredParts.includes(part as BodyPart)).map(([, name]) => name);
     return guessed.length > 0 ? [`${guessed.join("와 ")}는 짐작한 치수라 조금 다를 수 있어요.`] : [];

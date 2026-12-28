@@ -2,6 +2,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "@/features/shell/ui";
 import type { Garment3d } from "./dress-up";
+import type { Room } from "./scene";
 
 /** 나란히 선 아바타들. 하나를 돌리면 나머지도 같이 돈다. */
 export type AvatarGroup = { frames: Set<HTMLIFrameElement>; turned: { view: number[]; look: number[] } | null };
@@ -15,7 +16,7 @@ const WAIT_MS = 45_000;
 
 const send = (frame: HTMLIFrameElement | null, message: object) => frame?.contentWindow?.postMessage(message, window.location.origin);
 
-/** 처음 여는 주소. 옷이 없으면 몸만 보여 준다(bare). */
+/** 처음 여는 주소. 옷이 없으면 기본옷을 입은 몸을 보여 준다(bare). */
 const addressOf = (bodyId: string, wearing: Wearing | null) => `/fitting/webcam_tryon.html?${new URLSearchParams({
   embed: "", shop: "", body: bodyId,
   ...(wearing ? { product: wearing.garment, size: wearing.size, ...(wearing.lower && { other: wearing.lower.garment, os: wearing.lower.size }) } : { bare: "" }),
@@ -25,7 +26,7 @@ const addressOf = (bodyId: string, wearing: Wearing | null) => `/fitting/webcam_
  * 3D 아바타 하나. 그리는 일은 public/fitting/webcam_tryon.html이 하고, 여기서는 그 화면을 배경 없이(shop) 끼워 넣는다.
  * wearing이 null이면 옷 없이 몸만 보여 준다. 같은 몸이 옷만 바꿔 입을 때는 화면을 새로 열지 않아서 빠르고, 돌려 둔 방향이 그대로다.
  */
-export function AvatarView({ bodyId, wearing, pose = "stand", label, group, className }: { bodyId: string; wearing: Wearing | null; pose?: Pose; label: string; group: RefObject<AvatarGroup>; className: string }) {
+export function AvatarView({ bodyId, wearing, pose = "stand", room = null, label, group, className, onPairFail }: { /** 함께 입힌 옷 때문에 못 불러왔을 수 있을 때 부른다. 부르는 쪽이 그 옷을 빼면 화면을 새로 연다 */ onPairFail?: () => void; /** 뒤에 세울 3D 장소. 없으면 배경을 비워 둔다 */ room?: Room | null; bodyId: string; wearing: Wearing | null; pose?: Pose; label: string; group: RefObject<AvatarGroup>; className: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "changing" | "failed">("loading");
   const [tries, setTries] = useState(0);
@@ -38,8 +39,8 @@ export function AvatarView({ bodyId, wearing, pose = "stand", label, group, clas
   const { src } = opened;
   /** 화면이 지금 입고 있는 옷 */
   const worn = useRef(src);
-  const latest = useRef({ wearing, pose });
-  useEffect(() => { latest.current = { wearing, pose }; });
+  const latest = useRef({ wearing, pose, room, now, onPairFail });
+  useEffect(() => { latest.current = { wearing, pose, room, now, onPairFail }; });
 
   useEffect(() => {
     const own = frame.current;
@@ -51,10 +52,15 @@ export function AvatarView({ bodyId, wearing, pose = "stand", label, group, clas
     late.current = setTimeout(() => setState("failed"), WAIT_MS);
     const listen = ({ origin, source, data }: MessageEvent) => {
       if (origin !== window.location.origin || source !== own.contentWindow || !data) return;
-      if (data.fail) { clearTimeout(late.current); setState("failed"); }
+      if (data.fail) {
+        clearTimeout(late.current);
+        const { onPairFail, now } = latest.current;
+        // 함께 입힌 옷을 빼고 한 번 더 연다. 나란히 선 다른 아바타가 먼저 뺐으면 주소가 이미 바뀌어 있다
+        if (onPairFail || worn.current !== now) { onPairFail?.(); setState("loading"); setTries((count) => count + 1); } else setState("failed");
+      }
       if (data.ready) {
         clearTimeout(late.current);
-        send(own, { act: latest.current.pose, kind: "", space: false, ...all.turned });
+        send(own, { room: latest.current.room ?? "", act: latest.current.pose, kind: "", space: false, ...all.turned });
         setState("ready");
       }
       if (data.view && data.look) {
@@ -77,6 +83,8 @@ export function AvatarView({ bodyId, wearing, pose = "stand", label, group, clas
     send(frame.current, { item: { id: wearing.garment, size: wearing.size, other: wearing.lower?.garment, os: wearing.lower?.size } });
   }, [now, isOpen]);
   useEffect(() => { if (isOpen) send(frame.current, { act: pose }); }, [pose, isOpen]);
+
+  useEffect(() => { if (isOpen) send(frame.current, { room: room ?? "" }); }, [room, isOpen]);
 
   // 화면 밖에 있는 동안은 그리기를 쉰다.
   useEffect(() => {
