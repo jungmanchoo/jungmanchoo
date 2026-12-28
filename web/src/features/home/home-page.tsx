@@ -18,7 +18,8 @@ import { useShop } from "@/features/shell/shop-store";
 import { KindList, KindShortcuts } from "@/features/shell/site-nav";
 import { Choices, Toggle } from "@/features/shell/ui";
 import { shows } from "@/features/shell/unready";
-import { type Taste, tastes } from "@/features/today/taste-page";
+import type { Taste } from "@/features/today/looks";
+import { suits } from "@/features/today/use-wardrobe";
 import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
 import { ColorPanels } from "./color-panels";
@@ -138,7 +139,7 @@ export function HomePage() {
   const fitsMe = (product: Product) => { const fit = member && bestFit(member.body, product, member.preference); return !fit?.known || fit.wearable; };
   const alike = personalized ? found.filter(fitsMe).slice(0, 8) : [];
   // 본 옷이 쌓이기 전에는 가입할 때 고른 추구미로 고른다.
-  const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter(({ detail }) => tastes[taste as Taste].details.includes(detail)).slice(0, 8);
+  const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter((product) => suits(product, taste as Taste)).slice(0, 8);
 
   return (
     <>
