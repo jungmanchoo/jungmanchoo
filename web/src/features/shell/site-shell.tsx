@@ -10,6 +10,7 @@ import { SearchBox } from "@/features/find/search-box";
 import { useWork } from "@/features/seller/work-store";
 import { useMyName, useShop } from "./shop-store";
 import { BottomNav, MenuRow } from "./site-nav";
+import { shows } from "./unready";
 import { WishAlert } from "./wish-alert";
 
 const Ear = ({ flip }: { flip?: boolean }) => (
@@ -48,7 +49,7 @@ function WorkHeader({ isSeller, path, logoutButton, logoutError }: { isSeller: b
 }
 
 const footerLinks: [string, [string, string][]][] = [
-  ["고객센터", [["/me/questions", "상품 문의"], ["/me/orders", "주문과 배송 조회"], ["/care", "수선"]]],
+  ["고객센터", [...(shows.askSeller ? [["/me/questions", "상품 문의"] as [string, string]] : []), ["/me/orders", "주문과 배송 조회"], ["/care", "수선"]]],
   ["쇼핑", [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/me/coupons", "쿠폰"]]],
   ["입점", [["/seller", "판매자 센터"]]],
 ];
@@ -66,7 +67,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   // 상품 화면은 사는 단추가, 장바구니는 주문 단추가 아래쪽을 쓴다.
-  const isProduct = path.startsWith("/products/");
+  const isProduct = /^\/products\/[^/]+$/.test(path);
   const hasMenuBar = current === "/" && !isProduct && !["/cart", "/checkout", "/join", "/login"].includes(path);
   useEffect(() => {
     // 휴대폰에서 지금 있는 메뉴가 화면 밖에 있으면 보이게 옮긴다.
@@ -93,7 +94,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <Logo />
           <Suspense fallback={<div className="order-last h-12 w-full md:order-none md:max-w-xl md:flex-1" />}><SearchBox /></Suspense>
           <nav aria-label="내 메뉴" className="ml-auto flex items-center gap-4 font-medium sm:gap-5">
-            {ready && myName ? <><Link href="/alerts" aria-label="알림" className="press grid size-11 place-items-center"><Bell size={24} /></Link><Link href="/me" aria-label="마이페이지" className="press grid size-11 place-items-center max-lg:hidden"><UserRound size={25} /></Link></> : <><Link href="/login" onClick={rememberPlace} className={navLink}>로그인</Link><Link href="/join" onClick={rememberPlace} className={`${navLink} max-sm:hidden`}>회원가입</Link></>}
+            {ready && myName ? <>{shows.alerts && <Link href="/alerts" aria-label="알림" className="press grid size-11 place-items-center"><Bell size={24} /></Link>}<Link href="/me" aria-label="마이페이지" className="press grid size-11 place-items-center max-lg:hidden"><UserRound size={25} /></Link></> : <><Link href="/login" onClick={rememberPlace} className={navLink}>로그인</Link><Link href="/join" onClick={rememberPlace} className={`${navLink} max-sm:hidden`}>회원가입</Link></>}
             <Link href="/closet" className={`${navLink} max-lg:hidden`}>내 옷장</Link>
             <Link href="/cart" className={navLink}>장바구니{ready && cartCount > 0 && <span className="ml-1.5 rounded-full border-2 border-ink bg-sun px-1.5 text-sm font-bold leading-5">{cartCount}</span>}</Link>
             {/* 좁은 화면에서는 아래 메뉴의 마이페이지에 있다. */}
@@ -105,7 +106,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       </header>}
       {isProduct ? <ViewTransition key={path} enter={{ "from-card": "after-photo", default: "none" }} default="none">{page}</ViewTransition> : page}
       {ready && hasMenuBar && <BottomNav path={path} />}
-      {ready && current === "/" && <WishAlert />}
+      {shows.alerts && ready && current === "/" && <WishAlert />}
       {ready && current === "/" && <Clerk />}
       <footer className="mt-20 bg-ink py-10 text-stone-300">
         <div className="wrap text-[15px]">
@@ -114,7 +115,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </nav>}
           <p className="flex flex-wrap gap-x-5"><span>이용약관</span><b className="text-white">개인정보처리방침</b></p>
           <p className="mt-3">Take a Look은 통신판매중개자이며 통신판매의 당사자가 아닙니다. 상품, 거래 정보, 거래에 대한 책임은 각 판매자에게 있습니다.</p>
-          <Link href="/screens" className="mt-3 inline-flex min-h-11 items-center">© 2026 Take a Look</Link>
+          <p className="mt-3">© 2026 Take a Look</p>
         </div>
       </footer>
     </div>

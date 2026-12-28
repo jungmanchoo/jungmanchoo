@@ -8,7 +8,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
 import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit, guessesLength, hemToSuggest, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
+import { bestFit, guessesLength, hemToSuggest, isShorts, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
@@ -18,6 +18,8 @@ import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
+import { shows } from "@/features/shell/unready";
+import { showLooklog } from "@/features/community/looklog";
 import { FriendPicker } from "./friend-picker";
 
 const poses = { stand: "서기", walk: "걷기", sit: "앉기" };
@@ -139,7 +141,7 @@ export function ClosetPage() {
             <h2 className="font-bold">룩북</h2>
             <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink"><Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />{look.name}</button></li>)}</ul>
           </div>
-          {alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
+          {shows.alerts && alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
         </section>
 
         <section aria-label="입은 모습" className="order-1 min-w-0 lg:order-2">
@@ -160,7 +162,7 @@ export function ClosetPage() {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.length}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
-            <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>
+            {showLooklog && <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>}
             <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
           </div>
         </section>
@@ -182,7 +184,7 @@ export function ClosetPage() {
                 return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}{line.guessed && <GuessMark />}</dd></div>;
               })}
             </dl>
-            {garment.kind === "pants" && (
+            {garment.kind === "pants" && !isShorts(garment) && (
               <div className="mt-5">
                 <label htmlFor="hem-cut" className="flex items-baseline justify-between font-bold">밑단 줄이기 <output className="text-2xl font-black">{choice.hemCutCm}cm</output></label>
                 <input id="hem-cut" type="range" min={0} max={MAX_HEM_CUT_CM} step={1} value={choice.hemCutCm} onChange={(event) => change({ hemCutCm: Number(event.target.value) })} className="mt-1 h-11 w-full accent-ink" />

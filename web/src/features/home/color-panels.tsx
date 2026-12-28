@@ -9,8 +9,9 @@ import { mixed, showsItself } from "./photo-wall";
 import powder from "./scenes/powder.webp"; // 으깬 섀도우. Pexels 7256133(Pexels 라이선스)을 회색으로 바꿨다.
 
 /** 보여 줄 차례. 비슷한 색이 나란히 오지 않게 하고, 어느 옷에나 많은 무채색은 뒤에 둔다. */
-const order: ColorFamily[] = ["blue", "khaki", "brown", "red", "pink", "green", "beige", "purple", "yellow", "navy", "black", "gray", "white"];
-const PANELS = 4;
+const order: ColorFamily[] = ["blue", "khaki", "brown", "red", "pink", "green", "beige", "purple", "yellow", "navy", "gray", "black", "white"];
+/** 넓은 화면의 한 줄에 놓는 색. 빈칸이 남지 않게 두 줄이나 한 줄을 꽉 채울 때만 보여 준다. */
+const COLUMNS = 4;
 const PICTURES = 3;
 
 /** 섀도우처럼 부르는 색 이름. 어떤 색인지 알 수 있게 원래 이름도 아래에 작게 보여 준다. */
@@ -44,20 +45,21 @@ export function ColorPanels({ products }: { products: Product[] }) {
     const first = items.find((item) => item.wornUrl && showsItself(item));
     const shown = (first ? [first, ...items.filter((item) => item !== first)] : items).slice(0, PICTURES);
     return shown.length < PICTURES ? [] : [{ family, shown }];
-  }).slice(0, PANELS);
-  if (panels.length < PANELS) return null;
+  });
+  const count = Math.min(Math.floor(panels.length / COLUMNS), 2) * COLUMNS;
+  if (count === 0) return null;
   return (
     <section className="mt-16">
       <h2 className="mb-5 text-2xl font-black sm:text-[28px]">색으로 고르기</h2>
-      <ul className="-mx-4 grid grid-cols-2 md:-mx-7 lg:grid-cols-4">
-        {panels.map(({ family, shown }) => (
+      <ul className="-mx-4 grid grid-cols-2 md:-mx-7 md:grid-cols-4">
+        {panels.slice(0, count).map(({ family, shown }) => (
           <li key={family}>
-            <Link href={`/list/all?color=${family}`} className={`press-card block h-full px-2 pb-3 pt-4 focus-visible:-outline-offset-5 lg:px-3.5 lg:pb-4 lg:pt-6 ${isPale(family) ? "text-ink [text-shadow:0_0_10px_#fff] focus-visible:outline-ink" : "text-white [text-shadow:0_1px_3px_#000c,0_1px_12px_#000a] focus-visible:outline-white"}`} style={powderOf(family)}>
+            <Link href={`/list/all?color=${family}`} className={`press-card block h-full px-2 pb-3 pt-4 focus-visible:-outline-offset-5 lg:px-3.5 lg:pb-4 lg:pt-5 ${isPale(family) ? "text-ink [text-shadow:0_0_10px_#fff] focus-visible:outline-ink" : "text-white [text-shadow:0_1px_3px_#000c,0_1px_12px_#000a] focus-visible:outline-white"}`} style={powderOf(family)}>
               <b className="font-serif-kr block px-1 text-[clamp(1.625rem,3.4vw,2.75rem)] font-normal leading-tight">{shades[family]}</b>
-              <span className="mb-6 mt-1 block px-1 text-sm font-bold lg:mb-10">{colorFamilies[family].label}</span>
+              <span className="mb-4 mt-1 block px-1 text-sm font-bold lg:mb-5">{colorFamilies[family].label}</span>
               <span className="grid grid-cols-2 gap-1.5 lg:gap-2">
                 {shown.map((product, index) => (
-                  <span key={product.id} aria-hidden className="relative block aspect-[3/4] overflow-hidden rounded bg-[#f1efec] shadow-lg first:col-span-2">
+                  <span key={product.id} aria-hidden className="relative block aspect-[4/5] overflow-hidden rounded bg-[#f1efec] shadow-lg first:col-span-2 max-md:not-first:hidden">
                     <Picture product={product} worn={index === 0 && showsItself(product)} />
                   </span>
                 ))}

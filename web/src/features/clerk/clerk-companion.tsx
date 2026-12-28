@@ -43,10 +43,14 @@ function readPage(path: string): PageView {
   return { path, productId, size, colorName, visibleProductIds: [...new Set(visible.map((item) => item.dataset.clerk!.slice(8)))] };
 }
 
-/** 바닥에서 설 자리를 고른다. 단추와 글 칸은 피하고, 피할 곳이 없으면 링크 위에 선다. 비용이 같으면 원하던 자리에 가까운 곳 */
+/** 바닥에서 설 자리를 고른다. 단추와 글 칸, 글은 피하고, 피할 곳이 없으면 링크 위에 선다. 글 가운데는 부위별 핏 같은 값(dd)을 먼저 피한다. 비용이 같으면 원하던 자리에 가까운 곳 */
 function freeSpot(wanted: number, y: number, width: number, height: number) {
+  // 칸은 넓어도 글자는 한쪽에만 있을 때가 많아서 글자가 차지하는 자리를 잰다.
+  const range = document.createRange();
+  const texts = [...document.querySelectorAll("main dd, main h1, main p")].map((item) => { range.selectNodeContents(item); return { rect: range.getBoundingClientRect(), cost: item.matches("dd") ? 4 : 1 }; })
+    .filter(({ rect }) => rect.width > 0 && rect.bottom > y && rect.top < y + height);
   const costAt = (x: number) => {
-    let cost = 0;
+    let cost = texts.reduce((sum, { rect, cost }) => (rect.right > x + width * 0.08 && rect.left < x + width * 0.95 ? sum + cost : sum), 0);
     for (const dx of [0.1, 0.5, 0.9]) for (const dy of [0.15, 0.55, 0.95]) {
       const under = document.elementsFromPoint(x + width * dx, y + height * dy).find((item) => !item.closest('aside[aria-label="점원 껄룩이"]'));
       if (under?.closest("button, input, select, textarea, label")) cost += 10;
@@ -57,7 +61,7 @@ function freeSpot(wanted: number, y: number, width: number, height: number) {
   const last = innerWidth - width * 1.14; // 꼬리가 잘리지 않을 만큼 남긴다.
   let best = { x: wanted, cost: Infinity };
   for (let x = last; x >= 8; x -= 24) {
-    const cost = costAt(x) + Math.abs(x - wanted) / 2000;
+    const cost = costAt(x) + Math.abs(x - wanted) / 600;
     if (cost < best.cost) best = { x, cost };
   }
   return best.x;
@@ -74,7 +78,7 @@ function hiddenButtons(side: Side, top: number) {
 }
 
 /** 움직임 계산(ClerkMotion)을 화면에 잇는다. spot은 껄룩이가 가려는 자리로, 말풍선이 이 자리를 보고 놓인다. */
-function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
+function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: boolean) {
   const width = isWide ? 136 : 108;
   const button = useRef<HTMLButtonElement>(null);
   const picture = useRef<SVGSVGElement>(null);
@@ -126,27 +130,30 @@ function useWalker(isWide: boolean, canWander: boolean, away: boolean) {
     return () => cancelAnimationFrame(frame);
   }, [motion, height, away, held]);
 
-  // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다.
+  // 할 일이 없으면 가끔 자리를 옮긴다. 손님이 방금 움직였거나 말하는 중이면 가만히 있는다. 먼저 말을 걸었을 때는 비켜서기만 한다.
   useEffect(() => {
-    if (!canWander) return;
+    if (!canStep) return;
     let touched = 0;
     let stopped = 0;
-    // 화면을 넘긴 뒤에 단추를 가리고 있으면 옆으로 비켜선다.
+    const stepAside = () => { const x = freeSpot(goal.current.x, floor(), width, height); if (Math.abs(x - goal.current.x) > 30) move(x, floor()); };
+    // 말을 걸 때는 상품이 늦게 떠서 그사이 글자를 가리게 됐을 수 있다.
+    if (!canWander) stepAside();
+    // 화면을 넘긴 뒤에 단추나 글을 가리고 있으면 옆으로 비켜선다.
     const touch = () => {
       touched = Date.now();
       clearTimeout(stopped);
-      stopped = window.setTimeout(() => { const x = freeSpot(goal.current.x, floor(), width, height); if (Math.abs(x - goal.current.x) > 30) move(x, floor()); }, 500);
+      stopped = window.setTimeout(stepAside, 500);
     };
     const names = ["scroll", "pointerdown", "keydown"] as const;
     names.forEach((name) => window.addEventListener(name, touch, { passive: true }));
-    motion.wander = () => {
+    if (canWander) motion.wander = () => {
       if (Date.now() - touched < 3000 || document.activeElement?.matches("input, textarea, select")) return;
       const step = (120 + Math.random() * 420) * (Math.random() < 0.5 ? -1 : 1);
       const next = goal.current.x + step;
       move(freeSpot(next < 8 || next > innerWidth - width - 8 ? goal.current.x - step : next, floor(), width, height), floor());
     };
     return () => { motion.wander = null; clearTimeout(stopped); names.forEach((name) => window.removeEventListener(name, touch)); };
-  }, [canWander, motion, floor, move, width, height]);
+  }, [canStep, canWander, motion, floor, move, width, height]);
 
   return { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height };
 }
@@ -164,7 +171,7 @@ export function ClerkCompanion() {
   const [nudge, setNudge] = useState<{ text: string; offers: ClerkOffer[] } | null>(null);
   /** 업무 모드. 손님이 물어보면 화면 구석으로 가서 일하고, 말풍선을 닫으면 끝난다. */
   const [desk, setDesk] = useState(false);
-  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !nudge && !target, away);
+  const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !target, !resting && !open && !nudge && !target, away);
   const pathNow = useRef(path);
   pathNow.current = path;
 
@@ -372,7 +379,7 @@ export function ClerkCompanion() {
 
   return (
     <aside aria-label="점원 껄룩이">
-      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onLostPointerCapture={drop} onClick={press}
+      <button ref={button} id="clerk-cat" type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onLostPointerCapture={drop} onClick={press}
         className={`fixed left-0 top-0 [view-transition-name:clerk] touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
         style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
@@ -403,15 +410,17 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
     return () => watcher.disconnect();
   }, []);
   // 껄룩이가 움직일 때만 따라 움직이고, 글이 늘어날 때는 바로 자리를 잡는다.
-  const placed = useRef(spot);
-  const isMoving = placed.current !== spot;
-  useEffect(() => { if (tall) placed.current = spot; }, [spot, tall]);
+  // 껄룩이의 자리가 정해지기 전(spot.y가 0)에는 화면 왼쪽 위에 보이지 않게 숨기고, 정해지면 미끄러지지 않고 그 자리에 바로 나온다.
+  const isReady = tall > 0 && spot.y > 0;
+  const placed = useRef(spot.y > 0 ? spot : null);
+  const isMoving = placed.current !== null && placed.current !== spot;
+  useEffect(() => { if (isReady) placed.current = spot; }, [spot, isReady]);
   const wide = Math.min(desk && isWide ? deskSize.wide : isWide ? 380 : 420, innerWidth - 16);
   const x = Math.max(8, Math.min(spot.x + width / 2 - wide * 0.7, innerWidth - wide - 8));
   const y = Math.max(8, spot.y - tall - 10);
   const room = spot.y - 20;
   return (
-    <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
+    <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: isReady ? "visible" : "hidden" }}>
       <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > innerWidth / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
     </div>
   );

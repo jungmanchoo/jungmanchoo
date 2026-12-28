@@ -1,4 +1,5 @@
 import type { ClerkEvent, ClerkRequest } from "./agent-contract";
+import { shows } from "@/features/shell/unready";
 import { practiceAgent } from "./practice-agent";
 
 /** 껄룩이 서버의 주소. 쇼핑몰 서버(NEXT_PUBLIC_API_URL)와 따로 켜고 끈다. 비어 있으면 연습 규칙이 답한다. */
@@ -12,7 +13,19 @@ export const conversationId = () => (id ||= crypto.randomUUID());
 export const endConversation = () => { id = ""; };
 
 /** 껄룩이의 답을 하나씩 받는다. 답이 끝나면 그냥 끝나고, 끊기거나 서버가 못 한다고 하면 오류를 던진다. signal을 멈추면 연결도 바로 끊는다. */
-export const askAgent = (request: ClerkRequest, signal: AbortSignal): AsyncGenerator<ClerkEvent> => (SERVER ? askServer(request, signal) : practiceAgent(request));
+export const askAgent = (request: ClerkRequest, signal: AbortSignal): AsyncGenerator<ClerkEvent> => withoutAskSeller(SERVER ? askServer(request, signal) : practiceAgent(request));
+
+/** 판매자에게 묻기를 숨긴 동안, 껄룩이가 물어봐 주겠다는 말과 단추를 뺀다. 모른다는 말만 남는다. */
+async function* withoutAskSeller(events: AsyncGenerator<ClerkEvent>): AsyncGenerator<ClerkEvent> {
+  for await (const event of events) {
+    if (shows.askSeller) yield event;
+    else if (event.type === "say") yield { ...event, text: event.text.replace(/\s*[^.?!]*판매자(님)?(에게|께|한테)[^.?!]*(묻|물|여쭤|여쭐|여쭈|문의|질문|확인|전해|전달)[^.?!]*[.?!]?/g, "") || "상품 정보에 적혀 있지 않아요." };
+    else if (event.type === "offer") {
+      const offers = event.offers.filter(({ kind }) => kind !== "askSeller");
+      if (offers.length > 0) yield { ...event, offers };
+    } else yield event;
+  }
+}
 
 function readEvent(block: string): ClerkEvent | null {
   const data = block.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");

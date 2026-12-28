@@ -8,6 +8,7 @@ import { bestFit } from "@/features/fit/fit-rules";
 import { estimateBody } from "@/features/fit/body";
 import { findProduct, reviewsOf } from "@/features/catalog/products";
 import { BoughtInk } from "@/features/community/scrap";
+import { showLooklog } from "@/features/community/looklog";
 import { newShopName, newShopPeriods, newShopPlaces, useNewShop } from "@/features/home/new-shop";
 import { shipKey, tradeKey, tradeResults, useLife } from "@/features/shell/life-store";
 import { Bar, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
@@ -67,7 +68,7 @@ function useReports() {
     const review = [...reviews.filter((item) => item.productId === productId), ...reviewsOf(productId)].find((item) => item.name === name);
     return review ? [{ key, name, product, review }] : [];
   });
-  const reportedPosts = posts.filter((post) => marks[`report:${post.id}`]);
+  const reportedPosts = posts.filter((post) => showLooklog && marks[`report:${post.id}`]);
   const left = fakeReviews.filter(({ id }) => !marks[`fake:${id}`]).length + reported.filter(({ key }) => !marks[`judge:${key}`]).length + reportedPosts.filter(({ id }) => !marks[`judge:${id}`]).length;
   return { reported, reportedPosts, left };
 }

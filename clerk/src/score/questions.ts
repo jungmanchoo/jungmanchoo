@@ -4,11 +4,11 @@ import type { Conditions, Garment } from "../garment.js";
  * 소망 님의 검색 코드에 있던 질문 30개. 정답은 상품명, 소재, 가격을 읽고 정했다. 사진을 봐야 아는 느낌은 묻지 않는다.
  * 색을 colorNames로도 보는 것은 상품명에 색이 없는 예시 옷에서도 채점하기 위해서다.
  */
-type Rule = (garment: Garment) => boolean;
-const is = (words: RegExp, not?: RegExp): Rule => ({ name }) => words.test(name) && !not?.test(name);
-const both = (...rules: Rule[]): Rule => (garment) => rules.every((rule) => rule(garment));
-const under = (won: number): Rule => ({ price }) => price <= won;
-const colored = (words: RegExp): Rule => ({ name, colorNames }) => words.test(name) || colorNames.some((color) => words.test(color));
+export type Rule = (garment: Garment) => boolean;
+export const is = (words: RegExp, not?: RegExp): Rule => ({ name }) => words.test(name) && !not?.test(name);
+export const both = (...rules: Rule[]): Rule => (garment) => rules.every((rule) => rule(garment));
+export const under = (won: number): Rule => ({ price }) => price <= won;
+export const colored = (words: RegExp): Rule => ({ name, colorNames }) => words.test(name) || colorNames.some((color) => words.test(color));
 const kids: Rule = ({ target }) => target === "키즈";
 const men: Rule = ({ target }) => target === "남성" || target === "유니섹스";
 const women: Rule = ({ target }) => target === "여성" || target === "유니섹스";

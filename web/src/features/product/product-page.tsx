@@ -14,7 +14,7 @@ import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
-import { bestFit, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
+import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { FittingLink } from "@/features/fit/fitting-link";
@@ -29,6 +29,7 @@ import { useMark } from "@/features/shell/life-store";
 import { BottomBar } from "@/features/shell/bottom-bar";
 import { exampleGuest, type Member, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
+import { shows } from "@/features/shell/unready";
 import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
 import { ProductPhotos } from "./product-photos";
 
@@ -101,14 +102,14 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
 /** 준비해 둔 3D 체형이 이 옷을 입은 모습. 3D로 만든 옷이 없으면 몸만 보여 주고, 그렇다고 적는다. */
 function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture }: { product: Product; member: Member | null; wearer: Member; fitting: Fitting; pair: Size[]; size: Size | null; onPicture: () => void }) {
   const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
-  const { body, garment } = fitting;
+  const { body, garment, knownParts } = fitting;
   // 손님의 몸이 아니라 준비해 둔 몸이므로 누구인지 적는다.
   const who = <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isSimilar(fitting, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>;
   const lines = (shownSize: Size) => {
     const fit = measureFit(wearer.body, product.sizes.find((item) => item.size === shownSize)!, wearer.preference);
     if (!fit.known) return <p className="mt-2 text-center">{UNKNOWN_FIT}</p>;
-    // 준비해 둔 몸은 둘레만 적혀 있어서, 비회원에게는 어깨와 바지 길이를 말하지 않는다.
-    return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => label !== "어깨" && !(label === "길이" && product.kind === "pants")) }} />;
+    // 체형을 넣지 않은 손님에게는 아바타의 핏을 보여 준다. 그 몸에 적혀 있지 않은 부위(어깨, 바지 길이, 비어 있는 둘레)는 말하지 않는다.
+    return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => knownParts.includes(label) || (label === "길이" && product.kind !== "pants")) }} />;
   };
   return (
     <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
@@ -131,6 +132,8 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
           );
         })}
       </div>
+      {/* 3D 목록에는 어느 색으로 만들었는지 적혀 있지 않다. 고를 색이 하나뿐이면 헷갈릴 일이 없어서 적지 않는다. */}
+      {garment && product.colors.length > 1 && <p className="mt-2 text-center text-sm text-stone-600">아바타의 옷 색은 고른 색과 다를 수 있어요.</p>}
       {member && <p className="mt-2 text-center text-sm text-stone-600">핏은 아바타가 아니라 내 치수로 계산했어요.</p>}
     </div>
   );
@@ -270,6 +273,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
     <>
       {inCart
         ? <ButtonLink href="/cart" tone="yellow" className="pop flex-1 whitespace-nowrap !px-3">장바구니 보기</ButtonLink>
+        : isSoldOut && !shows.alerts ? <Button disabled className="flex-1 whitespace-nowrap !px-3">품절</Button>
         : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
         : <Button tone="line" disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
       {member
@@ -336,7 +340,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <dl className="mt-4 border-t border-stone-300 pt-2">
             {product.note && <Fact label="설명">{product.note}</Fact>}
             {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
-            {kind === "pants" && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
+            {kind === "pants" && !product.sizes.some(isShorts) && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
           </dl>
         </div>
 
@@ -364,7 +368,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <section id="questions" className="scroll-mt-16 pt-14">
             <h2 className="text-2xl font-black">질문</h2>
             <AskClerk />
-            <AnsweredQuestions product={product} />
+            {shows.askSeller && <AnsweredQuestions product={product} />}
           </section>
         </div>
       </div>
