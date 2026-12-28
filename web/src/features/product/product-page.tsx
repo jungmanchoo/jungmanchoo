@@ -382,7 +382,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           </section>
           <section id="questions" className="scroll-mt-16 pt-14">
             <h2 className="text-2xl font-black">질문</h2>
-            <AskClerk />
+            <AskClerk kind={product.kind} />
             {shows.askSeller && <AnsweredQuestions product={product} />}
           </section>
         </div>
