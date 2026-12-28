@@ -20,7 +20,7 @@ type ClerkState = {
   requestPath: string;
   /** 상품 화면에서 손님이 보고 있는 사이즈 */
   sizes: { productId: string; picked: Size[] } | null;
-  /** 손님이 마지막으로 말하거나 단추를 누른 화면. 답이 오기 전에 화면을 옮겨도 알 수 있게, 답이 온 화면이 아니라 물은 화면을 적는다. */
+  /** 손님이 마지막으로 말한 화면. 답이 오기 전에 화면을 옮겨도 알 수 있게, 답이 온 화면이 아니라 물은 화면을 적는다. */
   askedOn: string;
   /** 껄룩이가 먼저 한 말을 손님이 닫은 횟수. 두 번이면 더는 먼저 말하지 않는다. */
   shooed: number;
