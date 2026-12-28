@@ -51,8 +51,8 @@ GRANT CONNECT, CREATE, TEMPORARY ON DATABASE jungmanchoo TO team;
 ALTER SCHEMA public OWNER TO team;
 CREATE EXTENSION IF NOT EXISTS vector;
 SQL
-    # 켜진 서버가 접속을 10개까지 쓰는 동안에도 배포할 때 표를 바꾸는 명령이 접속할 수 있어야 한다.
-    create_member api 15
+    # 바꿔 켜는 동안에는 새 api와 옛 api가 접속을 10개씩 쓴다. 표는 새 api를 켜기 전에 바꾼다.
+    create_member api 20
     # 팀원이 행 단위 보안을 켜도 백업은 전부 읽는다.
     create_login backup 2 'GRANT pg_read_all_data TO backup; ALTER ROLE backup BYPASSRLS; GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
     ;;
@@ -60,8 +60,8 @@ SQL
     # 껄룩이 서버의 계정. team에 넣지 않고, 자기 schema에만 쓰고 쇼핑몰 표는 products만 읽게 한다.
     [[ $(sql jungmanchoo <<< "SELECT to_regclass('public.products') IS NOT NULL;") == t ]] ||
       { echo "쇼핑몰 표(products)가 없습니다. api/에서 pnpm db:deploy를 먼저 실행하세요." >&2; exit 1; }
-    # 서버가 접속을 10개까지 쓰고, 옷을 넣는 명령과 채점이 나머지를 쓴다.
-    create_login clerk 15 ''
+    # 바꿔 켜는 동안에는 새 서버와 옛 서버가 접속을 10개씩 쓴다. 평소에는 옷을 넣는 명령과 채점이 나머지를 쓴다.
+    create_login clerk 20 ''
     [[ $(sql postgres <<< "SELECT pg_has_role('clerk', 'team', 'member');") == f ]] ||
       { echo "clerk 계정이 team에 들어 있어 손님의 표까지 읽을 수 있습니다. 누가 만든 계정인지 확인하고 team에서 뺀 뒤 다시 실행하세요." >&2; exit 1; }
     # 백업을 복원하면 products를 읽는 권한이 사라진다. 다시 실행하면 맞춘다.

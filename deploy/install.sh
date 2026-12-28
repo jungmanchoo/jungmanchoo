@@ -6,6 +6,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 files=(
   "compose.yml /srv/jungmanchoo/compose.yml 644"
+  "front/default.conf /srv/jungmanchoo/front/default.conf 644"
   "deploy.sh /srv/jungmanchoo/deploy.sh 755"
   "backup.sh /srv/jungmanchoo/backup.sh 755"
   "alert.sh /srv/jungmanchoo/alert.sh 755"
@@ -30,6 +31,8 @@ fi
 
 getent group takealook >/dev/null || groupadd --system takealook
 install -d -m 700 /srv/jungmanchoo /etc/jungmanchoo /var/backups/jungmanchoo
+# 앞단(front)의 계정이 읽는다.
+install -d -m 755 /srv/jungmanchoo/front
 # rsyslog(syslog 계정)가 쓰고 takealook 그룹이 읽는다.
 install -d -o syslog -g takealook -m 2750 /var/log/jungmanchoo
 for line in "${files[@]}"; do
