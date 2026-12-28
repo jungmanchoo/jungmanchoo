@@ -81,7 +81,6 @@ html.guest.webcam #quick button{border-radius:999px}
 html.guest.webcam body.mirror #quick{display:none}
 html.guest.webcam #answer{position:fixed;right:16px;top:16px;z-index:2;box-sizing:border-box;width:256px;max-height:calc(100% - 96px);overflow:auto;padding:14px 16px 4px;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 1px 6px #0002}
 html.guest.webcam #answer .sizes{display:flex;gap:6px;flex-wrap:wrap}html.guest.webcam #answer .sizes button{flex:1;padding:6px 8px;white-space:nowrap;font-size:18px;font-weight:700}html.guest.webcam #answer .sizes strong{font-size:22px;font-weight:900}
-html.guest :is(#answer .sizes,.brief) em{margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--sun);color:var(--ink);font-size:13px;font-style:normal;font-weight:700;vertical-align:2px}
 html.guest.webcam #answer>p{margin:10px 0 0;font-size:16px;font-weight:700}html.guest.webcam #answer>p:empty{display:none}html.guest.webcam #answer>p.small{color:var(--alert)}
 html.guest :is(#bar button,#go a)>svg{margin-right:6px;flex:none;vertical-align:-4px}
 html.guest.webcam #answer ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:16px}
@@ -132,7 +131,7 @@ html.guest.compare:not(.deep) section.best,html.guest.webcam #answer.best{--tone
 html.guest.compare:not(.deep) .text{order:-1;padding:20px 4px 16px;overflow:visible}
 html.guest.compare:not(.deep) .view{height:clamp(340px,42vw,540px);border-radius:4px;overflow:hidden;background:#d3dedd;color:var(--ink);text-shadow:none;box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
 html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font:400 clamp(34px,4.4vw,52px)/1.15 "Song Myung","Noto Serif KR",serif}
-html.guest.compare .brief em{margin:0;padding:0;background:none;color:inherit;font-size:16px}html.guest.compare .brief :is(b,span){flex-basis:100%;font-size:17px}html.guest.compare .brief b{margin-top:6px}html.guest.compare .brief span{font-size:15px}html.guest.compare .brief :empty{display:none}
+html.guest.compare .brief em{font-size:16px;font-style:normal;font-weight:700}html.guest.compare .brief :is(b,span){flex-basis:100%;font-size:17px}html.guest.compare .brief b{margin-top:6px}html.guest.compare .brief span{font-size:15px}html.guest.compare .brief :empty{display:none}
 /* 피팅룸 화면도 같은 모양: 단추는 글씨만, 사이즈는 가루 배경 위의 명조 글씨 */
 html.guest.webcam body{background:#d3dedd}
 html.guest.webcam #bar{gap:0 20px;padding:0;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 20px}
@@ -141,7 +140,7 @@ html.guest.webcam :is(#bar,#quick) button[aria-pressed=true]{background:none;col
 html.guest.webcam #answer{border-radius:4px;padding:16px 16px 10px}
 html.guest.webcam #answer .sizes{gap:0 18px;align-items:baseline}html.guest.webcam #answer .sizes :is(button,strong){flex:none;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:400 38px/1.2 "Song Myung","Noto Serif KR",serif;text-shadow:inherit;opacity:.72}
 html.guest.webcam #answer .sizes :is(strong,button[aria-pressed=true]){opacity:1;box-shadow:inset 0 -2px}
-html.guest.webcam #answer .sizes em{margin-left:6px;padding:0;background:none;color:inherit;font:700 14px "Noto Sans KR",sans-serif;vertical-align:3px}
+html.guest.webcam #answer .sizes em{margin-left:6px;font:700 14px "Noto Sans KR",sans-serif;vertical-align:3px}
 html.guest.webcam #answer>p.small{color:inherit}html.guest.webcam #answer #tight{margin-top:6px;color:inherit;text-shadow:inherit}
 html.guest.webcam #answer .fold{margin-top:2px;border:0}html.guest.webcam #answer .fold>summary::after{border-color:currentColor}
 html.guest.webcam #answer .fold>:not(summary){text-shadow:none}html.guest.webcam #answer .fold[open]{margin:2px -10px 0;padding:0 14px 12px;border-radius:4px;background:#fff;color:var(--ink);text-shadow:none}
