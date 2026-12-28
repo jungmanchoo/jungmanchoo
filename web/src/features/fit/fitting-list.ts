@@ -56,6 +56,8 @@ export type Fitting = {
   garment: { id: string; sizes: Map<Size, string> } | null;
   /** 체형을 넣지 않은 손님에게 보여 줄 몸. 화면에 선 아바타의 치수다. 체형을 넣었으면 null */
   guest: Member | null;
+  /** 이 몸의 둘레를 아는 부위의 이름. guest의 나머지 부위는 예시 손님의 치수라서 핏을 말하지 않는다. */
+  knownParts: string[];
 };
 
 function choose(lists: Lists, product: Product, member: Member | null): Fitting | null {
@@ -85,6 +87,7 @@ function choose(lists: Lists, product: Product, member: Member | null): Fitting 
       ...exampleGuest, info: { ...exampleGuest.info, sex: body.sex, heightCm: body.heightCm },
       body: { ...exampleGuest.body, heightCm: body.heightCm, waistGirthCm: waist ?? exampleGuest.body.waistGirthCm, hipGirthCm: hip ?? exampleGuest.body.hipGirthCm, chestGirthCm: chest ?? exampleGuest.body.chestGirthCm },
     },
+    knownParts: [waist !== null && "허리", hip !== null && "엉덩이", chest !== null && "가슴"].filter((name) => name !== false),
   };
 }
 
