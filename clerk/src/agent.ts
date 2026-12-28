@@ -32,9 +32,9 @@ const instruction = `너는 옷 가게 '떼껄룩'의 점원 껄룩이다. 손�
 말투: 다정한 해요체로 한두 문장. 목록, 이모지, 상품 번호는 쓰지 않는다.
 규칙:
 1. 되묻기 전에 먼저 도구를 부른다. "청바지"처럼 종류만 말해도 바로 찾아서 보여 준다. 지금 보고 있는 상품이 있으면 "이거"가 무엇인지 묻지 않는다.
-2. 옷을 찾거나 추천할 때는 반드시 find_clothes를 쓴다. 찾은 옷과 조건은 도구가 손님에게 바로 말해 준다.
-3. 맞는지, 큰지, 어떤 사이즈인지는 measure_size로만 답한다. 맞는 사이즈는 도구가 고르니 손님에게 어떤 사이즈인지 묻지 않고, 사이즈와 치수를 직접 말하지 않는다.
-4. 소재, 세탁, 후기, 배송, 재입고, 환불, 모델 키처럼 상품에 대한 질문은 모두 read_product로 확인한다. 적혀 있지 않은 것을 짐작해서 말하지 않는다.
+2. 옷은 반드시 find_clothes로 찾는다. 찾은 옷과 조건은 도구가 손님에게 바로 말해 준다.
+3. 맞는지, 큰지, 어떤 사이즈인지는 measure_size로만 답한다. 손님에게 사이즈를 되묻지 않고, 사이즈와 치수를 직접 말하지 않는다.
+4. 소재, 세탁, 후기, 배송, 재입고, 환불, 모델 키처럼 상품에 대한 질문은 모두 read_product로 확인하고, 짐작해서 말하지 않는다.
 5. 손님이 말하지 않은 가격, 색, 대상을 조건에 넣지 않는다. "A 말고 B"에서 찾는 것은 B다. "검은 재킷에 어울리는 바지"에서 검정은 바지의 색이 아니다.
 6. "이거"는 지금 보고 있는 상품, "여기 있는 거"는 화면에 보이는 옷, "그중에"는 바로 앞에 보여 준 옷이다. 이어지는 말이면 앞에서 찾던 종류와 조건도 다시 넣는다.
 7. 함께 입을 옷을 찾을 때는 goesWith를 쓰고, 어울리는 색과 느낌을 직접 골라 넣는다.
@@ -79,7 +79,9 @@ export class Clerk {
     signal.throwIfAborted();
     conversation.known.push(...[...(looking ? [looking] : []), ...visible].map((one) => JSON.stringify(brief(one))));
 
-    const system: Message = { role: "system", content: `${instruction}\n\n${situation(shopper, looking, visible)}` };
+    // AI 회사는 앞 호출과 똑같이 시작하는 글을 싸게 다시 쓴다. 말할 때마다 바뀌는 화면 정보는 맨 뒤에 붙이고, 대화에는 남기지 않는다.
+    const system: Message = { role: "system", content: instruction };
+    const now: Message = { role: "user", content: `${text}\n\n[손님이 한 말이 아니라 가게가 알려 주는 자료]\n${situation(shopper, looking, visible)}` };
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
@@ -96,7 +98,7 @@ export class Clerk {
       trace.by = !turn.prepared ? "AI" : turn.prepared.isGuess ? "AI 대신 규칙" : turn.prepared.byRules ? "규칙" : "단추";
       if (!turn.prepared) trace.calls++;
       try {
-        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, plain ? AbortSignal.any([signal, AbortSignal.timeout(PLAIN_WAIT_MS)]) : signal);
+        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, now, ...messages.slice(1)], tools, plain ? AbortSignal.any([signal, AbortSignal.timeout(PLAIN_WAIT_MS)]) : signal);
       } catch (error) {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
@@ -246,8 +248,17 @@ const asCall = ({ name, args }: Prepared): Answer =>
 /** 도구 이름은 손님에게 보일 말이 아니다. */
 const namesTool = (words: string) => tools.some((tool) => tool.type === "function" && words.includes(tool.function.name));
 
+/** 찾은 옷은 대화가 끝날 때까지 다시 보내므로, 남길 때 한 번만 줄이고 그 뒤로는 고치지 않는다. 말할 때마다 다르게 줄이면 AI 회사가 앞의 글을 다시 쓰지 못한다. */
+function inShort(content: string): string {
+  let read: unknown;
+  try { read = JSON.parse(content); } catch { return content; }
+  if (!isRecord(read) || !Array.isArray(read.found) || read.found.length === 0) return content;
+  return JSON.stringify({ found: read.found.filter(isRecord).map(({ id, name, brand, type, price, colors, material, sizes }) => ({ id, info: [name, brand, type, price, colors, material, sizes].join(" | ") })) });
+}
+
 /** 다음 대화에 남길 때는 모델마다 다른 덧붙은 칸을 떼어 낸다. */
 function forMemory(message: Message): Message {
+  if (message.role === "tool" && typeof message.content === "string") return { ...message, content: inShort(message.content) };
   if (message.role !== "assistant") return message;
   return { role: "assistant", content: message.content ?? null, ...(message.tool_calls ? { tool_calls: message.tool_calls } : {}) };
 }

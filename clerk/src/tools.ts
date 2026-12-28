@@ -78,14 +78,16 @@ const MAX_REVIEWS_FOR_AI = 30;
 const partNames = { waistFlatCm: "허리 단면", hipFlatCm: "엉덩이 단면", hemFlatCm: "밑단 단면", inseamCm: "다리 안쪽 길이", shoulderCm: "어깨", chestFlatCm: "가슴 단면", lengthCm: "총장", sleeveCm: "소매" };
 
 const list = (values: readonly string[], description: string) => ({ type: "array", items: { type: "string", enum: values }, description });
+/** 값의 목록은 find_clothes에 한 번만 적는다. 도구 설명은 AI를 부를 때마다 보내서 길이가 곧 비용이다. */
+const sameAs = (field: string, description: string) => ({ type: "array", items: { type: "string" }, description: `${description}. find_clothes의 ${field}에 있는 값` });
 const define = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): Tool =>
   ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
 const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품" };
 
 export const tools: Tool[] = [
-  define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 옷을 찾거나 추천해 달라는 말, 이어서 좁혀 달라는 말에 쓴다. '후기 좋은 바지'처럼 후기로 찾을 때도 쓰고, 후기 이야기는 도구가 읽으므로 적지 않는다.", {
-    kinds: list(kinds, "손님이 바지, 자켓처럼 넓은 말을 했을 때. 그런 말이 없으면 비운다"),
-    types: list(types, "손님이 슬랙스, 코트처럼 분명한 종류를 말했을 때만. kinds 대신 쓴다. 소재나 느낌만 듣고 종류를 짐작하지 않는다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
+  define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 찾기, 추천, 이어서 좁히기에 쓴다. '후기 좋은 바지'처럼 후기로 찾을 때도 쓰고, 후기 이야기는 적지 않는다.", {
+    kinds: list(kinds, "바지, 자켓처럼 넓은 말을 했을 때만"),
+    types: list(types, "슬랙스, 코트처럼 분명한 종류를 말했을 때만 kinds 대신 쓴다. 소재나 느낌으로 짐작하지 않는다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
     colors: list(colors, "손님이 원한 색"),
     notColors: list(colors, "손님이 싫다고 한 색"),
     minPrice: { type: "integer", description: "원" },
@@ -100,16 +102,16 @@ export const tools: Tool[] = [
   }),
   define("remember_taste", "손님이 늘 좋아하거나 피하는 옷 종류, 색, 가격을 알려 줄 때 쓴다. 예: '치마는 안 입어요', '검은색 좋아해요', '5만 원 아래만 사요'. 이번에만 찾는 조건('치마 말고 바지 보여 줘'), 옷 하나에 대한 말('이 바지 별로예요'), 느낌이나 핏('화려한 거 싫어요')에는 쓰지 않는다. 좋아하는 것과 피하는 것, 종류와 색을 따로 말했으면 나눠서 부른다.", {
     likes: { type: "boolean", description: "좋아하면 true, 피하면 false" },
-    kinds: list(kinds, "바지, 치마처럼 넓은 말"),
-    types: list(types, "청바지, 니트처럼 분명한 종류. kinds 대신 쓴다"),
-    colors: list(colors, "손님이 말한 색"),
+    kinds: sameAs("kinds", "넓은 말"),
+    types: sameAs("types", "분명한 종류"),
+    colors: sameAs("colors", "말한 색"),
     maxPrice: { type: "integer", description: "이 값(원) 아래만 산다고 할 때" },
   }, ["likes"]),
-  define("measure_size", "손님 몸에 맞는 사이즈를 재서 손님에게 바로 답한다. 맞는지, 어떤 사이즈를 살지 묻거나 담아 달라고 할 때 쓴다. 사이즈는 이 도구로만 말한다.", {
+  define("measure_size", "손님 몸에 맞는 사이즈를 재서 손님에게 바로 답한다. 맞는지, 어떤 사이즈를 살지 묻거나 담아 달라고 할 때 쓴다.", {
     productId,
     size: { type: "string", description: "손님이 콕 집어 물은 사이즈. 예: M" },
   }),
-  define("read_product", "상품 정보에 적힌 것을 읽는다. 상품에 대한 질문에는 짐작하지 말고 꼭 쓴다. 적혀 있지 않으면 판매자에게 묻는 단추를 보여 주고 끝낸다.", {
+  define("read_product", "상품 정보에 적힌 것을 읽는다. 적혀 있지 않으면 판매자에게 묻는 단추를 보여 주고 끝낸다.", {
     productId,
     field: { type: "string", enum: readable, description: "material 소재, thickness 두께, stretch 신축성, lining 안감, waistBanding 허리 밴딩, washing 세탁, reviews 후기, note 상품 설명, sizeChart 사이즈표 치수, other 나머지 모두(배송, 재고, 원산지 등)" },
     about: { type: "string", description: "무엇을 묻는지 낱말 하나. 예: 원산지" },

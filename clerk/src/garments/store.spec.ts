@@ -57,6 +57,28 @@ describe("find", () => {
     expect(asked).toEqual([[["면접"], true]]);
   });
 
+  it("같은 말의 뜻은 한 번만 묻고, 못 읽은 뜻은 다음 답에서 다시 묻는다", async () => {
+    const log = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    const asked: string[] = [];
+    let broken = true;
+    const counting: Embed = async (texts) => {
+      asked.push(...texts);
+      if (broken) throw new Error("멈춤");
+      return embed(texts);
+    };
+    const counted = new GarmentStore(db, counting);
+    const find = (signal: AbortSignal) => counted.find({ conditions: {}, rest: "면접" }, { count: 1, signal });
+    const first = new AbortController().signal;
+    await find(first);
+    await find(first);
+    expect(asked).toEqual(["면접"]);
+    broken = false;
+    await find(new AbortController().signal);
+    await find(new AbortController().signal);
+    expect(asked).toEqual(["면접", "면접"]);
+    log.mockRestore();
+  });
+
   it("순서를 다시 정할 때는 조건에 맞는 옷을 모두 보고, reach가 있으면 가까운 옷만 본다. 값 순서는 바꾸지 않는다", async () => {
     const lastFirst = (found: Garment[]) => found.toReversed();
     expect(idsOf(await store.find(all, { count: 2, arrange: lastFirst }))).toEqual(["z", "d"]);

@@ -178,13 +178,20 @@ async function tokens() {
     const spent = nothingSpent();
     const { chat: counting } = makeChat({ ...env.chat, extraBody: { ...env.chat.extraBody, max_tokens: 1 } }, addTo(spent));
     const conversation: Conversation = { turns: [], shownIds: [], known: [] };
-    const letters = { fixed: 0, talk: 0 };
+    const letters = { fixed: 0, talk: 0, same: 0 };
+    let sent = "";
     let page: string | undefined;
     for (const { text, onShown, replies } of turns) {
       if (onShown !== undefined) page = conversation.shownIds[onShown];
       const left = [...replies];
       const chat: Chat = async (messages, tools, signal) => {
         await counting(messages, tools, signal);
+        // AI 회사가 다시 쓸 수 있는 것은 앞 호출과 똑같이 시작하는 만큼이다. 실제로 다시 쓴 양은 그때그때 달라서 따로 센다.
+        const sending = JSON.stringify([tools, messages]);
+        let same = 0;
+        while (same < sent.length && sent[same] === sending[same]) same++;
+        letters.same += same;
+        sent = sending;
         const [system, ...rest] = messages;
         letters.fixed += JSON.stringify([system, tools]).length;
         letters.talk += JSON.stringify(rest).length;
@@ -195,7 +202,7 @@ async function tokens() {
       const { said, failed } = await talk(text, page, anyone, { conversation, chat });
       if (failed || left.length > 0) throw new Error(`정해 둔 대화와 달라짐: ${text} | 남은 답 ${left.length}개 | ${wrong.at(-1) ?? said}`);
     }
-    console.log(`tokens | ${name} | ${describeTokens(spent)} | 글자: 지시문과 도구 ${letters.fixed}, 대화 ${letters.talk}`);
+    console.log(`tokens | ${name} | ${describeTokens(spent)} | 글자: 지시문과 도구 ${letters.fixed}, 대화 ${letters.talk}, 앞 호출과 같은 시작 ${letters.same}`);
     return spent;
   }));
   const known = all.flatMap(({ cached }) => (cached === null ? [] : [cached]));
