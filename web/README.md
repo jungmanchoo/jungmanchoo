@@ -74,5 +74,5 @@ pnpm build
 ```
 
 - 추천 기준은 상품 화면과 같습니다. `src/features/fit/fit-rules.ts`의 숫자를 바꾸면 `public/fitting/fit-rule.js`도 같이 바꿉니다. 다르면 `pnpm test`가 실패합니다.
-- 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나옵니다.
+- 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나오고, 잰 숫자를 쇼핑몰 서버의 `/lag`로 보냅니다. 서버의 주소는 `public/fitting/lag.js`에 있습니다.
 - 천을 계산하는 `cloth.wasm`의 원본은 `fitting-engine/`에 있고, `fitting-engine/build.sh`로 다시 만듭니다.
