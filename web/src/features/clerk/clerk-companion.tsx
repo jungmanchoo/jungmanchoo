@@ -15,6 +15,7 @@ import { slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
+import { costAt, pickSpot, readObstacles } from "./clerk-spot";
 import { type Line, turnOffClerk, useClerk, useClerkOff } from "./clerk-store";
 import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
@@ -48,29 +49,8 @@ function readPage(path: string): PageView {
   return { path, productId, size, colorName, visibleProductIds: [...new Set(visible.map((item) => item.dataset.clerk!.slice(8)))] };
 }
 
-/** 바닥에서 설 자리를 고른다. 단추와 글 칸, 글은 피하고, 피할 곳이 없으면 링크 위에 선다. 글 가운데는 부위별 핏 같은 값(dd)을 먼저 피한다. 비용이 같으면 원하던 자리에 가까운 곳 */
-function freeSpot(wanted: number, y: number, width: number, height: number) {
-  // 칸은 넓어도 글자는 한쪽에만 있을 때가 많아서 글자가 차지하는 자리를 잰다.
-  const range = document.createRange();
-  const texts = [...document.querySelectorAll("main dd, main h1, main p")].map((item) => { range.selectNodeContents(item); return { rect: range.getBoundingClientRect(), cost: item.matches("dd") ? 4 : 1 }; })
-    .filter(({ rect }) => rect.width > 0 && rect.bottom > y && rect.top < y + height);
-  const costAt = (x: number) => {
-    let cost = texts.reduce((sum, { rect, cost }) => (rect.right > x + width * 0.08 && rect.left < x + width * 0.95 ? sum + cost : sum), 0);
-    for (const dx of [0.1, 0.5, 0.9]) for (const dy of [0.15, 0.55, 0.95]) {
-      const under = document.elementsFromPoint(x + width * dx, y + height * dy).find((item) => !item.closest('aside[aria-label="점원 껄룩이"]'));
-      if (under?.closest("button, input, select, textarea, label")) cost += 10;
-      else if (under?.closest("a")) cost += under.closest("article") ? 1 : 6;
-    }
-    return cost;
-  };
-  const last = viewWidth() - width * 1.14; // 꼬리가 잘리지 않을 만큼 남긴다.
-  let best = { x: wanted, cost: Infinity };
-  for (let x = last; x >= 8; x -= 24) {
-    const cost = costAt(x) + Math.abs(x - wanted) / 600;
-    if (cost < best.cost) best = { x, cost };
-  }
-  return best.x;
-}
+/** 바닥에서 단추와 글자를 가장 덜 가리는 자리 */
+const freeSpot = (wanted: number, y: number, width: number, height: number) => pickSpot(wanted, width, viewWidth(), readObstacles(y + height * 0.1, y + height));
 
 type Side = "left" | "right";
 /** 업무 모드의 말풍선과 껄룩이가 그 구석에서 가리는 단추와 글 칸의 수 */
@@ -140,14 +120,25 @@ function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: 
     if (!canStep) return;
     let touched = 0;
     let stopped = 0;
-    const stepAside = () => { const x = freeSpot(goal.current.x, floor(), width, height); if (Math.abs(x - goal.current.x) > 30) move(x, floor()); };
+    /** 원하는 곳에서 가까운 빈자리와, 그리로 가면 지금보다 덜 가리는 만큼(gain). 0보다 작으면 더 가린다. */
+    const look = (wanted: number) => {
+      const obstacles = readObstacles(floor() + height * 0.1, floor() + height);
+      const x = pickSpot(wanted, width, viewWidth(), obstacles);
+      return { x, gain: costAt(goal.current.x, width, obstacles) - costAt(x, width, obstacles) };
+    };
+    const stepAside = (least = 1) => { const { x, gain } = look(goal.current.x); if (gain >= least) move(x, floor()); };
     // 말을 걸 때는 상품이 늦게 떠서 그사이 글자를 가리게 됐을 수 있다.
     if (!canWander) stepAside();
+    // 손님이 스크롤하지 않아도 내용이 늦게 뜨거나 끼워 넣은 화면 안에서 바뀌어 단추나 글을 가리게 될 수 있다. 상품 카드만 바뀐 것으로는 움직이지 않는다.
+    const watch = away ? undefined : window.setInterval(() => {
+      if (motion.isMoving || Date.now() - touched < 1000) return;
+      stepAside(2);
+    }, 1500);
     // 화면을 넘긴 뒤에 단추나 글을 가리고 있으면 옆으로 비켜선다.
     const touch = () => {
       touched = Date.now();
       clearTimeout(stopped);
-      stopped = window.setTimeout(stepAside, 500);
+      stopped = window.setTimeout(() => stepAside(), 500);
     };
     const names = ["scroll", "pointerdown", "keydown"] as const;
     names.forEach((name) => window.addEventListener(name, touch, { passive: true }));
@@ -155,10 +146,12 @@ function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: 
       if (Date.now() - touched < 3000 || document.activeElement?.matches("input, textarea, select")) return;
       const step = (120 + Math.random() * 420) * (Math.random() < 0.5 ? -1 : 1);
       const next = goal.current.x + step;
-      move(freeSpot(next < 8 || next > viewWidth() - width - 8 ? goal.current.x - step : next, floor(), width, height), floor());
+      const { x, gain } = look(next < 8 || next > viewWidth() - width - 8 ? goal.current.x - step : next);
+      // 좁은 화면에서는 어디로 가도 지금보다 더 가릴 수 있다. 그럴 때는 그대로 있는다.
+      if (gain >= 0) move(x, floor());
     };
-    return () => { motion.wander = null; clearTimeout(stopped); names.forEach((name) => window.removeEventListener(name, touch)); };
-  }, [canStep, canWander, motion, floor, move, width, height]);
+    return () => { motion.wander = null; clearInterval(watch); clearTimeout(stopped); names.forEach((name) => window.removeEventListener(name, touch)); };
+  }, [canStep, canWander, away, motion, floor, move, width, height]);
 
   return { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height };
 }
@@ -169,7 +162,7 @@ export function ClerkCompanion() {
   const addToCart = useAddToCart();
   const remember = useRemember();
   const clerk = useClerk();
-  const { lines, open, resting, working, target, request, askedOn, sizes, shooed, add, set } = clerk;
+  const { lines, open, resting, working, target, request, requestPath, askedOn, sizes, shooed, add, set } = clerk;
   const kind = kindOn(path, useSearchParams().get("kind"));
   /** 지금 화면. 같은 주소라도 고른 종류가 바뀌면 다른 화면으로 본다. */
   const screen = `${path} ${kind ?? ""}`;
@@ -224,7 +217,7 @@ export function ClerkCompanion() {
     setNudge(null);
     setDesk(true);
     set({ open: true, target: null, working: "듣고 있어요", askedOn: screenNow.current });
-    add({ from: "guest", text });
+    add({ from: "guest", text, path: pathNow.current });
     let said = null as Omit<Line, "id"> | null;
     try {
       for await (const event of answer(mine.signal)) {
@@ -257,8 +250,12 @@ export function ClerkCompanion() {
   }, [listen]);
   const dropCondition = ({ condition, left }: Drop) => void listen(`${dropWords(condition)} 찾아 줘`, (signal) => findWith(left, signal));
 
-  // 다른 화면의 단추가 부탁한 말
-  useEffect(() => { if (request) { set({ request: "" }); void ask(request); } }, [request, ask, set]);
+  // 다른 화면의 단추가 부탁한 말. 로그인 화면처럼 껄룩이가 없는 곳에서는 나올 때까지 기다리고, 다시 묻는 말은 처음 물은 화면에서만 묻는다.
+  useEffect(() => {
+    if (!request || isQuiet) return;
+    set({ request: "", requestPath: "" });
+    if (!requestPath || requestPath === path) void ask(request);
+  }, [request, requestPath, isQuiet, path, ask, set]);
   // 다른 화면으로 가면 가리키던 것을 거둔다.
   useEffect(() => {
     setNudge(null);
