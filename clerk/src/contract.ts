@@ -1,4 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
+import type { Color, Kind } from "./garment.js";
 
 /*
  * 화면과 껄룩이 서버가 주고받는 값. 기준은 화면의 web/src/features/clerk/agent-contract.ts이고, 바꾸면 docs/api.md 10번까지 셋을 같이 고친다.
@@ -10,11 +11,14 @@ export type ClerkRequest = { conversationId: string; text: string; imageUrls: st
 
 export type PointTarget = { kind: "product"; productId: string } | { kind: "size"; size: string } | { kind: "sizeTable" };
 export type NewCartItem = { productId: string; size: string; colorName: string; hemCutCm: number };
+/** 기억할 취향. 모양은 화면의 web/src/api/contract.ts와 같다. text는 손님에게 다시 보여 줄 문장이고, likes는 좋아하면 true, 피하면 false. maxPrice는 이 값(원) 아래를 좋아한다는 뜻이다. */
+export type NewMemory = { text: string; likes: boolean; conditions: { kinds?: Kind[]; types?: string[]; colors?: Color[]; maxPrice?: number } };
 /** 손님이 눌러야만 하는 일. 서버는 제안만 하고, 실제로 바꾸는 요청은 손님이 누른 뒤에 화면이 보낸다. */
 export type ClerkOffer =
   | { kind: "addToCart"; label: string; item: NewCartItem }
   | { kind: "wear"; label: string; item: NewCartItem }
   | { kind: "askSeller"; label: string; productId: string; topic: string; title: string; question: string }
+  | { kind: "remember"; label: string; memory: NewMemory }
   | { kind: "open"; label: string; path: string }
   | { kind: "say"; label: string };
 export type Basis = { label: string; value: string };

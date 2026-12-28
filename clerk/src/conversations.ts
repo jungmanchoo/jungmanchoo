@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { NewMemory } from "./contract.js";
 import type { Message } from "./llm.js";
 import type { Shopper } from "./shopper.js";
 
@@ -12,6 +13,8 @@ export type Conversation = {
   shownIds: string[];
   /** 도구가 알려 준 사실. AI의 말이 여기에 없는 치수나 가격을 담고 있으면 내보내지 않는다. */
   known: string[];
+  /** 이번 대화에서 들은 취향. 나중에 한 말이 앞에 온다. 손님이 "기억해 줘"를 누르지 않아도 이 대화에서는 지킨다. */
+  heard?: NewMemory[];
 };
 type Kept = { conversation: Conversation; usedAt: number; arrival: number; running: AbortController | null };
 

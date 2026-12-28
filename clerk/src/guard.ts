@@ -3,6 +3,7 @@ import { bandOf } from "./search/read-query.js";
 /*
  * AI가 지어낸 말을 거른다. 맞는 사이즈와 남는 길이는 계산한 문장(fit/words.ts)만 내보내므로, AI가 직접 말하면 늘 뺀다.
  * 가격과 옷 치수는 도구가 알려 준 값일 때만, 세탁이나 후기 이야기는 읽은 적이 있을 때만 내보낸다.
+ * 취향을 기억했을 때의 말은 도구(tools.ts)가 하므로, AI가 기억했다고 하면 늘 사실이 아니다.
  */
 
 /** 도구가 알려 준 글에 같은 이야기가 있을 때만 할 수 있는 말 */
@@ -30,6 +31,7 @@ const sizeClaims = [
 const quotesReview = /후기|리뷰/;
 const ADVICE = 3;
 const claimsSize = (sentence: string) => sizeClaims.some((claim, at) => (at < ADVICE || !quotesReview.test(sentence)) && claim.test(sentence));
+const claimsMemory = /기억(?:할게|하겠|했|해\s?(?:둘|두|뒀|둬|놓|놨|드릴))|(?:적어|메모해|저장해)\s?(?:둘|두|뒀|놓|놨)/;
 /** 답은 한두 문장이면 된다. 모델이 같은 말을 끝없이 되풀이해도 여기까지만 본다. */
 const MAX_WORDS = 600;
 
@@ -55,16 +57,17 @@ function prices(words: string): { from: number; to: number }[] {
  * known은 도구가 알려 준 글, guest는 손님이 한 말. 손님이 말한 금액은 되풀이해도 되지만,
  * 손님이 세탁을 물었다고 세탁에 대해 아는 것은 아니라서 둘을 나눈다.
  */
-export function checkWords(words: string, known: string[], guest: string[]): { text: string; dropped: Topic | "size" | "price" | null } {
+export function checkWords(words: string, known: string[], guest: string[]): { text: string; dropped: Topic | "size" | "price" | "memory" | null } {
   const facts = known.join("\n");
   const knownPrices = prices([facts, ...guest].join("\n"));
   const knownLengths = lengths(facts);
-  let dropped: Topic | "size" | "price" | null = null;
+  let dropped: Topic | "size" | "price" | "memory" | null = null;
   const kept = words.slice(0, MAX_WORDS).split(/(?<=[.!?])\s+|\n+/).filter((sentence) => {
     if (!sentence.trim()) return false;
     const wrong = topics.find((one) => one.words.test(sentence) && !one.words.test(facts))
       ?? (lengths(sentence).some((cm) => !knownLengths.includes(cm)) || claimsSize(sentence) ? "size" : null)
-      ?? (prices(sentence).some(({ from, to }) => !knownPrices.some((price) => price.from >= from && price.from <= to)) ? "price" : null);
+      ?? (prices(sentence).some(({ from, to }) => !knownPrices.some((price) => price.from >= from && price.from <= to)) ? "price" : null)
+      ?? (claimsMemory.test(sentence) ? "memory" : null);
     dropped = wrong ?? dropped;
     return wrong === null;
   });

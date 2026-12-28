@@ -12,8 +12,8 @@ export const colors = Object.keys(colorWords) as Color[];
 export const targets = Object.keys(targetWords) as Target[];
 export const seasons: NonNullable<Conditions["season"]>[] = ["summer", "winter"];
 
-const kindNames: Record<Kind, string> = { pants: "바지", skirt: "스커트", top: "상의", outer: "아우터", dress: "원피스" };
-const won = (price: number) => `${price.toLocaleString("ko-KR")}원`;
+export const kindNames: Record<Kind, string> = { pants: "바지", skirt: "스커트", top: "상의", outer: "아우터", dress: "원피스" };
+export const won = (price: number) => `${price.toLocaleString("ko-KR")}원`;
 /** 찾을 때 쓴 조건을 손님에게 말할 낱말로 바꾼다. */
 export function conditionWords({ target, season, colors, notColors, minPrice, maxPrice, kinds, types }: Conditions): string[] {
   return [

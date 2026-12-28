@@ -5,6 +5,7 @@ import { type ClerkEvent, parseRequest } from "./contract.js";
 import { Limits } from "./limits.js";
 import { Conversations, ownerOf, Replaced } from "./conversations.js";
 import type { Env } from "./env.js";
+import { findMemories, type SavedMemories } from "./memories.js";
 import { PhotoError } from "./photo.js";
 import { findShopper } from "./shopper.js";
 
@@ -42,7 +43,9 @@ export class MessagesController {
       try {
         const running = AbortSignal.any([limit, signal]);
         running.throwIfAborted();
-        end(await untilAborted(this.clerk.answer(asked, shopper, conversation, running, (event) => { running.throwIfAborted(); if (event.type === "say") firstSay ??= performance.now(); stream.send(event); }, trace), running));
+        let saved: Promise<SavedMemories> | undefined;
+        const memories = () => (saved ??= findMemories(this.source, cookie, running));
+        end(await untilAborted(this.clerk.answer(asked, shopper, conversation, running, (event) => { running.throwIfAborted(); if (event.type === "say") firstSay ??= performance.now(); stream.send(event); }, trace, memories), running));
       } finally {
         end(null);
       }

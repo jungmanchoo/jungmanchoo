@@ -26,6 +26,12 @@ test("읽은 후기에 적힌 말은 옮길 수 있다", () => {
   for (const words of ["후기를 보면 9cm 줄였대요.", "후기를 보면 L이 잘 맞으니 L을 추천해요.", "후기도 좋으니 XL을 추천해요."]) expect(checkWords(words, review, []), words).toEqual({ text: "", dropped: "size" });
 });
 
+test("기억했다는 말은 AI가 하지 못한다. 기억했을 때는 코드가 말한다", () => {
+  expect(checkWords("화려한 디자인은 피하시는군요, 기억해 둘게요. 어떤 옷을 찾아 드릴까요?", known, [])).toEqual({ text: "어떤 옷을 찾아 드릴까요?", dropped: "memory" });
+  for (const words of ["네, 기억할게요!", "기억해 두겠습니다.", "취향을 기억했어요.", "잘 적어 둘게요.", "메모해 놓을게요."]) expect(checkWords(words, known, []), words).toEqual({ text: "", dropped: "memory" });
+  for (const words of ["찾으시는 옷이 기억나시면 말해 주세요.", "상품 이름을 기억하세요?"]) expect(checkWords(words, known, []), words).toEqual({ text: words, dropped: null });
+});
+
 test("같은 말을 끝없이 되풀이해도 서버가 멈추지 않는다", () => {
   // 첫 줄은 잘못된 정규식이면 1초쯤 걸려 여기서 실패한다. 둘째 줄부터는 영영 끝나지 않는다.
   for (const words of [`M ${"손님".repeat(24)}.`, `M ${"손님".repeat(5_000)}.`, `M ${"아주 ".repeat(5_000)}.`, "1cm ".repeat(5_000), "9".repeat(20_000), "3만~".repeat(5_000)]) {

@@ -143,7 +143,7 @@ DELETE /me/memories/:id    204
 type MemoryInput = {
   text: string;     // 손님에게 보여 주는 말. "치마는 안 입어요". 100자까지
   likes: boolean;   // 좋아하면 true, 피하면 false
-  conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[] }; // 추천 계산에 씀. 조건으로 못 바꾸는 말이면 {}
+  conditions: { kinds?: GarmentKind[]; types?: string[]; colors?: ColorFamily[]; maxPrice?: number }; // 추천 계산에 씀. 조건으로 못 바꾸는 말이면 {}
 };
 type Memory = MemoryInput & { id: string; createdAt: string };
 ```
@@ -152,7 +152,9 @@ type Memory = MemoryInput & { id: string; createdAt: string };
 - `text`가 같으면 새로 만들지 않고 `likes`, `conditions`, `createdAt`을 지금 저장한 것으로 고칩니다. 껄룩이는 나중에 한 말을 따릅니다.
 - 한 손님이 50개까지 저장합니다. 넘으면 409 `TOO_MANY_MEMORIES`입니다.
 - `conditions`의 `kinds`, `types`, `colors`는 각각 20개까지, `types`의 낱말은 20자까지입니다. 넘으면 400입니다.
-- `types`에 쓸 낱말은 아직 정하지 않았습니다. 14번에 있습니다.
+- `maxPrice`는 원 단위이고, 이 값 아래를 좋아한다는 뜻이라 `likes`는 늘 `true`입니다. "바지는 5만 원 아래"면 `kinds`와 함께 옵니다.
+- `types`에는 껄룩이 서버가 쓰는 낱말(`니트`, `코트`)이 들어갑니다. 껄룩이만 읽으므로 쇼핑몰 서버는 뜻을 보지 않고 저장합니다.
+- 껄룩이가 보내는 `text`는 손님의 말이 아니라 정해진 문장입니다. 손님의 말에는 몸이나 사정 이야기가 섞일 수 있습니다.
 
 ### 찜과 알림
 
@@ -896,6 +898,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 - 답하는 중에 손님이 새로 말하면 화면이 앞 연결을 끊습니다.
 - 대화는 두 시간 동안 말이 없으면 껄룩이 서버가 지웁니다.
 - 취향은 껄룩이 서버가 직접 저장하지 않습니다. `remember` 버튼을 보내고, 손님이 누르면 화면이 `memory`를 고치지 않고 `POST /me/memories`로 보냅니다. 로그인하지 않은 손님이 누르면 저장하지 않고 가입을 안내합니다.
+- 껄룩이 서버는 `GET /me/memories`가 200이나 401을 답할 때만 `remember` 버튼을 보냅니다.
 - 담기와 판매자에게 묻기는 껄룩이 서버가 직접 하지 않습니다. `offer`로 버튼을 보내고, 손님이 누르면 화면이 쇼핑몰 서버를 부릅니다.
 
 - `conversationId`는 `crypto.randomUUID()`로 만든 값만 받습니다. 로그인하지 않은 손님의 대화를 이 번호로만 구별하기 때문입니다.
@@ -962,7 +965,7 @@ data: {"type":"done"}
 
 ```
 GET  /me                       손님과 치수
-GET  /me/memories              기억하는 취향
+GET  /me/memories              기억하는 취향            맞춤 추천을 켠 회원이 옷을 찾을 때와 `remember` 버튼을 보내기 전에 부름
 GET  /products/:id             ProductDetail            색 이름이 없는 옷의 색과 재고. 쿠키 없이 부름
 POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
 GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고
@@ -1155,7 +1158,7 @@ POST /uploads     { purpose, contentType, sizeBytes }   { uploadUrl, fileUrl } (
 | 바지의 안쪽 기장 | `null`. 모아 둔 옷의 치수표에는 총장과 밑위만 있음. 이 값이 없으면 길이와 밑단 줄이기를 계산할 수 없음 | 은기, 소망 |
 | 오늘 뭐 입지, 스타일 입어 보기, 추구미 고르기, 추천 키워드 | 화면에 적어 둔 예시라 주소를 적지 않음 | 준호, 소망 |
 | 판매자가 옷을 스스로 그만 팔기 | 화면에 없어서 적지 않음. 만들면 옷을 지우지 않고 `status`에 값을 더함 | 소망 |
-| `types`에 쓸 옷 종류 낱말 | 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
+| `types`에 쓸 옷 종류 낱말 | 기억하는 취향에는 껄룩이 서버의 낱말을 씀. `POST /recommendations/rank`에 쓸 낱말은 적지 않음. 화면은 `티셔츠`, 껄룩이 서버는 `반팔티`와 `긴팔티`를 씀. `Product`와 DB에는 옷 종류를 적는 칸이 없어서, 쇼핑몰 서버가 어느 옷이 니트인지 알 방법도 정해야 함 | 준호, 소망 |
 | 행동 기록을 얼마나 오래 둘지 | 적지 않음 | 소망 |
 | 회원 탈퇴, 체형 지우기 | 화면에 없어서 적지 않음 | 소망 |
 
