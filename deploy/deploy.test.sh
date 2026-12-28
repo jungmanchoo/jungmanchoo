@@ -14,6 +14,7 @@ failures=0
 #   pending: 바꿀 표를 확인한 결과(pending.mjs의 끝 번호), bad-table: 표 바꾸기 실패, bad-backup: 백업 실패
 #   steps: 표와 백업과 api를 켠 순서, events: 컨테이너와 앞단에 한 일의 순서
 #   box/이름: 있는 컨테이너와 그 이미지, sick/이름: 정상이 아닌 컨테이너, dead/이름: 꺼졌지만 지워지지 않은 컨테이너
+#   booting/이름: 켜지는 중이라고 답할 횟수
 #   loaded/web: 앞단의 nginx가 지금 요청을 보내는 컨테이너. deploy.sh가 파일을 고쳐도 다시 읽기 전에는 그대로다.
 #   workers: 다음에 보일 nginx 프로세스의 목록을 한 줄씩. 다시 읽은 직후에는 옛 프로세스가 평소처럼 보인다. shown: 마지막으로 보인 목록
 #   bad-front: nginx -t 실패, no-reload: 신호를 받고도 다시 읽지 않음, blind: 다시 읽은 뒤 목록을 못 봄, stuck: 옛 프로세스가 끝나지 않음
@@ -37,8 +38,13 @@ case "$1 ${2:-}" in
   "inspect -f")
     [[ -n $4 && -e $FAKE/box/$4 ]] || exit 1
     case $3 in
-      *Health*) if [[ -e $FAKE/dead/$4 ]]; then echo; elif [[ -e $FAKE/sick/$4 ]]; then echo unhealthy; else echo healthy; fi ;;
-      *Image*) if [[ -e $FAKE/dead/$4 ]]; then echo; else cat "$FAKE/box/$4"; fi ;;
+      *Health*)
+        if [[ -e $FAKE/booting/$4 ]]; then
+          left=$(< "$FAKE/booting/$4"); if [[ $left -gt 1 ]]; then echo $((left - 1)) > "$FAKE/booting/$4"; else rm "$FAKE/booting/$4"; fi
+          echo starting
+        elif [[ -e $FAKE/dead/$4 ]]; then echo; elif [[ -e $FAKE/sick/$4 ]]; then echo unhealthy; else echo healthy; fi ;;
+      *Running*Image*) if [[ -e $FAKE/dead/$4 ]]; then echo; else cat "$FAKE/box/$4"; fi ;;
+      *Image*) cat "$FAKE/box/$4" ;;
       *) if [[ -e $FAKE/dead/$4 ]]; then echo false; else echo true; fi ;;
     esac ;;
   "compose config") [[ ! -e $FAKE/bad-config ]] ;;
@@ -105,7 +111,7 @@ begin() {
   unbroken
   name=$1
   export FAKE="$work/fake" STATE_DIR="$work/state"
-  rm -rf "$FAKE" "$STATE_DIR"; mkdir "$FAKE" "$FAKE/box" "$FAKE/sick" "$FAKE/dead" "$FAKE/loaded"
+  rm -rf "$FAKE" "$STATE_DIR"; mkdir "$FAKE" "$FAKE/box" "$FAKE/sick" "$FAKE/dead" "$FAKE/booting" "$FAKE/loaded"
   for s in web api clerk; do echo 1 > "$FAKE/latest-$s"; done
 }
 # 앞의 실행이 다시 읽기를 시키고 죽었어도, 다음 실행 때는 새 프로세스가 떠 있다. 옛 프로세스는 하던 요청 때문에 남아 있을 수 있다.
@@ -282,6 +288,45 @@ run rollback web; expect code "$code" 0; expect web "$(running web)" "$(image we
 begin "답하던 컨테이너가 죽고 다른 것이 정상이면 먼저 넘긴 뒤에 정리함"
 new_web; echo reloaded > "$FAKE/kill"; run; expect code "$code" 137; rm "$FAKE/kill"; crash web
 run; expect web "$([[ -n $(running web) ]] && echo yes)" yes; expect copies "$(copies web)" 1; expect events "$(events)" "up web-b,reload,reload,stop web-b-1"
+
+begin "돌아가지 못한 뒤에 올라온 새 버전에서도 바로 앞 버전으로 돌아갈 수 있음"
+new_web; run; image web 1 > "$FAKE/broken"
+run rollback web; expect code "$code" 1; expect web "$(running web)" "$(image web 2)"
+echo 3 > "$FAKE/latest-web"; run; expect web-3 "$(running web)" "$(image web 3)"; expect previous "$(state web.previous)" "$(image web 2)"
+run rollback web; expect again "$code" 0; expect web-2 "$(running web)" "$(image web 2)"
+
+begin "끊겼다가 다시 돌아간 버전도 다음 버전의 이전 버전으로 남음"
+new_web; run; echo "up $(image web 1)" > "$FAKE/kill"; run rollback web; rm "$FAKE/kill"; run rollback web; expect web "$(running web)" "$(image web 1)"
+echo 3 > "$FAKE/latest-web"; run; expect web-3 "$(running web)" "$(image web 3)"; expect previous "$(state web.previous)" "$(image web 1)"
+
+for problem in no-reload kill; do
+  begin "새 버전을 넘기다 말았을 때($problem) rollback은 그 버전만 버림"
+  new_web; run; echo 3 > "$FAKE/latest-web"; echo "up $(image web 3)" > "$FAKE/$problem"; run; rm "$FAKE/$problem"; expect copies "$(copies web)" 2
+  run rollback web; expect code "$code" 0; expect web "$(running web)" "$(image web 2)"; expect previous "$(state web.previous)" "$(image web 1)"; expect one "$(copies web)" 1
+  run; expect stays "$(running web)" "$(image web 2)"; expect message "$(says '실패한 새 버전을 건너뜁니다')" 1
+done
+
+begin "넘기다 만 새 버전만 살아남으면 그 버전을 정상으로 적고 다음 버전도 배포함"
+new_web; touch "$FAKE/no-reload"; run; rm "$FAKE/no-reload"; crash web; image web 1 > "$FAKE/broken"
+run; expect code "$code" 0; expect web "$(running web)" "$(image web 2)"; expect healthy "$(state web.healthy)" "$(image web 2)"
+echo 3 > "$FAKE/latest-web"; run; expect next "$(running web)" "$(image web 3)"
+
+# 임시 파일의 자리에 폴더를 두면 파일을 쓰지 못한다.
+begin "디스크가 차서 요청을 넘기지 못하면 이미지를 실패로 적지 않고 다시 시도함"
+new_web; mkdir "$STATE_DIR/front/web.conf.tmp"
+run; expect code "$code" 1; expect web "$(running web)" "$(image web 1)"
+rmdir "$STATE_DIR/front/web.conf.tmp"
+run; expect later "$code" 0; expect web-2 "$(running web)" "$(image web 2)"; expect never-failed "$(state web.failed)" ""; expect one "$(copies web)" 1
+
+begin "둘 다 켜지는 중이면 어느 쪽이 답하는지 보고 정리함"
+new_web; echo stop > "$FAKE/kill"; run; rm "$FAKE/kill"; expect copies "$(copies web)" 2
+for box in web-a web-b; do echo 3 > "$FAKE/booting/jungmanchoo-$box-1"; done; touch "$FAKE/sick/jungmanchoo-web-b-1"
+run; expect web "$(running web)" "$(image web 1)"; expect one "$(copies web)" 1
+
+begin "답하던 새 버전이 늦게 켜져도 기다려서 배포를 마침"
+new_web; echo stop > "$FAKE/kill"; run; rm "$FAKE/kill"
+echo 3 > "$FAKE/booting/jungmanchoo-web-b-1"
+run; expect code "$code" 0; expect web "$(running web)" "$(image web 2)"; expect healthy "$(state web.healthy)" "$(image web 2)"; expect not-failed "$(state web.failed)" ""
 
 # 죽이는 때마다, 죽은 직후에도 손님에게 답하고 다음 실행이 하나로 맞추는지 본다.
 for at in "up $(image web 2)" reload reloaded stop rm; do

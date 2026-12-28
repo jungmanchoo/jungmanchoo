@@ -37,6 +37,17 @@ point() {
 }
 running() { docker inspect -f '{{if .State.Running}}{{.Config.Image}}{{end}}' "$(live "$1")" 2>/dev/null || true; }
 health() { docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{end}}' "$1" 2>/dev/null || true; }
+# Docker가 막 다시 켜졌으면 컨테이너가 켜지는 중이다. 60초까지만 기다렸다가 상태를 답한다.
+health_after_start() {
+  local i state
+  for ((i = 0; i < 60; i++)); do
+    state=$(health "$1")
+    [[ $state == starting ]] || break
+    sleep 1
+  done
+  echo "$state"
+}
+image_of() { docker inspect -f '{{.Config.Image}}' "$1" 2>/dev/null || true; }
 # 답하기로 한 컨테이너 말고 남아 있는 것. 이름이 web-1인 것은 앞단을 두기 전의 컨테이너다.
 others() {
   local container live
@@ -94,14 +105,14 @@ reload_front() {
   echo "$1: 75초가 지나도 끝나지 않은 요청이 있어 더 기다리지 않습니다."
 }
 
-# 새 버전이 답하는 것을 확인한 뒤 기록한다. 실패로 적힌 버전에서 돌아왔으면 그 버전을 previous로 남기지 않는다.
+# 새 버전이 답하는 것을 확인한 뒤 기록한다. rollback으로 돌아왔으면 버린 버전을 previous로 남기지 않는다.
 record() {
   local s=$1 new=$2 old
   old=$(value "$s.healthy")
-  if [[ -n $old && $old != "$new" ]] && ! has_failed "$s" "$old"; then
-    save "$s.previous" "$old" || return 1
-  elif [[ $(value "$s.previous") == "$new" ]]; then
+  if [[ $(value "$s.previous") == "$new" ]] && has_failed "$s" "$old"; then
     rm -f "$STATE_DIR/$s.previous"
+  elif [[ -n $old && $old != "$new" ]]; then
+    save "$s.previous" "$old" || return 1
   fi
   save "$s.healthy" "$new" && save "$s.current" "$new"
 }
@@ -111,11 +122,12 @@ forget_current() {
 
 # 지난 실행이 중간에 끊겼으면 컨테이너를 하나로 맞추고 기록을 고친다. 무엇을 하든 먼저 부른다.
 settle() {
-  local s=$1 container image current
+  local s=$1 container image current started=
+  current=$(value "$s.current")
   if [[ -n $(others "$s") ]]; then
-    if [[ $(health "$(live "$s")") != healthy ]]; then
+    if [[ $(health_after_start "$(live "$s")") != healthy ]]; then
       for container in $(others "$s"); do
-        [[ $(health "$container") == healthy ]] || continue
+        [[ $(health_after_start "$container") == healthy ]] || continue
         echo "$s: 답하던 컨테이너가 정상이 아니어서 $container 로 넘깁니다."
         point "$s" "$container" || return 2
         break
@@ -123,18 +135,21 @@ settle() {
     fi
     reload_front "$s" || { echo "$s: 요청이 넘어갔는지 확인하지 못해 둘 다 켜 둡니다. 다음 실행에서 다시 확인합니다."; return 2; }
     for container in $(others "$s"); do
+      if [[ $(health "$container") == healthy && $(image_of "$container") == "$current" ]]; then started=1; fi
       discard "$container" || { echo "$s: 옛 컨테이너를 지우지 못했습니다: $container"; return 2; }
     done
   fi
 
+  # current가 healthy와 같은데 다른 버전이 답하고 있으면, 넘기다 만 새 버전만 살아남은 것이다.
   image=$(running "$s")
-  current=$(value "$s.current")
-  if [[ -n $image && $image != "$(value "$s.healthy")" && ($image == "$current" || -z $(value "$s.healthy")) ]]; then
+  if [[ -n $image && $image != "$(value "$s.healthy")" && ($image == "$current" || $current == "$(value "$s.healthy")") ]]; then
     record "$s" "$image" || return 2
     echo "$s: 끊겼던 배포를 마쳤습니다: $image"
   elif [[ -n $current && $current != "$(value "$s.healthy")" ]]; then
     echo "$s: 지난 배포가 중간에 끊겼습니다: $current"
-    mark_failed "$s" "$current" && forget_current "$s" || return 2
+    # 정상으로 켜졌는데 요청만 넘기지 못했으면 이미지 탓이 아니므로 다시 시도한다.
+    [[ -n $started ]] || mark_failed "$s" "$current" || return 2
+    forget_current "$s" || return 2
   fi
 }
 
@@ -251,9 +266,17 @@ deploy() {
 }
 
 rollback() {
-  local s=$1 previous code=0
+  local s=$1 previous healthy container code=0 unwanted=
+  healthy=$(value "$s.healthy")
+  for container in $(others "$s"); do unwanted=$(image_of "$container"); done
   settle "$s" || return 1
   previous=$(value "$s.previous")
+  # 새 버전을 넘기다 만 채였으면 그 버전에서 돌아가려는 것이다. 답하던 버전까지 버리지 않는다.
+  if [[ -n $unwanted && $unwanted != "$healthy" && $unwanted != "$previous" && $(value "$s.healthy") == "$healthy" ]]; then
+    mark_failed "$s" "$unwanted" || return 1
+    echo "$s: 넘기다 만 새 버전을 버렸습니다. 지금 버전을 그대로 둡니다: $healthy"
+    return
+  fi
   [[ -n $previous ]] || { echo "$s: 돌아갈 이전 버전이 없습니다."; return 1; }
   ready "$s" || return 1
   mark_failed "$s" "$(value "$s.healthy")"

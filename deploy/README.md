@@ -34,12 +34,12 @@
 | 지금 백업하기 | `sudo systemctl start jungmanchoo-backup` |
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
-- 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
+- 새 버전이 다 켜지기 전에 서버나 배포가 꺼지면 그 버전은 실패한 것으로 기록하고 옛 버전을 그대로 둡니다. 다시 올리려면 `retry`를 씁니다.
 - 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 한 번 실패하면 그 뒤로는 1분마다 "실패한 새 버전을 건너뜁니다"만 로그에 남습니다.
 - `clerk.env`를 고쳤으면 바로 `restart clerk`를 실행합니다. 파일이 없으면 껄룩이만 켜지지 않지만, `KEY = 값`처럼 이름 뒤에 빈칸이 있으면 `web`과 `api`의 배포까지 멈춥니다.
 - 배포와 백업의 결과는 팀 워크스페이스 kjg-t1의 "배포" 화면에 나옵니다. 실패하면 준호에게 kjg-t1 알림이 가고, 같은 실패는 하루에 한 번만 알립니다. 앱 서버가 꺼졌거나 타이머가 멈추면 알림은 없고, 화면에 "소식 없음"으로 나옵니다. kjg-t1은 DB 서버에서 돌아서, DB 서버가 꺼지면 둘 다 볼 수 없습니다. 켜진 뒤에 몇 번이고 꺼졌다 켜지는 서버는 알리지 못합니다. 알림이 없어도 `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
 - `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
-- 로그에 "둘 다 켜 둡니다"가 나오면 요청이 새 버전으로 넘어갔는지 확인하지 못한 것입니다. 화면은 계속 답하고, 1분마다 다시 시도합니다. 계속 나오면 `sudo docker logs jungmanchoo-front-1`을 봅니다.
+- 로그에 "둘 다 켜 둡니다"가 나오면 요청이 새 버전으로 넘어갔는지 확인하지 못한 것입니다. 화면은 계속 답하고, 1분마다 다시 시도합니다. 이때 `rollback`을 쓰면 넘기다 만 새 버전만 버립니다. 계속 나오면 `sudo docker logs jungmanchoo-front-1`을 봅니다.
 - `front`의 오류 기록에는 손님의 주소가 남아서 `/var/log/jungmanchoo`에 두지 않습니다. 관리자가 `sudo journalctl CONTAINER_TAG=jungmanchoo-front`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
 
