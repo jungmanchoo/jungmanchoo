@@ -12,7 +12,8 @@ const everyProduct = [...sampleProducts, ...moreProducts].map((product) => (SERV
 /** 연습 상품에 달린 연습 후기 */
 export const reviewsOf = (productId: string): Review[] => sampleReviews[productId] ?? moreReviews[productId] ?? [];
 
-const KEEP_COUNT = 120;
+/** "내 몸에 맞는 옷" 단추는 옷을 모두 한 번에 받는다. 지금 옷 수보다 넉넉해야 옷장의 옷이 밀려나지 않는다. */
+const KEEP_COUNT = 300;
 /** 서버에서 받은 상품. 옷장과 껄룩이처럼 번호만 아는 화면이 다시 묻지 않고 찾는다. */
 const useReceived = create<{ products: Product[] }>()(persist(() => ({ products: [] as Product[] }), { name: "takealook-products-v1", storage: createJSONStorage(() => localStorage) }));
 export function keepProducts(products: Product[]) {

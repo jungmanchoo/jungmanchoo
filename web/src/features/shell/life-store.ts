@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Receiver, ReviewFit } from "@/api/contract";
+import { SERVER } from "@/api/server";
 import type { Size } from "@/features/catalog/catalog-types";
 import { type BasicInfo, estimateBody } from "@/features/fit/body";
 import { type Choice, type Member, sampleMember, type Slot } from "./shop-store";
@@ -87,8 +88,11 @@ type LifeState = {
   reset: () => void;
 };
 
+/** 연습 서버의 룩북에 처음부터 있는 예시 */
+const sampleLook: Look = { id: "look1", name: "출근하는 날", outfit: { top: pick("oxford", "화이트"), bottom: pick("slacks", "차콜", "M", 4) } };
+
 const empty = () => ({
-  looks: [{ id: "look1", name: "출근하는 날", outfit: { top: pick("oxford", "화이트"), bottom: pick("slacks", "차콜", "M", 4) } }] as Look[],
+  looks: SERVER ? [] : [sampleLook],
   photoClothes: [], posts: samplePosts,
   comments: { p1: [{ name: "수아", text: "코트 색 뭐예요?" }, { name: "하린", text: "차콜이에요." }], p3: [{ name: "유나", text: "올리브 잘 어울려요. 사세요!" }], p9: [{ name: "수아", text: "사세요. 두 번 사세요." }, { name: "민재", text: "검정 바지랑 딱이에요." }], p7: [{ name: "하린", text: "몇 cm 줄이셨어요?" }, { name: "서연", text: "6cm요!" }] },
   reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], searches: [], counted: { day: "", words: [] }, taste: null, togetherId: null, marks: {},
@@ -102,7 +106,14 @@ export const useLife = create<LifeState>()(
       put: (change) => set(change),
       reset: () => set(empty()),
     }),
-    { name: "takealook-life-v6", storage: createJSONStorage(() => localStorage) },
+    {
+      name: "takealook-life-v6", storage: createJSONStorage(() => localStorage), version: 1,
+      // 예시 룩이 이미 적힌 브라우저에서도 뺀다.
+      migrate: (saved) => {
+        const state = saved as LifeState;
+        return SERVER ? { ...state, looks: state.looks.filter(({ id }) => id !== sampleLook.id) } : state;
+      },
+    },
   ),
 );
 

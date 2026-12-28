@@ -57,11 +57,18 @@ function listProducts(params: URLSearchParams): Page<Product> {
   return { items: found.slice(start, end), nextCursor: end < found.length ? String(end) : null, total: found.length };
 }
 
+/** 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서로 보여 준다. 쇼핑몰 서버(api/src/products/product-query.ts)와 같게 둔다. */
 function suggest(q: string) {
-  const plain = q.replaceAll(" ", "");
+  const plain = (text: string) => text.toLowerCase().replace(/\s+/g, "");
+  const word = plain(q);
+  if (!word) return { brands: [], names: [] };
+  const words = q.split(/\s+/).filter(Boolean);
   const products = allProducts();
-  const brands = [...new Set(products.map(({ brand }) => brand))].filter((brand) => plain && brand.includes(plain)).slice(0, 2);
-  return { brands, names: [...new Set(products.map(({ name }) => name))].filter((name) => plain && name.replaceAll(" ", "").includes(plain)).slice(0, 6 - brands.length) };
+  const brands = [...new Set(products.map(({ brand }) => brand))].filter((brand) => plain(brand).includes(word)).slice(0, 2);
+  const order = (name: string) => { const at = plain(name).indexOf(word); return at < 0 ? 2 : Math.min(at, 1); };
+  const found = sorted(products, "popular").filter(({ name, kind }) => order(name) < 2 || words.every((each) => hasWord(name.toLowerCase(), kind, each)));
+  const names = [...new Set(found.map(({ name }) => name))].sort((a, b) => order(a) - order(b));
+  return { brands, names: names.slice(0, 6 - brands.length) };
 }
 
 /** 최근에 본 옷과, 두 벌 넘게 본 종류에서 고른 비슷한 옷 */

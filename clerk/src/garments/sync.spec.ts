@@ -9,7 +9,7 @@ import type { Garment, ReadQuery } from "../garment.js";
 import type { Embed } from "../llm.js";
 import { readQuery } from "../search/read-query.js";
 import { load } from "./load.js";
-import { FakeShop } from "./shop.spec-util.js";
+import { FakeShop, shopSize } from "./shop.spec-util.js";
 import { GarmentStore } from "./store.js";
 import { ShopSync, startSync } from "./sync.js";
 
@@ -106,6 +106,54 @@ describe("반영하기", () => {
       expect(after).toEqual(before);
     }
     expect(shop.asked.map((query) => query.has("since"))).toEqual([false, true]);
+  });
+
+  describe("사람이 넣은 옷의 빈 총장", () => {
+    const blank = { ...crawled.sizes[0]!, inseamIsEstimate: false, waistFlatCm: null, hipFlatCm: null, hemFlatCm: null, inseamCm: null, lengthCm: null, chestFlatCm: 60 };
+    const coat: Garment = { ...crawled, id: "coat", name: "울 코트", kind: "outer", type: "코트", sizes: [{ ...blank, size: "M" }, { ...blank, size: "L" }, { ...blank, size: "XL", lengthCm: 80 }] };
+    const sell = (...sizes: object[]) => shop.sell("coat", { kind: "outer", sizes });
+    const sizesOf = async () => (await rowOf("coat"))!.sizes;
+    beforeEach(async () => { await load(memory as Db, null, [crawled, coat]); });
+
+    test("쇼핑몰의 총장으로 채우고, 있던 총장과 다른 치수는 그대로 둔다. 쇼핑몰에 없는 사이즈도 그대로다", async () => {
+      sell(shopSize("M", { lengthCm: 70, chestFlatCm: 99, estimated: ["lengthCm", "chestFlatCm"] }), shopSize("XL", { lengthCm: 75, estimated: ["lengthCm"] }));
+      await syncWith().poll();
+      expect(await sizesOf()).toEqual([{ ...blank, size: "M", lengthCm: 70, estimated: ["lengthCm"] }, coat.sizes[1], coat.sizes[2]]);
+    });
+
+    test("어림한 총장을 쇼핑몰에서 고치거나, 다시 재거나, 지우면 따라간다", async () => {
+      const sync = syncWith();
+      for (const [lengthCm, estimated] of [[70, ["lengthCm"]], [71.5, ["lengthCm"]], [null, []], [72, ["lengthCm"]], [73, []]] as const) {
+        sell(shopSize("M", { lengthCm, estimated }));
+        await sync.poll();
+        expect(await sizesOf()).toEqual([{ ...blank, size: "M", lengthCm, ...(estimated.length > 0 && { estimated }) }, coat.sizes[1], coat.sizes[2]]);
+      }
+    });
+
+    test("말이 안 되는 총장이면 까닭을 남기고 찾기에서 빼고, 고치면 돌아온다", async () => {
+      const sync = syncWith();
+      sell(shopSize("M", { lengthCm: 700, estimated: ["lengthCm"] }));
+      await sync.poll();
+      expect(logs).toContain("쇼핑몰의 옷 coat을(를) 넣지 않음: M 총장 700cm");
+      expect(await rowOf("coat")).toMatchObject({ sold_out: true, sizes: coat.sizes });
+      sell(shopSize("M", { lengthCm: 70, estimated: ["lengthCm"] }));
+      await sync.poll();
+      expect(await rowOf("coat")).toMatchObject({ sold_out: false, sizes: [{ lengthCm: 70 }, {}, {}] });
+    });
+
+    test("옮기는 사이에 사람이 옷을 다시 넣으면 옛 치수를 덮어쓰지 않는다", async () => {
+      sell(shopSize("M", { lengthCm: 70, estimated: ["lengthCm"] }));
+      const measured = { ...coat, sizes: [{ ...blank, size: "M", lengthCm: 69 }] };
+      let isLoading = true;
+      const sync = syncWith(null, { query: async (sql, values) => {
+        const found = await memory.query(sql, values as unknown[]);
+        if (isLoading && sql.startsWith("select sizes") && values?.[0] === "coat") { isLoading = false; await load(memory as Db, null, [crawled, measured]); }
+        return found;
+      } });
+      await sync.poll();
+      expect(isLoading).toBe(false);
+      expect(await sizesOf()).toEqual(measured.sizes);
+    });
   });
 
   test("옮기는 사이에 사람이 같은 옷을 넣으면, 사람이 넣은 것을 덮어쓰지 않는다", async () => {
@@ -404,5 +452,16 @@ describe("껄룩이의 답", () => {
     await sync.poll();
     clerk.state.script = [saying("이 옷은 45,000원이에요.")];
     expect(saidIn(await clerk.talk("음 이건 값이 좀 어떤가 싶네", { page }))).toEqual(["지금 보시는 옷은 12,300원이에요."]);
+  });
+
+  test("쇼핑몰에서 채운 어림한 총장에는 '약'을 붙인다", async () => {
+    shop.sell("slacks", { sizes: [shopSize("XS", { lengthCm: 98, estimated: ["lengthCm"] })] });
+    clerk.products.answer = (request, response) => shop.answer(request, response);
+    await new ShopSync(clerk.memory as Db, null, clerk.shopOrigin).poll();
+    clerk.state.script = [calling(["read_product", { field: "sizeChart", about: "총장" }]), saying("XS는 총장이 약 98cm예요.")];
+    const events = await clerk.talk("이거 총장이 몇이에요?", { page: { path: "/products/slacks", productId: "slacks" }, who: "guest" });
+    const shown = events.flatMap((event) => (event.type === "say" && event.basis ? [event.basis.value] : [])).join();
+    expect(shown).toContain("총장 약 98cm");
+    expect(JSON.stringify(clerk.state.heard.at(-1))).toContain("총장 약 98cm");
   });
 });
