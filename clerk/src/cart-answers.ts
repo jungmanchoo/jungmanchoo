@@ -59,7 +59,9 @@ async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn
     if (blocked) {
       used.add(blocked.part);
       const other = bestOf(fits.filter((one) => one.wearable));
-      misfits.push([`${topic(label)} ${blocked.problem}.`, ...bandNote(garment, blocked.part, [fit]), ...measureNote(garment, blocked.part, [fit.size]), ...(other ? [`${topic(other.size)} 맞아요.`] : [])].join(" "));
+      const otherLong = other && lengthProblem(other, 0);
+      if (otherLong) used.add("length");
+      misfits.push([`${topic(label)} ${blocked.problem}.`, ...bandNote(garment, blocked.part, [fit]), ...measureNote(garment, blocked.part, [fit.size]), ...(other ? [`${topic(other.size)} ${otherLong ? `맞지만 ${otherLong}` : "맞아요"}.`] : [])].join(" "));
       continue;
     }
     // 색이나 수선만 다른 줄이 있으면 가장 덜 줄이는 줄로 본다.

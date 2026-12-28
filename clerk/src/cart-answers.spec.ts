@@ -45,7 +45,7 @@ test("안 맞는 옷, 알 수 없는 옷, 맞는 옷 순서로 말하고 맞는 
   put({ id: "knit" }, { id: "slacks", size: "S" }, { id: "slacks", size: "S", colorName: "차콜" }, { id: "tapered", size: "XXXL" }, { id: "gone", name: "사라진 옷" }, { id: "wide-slacks" });
   const text = await said(FIT);
   await sql("update search_products set kind = 'pants' where id = 'wide-slacks'");
-  expect(text).toBe("일자 슬랙스 S는 허리가 6cm 작아요. M은 맞아요. 테이퍼드 슬랙스 XXXL, 사라진 옷 M, 와이드 슬랙스 M은 치수를 견줄 수 없어 맞는지 모르겠어요. 나머지는 맞아요. 가슴둘레는 짐작한 치수라 조금 다를 수 있어요.");
+  expect(text).toBe("일자 슬랙스 S는 허리가 6cm 작아요. M은 맞지만 길이가 4cm 길어서 줄이면 돼요. 테이퍼드 슬랙스 XXXL, 사라진 옷 M, 와이드 슬랙스 M은 치수를 견줄 수 없어 맞는지 모르겠어요. 나머지는 맞아요. 가슴둘레와 다리 길이는 짐작한 치수라 조금 다를 수 있어요.");
 });
 
 test("다 맞으면 이름을 셋까지 말하고, 짐작한 치수면 그렇다고 한다. 맞춤 추천을 꺼도 직접 물으면 잰다", async () => {
