@@ -309,7 +309,8 @@
     const bestSize = () => mine ? mine.size : $("why").dataset.bySize || null;
     addEventListener("message", ({ origin, source, data }) => {
       if (origin !== location.origin || source !== parent || !data?.mine) return;
-      mine = data.mine;
+      mine = window.mine = data.mine;
+      dispatchEvent(new Event("mine"));
       basis.textContent = `3D와 숫자는 ${mine.basis} 아바타에 입힌 결과예요`;
       basis.hidden = false;
       explain(); shorten(); compareSizes();
