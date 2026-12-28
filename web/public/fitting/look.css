@@ -164,7 +164,7 @@ html.guest.webcam #answer>#hues{margin:4px 0 0;font-size:14px;font-weight:400}
 /* 웹캠을 켜는 단추 둘은 이 화면의 핵심이라 크게 보여 준다 */
 html.guest.compare #go a{min-height:56px;padding:8px 20px;border:2px solid var(--ink);background:var(--sun);font-size:17px;font-weight:700}html.guest.compare #go a:hover{background:var(--sun)}
 html.guest.compare #acts{flex:1 1 100%;gap:0 22px}
-html.guest.webcam #answer #spaceBox{margin:8px 0 0!important;padding:0;border:0}html.guest.webcam #answer :is(#spaceAt,#spaceSay){display:none}
+html.guest.webcam body>#spaceBox{position:fixed;right:12px;bottom:112px;z-index:2;box-sizing:border-box;width:min(180px,46vw);margin:0!important;padding:4px;border:0;border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.webcam body>#spaceBox[hidden],html.waiting body>#spaceBox,html.guest.webcam #spaceBox:has(#spaceMap[height="250"]){display:none}@media(min-width:761px){html.guest.webcam body.mirror:not(.ar)>#spaceBox{right:calc(50% + 12px);bottom:12px}}html.guest.webcam #spaceBox :is(#spaceAt,#spaceSay){display:none}
 html.guest.compare .view .cut{position:absolute;right:8px;bottom:8px;z-index:2;width:min(150px,52%);border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.compare .cut[hidden]{display:none}
 /* 수선 추천: 종합 추천 바로 아래 한 줄 */
 html.guest.compare #mending{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;font-size:17px}html.guest.compare #mending[hidden]{display:none}html.guest.compare #mending i{min-width:76px;font-style:normal;color:var(--soft)}

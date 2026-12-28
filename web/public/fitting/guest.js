@@ -141,9 +141,9 @@
       if (!isOn(feeling)) feeling.click();
     }, 300);
     $("spaceMap").classList.add("small");
-    // 단면: 몸과 옷 사이에 얼마나 남는지. 접힌 상자에서 꺼내 사이즈 바로 아래에 둔다
-    const card = make("div", { id: "answer", hidden: true }, head, line, feeling, hues, $("spaceBox"), more);
-    document.body.append(card);
+    const card = make("div", { id: "answer", hidden: true }, head, line, feeling, hues, more);
+    // 단면: 몸과 옷 사이에 얼마나 남는지. 접힌 상자에서 꺼내, 비교 화면처럼 아바타를 가리지 않게 오른쪽 아래에 작게 겹친다
+    document.body.append(card, $("spaceBox"));
     const answer = () => {
       const row = document.querySelector('#items [aria-label="고른 상의 사이즈"],#items [aria-label="고른 하의 사이즈"]');
       const note = document.querySelector("#items .why");
