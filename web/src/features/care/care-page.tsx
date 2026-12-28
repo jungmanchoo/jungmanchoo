@@ -34,7 +34,7 @@ const isSameCloth = (a: Choice, b: Choice) => a.productId === b.productId && a.s
 export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; value: string | null; onChange: (id: string) => void }) {
   return (
     <fieldset><legend className="mb-2 font-bold">수선 맡길 곳</legend><div className="grid gap-2">
-      {shops.map((shop) => <button key={shop.id} type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-stone-300 px-4 text-left aria-pressed:border-ink aria-pressed:bg-sunlight"><b className="flex-1">{shop.name}</b><span className="w-20 text-right">{daysText(shop.days)} 걸림</span><span className="w-20 text-right font-bold max-sm:hidden">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></button>)}
+      {shops.map((shop) => <button key={shop.id} type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-stone-300 px-4 text-left aria-pressed:border-ink aria-pressed:bg-sunlight"><b className="flex-1">{shop.name}</b><span className="w-20 text-right">{daysText(shop.days)} 걸림</span><span className="w-20 text-right font-bold">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></button>)}
     </div></fieldset>
   );
 }
