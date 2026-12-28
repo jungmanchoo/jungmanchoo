@@ -65,7 +65,7 @@ describe("앞에서 찾은 옷 가리키기", () => {
     clerk.state.script = [calling(["find_clothes", { kinds: ["top"], goesWith: "found" }])];
     expect(saidIn(await clerk.talk("이거에 받쳐 입을 상의 추천해 줘", { page: slacks }))).toEqual([expect.stringContaining(`${garment("slacks").name}에 어울리는 옷으로`)]);
     clerk.state.script = [calling(["measure_size", { productId: "found" }])];
-    expect(saidIn(await clerk.talk("이거 저한테 잘 맞을지 궁금해요", { page: slacks }))).toEqual([expect.stringContaining("M이 맞아요")]);
+    expect(saidIn(await clerk.talk("이거 제가 입으면 어떨지 봐 주실래요?", { page: slacks }))).toEqual([expect.stringContaining("M이 맞아요")]);
     expect(clerk.state.heard).toHaveLength(2);
   });
 
