@@ -263,7 +263,8 @@ export class Clerk {
     }
     const before = [...firsts.keys()].filter((one) => one < at).sort((a, b) => b - a)[0];
     const first = before === undefined ? jobs.first : firsts.get(before);
-    if (first === undefined) { raw[field] = turn.earlier?.[0] ?? ""; return raw[field] === "" ? { content: "함께 찾는 옷이 없음. 상품 번호를 넣거나 먼저 옷을 찾을 것", unfinished: true } : undefined; }
+    // 함께 찾는 옷이 없는데 found라고 적었으면 보고 있는 상품이나 앞의 답에서 보여 준 옷이다.
+    if (first === undefined) { raw[field] = turn.page.productId ?? turn.earlier?.[0] ?? ""; return raw[field] === "" ? { content: "함께 찾는 옷이 없음. 상품 번호를 넣거나 먼저 옷을 찾을 것", unfinished: true } : undefined; }
     if (first === "waiting") return { content: "앞의 옷을 찾은 다음에 다시 부를 것", unfinished: true };
     if (first === null) {
       // 조건을 바꿔 다시 찾을 수 있으면 AI가 이어서 한다.
