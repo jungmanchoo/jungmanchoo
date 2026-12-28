@@ -202,7 +202,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 * POST /products/:id/views         본 기록 (204)
   POST /products/:id/tries         { size, colorName, hemCutCm }  입어 본 기록 (204)
   GET  /products/:id/model         ?size=&colorName=   ProductModel   비슷한 체형에 입힌 3D. 12번
-  GET  /products/:id/reviews       Page<Review>       ?nearMe=true면 나와 키가 비슷한 사람만
+* GET  /products/:id/reviews       Page<Review>       최근 후기부터. 로그인하지 않아도 봄
   GET  /products/:id/questions     Page<Question>     판매자가 답한 것만
   GET  /products/changes           Page<ProductChange>  ?since=  바뀐 옷. 껄룩이 서버가 씀. 10번
   POST /products/by-photo          { imageUrl, slot }  Page<Product>  사진과 비슷한 옷
@@ -335,7 +335,7 @@ type Brand = {
   GET    /orders                                            Page<Order>   내 주문, 최근 것부터
 * GET    /orders/:id                                        Order
   POST   /orders/:id/cancel                                 Order
-  POST   /shipments/:id/received                            Order   "잘 받았어요"
+* POST   /shipments/:id/received                            Order   "잘 받았어요"
   GET    /repair-shops                                      Page<RepairShop>
   GET    /me/coupons                                        Page<Coupon>
   POST   /me/coupons/:id/claim                              Coupon  브랜드 쿠폰 받기
@@ -369,6 +369,8 @@ type Brand = {
 | 409 | `OUT_OF_STOCK` | `details`에 `{ itemIds: string[] }` |
 | 409 | `PRICE_CHANGED` | `expectedTotal`이 서버 계산과 다름 |
 | 409 | `ALREADY_PREPARING` | 판매자 한 곳이라도 준비를 시작해서 취소할 수 없음 |
+| 404 | `SHIPMENT_NOT_FOUND` | 받았다고 한 배송이 없거나 남의 배송 |
+| 409 | `NOT_SHIPPED` | 판매자가 보내기 전에 받았다고 함 |
 
 ```ts
 type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number }; // 안 줄이면 0
@@ -442,6 +444,8 @@ type Order = {
 
 `orderNumber`는 주문한 날(한국 시간)과 네 자리 이상의 숫자이고 DB가 만듭니다. 뒤 숫자는 날이 바뀌어도 이어서 늘어나므로 그날 몇 번째 주문인지를 뜻하지 않습니다. 짐작하기 쉬운 번호라서 이 번호로 주문을 찾는 주소는 만들지 않습니다.
 
+택배사와 아직 잇지 않아서, 손님이 "잘 받았어요"를 눌러야 `delivered`가 됩니다. 이미 받은 배송에 다시 눌러도 답은 같습니다.
+
 배송 상태는 주문이 아니라 `Shipment`에 있습니다. 한 번에 두 브랜드의 옷을 사면 두 판매자가 따로 보내기 때문입니다.
 
 결제를 토스페이먼츠로 붙이면 주문이 두 단계가 됩니다. `POST /orders`가 결제 전 주문을 만들고, 손님이 결제창을 마친 뒤 서버가 토스에 승인을 요청합니다. 결제 방식을 정하면 이 부분을 고칩니다.
@@ -457,9 +461,9 @@ PATCH  /returns/:id            { answer }   판매자의 질문에 답하기    
 DELETE /returns/:id            신청 취소 (204)
 POST   /returns/:id/dispute    { dispute }  거절당한 반품을 운영자에게 부탁하기   ReturnRequest
 
-GET    /me/reviews             Page<Review>
-POST   /reviews                { orderItemId, stars, fit, text }    Review (201)
-DELETE /reviews/:id            204
+* GET    /me/reviews             Page<Review>
+* POST   /reviews                { orderItemId, stars, fit, text, showHeight }    Review (201)
+* DELETE /reviews/:id            204
 POST   /reviews/:id/report     204
 
 GET    /me/questions           Page<Question>
@@ -472,7 +476,10 @@ POST   /questions              { productId, topic, title, question }  Question (
 - `misfit`은 `reason`이 `misfit`일 때만, `triedFit`은 `misfit`이 있을 때만 보냅니다.
 - 이미 신청한 수와 더해서 산 수를 넘으면 409 `ALREADY_REQUESTED`, 판매자가 받기로 한 뒤에 취소하면 409 `ALREADY_ACCEPTED`, 거절한 뒤에 취소하면 409 `ALREADY_REFUSED`
 - 판매자가 이유를 적어 거절하면(`refused`) 손님은 운영자에게 한 번 부탁할 수 있습니다(`disputed`). 거절한 반품이 아니거나 운영자가 이미 정했으면 409 `NOT_REFUSED`(2026-12-26 소망)
-- 후기는 산 옷 하나에 한 번만 씁니다. 두 번째는 409 `ALREADY_REVIEWED`
+- 후기는 받은 옷(`delivered`)에만 쓰고, 산 옷 하나에 한 번만 씁니다. 받기 전이면 409 `NOT_DELIVERED`, 두 번째는 409 `ALREADY_REVIEWED`, 산 옷이 아니면 404 `ORDER_ITEM_NOT_FOUND`
+- `text`는 1자부터 300자까지입니다. 후기는 고치지 않고 지운 뒤 다시 씁니다. 내 후기가 아니면 404 `REVIEW_NOT_FOUND`
+- 후기는 누구나 보므로 `name`은 첫 글자만 남기고(`민*`), `heightCm`은 `showHeight`가 `true`일 때만 쓴 때의 키를 남깁니다. 아니면 `null`입니다.
+- 나와 키가 비슷한 사람의 후기는 화면이 받은 후기에서 고릅니다. 후기 신고(`/reviews/:id/report`)와 판매자의 답글은 서버에 아직 없습니다.
 - 같은 상품에 같은 `topic`으로 물으면 새 질문을 만들지 않고 묶어서 셉니다. 한 손님은 한 번만 셉니다.
 
 ```ts
@@ -497,7 +504,7 @@ type Review = {
   id: string;
   product: { id: string; name: string };
   name: string;
-  heightCm: number | null; // 체형을 안 넣은 손님이면 null
+  heightCm: number | null; // 보여 주지 않기로 했거나 체형을 안 넣은 손님이면 null
   size: Size;
   stars: number;           // 1에서 5
   fit: "small" | "right" | "large";
