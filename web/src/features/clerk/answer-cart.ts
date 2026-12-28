@@ -23,7 +23,7 @@ function sizeAnswer(cart: CartItem[], member: Member): string {
   const wearable = fits.filter(({ fit }) => fit?.known && fit.wearable);
   // 같은 옷을 여러 줄 담았으면 가장 덜 줄이는 줄로 본다.
   const hemOf = (line: CartItem) => Math.min(...cart.filter((other) => other.product.id === line.product.id && other.size === line.size).map(({ hemCutCm }) => hemCutCm));
-  const long = wearable.filter(({ line, fit }) => hemOf(line) < fit!.hemCutCm);
+  const long = wearable.filter(({ line, fit }) => fit!.hemCutCm > 0 && hemOf(line) < fit!.tooLongCm);
   const unstated = wearable.filter(({ fit }) => fit!.lines.some(({ text }) => text === UNKNOWN_PART));
   const rest = wearable.length - long.length;
   return [

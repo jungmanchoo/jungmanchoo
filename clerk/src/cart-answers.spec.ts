@@ -78,6 +78,8 @@ async function saidWith(change: (row: Record<string, unknown>) => object, facts:
 
 test("옷의 치수를 모르거나 짐작했으면 그렇다고 한다", async () => {
   expect(await saidWith(() => ({ inseamCm: null }), {})).toContain("일자 슬랙스 M은 길이 치수가 적혀 있지 않아 거기는 견주지 못했어요.");
+  // 담은 옷이 안 맞아 권하는 다른 사이즈도 마찬가지다.
+  expect(await saidWith(() => ({ inseamCm: null }), {}, "S")).toContain("M은 맞아요. 일자 슬랙스 M은 길이 치수가 적혀 있지 않아 거기는 견주지 못했어요.");
   expect(await saidWith(() => ({ inseamCm: 95 }), {})).toContain("일자 슬랙스 M은 길이가 16cm 길어서 6cm를 줄여도 조금 길어요.");
   expect(await saidWith(() => ({ guessed: ["waistFlatCm"] }), {})).toContain("일자 슬랙스 M의 허리 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.");
   expect(await saidWith(() => ({ estimated: ["waistFlatCm"] }), {})).toContain("일자 슬랙스 M의 허리 치수는 판매자가 어림잡은 값이에요.");

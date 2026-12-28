@@ -1,6 +1,6 @@
 import { bestOf, fitSizes, mainPart, MAX_HEM_CUT_CM, type SizeFit } from "./fit/room.js";
 import { bandNote, findSize, guessNote, measureNote, partNames, problemOf, subject, topic } from "./fit/words.js";
-import type { BodyProfile, Color } from "./garment.js";
+import type { BodyProfile, Color, Garment } from "./garment.js";
 import type { CartLine } from "./shop-cart.js";
 import { wearerOf } from "./shopper.js";
 import { findClothes, profileOrReply, type Result, tell, type Turn } from "./tools.js";
@@ -42,10 +42,15 @@ async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn
   const garments = new Map((await store.byIds([...new Set(picks.map(({ productId }) => productId))])).map((garment) => [garment.id, garment]));
   const misfits: string[] = [], long: string[] = [], unknown: string[] = [], fitting: string[] = [];
   /** 옷의 치수가 짐작한 값이라는 말과 그 옷들 */
-  const guessed = new Map<string, string[]>();
+  const guessed = new Map<string, Set<string>>();
   /** 적혀 있지 않아 견주지 못한 부위와 그 옷들 */
-  const unstated = new Map<SizeFit["missing"][number], string[]>();
+  const unstated = new Map<SizeFit["missing"][number], Set<string>>();
   const used = new Set<"waist" | "hip" | "chest" | "length">();
+  /** 맞는다고 말하는 옷은 견주지 못한 부위와 짐작한 치수도 함께 말한다. */
+  const noteLimits = (garment: Garment, fit: SizeFit, label: string) => {
+    for (const part of fit.missing) unstated.set(part, (unstated.get(part) ?? new Set()).add(label));
+    for (const note of measureNote(garment, mainPart(garment.kind), [fit.size])) guessed.set(note, (guessed.get(note) ?? new Set()).add(label));
+  };
   for (const { productId, name, size } of picks) {
     const label = `${name} ${size}`;
     const garment = garments.get(productId);
@@ -61,6 +66,7 @@ async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn
       const other = bestOf(fits.filter((one) => one.wearable));
       const otherLong = other && lengthProblem(other, 0);
       if (otherLong) used.add("length");
+      if (other) noteLimits(garment, other, `${name} ${other.size}`);
       misfits.push([`${topic(label)} ${blocked.problem}.`, ...bandNote(garment, blocked.part, [fit]), ...measureNote(garment, blocked.part, [fit.size]), ...(other ? [`${topic(other.size)} ${otherLong ? `맞지만 ${otherLong}` : "맞아요"}.`] : [])].join(" "));
       continue;
     }
@@ -69,8 +75,7 @@ async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn
     if (tooLong) used.add("length");
     if (tooLong) long.push(`${topic(label)} ${tooLong}.`);
     else fitting.push(label);
-    for (const part of fit.missing) unstated.set(part, [...(unstated.get(part) ?? []), label]);
-    for (const note of measureNote(garment, mainPart(garment.kind), [fit.size])) guessed.set(note, [...(guessed.get(note) ?? []), label]);
+    noteLimits(garment, fit, label);
   }
   const isAllFitting = misfits.length === 0 && long.length === 0 && unknown.length === 0;
   return [
@@ -80,8 +85,8 @@ async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn
     long.length > NAMED && `이 밖에 ${long.length - NAMED}벌도 길이가 길어요.`,
     unknown.length > 0 && `${topic(named(unknown))} 치수를 견줄 수 없어 맞는지 모르겠어요.`,
     fitting.length > 0 && (isAllFitting ? `${topic(named(fitting))} ${fitting.length > 1 ? "모두 " : ""}맞아요.` : "나머지는 맞아요."),
-    ...[...unstated].map(([part, labels]) => `${topic(named(labels))} ${part === "length" ? "길이" : partNames[part]} 치수가 적혀 있지 않아 거기는 견주지 못했어요.`),
-    ...[...guessed].map(([note, labels]) => `${named(labels)}의 ${note}`),
+    ...[...unstated].map(([part, labels]) => `${topic(named([...labels]))} ${part === "length" ? "길이" : partNames[part]} 치수가 적혀 있지 않아 거기는 견주지 못했어요.`),
+    ...[...guessed].map(([note, labels]) => `${named([...labels])}의 ${note}`),
     ...guessNote(profile, [...used]),
   ].filter(Boolean).join(" ");
 }
