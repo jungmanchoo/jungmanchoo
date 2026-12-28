@@ -39,11 +39,12 @@ function WorkHeader({ isSeller, path, logoutButton, logoutError }: { isSeller: b
   const sampleShop = useWork((state) => state.shop);
   const isExample = !!SERVER && !connected.includes(path);
   const myShop = useMe().data?.shop;
-  const shop = SERVER && !isExample ? myShop : sampleShop;
+  // 예시 화면에서도 위쪽 이름은 로그인한 판매자의 브랜드로 둔다. 예시 가게의 이름은 아래 안내에 적는다.
+  const shop = SERVER ? myShop : sampleShop;
   return (
     <header className="bg-ink text-white"><div className="wrap flex min-h-16 flex-wrap items-center gap-x-4 py-2"><Logo href={isSeller ? "/seller" : "/ops"} /><b className="text-lg">{isSeller ? "판매자 센터" : "운영자 센터"}</b><div className="ml-auto flex items-center gap-x-5">{isSeller && shop && <Link href="/seller" className="inline-flex min-h-11 items-center">{shop.name}</Link>}{logoutButton}</div>{logoutError && <p role="alert" className="w-full text-right font-bold text-sun">{logoutError}</p>}</div>
       <nav aria-label="일하는 메뉴" className="border-b-2 border-ink bg-white text-ink"><ul className="wrap no-bar flex gap-1 overflow-x-auto">{workMenus[isSeller ? "seller" : "ops"].map(([href, label]) => <li key={href}><Link href={href} aria-current={path === href ? "page" : undefined} className="press flex h-13 items-center whitespace-nowrap border-b-3 border-transparent px-3 font-bold text-stone-600 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">{label}</Link></li>)}</ul></nav>
-      {isExample && <p className="border-b-2 border-ink bg-sunlight py-2.5 text-ink"><span className="wrap block font-bold">이 화면은 아직 예시예요. 고친 것은 이 브라우저에만 남아요.</span></p>}
+      {isExample && <p className="border-b-2 border-ink bg-sunlight py-2.5 text-ink"><span className="wrap block font-bold">{isSeller && sampleShop ? `이 화면은 예시 가게 "${sampleShop.name}"의 모습이에요.` : "이 화면은 아직 예시예요."} 고친 것은 이 브라우저에만 남아요.</span></p>}
     </header>
   );
 }
