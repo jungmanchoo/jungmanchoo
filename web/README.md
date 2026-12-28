@@ -44,7 +44,7 @@ pnpm build
 pnpm test:pages
 ```
 
-`pnpm test:pages`는 빌드한 화면을 켜고 `/screens`에 있는 모든 화면을 열어, 오류가 나거나 비어 있는 화면을 알려 줍니다. 컴퓨터에 Chrome이 설치되어 있어야 합니다. `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`을 비운 빌드에서 돌립니다.
+`pnpm test:pages`는 빌드한 화면을 켜고 `/screens`에 있는 모든 화면을 열어, 오류가 나거나 비어 있는 화면을 알려 줍니다. 로그인한 뒤에 껄룩이가 다시 답하는지도 봅니다. 컴퓨터에 Chrome이 설치되어 있어야 합니다. `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`을 비운 빌드에서 돌립니다.
 
 ## 폴더
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
