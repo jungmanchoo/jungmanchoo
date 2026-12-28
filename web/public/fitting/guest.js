@@ -100,7 +100,7 @@
     const answer = () => {
       const row = document.querySelector('#items [aria-label="고른 상의 사이즈"],#items [aria-label="고른 하의 사이즈"]');
       const note = document.querySelector("#items .why");
-      const cells = [...$("info").querySelectorAll("tr")].slice(1).map((line) => [...line.children].map((cell) => cell.textContent));
+      const cells = [...$("info").querySelectorAll("tr")].slice(1).map((line) => [...line.children].map((cell) => cell.textContent)).filter(([part]) => part === "가슴" || !root.classList.contains("toponly"));
       card.hidden = !row && !cells.length;
       if (card.hidden) return;
       const sizes = row ? [...row.querySelectorAll("button:not([data-k=tuck])")] : [];
@@ -114,7 +114,7 @@
         return cm < 1 ? `${josa(part, "이", "가")} 딱 맞아요` : `${josa(part, "이", "가")} ${cm}cm쯤 ${Number(ease) > 0 ? "남아요" : "작아요"}`;
       });
       const hem = $("info").textContent.match(/바지: 발목뼈보다 (\d+)cm (깁|짧)/);
-      if (hem) lines.push(`바지가 발목보다 ${hem[1]}cm ${hem[2] === "깁" ? "길어요" : "짧아요"}`);
+      if (hem && !root.classList.contains("toponly")) lines.push(`바지가 발목보다 ${hem[1]}cm ${hem[2] === "깁" ? "길어요" : "짧아요"}`);
       const advice = [...(note?.querySelectorAll("li") ?? [])].map((line) => line.textContent).filter((line) => /추천 사이즈|입을 수 있는 사이즈|맞는 사이즈|흘러내릴/.test(line)).sort((a, b) => Number(/사이즈/.test(b)) - Number(/사이즈/.test(a)));
       const height = $("items").querySelector("strong")?.textContent.match(/\d{3}/)?.[0];
       const best = isBest ? size : advice.join(" ").match(/추천 사이즈는 (.+?)(?:예요|이에요)/)?.[1];
