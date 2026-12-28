@@ -41,7 +41,6 @@ type ShopState = {
   cart: CartLine[];
   orders: Order[];
   personalized: boolean;
-  bodyFirst: boolean;
   photoAsked: boolean;
   /** 가입을 마치면 돌아갈 화면. 없으면 홈 */
   returnTo: string | null;
@@ -68,7 +67,7 @@ type ShopState = {
   addSampleOrders: (orders: Order[]) => void;
   answerAlert: (kind: AlertKind, accepted: boolean) => void;
   stopAlert: (kind: AlertKind) => void;
-  set: (change: Partial<Pick<ShopState, "personalized" | "bodyFirst" | "photoAsked" | "returnTo">>) => void;
+  set: (change: Partial<Pick<ShopState, "personalized" | "photoAsked" | "returnTo">>) => void;
   reset: () => void;
 };
 
@@ -78,7 +77,7 @@ const sampleOwned: Owned[] = [{ productId: "knit", size: "M", colorName: "크림
 const empty = {
   member: null, account: null, accountId: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
   owned: SERVER ? [] : sampleOwned,
-  personalized: true, bodyFirst: false, photoAsked: false,
+  personalized: true, photoAsked: false,
   returnTo: null, alerts: [], declinedAlerts: [], memories: [],
 };
 
