@@ -123,7 +123,7 @@ sudo /srv/jungmanchoo/deploy.sh restart api
 
 DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
-껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣고, 상품이 바뀌면 다시 넣습니다.
+껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣습니다. 그 뒤로 바뀐 상품은 켜져 있는 껄룩이가 1분마다 받아 반영합니다.
 
 ### 백업 되돌리기
 백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
@@ -142,7 +142,7 @@ sudo docker exec -i jungmanchoo-db pg_restore -U api -d jungmanchoo --clean --if
 sudo db/roles.sh clerk  # 껄룩이가 상품을 읽는 권한을 되살립니다
 ```
 
-`--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 복원으로 상품이 바뀌었으면 껄룩이의 옷을 다시 넣습니다.
+`--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 복원으로 상품이 바뀌었어도 껄룩이의 옷은 그대로 둡니다. 껄룩이가 1시간 안에 파는 옷을 처음부터 다시 받아 맞춥니다.
 
 백업한 뒤에 만든 표가 있으면 `because other objects depend on it`이라며 멈출 수 있습니다. 오류의 `DETAIL`에 나온 새 표를 지우고 다시 실행합니다. 그 표에 든 값도 사라지니 지우기 전에 확인합니다. 복원한 뒤에는 `api/`에서 `pnpm db:deploy`로 표를 다시 만듭니다.
 

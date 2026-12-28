@@ -45,9 +45,17 @@ export class OpsController {
     const found = z.uuid().safeParse(id).success && (await this.db.brand.findFirst({ where: { id, ...owned } }));
     if (!found) throw new HttpException({ code: "SHOP_NOT_FOUND", message: "없는 가게예요." }, 404);
     // 읽고 나서 고치는 사이에 판매자가 이름을 바꿀 수 있어서, 고칠 때 한 번에 견준다.
-    const [shop] = await this.db.brand.updateManyAndReturn({
-      where: { id, ...(status !== "review" && { name }), ...(status === "refused" && { status: "review" }) },
-      data: { status, requestNote: status === "needsInfo" || status === "refused" ? requestNote : null },
+    const shop = await this.db.$transaction(async (tx) => {
+      const [changed] = await tx.brand.updateManyAndReturn({
+        where: { id, ...(status !== "review" && { name }), ...(status === "refused" && { status: "review" }) },
+        data: { status, requestNote: status === "needsInfo" || status === "refused" ? requestNote : null },
+      });
+      if (!changed) return;
+      // 승인이 바뀌면 손님에게 보이는 옷이 바뀌는데 옷의 줄은 그대로라, /products/changes에 나오게 시각을 고친다(DB가 실제 시각을 넣는다).
+      // 주문과 같은 번호 순서로 잡고, 담기와 보기를 막지 않는 잠금을 쓴다.
+      const selling = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM products WHERE brand_id = ${id}::uuid AND status = 'selling' ORDER BY id FOR NO KEY UPDATE`;
+      await tx.$executeRaw`UPDATE products SET updated_at = now() WHERE id = ANY(${selling.map((product) => product.id)}::uuid[])`;
+      return changed;
     });
     if (!shop) throw new HttpException({ code: "SHOP_CHANGED", message: "그사이 신청한 내용이 바뀌었어요. 다시 확인해 주세요." }, 409);
     return toShop(shop);

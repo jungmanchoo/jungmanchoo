@@ -16,7 +16,7 @@ const WAIT_MS = 45_000;
 
 const send = (frame: HTMLIFrameElement | null, message: object) => frame?.contentWindow?.postMessage(message, window.location.origin);
 
-/** 처음 여는 주소. 옷이 없으면 몸만 보여 준다(bare). */
+/** 처음 여는 주소. 옷이 없으면 기본옷을 입은 몸을 보여 준다(bare). */
 const addressOf = (bodyId: string, wearing: Wearing | null) => `/fitting/webcam_tryon.html?${new URLSearchParams({
   embed: "", shop: "", body: bodyId,
   ...(wearing ? { product: wearing.garment, size: wearing.size, ...(wearing.lower && { other: wearing.lower.garment, os: wearing.lower.size }) } : { bare: "" }),
