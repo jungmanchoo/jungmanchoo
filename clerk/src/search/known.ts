@@ -104,13 +104,11 @@ export function questionCall(text: string, looking: Garment, conversation: Conve
 type Hint = { said: RegExp; rest: string; /** 그 말만으로 옷을 가리킨다. */ isGarment?: true };
 /** 낱말 전체가 같을 때만 잡는다. "운동화"의 "운동"은 잡지 않는다. */
 const whole = (words: string) => new RegExp(`(?<![^ ?.!~,])(?:${words})(?![^ ?.!~,])`, "g");
-/** 손님이 쓰는 다른 이름을 상품 이름과 설명에 쓰는 말로 바꾼다. */
+/** 손님이 쓰는 다른 이름을 상품 이름과 설명에 쓰는 말로 바꾼다. "면", "뽀글이", "비 오는 날"은 `pnpm score`에서 AI가 더 잘 찾아 넣지 않았다. */
 const synonyms: Hint[] = [
   { said: whole("후리스|후리쓰"), rest: "플리스 fleece", isGarment: true },
-  { said: whole("뽀글이"), rest: "쉐르파 shearling 시어링", isGarment: true },
   { said: whole("떡볶이"), rest: "더플 duffle" },
   { said: whole("골덴|고르덴"), rest: "코듀로이 corduroy" },
-  { said: whole("면"), rest: "치노 chino 코튼" },
   { said: whole("울"), rest: "울 wool" },
   { said: whole("체크"), rest: "체크 check" },
   { said: whole("가죽"), rest: "가죽 스웨이드" },
@@ -125,7 +123,6 @@ const uses: Hint[] = [
   { said: whole(`소개팅${tail}`), rest: "단정하고 깔끔한" },
   { said: whole(`운동${tail}`), rest: "트랙 트레이닝 운동" },
   { said: whole(`등산${tail}`), rest: "클라이밍 소프트쉘 등산" },
-  { said: whole(`비 ?오는 ?날에?${tail}`), rest: "방수 발수 나일론" },
 ];
 const hints: Hint[] = [...synonyms, ...uses];
 

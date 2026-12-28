@@ -73,10 +73,8 @@ test("다른 이름은 상품에 쓰는 말로 바꿔 낱말로 찾는다", () =
     ["후리스", { rest: "플리스 fleece" }],
     ["검은색 후리스 5만원 이하", { colors: ["black"], maxPrice: 50_000, rest: "플리스 fleece" }],
     ["후리스 바지", { kinds: ["pants"], rest: "플리스 fleece" }],
-    ["뽀글이 자켓", { kinds: ["outer"], rest: "쉐르파 shearling 시어링" }],
     ["떡볶이 코트", { types: ["코트"], rest: "더플 duffle" }],
     ["골덴 바지 보여 주세요", { kinds: ["pants"], rest: "코듀로이 corduroy" }],
-    ["면 바지 남자", { kinds: ["pants"], target: "남성", rest: "치노 chino 코튼" }],
     ["울 니트", { types: ["니트"], rest: "울 wool" }],
     ["체크 셔츠", { types: ["셔츠"], rest: "체크 check" }],
     ["가죽 자켓", { kinds: ["outer"], rest: "가죽 스웨이드" }],
@@ -90,6 +88,8 @@ test("다른 이름을 빼고도 뜻이 분명하지 않으면 찾지 않는다"
   const unclear = [
     "바지", "떡볶이", "떡볶이 먹고 싶어", "후리스 집업", "후리스 세탁 어떻게 해요?", "면바지 말고 치마", "블랙 후리스 말고", "후리스 말고 검은색 바지", "체크 빼고 셔츠", "가죽 아닌 자켓",
     "바지랑 같이 입을 후리스", "엄마 후리스 선물", "뽀글이 머리에 어울리는 자켓", "울 것 같아요", "면 셔츠 바지", "후리스는 있어요?", "체크해 주세요",
+    // AI가 더 잘 찾는 말
+    "면 바지 남자", "뽀글이 자켓", "비 오는 날 입을 겉옷",
   ];
   expect(unclear.filter((text) => hintedSearch(text, guest))).toEqual([]);
 });
@@ -100,7 +100,6 @@ test("쓸 곳은 뒤에 붙는 말까지 함께 읽어 상품 설명에 나올 �
     ["소개팅 때 입을 바지, 5만 원 안쪽", { kinds: ["pants"], maxPrice: 50_000, rest: "단정하고 깔끔한" }],
     ["운동할 때 입을 상의 여자", { kinds: ["top"], target: "여성", rest: "트랙 트레이닝 운동" }],
     ["등산 바지", { kinds: ["pants"], rest: "클라이밍 소프트쉘 등산" }],
-    ["비 오는 날 입을 겉옷", { kinds: ["outer"], rest: "방수 발수 나일론" }],
   ];
   for (const [text, args] of cases) expect(hintedSearch(text, guest), text).toEqual({ name: "find_clothes", args: { target: undefined, ...args }, byRules: "near" });
   for (const text of ["면접 때 입을 옷", "면접 때문에 바지", "운동화", "운동할 바지", "등산 다녀온 바지 세탁", "소개팅에 뭐 입을까요", "편한 바지", "입을 만한 바지", "면접 말고 소개팅 바지"]) expect(hintedSearch(text, guest), text).toBeNull();
