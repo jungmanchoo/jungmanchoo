@@ -21,7 +21,7 @@
 - 찾은 옷을 표로 견주고 하나를 권합니다(#504). 진짜 껄룩이 서버와 화면을 함께 켜고는 확인하지 않았습니다. [V] (`src/compare.spec.ts`, `docs/progress/2026-12-29-clerk-compare.md`)
 
 ### 답의 품질
-`pnpm score`의 결과입니다. 2026-12-29에 #502와 #503을 넣고 옷 149벌(크롤링한 옷)과 `DeepSeek-V4.1-Flash-1017`(flex, 생각하기 끔)로 두 번 쟀습니다. [V] (`docs/progress/2026-12-29-clerk-many-jobs.md`)
+`pnpm score`의 결과입니다. 2026-12-29에 #502와 #503을 넣고 크롤링한 옷 131벌과 `DeepSeek-V4.1-Flash-1017`(flex, 생각하기 끔)로 두 번 쟀습니다. [V] (`docs/progress/2026-12-29-clerk-many-jobs.md`)
 
 | 항목 | 결과 | 기준 | |
 |---|---|---|---|

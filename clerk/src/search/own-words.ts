@@ -65,4 +65,4 @@ export function missedIn(text: string, searches: Wanted[]): { wanted: Wanted; pa
 }
 
 /** 찾은 옷의 사이즈도 알려 달라는 말. "사이즈 맞는 바지"는 옷을 고르는 조건이라 뺀다. */
-export const asksSize = (text: string) => !/사이즈[^.!?]{0,12}(?:지 ?(?:말|마|않)|안 ?(?:봐|재|알려))/.test(text) && /사이즈(?:도|까지|는|를|랑)?\s?(?:좀\s?)?(?:봐|재|알려|추천|골라|말해|확인)/.test(text);
+export const asksSize = (text: string) => !/사이즈[^.!?]{0,12}(?:(?<!까)지 ?(?:말|마|않(?!을래|으실))|안 ?(?:봐|재|알려))/.test(text) && /사이즈(?:도|까지|는|를|랑)?\s?(?:좀\s?)?(?:봐|재|알려|추천|골라|말해|확인)/.test(text);

@@ -99,6 +99,18 @@ describe("고르기와 값", () => {
     expect(said).toBe("세 벌 가운데 바지 0을 권해 드려요. 맞는 사이즈가 있는 옷 가운데 골랐어요. 그중 제일 싸요.");
   });
 
+  test("맞지 않는 옷이 섞여 있으면, 고르지 못해도 값만 보고 고르라고 하지 않는다", async () => {
+    const { card, said } = await compare([{}, {}, { sizes: tooSmall, price: 10_000 }], { shopper: me });
+    expect(card.pick).toBeNull();
+    expect(said).toBe("맞는 사이즈가 없는 옷을 빼면 나머지는 비슷해서 하나를 고르기 어려워요.");
+  });
+
+  test("사이즈를 모르는 옷을 맞는 옷이라고 하지 않는다", async () => {
+    const { card, said } = await compare([{ sizes: [], price: 20_000 }, { sizes: [] }, { sizes: tooSmall, price: 10_000 }], { shopper: me });
+    expect(card.pick).toBe("g0");
+    expect(said).toContain("맞는 사이즈가 없는 옷을 빼고 골랐어요. 그중 제일 싸요.");
+  });
+
   test("두 사이즈가 비슷하게 맞으면 둘 다 적는다", async () => {
     const [size] = slacks.sizes.filter((row) => row.size === "M");
     const { row } = await compare([{ sizes: [size!, { ...size!, size: "L" }] }, {}], { shopper: me });

@@ -59,7 +59,8 @@ export async function compareClothes(raw: Record<string, unknown>, turn: Turn): 
   const [first] = shown;
   const count = shown.length === 2 ? "두 벌" : "세 벌";
   const text = reason ? `${count} 가운데 ${object(first!.garment.name)} 권해 드려요. ${reason}`
-    : first!.size === false ? `${isGuessed ? "짐작한 치수로 보면 " : ""}${count} 모두 맞는 사이즈가 없어서 하나를 권하지는 않을게요.` : `${count}이 비슷해서 하나를 고르기 어려워요. 값을 보고 골라 보세요.`;
+    : first!.size === false ? `${isGuessed ? "짐작한 치수로 보면 " : ""}${count} 모두 맞는 사이즈가 없어서 하나를 권하지는 않을게요.` : shown.some(({ size }) => size === false) ? `${isGuessed ? "짐작한 치수로 보면 " : ""}맞는 사이즈가 없는 옷을 빼면 나머지는 비슷해서 하나를 고르기 어려워요.`
+    : `${count}이 비슷해서 하나를 고르기 어려워요. 값을 보고 골라 보세요.`;
   const card: ClerkEvent = { type: "compare", productIds: shown.map(({ garment }) => garment.id), rows, pick: reason ? first!.garment.id : null };
   send({ type: "say", text });
   send(card);
@@ -84,5 +85,5 @@ function reasonFor([first, ...others]: Seen[], isGuessed: boolean): string | nul
   if (mine !== null && rest.length > 0 && rest.every((stars) => stars.toFixed(1) < mine.toFixed(1))) reasons.push(`후기가 ${MIN_REVIEWS}개 이상인 옷 가운데 별점이 가장 높아요.`);
   if (peers.every(({ garment }) => garment.price > first.garment.price)) reasons.push("제일 싸요.");
   if (reasons.length === 0) return null;
-  return `${peers.length < others.length ? `${guessed}맞는 사이즈가 있는 옷 가운데 골랐어요. 그중 ` : ""}${reasons.join(" ")}`;
+  return `${peers.length < others.length ? `${guessed}${first.size ? "맞는 사이즈가 있는 옷 가운데" : "맞는 사이즈가 없는 옷을 빼고"} 골랐어요. 그중 ` : ""}${reasons.join(" ")}`;
 }
