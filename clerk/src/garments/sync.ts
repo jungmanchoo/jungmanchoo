@@ -75,6 +75,7 @@ export class ShopSync {
     const { rows } = await this.db.query("select id from search_products where not from_shop and id = any($1)", [ids]);
     const loaded = new Set(rows.map(({ id }) => id));
     let [saved, hidden] = [0, 0];
+    // shortcut: 한 벌씩 고친다. 수만 벌이 되어 느리면 묶어서 고친다.
     for (const change of changes) {
       if (change.product === null) { hidden += await this.hide("id = any($1)", [change.productId]); continue; }
       try {
@@ -100,7 +101,8 @@ export class ShopSync {
     this.since = undefined;
     // 칸이 이미 있어도 alter table은 표를 잠가 찾기를 멈추게 하므로 없을 때만 부른다.
     const { rows } = await this.db.query("select 1 from pg_attribute where attrelid = $1::oid and attname = 'from_shop' and not attisdropped", [found.oid]);
-    if (rows.length === 0) await this.db.query("alter table search_products add column if not exists from_shop boolean not null default false");
+    // 다른 연결이 표를 쥐고 있으면 기다리는 동안 찾기도 뒤에 줄을 서므로, 2초만 기다리고 다음 번에 다시 한다.
+    if (rows.length === 0) await this.db.query("do $$ begin set local lock_timeout = '2s'; alter table search_products add column if not exists from_shop boolean not null default false; end $$");
     this.table = found.oid;
   }
 

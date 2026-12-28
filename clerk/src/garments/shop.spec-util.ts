@@ -26,6 +26,8 @@ export class FakeShop {
     this.rows.set(productId, { productId, product, stock, changedAt: new Date(this.clock).toISOString() });
   }
   sell = (id: string, over: object = {}, stock: unknown = [{ size: "M", colorName: "블루", left: null }]) => this.put(id, shopProduct(id, over), stock);
+  /** 가장 나중에 바뀐 옷보다 30초 먼저 바뀌었지만 이제야 보이는 옷. 늦게 끝난 트랜잭션이 이렇게 보인다. */
+  sellLate = (id: string) => this.rows.set(id, { productId: id, product: shopProduct(id), stock: [], changedAt: new Date(this.clock - 30_000).toISOString() });
   stop = (id: string) => this.put(id, null, []);
   clear = () => this.rows.clear();
 

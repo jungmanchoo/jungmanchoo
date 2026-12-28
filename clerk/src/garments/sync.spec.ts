@@ -58,6 +58,17 @@ describe("반영하기", () => {
     expect(await find("바지")).toContain("new");
   });
 
+  test("이름이 바뀌면 새 이름으로만 찾아진다", async () => {
+    shop.sell("new", { name: "하늘 청바지" });
+    const sync = syncWith();
+    await sync.poll();
+    shop.sell("new", { name: "노을 청바지" });
+    await sync.poll();
+    const first = async (rest: string) => (await find({ conditions: {}, rest }))[0];
+    expect(await first("노을")).toBe("new");
+    expect((await rowOf("new"))!.words).not.toContain("하늘");
+  });
+
   test("가격이 바뀌면 거르는 값과 싼 순서도 바뀐다", async () => {
     shop.sell("new", { salePrice: 45000 });
     const sync = syncWith();
@@ -95,6 +106,52 @@ describe("반영하기", () => {
       expect(after).toEqual(before);
     }
     expect(shop.asked.map((query) => query.has("since"))).toEqual([false, true]);
+  });
+
+  test("옮기는 사이에 사람이 같은 옷을 넣으면, 사람이 넣은 것을 덮어쓰지 않는다", async () => {
+    shop.sell("both");
+    await syncWith().poll();
+    let isLoading = true;
+    const sync = syncWith(null, { query: async (sql, values) => {
+      const found = await memory.query(sql, values as unknown[]);
+      if (isLoading && sql.startsWith("select id from search_products where not from_shop")) { isLoading = false; await load(memory as Db, null, [crawled, { ...crawled, id: "both" }]); }
+      return found;
+    } });
+    await sync.poll();
+    expect(isLoading).toBe(false);
+    await sync.poll();
+    expect(await rowOf("both")).toMatchObject({ from_shop: false, name: "데님 팬츠", description: crawled.description, price: 45000 });
+  });
+
+  test("늦게 보이는 옷도 1분 안의 것이면 다음 번에 받는다", async () => {
+    const sync = syncWith();
+    await sync.poll();
+    shop.sellLate("late");
+    await sync.poll();
+    expect(await find("바지")).toContain("late");
+  });
+
+  test("바뀐 것만 받을 때도 여러 쪽을 받고, 쪽마다 같은 때부터 묻는다", async () => {
+    const sync = syncWith();
+    await sync.poll();
+    shop.pageSize = 1;
+    shop.asked = [];
+    shop.sell("a"); shop.sell("b");
+    await sync.poll();
+    expect((await find("바지")).sort()).toEqual(["a", "b", "crawled"]);
+    expect(new Set(shop.asked.map((query) => query.get("since"))).size).toBe(1);
+    expect(shop.asked[0]!.has("since")).toBe(true);
+  });
+
+  test("바뀐 것이 하나도 없다는 답을 받아도 다음 번에 이어서 받는다", async () => {
+    const sync = syncWith();
+    await sync.poll();
+    shop.clear();
+    await sync.poll();
+    shop.sell("new");
+    await sync.poll();
+    expect(await find("바지")).toContain("new");
+    expect(shop.asked.map((query) => query.has("since"))).toEqual([false, true, true]);
   });
 
   test("바뀐 것이 없으면 다시 받아도 고치지 않고 로그도 남기지 않는다", async () => {
@@ -150,6 +207,13 @@ describe("처음부터 받기", () => {
     }
   });
 
+  test("칸이 이미 있으면 표를 잠그는 문장을 부르지 않는다", async () => {
+    const asked: string[] = [];
+    await syncWith(null, { query: (sql, values) => { asked.push(sql); return memory.query(sql, values as unknown[]); } }).poll();
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.filter((sql) => sql.includes("alter table"))).toEqual([]);
+  });
+
   test("파는 옷이 없다거나 넣어 둔 옷이 하나도 없는 목록이 오면 그대로 두고 한 번만 알린다", async () => {
     const sync = syncWith();
     shop.clear();
@@ -198,6 +262,22 @@ describe("잘못되었을 때", () => {
     isDown = false;
     await sync.poll();
     expect(await find("바지")).toContain("new");
+  });
+
+  test("쇼핑몰 서버가 답하지 않으면 기다리기를 그만둔다", async () => {
+    const wait = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => wait(50));
+    shop.answer = () => {};
+    await syncWith().poll();
+    expect(logs).toEqual([expect.stringContaining("바뀐 상품을 반영하지 못함")]);
+  });
+
+  test("DB가 받지 않는 글자가 든 옷은 그 옷만 건너뛴다", async () => {
+    shop.sell("bad", { note: "\u0000" });
+    shop.sell("new");
+    await syncWith().poll();
+    expect((await find("바지")).sort()).toEqual(["crawled", "new"]);
+    expect(logs).toContainEqual(expect.stringMatching(/bad.*DB 오류 22/));
   });
 
   test("잘못된 옷 한 벌은 건너뛰고 다음 옷을 넣는다. 까닭은 한 번만, 옷의 내용 없이 남긴다", async () => {
