@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Receiver } from "@/api/contract";
+import type { Receiver, ReviewFit } from "@/api/contract";
 import type { Size } from "@/features/catalog/catalog-types";
 import { type BasicInfo, estimateBody } from "@/features/fit/body";
 import { type Choice, type Member, sampleMember, type Slot } from "./shop-store";
@@ -122,6 +122,10 @@ export const fakeNumber = (key: string, min: number, max: number) => {
 
 /** 배송 단계를 저장하는 이름. 한 주문에 여러 가게의 옷이 있으면 가게마다 따로 보낸다. */
 export const shipKey = (orderId: string, shopName: string) => `ship:${orderId}:${shopName}`;
+/** 후기의 번호. 판매자의 답글과 신고도 이 이름으로 적는다. */
+export const reviewKey = (productId: string, name: string) => `${productId}:${name}`;
+/** 산 사이즈가 어땠는지 화면에 적는 말 */
+export const reviewFitNames: Record<ReviewFit, string> = { small: "작아요", right: "맞아요", large: "커요" };
 /** 운영자가 이상 거래를 정한 결과를 적는 칸 */
 export const tradeKey = (id: string) => `trade:${id}`;
 export const tradeResults = { ok: "정상 거래로 처리했어요.", hold: "거래를 보류하고 손님과 판매자에게 알렸어요." } as const;

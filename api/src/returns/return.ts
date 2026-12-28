@@ -39,7 +39,7 @@ export async function readReturns(db: Connection, where: Prisma.ReturnRequestWhe
 }
 
 /** 여러 줄로 적을 수 있는 말. 줄바꿈은 받고 다른 제어 문자는 막는다. */
-export const wordsSchema = (missing: string) => z.string(missing).trim().min(1, missing).max(200, "200자까지 적을 수 있어요.").regex(/^(\P{Cc}|\n)*$/u, "쓸 수 없는 글자가 있어요.");
+export const wordsSchema = (missing: string, max = 200) => z.string(missing).trim().min(1, missing).max(max, `${max}자까지 적을 수 있어요.`).regex(/^(\P{Cc}|\n)*$/u, "쓸 수 없는 글자가 있어요.");
 
 export const noReturn = () => new HttpException({ code: "RETURN_NOT_FOUND", message: "없는 반품 신청이에요." }, 404);
 

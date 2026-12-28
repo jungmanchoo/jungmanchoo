@@ -3,8 +3,8 @@ import { Bell, BookImage, Brain, CreditCard, Gift, MessageCircle, Package, Ruler
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import type { OrderItem, Shipment } from "@/api/contract";
-import { useCancelOrder, useForget, useLogout, useMe, useMemories, useOrders, useReceived, useReturns } from "@/api/queries";
+import type { OrderItem, ReviewFit, Shipment } from "@/api/contract";
+import { useCancelOrder, useForget, useLogout, useMe, useMemories, useMyReviews, useOrders, useReceived, useRemoveReview, useReturns, useWriteReview } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { ItemReturn } from "./item-return";
 import { ProductPicture } from "@/features/catalog/product-card";
@@ -17,7 +17,7 @@ import { coupons, payWays, sellerCouponOf } from "@/features/checkout/order-rule
 import { preferenceNames } from "@/features/fit/fit-rules";
 import { type Taste, tastes } from "@/features/today/looks";
 import { useWork } from "@/features/seller/work-store";
-import { isHeld, isMine, useLife } from "@/features/shell/life-store";
+import { isHeld, isMine, reviewFitNames, useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
@@ -34,7 +34,8 @@ function Hub({ member }: { member: Member }) {
   const logout = useLogout();
   const me = useMe().data;
   const hasBody = useShop((state) => !!state.member);
-  const { taste, friends, repairs, gifts, marks, reviews, posts } = useLife();
+  const { taste, friends, repairs, gifts, marks, posts } = useLife();
+  const myReviews = useMyReviews().data;
   const questions = useWork((state) => state.questions).filter((item) => item.isMine);
   const row = (href: string, Icon: typeof Bell, title: string, note?: ReactNode) => <LinkRow key={href} href={href} icon={<Icon size={23} />} title={title} note={note} />;
   return (
@@ -47,31 +48,34 @@ function Hub({ member }: { member: Member }) {
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
         <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), shows.gift && row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
-        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), showLooklog && row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), shows.askSeller && row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), shows.alerts && row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
+        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", myReviews && `${myReviews.length}개`), showLooklog && row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), shows.askSeller && row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), shows.alerts && row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
       </div>
     </Page>
   );
 }
 
 function ReviewSheet({ line, member, onClose }: { line: OrderItem; member: Member; onClose: () => void }) {
-  const { reviews, posts, put } = useLife();
+  const { posts, put } = useLife();
+  const write = useWriteReview();
   const wearing = useShop((state) => state.wearing);
   const [stars, setStars] = useState(0);
-  const [fit, setFit] = useState<string | null>(null);
+  const [fit, setFit] = useState<ReviewFit | null>(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState(false);
-  const hasBody = useShop((state) => !!state.member);
+  const [showHeight, setShowHeight] = useState(false);
+  const heightCm = useShop((state) => state.member?.info.heightCm);
   const save = () => {
     const { productId, size, color, hemCutCm } = line;
     const outfit = { ...wearing, [slotOf(line.product.kind)]: { productId, size, colorName: color.name, hemCutCm } };
-    if (photo) put({ posts: [{ id: `m${posts.length}`, author: member.name, body: member.body, heightCm: member.info.heightCm, text: text.trim(), outfit, bought: true, wants: 0, mine: true }, ...posts] });
-    put({ reviews: [{ productId: line.productId, name: member.name, heightCm: useShop.getState().member?.info.heightCm ?? 0, size: line.size, stars, fit: fit!, text: text.trim() }, ...reviews] });
-    onClose();
+    write.mutate({ orderItemId: line.id, stars, fit: fit!, text: text.trim(), showHeight }, { onSuccess: () => {
+      if (photo) put({ posts: [{ id: `m${posts.length}`, author: member.name, body: member.body, heightCm: member.info.heightCm, text: text.trim(), outfit, bought: true, wants: 0, mine: true }, ...posts] });
+      onClose();
+    } });
   };
   return (
-    <Sheet title={`${line.name} 후기`} open onClose={onClose} action={<Button className="w-full" disabled={!stars || !fit || !text.trim()} onClick={save}>후기 올리기</Button>}>
-      <div className="grid gap-5"><Stars value={stars} onChange={setStars} /><Choices legend={`${line.size} 사이즈가 어땠나요?`} value={fit} onChange={setFit} options={["작아요", "맞아요", "커요"].map((value) => ({ value, label: value }))} />
-        <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label>{showLooklog && hasBody && <Toggle label="입은 모습도 룩로그에 올리기" checked={photo} onChange={setPhoto} />}</div>
+    <Sheet title={`${line.name} 후기`} open onClose={onClose} locked={write.isPending} action={<div className="grid gap-2"><p className="text-stone-600">상품 화면에 누구나 볼 수 있게 올라가요. 이름은 첫 글자만 보여요.</p>{write.error && <p role="alert" className="font-bold text-alert">{write.error.message}</p>}<Button className="w-full" disabled={!stars || !fit || !text.trim() || write.isPending} onClick={save}>후기 올리기</Button></div>}>
+      <div className="grid gap-5"><Stars value={stars} onChange={setStars} /><Choices legend={`${line.size} 사이즈가 어땠나요?`} value={fit} onChange={setFit} options={(Object.keys(reviewFitNames) as ReviewFit[]).map((value) => ({ value, label: reviewFitNames[value] }))} />
+        <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label>{heightCm && <Toggle label={`내 키(${heightCm}cm)도 함께 보여 주기`} checked={showHeight} onChange={setShowHeight} />}{showLooklog && heightCm && <Toggle label="입은 모습도 룩로그에 올리기" checked={photo} onChange={setPhoto} />}</div>
     </Sheet>
   );
 }
@@ -82,6 +86,7 @@ function Orders({ member }: { member: Member }) {
   const receive = useReceived();
   const returns = useReturns();
   const marks = useLife((state) => state.marks);
+  const myShop = useMe().data?.shop?.name;
   const [reviewing, setReviewing] = useState<OrderItem | null>(null);
   if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
   if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
@@ -105,10 +110,11 @@ function Orders({ member }: { member: Member }) {
               {cancelReason && <p className="mt-3 rounded-xl bg-sunlight px-4 py-3"><b>판매자가 보낼 수 없어서 취소했어요</b><br /><span className="whitespace-pre-line wrap-anywhere">{cancelReason}</span></p>}
               {!canceled && <ol className="mt-3 grid grid-cols-4 text-center text-[15px]">{shipSteps.map((name, index) => <li key={name} aria-current={index === step ? "step" : undefined} className={`border-t-4 pt-2 ${index <= step ? "border-ink font-bold" : "border-stone-200 text-stone-500"}`}>{name}</li>)}</ol>}
               <ul className="mt-4">{order.items.filter((item) => itemIds.includes(item.id)).map((item) =>
-                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1 wrap-anywhere"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!SERVER && !canceled && status === "delivered" && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
+                <li key={item.id} className="flex flex-wrap items-center gap-4 border-t border-stone-200 py-3"><ProductPicture product={item.product} color={item.color} className="h-20 w-17 rounded-lg bg-[#f1efec] p-1" /><span className="min-w-36 flex-1 wrap-anywhere"><b className="block">{item.name}</b><span className="text-stone-600">{item.color.name}, {item.size}, {item.quantity}벌{item.hemCutCm > 0 && `, ${item.hemCutCm}cm 줄임`}</span></span>{!canceled && status === "delivered" && !(SERVER && brand === myShop) && <Button tone="line" className="!min-h-11" disabled={item.reviewed} onClick={() => setReviewing(item)}>{item.reviewed ? "후기를 썼어요" : "후기 쓰기"}</Button>}{!canceled && (status === "shipped" || status === "delivered") && <ItemReturn item={item} returns={returns} />}</li>)}</ul>
               {!canceled && trackingNumber && <p>{carrier}, 송장 번호 <span className="tabular-nums">{trackingNumber}</span></p>}
               {!canceled && status === "preparing" && <p className="text-stone-600">준비를 시작해서 취소할 수 없어요. 옷을 보낸 뒤에 반품할 수 있어요.</p>}
-              {!SERVER && !canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
+              {receive.error && receive.variables === id && <p role="alert" className="mt-3 font-bold text-alert">{receive.error.message}</p>}
+              {!canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
               </section>; })}
               {cancel.error && cancel.variables === order.id && <p role="alert" className="mt-3 font-bold text-alert">{cancel.error.message}</p>}
               {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status, canceledAt }) => canceledAt || status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}</div>}
@@ -186,12 +192,14 @@ function Gifts() {
   );
 }
 
-function MyReviews({ member }: { member: Member }) {
-  const { reviews, put } = useLife();
-  const mine = reviews.filter(({ name }) => name === member.name);
+function MyReviews() {
+  const { data: reviews, error, refetch } = useMyReviews();
+  const remove = useRemoveReview();
+  if (!reviews) return <Page title="내가 쓴 후기" back={home}>{error ? <LoadFailed what="후기를" error={error} onRetry={() => void refetch()} /> : <BoxLoading />}</Page>;
   return (
     <Page title="내가 쓴 후기" back={home}>
-      {mine.length === 0 ? <Empty title="아직 쓴 후기가 없어요"><ButtonLink href="/me/orders">주문 내역 보기</ButtonLink></Empty> : <ul className="border-t-2 border-ink">{mine.map((review) => <li key={review.productId} className="border-b border-stone-200 py-4"><div className="flex items-center justify-between"><Link href={`/products/${review.productId}`} className="text-lg font-bold underline-offset-4 hover:underline">{findProduct(review.productId)!.name} {review.size}</Link><button type="button" onClick={() => put({ reviews: reviews.filter((item) => item !== review) })} className="min-h-11 underline underline-offset-4">지우기</button></div><Stars value={review.stars} /><p className="mt-1">{review.text}</p></li>)}</ul>}
+      {reviews.length === 0 ? <Empty title="아직 쓴 후기가 없어요"><ButtonLink href="/me/orders">주문 내역 보기</ButtonLink></Empty> : <ul className="border-t-2 border-ink">{reviews.map(({ id, product, size, stars, fit, text, answer }) => <li key={id} className="border-b border-stone-200 py-4"><div className="flex items-center justify-between gap-4"><Link href={`/products/${product.id}`} className="text-lg font-bold underline-offset-4 wrap-anywhere hover:underline">{product.name} {size}</Link><button type="button" aria-label={`${product.name} 후기 지우기`} disabled={remove.isPending} onClick={() => remove.mutate(id)} className="min-h-11 shrink-0 underline underline-offset-4">지우기</button></div><Stars value={stars} /><p className="mt-1 whitespace-pre-line wrap-anywhere">{fit && <b>사이즈가 {reviewFitNames[fit]}. </b>}{text}</p>{answer && <p className="mt-2 rounded-xl bg-stone-100 px-4 py-3"><b>판매자 답글</b> {answer}</p>}</li>)}</ul>}
+      {remove.error && <p role="alert" className="mt-3 font-bold text-alert">지우지 못했어요. {remove.error.message}</p>}
     </Page>
   );
 }

@@ -70,18 +70,19 @@ export function Empty({ title, picture, children }: { title: string; picture?: R
   );
 }
 
-/** 화면 아래에서 올라오는 판. 바깥을 누르거나 Esc를 누르면 닫힌다. */
-export function Sheet({ title, open, onClose, action, children }: { title: string; open: boolean; onClose: () => void; action: ReactNode; children: ReactNode }) {
+/** 화면 아래에서 올라오는 판. 바깥을 누르거나 Esc를 누르면 닫힌다. locked이면 닫히지 않는다. */
+export function Sheet({ title, open, onClose, locked = false, action, children }: { title: string; open: boolean; onClose: () => void; locked?: boolean; action: ReactNode; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
     if (open) dialog.current?.showModal();
     else dialog.current?.close();
   }, [open]);
+  // Esc를 거듭 누르면 브라우저가 onCancel을 건너뛰고 닫으므로, 그때는 다시 연다.
   return (
-    <dialog ref={dialog} aria-labelledby={titleId} onClose={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="sheet">
+    <dialog ref={dialog} aria-labelledby={titleId} onCancel={(event) => { if (locked) event.preventDefault(); }} onClose={() => { if (locked) dialog.current?.showModal(); else onClose(); }} onClick={(event) => { if (!locked && event.target === event.currentTarget) onClose(); }} className="sheet">
       <div className="flex max-h-[85dvh] flex-col">
-        <div className="flex items-center justify-between px-5 pt-4"><h2 id={titleId} className="text-xl font-black">{title}</h2><button type="button" aria-label="닫기" onClick={onClose} className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={22} /></button></div>
+        <div className="flex items-center justify-between px-5 pt-4"><h2 id={titleId} className="text-xl font-black">{title}</h2><button type="button" aria-label="닫기" disabled={locked} onClick={onClose} className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-stone-100 disabled:opacity-40"><X size={22} /></button></div>
         <div className="overflow-y-auto px-5 py-3">{children}</div>
         <div className="px-5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3">{action}</div>
       </div>

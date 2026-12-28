@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, ReviewView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -110,6 +110,11 @@ export const api = {
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
   orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
   cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+  received: (shipmentId: string) => inOrder(request("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`)),
+  reviews: (productId: string) => everyItem<ReviewView>(`/products/${encodeURIComponent(productId)}/reviews`),
+  myReviews: () => everyItem<ReviewView>("/me/reviews"),
+  writeReview: (review: NewReview) => request<ReviewView>("POST", "/reviews", review),
+  removeReview: (id: string) => request<void>("DELETE", `/reviews/${encodeURIComponent(id)}`),
   returns: () => request<Page<ReturnView>>("GET", "/returns"),
   askReturn: (body: NewReturn) => request<ReturnView>("POST", "/returns", body),
   answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
@@ -154,7 +159,6 @@ export const api = {
   settleReturn: ({ id, status }: { id: string; status: Settlement }) => request<ReturnView>("PATCH", `/ops/returns/${id}`, { status }),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
-  received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
   suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
   /** 서버에 연결하지 않으면 모은 검색어가 없어서 순위도 없다. */

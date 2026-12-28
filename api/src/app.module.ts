@@ -16,8 +16,10 @@ import { OpsReturnsController } from "./ops/ops-returns.controller.js";
 import { OpsController } from "./ops/ops.controller.js";
 import { OrdersController } from "./orders/orders.controller.js";
 import { RepairShopsController } from "./orders/repair-shops.controller.js";
+import { ShipmentsController } from "./orders/shipments.controller.js";
 import { ProductsController } from "./products/products.controller.js";
 import { ReturnsController } from "./returns/returns.controller.js";
+import { ReviewsController } from "./reviews/reviews.controller.js";
 import { SearchesController } from "./searches/searches.controller.js";
 import { SellerProductsController } from "./seller/seller-products.controller.js";
 import { SellerReturnsController } from "./seller/seller-returns.controller.js";
@@ -26,7 +28,7 @@ import { ShopController } from "./seller/shop.controller.js";
 import { WishesController } from "./wishes/wishes.controller.js";
 
 @Module({
-  controllers: [HealthController, AuthController, MeController, MemoriesController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ReturnsController, SearchesController, LagController, ShopController, SellerProductsController, SellerShipmentsController, SellerReturnsController, OpsController, OpsReturnsController],
+  controllers: [HealthController, AuthController, MeController, MemoriesController, ProductsController, WishesController, CartController, OrdersController, RepairShopsController, ShipmentsController, ReturnsController, ReviewsController, SearchesController, LagController, ShopController, SellerProductsController, SellerShipmentsController, SellerReturnsController, OpsController, OpsReturnsController],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
