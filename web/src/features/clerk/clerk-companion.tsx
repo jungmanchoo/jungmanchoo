@@ -21,6 +21,7 @@ import { costAt, pickSpot, readObstacles } from "./clerk-spot";
 import { type Line, turnOffClerk, useClerk, useClerkOff } from "./clerk-store";
 import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
+import { CompareCard } from "./compare-card";
 import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords } from "./practice-agent";
@@ -242,13 +243,17 @@ export function ClerkCompanion() {
       for await (const event of answer(mine.signal)) {
         if (mine.signal.aborted) return;
         // 옷을 찾은 뒤에 할 일이 남았으면, 기다리는 동안 볼 수 있게 찾은 옷부터 보여 준다.
-        if (event.type === "working") { if (said?.productIds) show(); set({ working: event.text }); }
+        if (event.type === "working") { if (said?.productIds || said?.compare) show(); set({ working: event.text }); }
         else if (event.type === "go") router.push(event.path);
         else if (event.type === "point") set({ target: event.target });
         else if (event.type === "say") { show(); said = { from: "clerk", text: event.text, basis: event.basis }; }
         else if (event.type === "products") {
           await loadProducts(event.productIds);
           said = { from: "clerk", text: "", ...said, productIds: event.productIds };
+        }
+        else if (event.type === "compare") {
+          await loadProducts(event.productIds);
+          said = { from: "clerk", text: "", ...said, compare: event };
         }
         else if (event.type === "offer") said = { from: "clerk", text: "", ...said, offers: event.offers };
         else if (event.type === "notFound") said = { from: "clerk", text: "", ...said, drops: await dropsOf(event.conditions) };
@@ -423,7 +428,7 @@ export function ClerkCompanion() {
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
       </button>
       {(open || nudge) && !resting && !held && (
-        <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk} hasList={shown.some(({ productIds }) => productIds)}>
+        <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk} hasList={shown.some(({ productIds, compare }) => productIds || compare)}>
           {open
             ? <Talk lines={shown} working={working} path={path} questions={toOffers(screenQuestions(path, kind, !!fitted, !!cart?.length))} hasMoved={askedOn !== screen} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
                 // 누른 단추가 사라지므로, 키보드를 쓰는 손님은 다시 켜는 단추에서 이어 간다.
@@ -497,6 +502,7 @@ function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, 
               <p className="text-[17px]">{line.text}</p>
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
               {line.productIds && <Found ids={line.productIds} isWide={desk} />}
+              {line.compare && <CompareCard card={line.compare} isWide={desk} />}
               {line.offers && index === lines.length - 1 && !working && <Offers offers={keptOffers(line.offers, hasMoved)} onTake={onTake} />}
               {!!line.drops?.length && index === lines.length - 1 && !working && <Drops drops={line.drops} onDrop={onDrop} />}
             </div>)}

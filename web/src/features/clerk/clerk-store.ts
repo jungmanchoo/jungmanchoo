@@ -2,10 +2,10 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Size } from "@/features/catalog/catalog-types";
-import type { ClerkOffer, PointTarget } from "./agent-contract";
+import type { ClerkEvent, ClerkOffer, PointTarget } from "./agent-contract";
 import type { Drop } from "./clerk-types";
 
-export type Line = { id: number; from: "guest" | "clerk"; text: string; /** 손님이 말한 화면의 주소 */ path?: string; basis?: { label: string; value: string }; productIds?: string[]; offers?: ClerkOffer[]; /** 옷을 못 찾았을 때 손님이 눌러서 뺄 수 있는 조건 */ drops?: Drop[] };
+export type Line = { id: number; from: "guest" | "clerk"; text: string; /** 손님이 말한 화면의 주소 */ path?: string; basis?: { label: string; value: string }; productIds?: string[]; compare?: Extract<ClerkEvent, { type: "compare" }>; offers?: ClerkOffer[]; /** 옷을 못 찾았을 때 손님이 눌러서 뺄 수 있는 조건 */ drops?: Drop[] };
 
 type ClerkState = {
   lines: Line[];

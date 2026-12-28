@@ -32,7 +32,7 @@ describe("고르기와 값", () => {
     const { card, said, row } = await compare([{ price: 50_000 }, { price: 20_000 }, { price: 40_000 }, { price: 60_000 }]);
     expect(card.productIds).toEqual(["g1", "g2", "g0"]);
     expect(row("가격")).toEqual(["20,000원", "40,000원", "50,000원"]);
-    expect(card.pick).toEqual({ productId: "g1", reason: "제일 싸요." });
+    expect(card.pick).toBe("g1");
     expect(said).toBe("세 벌 가운데 바지 1을 권해 드려요. 제일 싸요.");
   });
 
@@ -52,8 +52,9 @@ describe("고르기와 값", () => {
   });
 
   test("후기가 5개보다 적은 옷은 별점으로 견주지 않는다", async () => {
-    const { card, row } = await compare([{ price: 10_000 }, { price: 20_000 }, { price: 30_000 }], { reviews: { g0: digest(5, 4), g1: digest(4.8), g2: digest(4.2) } });
-    expect(card.pick).toEqual({ productId: "g1", reason: "후기가 5개 이상인 옷 가운데 별점이 가장 높아요." });
+    const { card, said, row } = await compare([{ price: 10_000 }, { price: 20_000 }, { price: 30_000 }], { reviews: { g0: digest(5, 4), g1: digest(4.8), g2: digest(4.2) } });
+    expect(card.pick).toBe("g1");
+    expect(said).toMatch(/권해 드려요\. 후기가 5개 이상인 옷 가운데 별점이 가장 높아요\.$/);
     expect(row("후기")).toEqual(["별점 4.8 (5개)", "별점 4.2 (5개)", "별점 5.0 (4개)"]);
   });
 
@@ -76,9 +77,9 @@ describe("고르기와 값", () => {
     for (const options of [{}, { shopper: off }, { shopper: readShopper(exampleShoppers.noBody) }, { shopper: me, text: "아빠 드릴 건데 비교해 줘" }]) {
       const { card, row } = await compare(clothes, options);
       expect(row("사이즈")).toBeUndefined();
-      expect(card.pick?.productId).toBe("g0");
+      expect(card.pick).toBe("g0");
     }
-    expect((await compare(clothes, { shopper: me })).card.pick?.productId).toBe("g1");
+    expect((await compare(clothes, { shopper: me })).card.pick).toBe("g1");
   });
 
   test("견준 부위를 직접 재지 않았으면 짐작이라고 적는다", async () => {

@@ -53,11 +53,10 @@ export async function compareClothes(raw: Record<string, unknown>, turn: Turn): 
 
   const reason = reasonFor(shown);
   const [first] = shown;
-  const pick = reason && first ? { productId: first.garment.id, reason } : null;
   const count = shown.length === 2 ? "두 벌" : "세 벌";
-  const text = pick ? `${count} 가운데 ${object(first!.garment.name)} 권해 드려요. ${reason}`
+  const text = reason ? `${count} 가운데 ${object(first!.garment.name)} 권해 드려요. ${reason}`
     : first!.size === false ? `${count} 모두 맞는 사이즈가 없어서 하나를 권하지는 않을게요.` : `${count}이 비슷해서 하나를 고르기 어려워요. 값을 보고 골라 보세요.`;
-  const card: ClerkEvent = { type: "compare", productIds: shown.map(({ garment }) => garment.id), rows, pick };
+  const card: ClerkEvent = { type: "compare", productIds: shown.map(({ garment }) => garment.id), rows, pick: reason ? first!.garment.id : null };
   send({ type: "say", text });
   send(card);
   learn(turn, { rows, text });

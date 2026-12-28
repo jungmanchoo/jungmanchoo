@@ -49,14 +49,14 @@ AI는 도구를 한꺼번에 부릅니다. 앞의 검색이 찾을 옷을 아직
 
 ## 비교 카드
 ### 언제
-- 한 종류의 옷을 두 벌 넘게 찾으면 "비교해 줘" 단추를 줍니다. 누르면 AI를 부르지 않습니다.
+- 한 종류의 옷을 두 벌 이상 찾으면 "비교해 줘" 단추를 줍니다. 누르면 AI를 부르지 않습니다.
 - "이 중에 뭐가 제일 나아요?"처럼 말로 물으면 AI가 `compare_clothes`를 부릅니다. 쓸 곳을 말했으면 AI가 그 이야기를 한 문장 덧붙입니다.
 
 ### 값
 ```ts
-| { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: { productId: string; reason: string } | null }
+| { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: string | null }
 ```
-- 앞에 보여 준 옷 가운데 최대 세 벌입니다. `values`는 `productIds`와 같은 순서이고, 모르는 값은 `null`입니다. 화면은 `null`을 "아직 몰라요"로 보여 줍니다.
+- 앞에 보여 준 옷 가운데 최대 세 벌입니다. `values`는 `productIds`와 같은 순서이고, 모르는 값은 `null`입니다. 화면은 `null`을 "아직 몰라요"로 보여 줍니다. `pick`은 권하는 상품 번호이고, 까닭은 카드 앞의 `say`에 있습니다.
 - 줄은 가격, 사이즈, 소재, 후기입니다. 모두 모르는 줄은 보내지 않습니다.
 - 사이즈 줄은 치수가 있고 맞춤 추천을 켠 손님이 입을 옷일 때만 보냅니다. 짐작한 치수로 쟀으면 "짐작한 치수로 보면"을 붙입니다.
 
