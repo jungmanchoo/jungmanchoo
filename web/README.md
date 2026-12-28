@@ -97,6 +97,7 @@ pnpm test:pages
 
 그 밖에 지킬 것입니다.
 
+- 비교 화면과 사이트는 `postMessage`로 값을 주고받습니다. 사이트가 손님 치수로 잰 여유와 추천 사이즈를 `mine`으로 보내면, 비교 화면이 사이즈마다 고칠 곳을 `mends`로 답하고, 사이트가 수선한 뒤의 추천 사이즈를 `mine.after`로 돌려줍니다. 몸 치수를 알 수 있는 값이라 주소에는 적지 않습니다.
 - 추천 기준은 상품 화면과 같습니다. `src/features/fit/fit-rules.ts`의 숫자를 바꾸면 `public/fitting/fit-rule.js`도 같이 바꿉니다. 다르면 `pnpm test`가 실패합니다.
 - 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나오고, 잰 숫자를 쇼핑몰 서버의 `/lag`로 보냅니다. 서버의 주소는 `public/fitting/lag.js`에 있습니다. 지연 측정 창의 "지연 개선"은 방금 읽은 관절 숫자나 정해진 동작을 설정만 바꿔 가며 다시 틀고, 가장 빠른 설정을 그 브라우저에 저장합니다(`public/fitting/tune.js`). 관절 숫자는 서버로 보내지 않습니다.
 - 천을 계산하는 `cloth.wasm`의 원본은 `fitting-engine/`에 있고, `fitting-engine/build.sh`로 다시 만듭니다.
