@@ -164,7 +164,7 @@ export function ClerkCompanion() {
   const addToCart = useAddToCart();
   const remember = useRemember();
   const clerk = useClerk();
-  const { lines, open, resting, working, target, request, sizes, shooed, add, set } = clerk;
+  const { lines, open, resting, working, target, request, requestPath, sizes, shooed, add, set } = clerk;
   const isQuiet = quietPlaces.includes(path);
   const [isWide, setIsWide] = useState(true);
   const away = useAway();
@@ -213,7 +213,7 @@ export function ClerkCompanion() {
     setNudge(null);
     setDesk(true);
     set({ open: true, target: null, working: "듣고 있어요" });
-    add({ from: "guest", text });
+    add({ from: "guest", text, path: pathNow.current });
     let said = null as Omit<Line, "id"> | null;
     try {
       for await (const event of answer(mine.signal)) {
@@ -246,8 +246,12 @@ export function ClerkCompanion() {
   }, [listen]);
   const dropCondition = ({ condition, left }: Drop) => void listen(`${dropWords(condition)} 찾아 줘`, (signal) => findWith(left, signal));
 
-  // 다른 화면의 단추가 부탁한 말
-  useEffect(() => { if (request) { set({ request: "" }); void ask(request); } }, [request, ask, set]);
+  // 다른 화면의 단추가 부탁한 말. 로그인 화면처럼 껄룩이가 없는 곳에서는 나올 때까지 기다리고, 다시 묻는 말은 처음 물은 화면에서만 묻는다.
+  useEffect(() => {
+    if (!request || isQuiet) return;
+    set({ request: "", requestPath: "" });
+    if (!requestPath || requestPath === path) void ask(request);
+  }, [request, requestPath, isQuiet, path, ask, set]);
   // 다른 화면으로 가면 가리키던 것을 거둔다.
   useEffect(() => {
     setNudge(null);
