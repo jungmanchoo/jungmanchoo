@@ -158,7 +158,7 @@ export function HomePage() {
       <KindShortcuts />
       <div className="wrap pt-8">
         <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href} className="flex-1"><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
-        <div className="-mt-6"><WallSection title={isPersonal ? `${wearer.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={chosenRows} /></div>
+        <div className="-mt-6"><WallSection title={isPersonal ? `${wearer.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? `/list/all?fit=only&gender=${wearer.info.sex}` : "/list/ranking"} query={chosen} wanted={chosenRows} /></div>
         <WallSection title="신상품" more="/list/new" query={newest} beside={{ query: chosen, wanted: chosenRows }} wanted={["trio", "six"]} most={3} />
         <Later place={place} name="colors" height={1390}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}

@@ -32,7 +32,7 @@ function Request({ request }: { request: ReturnView }) {
       {request.refusal && request.status !== "accepted" && <p className="mt-1">판매자가 적은 이유: <span className="whitespace-pre-line">{request.refusal}</span></p>}
       {canDispute && (
         <form className="mt-3" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !dispute.isPending) dispute.mutate({ id: request.id, dispute: text.trim() }); }}>
-          <label htmlFor={inputId}>받아들일 수 없으면 까닭을 적어 운영자에게 한 번 부탁할 수 있어요.<textarea id={inputId} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
+          <label htmlFor={inputId}>받아들일 수 없으면 이유를 적어 운영자에게 한 번 부탁할 수 있어요.<textarea id={inputId} maxLength={200} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
           <div className="mt-2 flex justify-end"><Button type="submit" disabled={!text.trim() || dispute.isPending}>운영자에게 부탁하기</Button></div>
         </form>
       )}

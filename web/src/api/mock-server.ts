@@ -75,7 +75,10 @@ function suggest(q: string) {
   const pattern = found.brands.length + found.names.length === 0 && unfinishedPattern(word);
   if (!pattern) return found;
   const unfinished = new RegExp(pattern);
-  return pick((name) => unfinished.test(name), (name) => unfinished.test(name));
+  // 이름에서 떨어져 있는 두 낱말을 적을 때는 마지막 낱말만 덜 적은 것으로 본다.
+  const before = words.slice(0, -1);
+  const last = new RegExp(unfinishedPattern(words[words.length - 1])!);
+  return pick((name, kind) => unfinished.test(name) || (before.every((each) => hasWord(name, kind, each)) && last.test(name)), (name) => unfinished.test(name));
 }
 
 /** 최근에 본 옷과, 두 벌 넘게 본 종류에서 고른 비슷한 옷 */
