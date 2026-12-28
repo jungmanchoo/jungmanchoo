@@ -45,6 +45,8 @@ export type Turn = {
   isRetry?: boolean;
   /** AI가 아니라 코드가 정한 부름을 돌리는 중 */
   prepared?: Prepared;
+  /** 이번 답의 검색 가운데 다음 말이 이어받을 수 있는 것 */
+  searched?: Conversation["lastSearch"];
 };
 type Say = Extract<ClerkEvent, { type: "say" }>;
 /** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았는데 손님에게 줄 단추가 없으면 AI가 조건을 고쳐 다시 찾는다. */
@@ -207,6 +209,15 @@ function looser(conditions: Conditions): Attempt[] {
   ].filter((one) => one !== undefined);
 }
 
+/** 다음 말이 이어받을 검색. 성별은 다음 말에서 다시 확인해야 맞춤 추천을 끄면 바로 빠지므로, 대상은 손님이 말한 것만 남긴다. */
+function carried(conditions: Conditions, rest: string, { conversation, shopper, text, prepared }: Turn): Turn["searched"] {
+  const named = [...wordsIn(conversation.turns), text].map((one) => readQuery(one).conditions.target).findLast(Boolean);
+  const { target, ...others } = conditions;
+  // AI가 손님이 말한 대상을 빠뜨렸거나, 손님의 성별이 아닌 대상을 스스로 넣었으면 누가 입을지 알 수 없다.
+  if (named ? target !== named : target !== undefined && target !== wearerOf(shopper)) return undefined;
+  return { conditions: named ? conditions : others, rest, byRules: prepared?.byRules ?? true };
+}
+
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
   const { similarTo, byRules } = turn.prepared ?? {};
@@ -259,7 +270,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   };
   // 손님이 말하지 않은 대상(성별)은 모델이나 규칙이 짐작해 넣은 것이라, 하나도 없으면 먼저 푼다.
   const { target, ...unsexed } = query.conditions;
-  const isGuessedSex = target !== undefined && target !== "키즈" && !said.target;
+  const isGuessedSex = target !== undefined && target !== "키즈" && !said.target && !turn.prepared?.namedTarget;
   // 규칙으로 다 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
   const wished = byRules === true ? "" : query.rest;
   // "그중에", "여기 있는 거", "맞는 것만", "비슷한 옷"은 그 테두리 안에서 찾아 달라는 말이라 조건을 풀지 않는다.
@@ -279,6 +290,9 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // 하나도 없으면 풀어 본 조건이 아니라 손님이 말한 조건을 말한다.
   if (found.length === 0) used = { conditions: isGuessedSex ? unsexed : query.conditions };
 
+  // 다른 방법으로 찾았거나, AI나 단추가 남은 말을 쓴 검색은 조건만으로 다시 만들 수 없어 이어받지 않는다.
+  const isOrdinary = !base && !similarTo && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto && !turn.prepared?.isGuess && (!query.rest || byRules !== undefined);
+  const carry = () => { if (isOrdinary) turn.searched = carried(used.conditions, query.rest, turn); };
   const words = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
@@ -287,7 +301,9 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     // 조건이 둘 이상이면 화면이 하나씩 빼는 단추를 주므로 여기서 끝낸다. 그보다 적으면 누를 것이 없어 AI가 이어받는다.
     // 코드가 풀어 보지 않은 검색도 AI가 이어받는다. 여자 바지를 본 손님의 "회색으로"를 AI가 보여 준 옷에서만 찾았으면, 스스로 고칠 수 있어야 한다.
-    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends: (mayLoosen && turn.missed.length > 1) || undefined };
+    const ends = (mayLoosen && turn.missed.length > 1) || undefined;
+    if (ends) carry();
+    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends };
   }
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",
@@ -306,11 +322,13 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   send({ type: "products", productIds: found.map(({ id }) => id) });
   const content = { found: found.map(brief) };
   learn(turn, content);
+  carry();
   return { content, ends: true };
 }
 
 /** 손님이 바로 앞에서 한 말. 남의 옷 이야기였는지 볼 때 쓴다. */
-export const saidBefore = ({ turns }: Conversation) => turns.slice(-3).flat().flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
+export const saidBefore = ({ turns }: Conversation) => wordsIn(turns.slice(-3));
+const wordsIn = (turns: Conversation["turns"]) => turns.flat().flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
 
 /** 이번 대화에서 바로 지키고, 저장할 곳이 있으면 "기억해 줘" 단추를 준다. 저장은 손님이 눌러야 하고, 화면이 한다. */
 async function rememberTaste(raw: Record<string, unknown>, turn: Turn): Promise<Result> {

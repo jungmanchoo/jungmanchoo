@@ -26,7 +26,7 @@ test("이어지는 말은 분명해 보여도 AI가 앞의 대화를 보고 답�
   const conversationId = crypto.randomUUID();
   const first = await clerk.talk("검은색 바지", { who: "guest", conversationId });
   clerk.state.script = [calling(["find_clothes", { among: "previous", cheapestFirst: true }])];
-  const cheaper = await clerk.talk("그중에 더 싼 거", { who: "guest", conversationId });
+  const cheaper = await clerk.talk("그중에 좀 싼 거", { who: "guest", conversationId });
   expect([...shownIn(cheaper)].sort()).toEqual([...shownIn(first)].sort());
 
   clerk.state.script = [calling(["find_clothes", { kinds: ["skirt"], colors: ["black"] }])];

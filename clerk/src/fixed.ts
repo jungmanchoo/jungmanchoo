@@ -8,7 +8,7 @@ import { type Shopper, wearerOf } from "./shopper.js";
  */
 
 /** AI 대신 코드가 정한 도구 부름 */
-export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 코드가 말을 읽어 만든 부름. true면 남은 말이 옷 종류뿐이다. "near"면 rest에 다른 이름을 바꾼 말이 있어, 뜻은 AI에게 묻지 않고 낱말로만 견준다. */ byRules?: true | "near"; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true };
+export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 코드가 말을 읽어 만든 부름. true면 남은 말이 옷 종류뿐이다. "near"면 rest에 다른 이름을 바꾼 말이 있어, 뜻은 AI에게 묻지 않고 낱말로만 견준다. */ byRules?: true | "near"; /** 앞의 말에서 이어받은 대상은 손님이 말한 것이라 풀지 않는다. */ namedTarget?: true; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true };
 
 const measure: Prepared = { name: "measure_size", args: {} };
 const read = (field: string, about: string): Prepared => ({ name: "read_product", args: { field, about } });
