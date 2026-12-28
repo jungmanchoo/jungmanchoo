@@ -233,7 +233,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 
 ```
-q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 표는 api/src/products/search-words.ts
+q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 붙여 쓴 "검정바지"는 "검정 바지"로도 찾음. 표는 api/src/products/search-words.ts
 kind                 top, outer, pants, skirt, dress
 gender               female, male, unisex. female과 male에는 unisex와 성별을 모르는 옷(null)도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
