@@ -101,14 +101,14 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
 /** 준비해 둔 3D 체형이 이 옷을 입은 모습. 3D로 만든 옷이 없으면 몸만 보여 주고, 그렇다고 적는다. */
 function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture }: { product: Product; member: Member | null; wearer: Member; fitting: Fitting; pair: Size[]; size: Size | null; onPicture: () => void }) {
   const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
-  const { body, garment } = fitting;
+  const { body, garment, knownParts } = fitting;
   // 손님의 몸이 아니라 준비해 둔 몸이므로 누구인지 적는다.
   const who = <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isSimilar(fitting, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>;
   const lines = (shownSize: Size) => {
     const fit = measureFit(wearer.body, product.sizes.find((item) => item.size === shownSize)!, wearer.preference);
     if (!fit.known) return <p className="mt-2 text-center">{UNKNOWN_FIT}</p>;
-    // 준비해 둔 몸은 둘레만 적혀 있어서, 비회원에게는 어깨와 바지 길이를 말하지 않는다.
-    return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => label !== "어깨" && !(label === "길이" && product.kind === "pants")) }} />;
+    // 체형을 넣지 않은 손님에게는 아바타의 핏을 보여 준다. 그 몸에 적혀 있지 않은 부위(어깨, 바지 길이, 비어 있는 둘레)는 말하지 않는다.
+    return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => knownParts.includes(label) || (label === "길이" && product.kind !== "pants")) }} />;
   };
   return (
     <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
