@@ -198,6 +198,9 @@ touch "$work/api.env"; echo 'LLM_API_KEY = x' > "$work/clerk.env"
 config() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE=$1 docker compose -f "$here/compose.yml" config -q > "$work/out" 2>&1; echo $?; }
 expect missing "$(config "$work/none.env")" 0; expect malformed "$(config "$work/clerk.env")" 1
 
+begin "잘못된 명령을 거절함"
+run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2
+
 begin "3D 옷을 한 번만 압축하고, 바뀌면 새것을 내보냄"
 mkdir "$work/photos"; head -c 5000 /dev/zero > "$work/photos/옷.glb"; cp "$work/photos/옷.glb" "$work/photos/a.mjs"
 photos() { API_ENV_FILE="$work/api.env" PHOTOS_DIR="$work/photos" docker compose -p jungmanchoo-test -f "$here/compose.yml" "$@" > "$work/out" 2>&1; }
@@ -211,9 +214,6 @@ head -c 6000 /dev/zero > "$work/photos/옷.glb"
 sleep 2; get %EC%98%B7.glb; expect cache-new "$(header x-cache)" EXPIRED; expect new "$(same)" same
 get a.mjs; expect mjs "$(header content-type)" text/javascript
 photos down -v
-
-begin "잘못된 명령을 거절함"
-run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2
 
 if [[ $failures -gt 0 ]]; then echo "FAIL ${failures}개"; exit 1; fi
 echo "PASS deploy.sh"
