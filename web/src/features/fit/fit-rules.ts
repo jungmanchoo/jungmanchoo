@@ -17,19 +17,23 @@ export type SizeFit = {
 };
 
 export const MAX_HEM_CUT_CM = 6;
+/** 반바지로 보는 총장(cm). 이보다 짧으면 밑단 줄이기를 권하지 않는다. 임시 값. 팀 서버의 바지는 50cm보다 짧거나 90cm보다 길어서 그 사이로 정했다. */
+const SHORTS_LENGTH_CM = 70;
+export const isShorts = (garment: Garment) => garment.kind === "pants" && garment.lengthCm !== null && garment.lengthCm < SHORTS_LENGTH_CM;
 
+/** 사이즈 비교 화면(public/fitting/)의 핏 이름과 같은 말을 쓴다. 비교 화면의 "붙는 핏"은 여기서 "작음"이라 고르는 핏에는 없다. */
 export const preferenceNames: Record<FitPreference, string> = {
-  snug: "딱 맞게",
-  relaxed: "넉넉하게",
-  oversized: "오버핏",
+  snug: "딱 맞는 핏",
+  relaxed: "여유 있는 핏",
+  oversized: "넉넉한 핏",
 };
 
 /**
  * 몇 cm 여유가 있으면 "딱 맞음"인지는 아직 팀이 정하지 않았다.
  * 정해지면 이 표의 숫자만 바꾸면 모든 화면에 반영된다. (단위: 옷 둘레에서 몸 둘레를 뺀 cm)
  */
-const chestSteps: [number, string][] = [[3, "작음"], [10, "딱 맞음"], [18, "넉넉함"], [Infinity, "오버핏"]];
-const hipSteps: [number, string][] = [[1, "작음"], [8, "딱 맞음"], [15, "넉넉함"], [Infinity, "아주 넉넉함"]];
+const chestSteps: [number, string][] = [[3, "작음"], [10, "딱 맞음"], [18, "여유 있음"], [Infinity, "넉넉함"]];
+const hipSteps: [number, string][] = [[1, "작음"], [8, "딱 맞음"], [15, "여유 있음"], [Infinity, "넉넉함"]];
 const waistSteps: [number, string][] = [[-1, "작음"], [4, "딱 맞음"], [8, "조금 큼"], [Infinity, "큼"]];
 const chestTarget: Record<FitPreference, number> = { snug: 7, relaxed: 14, oversized: 22 };
 const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversized: 16 };

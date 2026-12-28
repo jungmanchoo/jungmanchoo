@@ -9,6 +9,7 @@ import { SERVER } from "@/api/server";
 import { ItemReturn } from "./item-return";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
+import { showLooklog } from "@/features/community/looklog";
 import { findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { CouponCard } from "@/features/checkout/coupon-card";
@@ -21,6 +22,7 @@ import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
+import { shows } from "@/features/shell/unready";
 
 const home = { href: "/me", label: "마이페이지" };
 export const shipSteps = ["결제했어요", "준비하고 있어요", "보냈어요", "도착했어요"];
@@ -40,12 +42,12 @@ function Hub({ member }: { member: Member }) {
       {logout.error && <p role="alert" className="mb-5 rounded-xl border-2 border-alert px-4 py-3 font-bold">로그아웃하지 못했어요. {logout.error.message}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {!hasBody ? <Link href="/join" onClick={() => set({ returnTo: "/me" })} className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Ruler size={44} /><span><b className="block text-xl font-black">체형 입력</b>키와 몸무게로 내 마네킹 만들기</span></Link>
-        : <Link href="/report" className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Worn body={member.body} outfit={{}} label="내 몸" className="h-32 w-20" /><span><b className="block text-xl font-black">내 체형</b>{member.info.heightCm}cm, {member.info.weightKg}kg<br />{preferenceNames[member.preference]} 입는 편</span></Link>}
+        : <Link href="/report" className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Worn body={member.body} outfit={{}} label="내 몸" className="h-32 w-20" /><span><b className="block text-xl font-black">내 체형</b>{member.info.heightCm}cm, {member.info.weightKg}kg<br />{preferenceNames[member.preference]}을 입는 편</span></Link>}
         <Link href="/taste" className="press-card flex items-center gap-4 rounded-2xl bg-[#ffdce5] p-5"><Sparkles size={44} /><span><b className="block text-xl font-black">내 추구미</b>{taste ? tastes[taste as Taste].name : "다섯 번 골라 찾아보기"}</span></Link>
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
-        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
-        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
+        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), shows.gift && row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
+        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), showLooklog && row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), shows.askSeller && row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), shows.alerts && row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
       </div>
     </Page>
   );
@@ -69,7 +71,7 @@ function ReviewSheet({ line, member, onClose }: { line: OrderItem; member: Membe
   return (
     <Sheet title={`${line.name} 후기`} open onClose={onClose} action={<Button className="w-full" disabled={!stars || !fit || !text.trim()} onClick={save}>후기 올리기</Button>}>
       <div className="grid gap-5"><Stars value={stars} onChange={setStars} /><Choices legend={`${line.size} 사이즈가 어땠나요?`} value={fit} onChange={setFit} options={["작아요", "맞아요", "커요"].map((value) => ({ value, label: value }))} />
-        <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label>{hasBody && <Toggle label="입은 모습도 룩로그에 올리기" checked={photo} onChange={setPhoto} />}</div>
+        <label htmlFor="review-text" className="font-bold">입어 보니 어땠나요?<textarea id="review-text" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} className="field mt-2 !h-28 py-3" /></label>{showLooklog && hasBody && <Toggle label="입은 모습도 룩로그에 올리기" checked={photo} onChange={setPhoto} />}</div>
     </Sheet>
   );
 }
@@ -224,7 +226,7 @@ function Memories() {
   );
 }
 
-const sections: Record<string, (props: { member: Member }) => ReactNode> = { orders: Orders, friends: Friends, coupons: CouponsPart, pay: Pay, repairs: Repairs, gifts: Gifts, reviews: MyReviews, posts: MyPosts, questions: MyQuestions, memories: Memories };
+const sections: Record<string, (props: { member: Member }) => ReactNode> = { orders: Orders, friends: Friends, coupons: CouponsPart, pay: Pay, repairs: Repairs, gifts: Gifts, reviews: MyReviews, ...(showLooklog && { posts: MyPosts }), questions: MyQuestions, memories: Memories };
 
 export function MePage({ section }: { section?: string }) {
   const Section = (section && sections[section]) || Hub;

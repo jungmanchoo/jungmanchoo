@@ -32,7 +32,7 @@ test("옷을 찾아 몇 벌이 맞는지 말한 뒤에도 몸 치수는 AI에게
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }]), saying("네, 편하게 물어보세요.")];
   const conversationId = crypto.randomUUID();
   expect(saidIn(await clerk.talk("바지 보여 줘", { conversationId }))[0]).toContain("치수에 맞");
-  await clerk.talk("고마워요", { conversationId });
+  await clerk.talk("그렇군요", { conversationId });
   const heard = heardText(clerk.state.heard);
   for (const secret of ["176", "waistGirth", "hipGirth", "bodyProfile", "measuredParts"]) expect(heard).not.toContain(secret);
 });
@@ -46,7 +46,7 @@ test("몸 치수는 AI에게 보내지 않는다", async () => {
   clerk.state.script = [saying("네, 편하게 물어보세요.")];
   const conversationId = crypto.randomUUID();
   await clerk.talk("이거 저한테 맞아요?", { page: slacks, conversationId });
-  await clerk.talk("고마워요", { conversationId });
+  await clerk.talk("그렇군요", { conversationId });
   const heard = heardText(clerk.state.heard);
   for (const secret of ["176", "waistGirth", "bodyProfile", "민준", "7b1f6c0e", "who=body"]) expect(heard).not.toContain(secret);
   expect(heard).toContain("손님 성별: 남성");
@@ -196,7 +196,7 @@ test("적힌 정보는 근거를 붙여 말하고, 없는 정보는 정해 둔 �
 
 test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async () => {
   clerk.state.script = [saying("네, 세탁기에 돌려도 돼요.")];
-  expect(typesOf(await clerk.talk("세탁기에 돌려도 돼요?", { page: slacks }))).toEqual(["say", "offer", "done"]);
+  expect(typesOf(await clerk.talk("이거 세탁기에 돌려도 되고 안감도 있죠?", { page: slacks }))).toEqual(["say", "offer", "done"]);
   // 짐작한 사이즈는 빼고, 보고 있는 옷을 재서 답한다.
   clerk.state.script = [saying("M 사이즈로 사시면 돼요.")];
   expect(saidIn(await clerk.talk("이거 커요?", { page: slacks }))[0]).toMatch(/^일자 슬랙스 치수로 재 봤어요\. M이 맞아요\. 허리가 딱 맞고, L은 6cm 남아요\./);
@@ -252,7 +252,7 @@ test("AI가 멈추면 바로 답할 수 있는 단추를 주고, DB가 멈추면
   vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
   const failed = { type: "error", code: "CLERK_FAILED", message: "지금은 답하기 어려워요. 잠시 뒤에 다시 말해 주세요." };
   clerk.state.script = [new Error("401 sk-secret")];
-  expect(await clerk.talk("안녕")).toEqual([
+  expect(await clerk.talk("그렇군요")).toEqual([
     { type: "say", text: "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요." },
     { type: "offer", offers: ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"].map((label) => ({ kind: "say", label })) }, { type: "done" },
   ]);
@@ -264,7 +264,7 @@ test("60초가 지나면 멈춘다", async () => {
   const limit = new AbortController();
   vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => (ms === 60_000 ? limit.signal : new AbortController().signal));
   clerk.state.script = [() => { limit.abort(new DOMException("시간이 다 됨", "TimeoutError")); return new Promise(() => {}); }];
-  expect(await clerk.talk("안녕")).toEqual([{ type: "error", code: "TOO_SLOW", message: expect.any(String) }]);
+  expect(await clerk.talk("그렇군요")).toEqual([{ type: "error", code: "TOO_SLOW", message: expect.any(String) }]);
 });
 
 test("오래 걸리면 10초마다 아직 하고 있다고 알린다", async () => {
@@ -273,7 +273,7 @@ test("오래 걸리면 10초마다 아직 하고 있다고 알린다", async () 
   let asked = () => {};
   const started = new Promise<void>((resolve) => { asked = resolve; });
   clerk.state.script = [() => { asked(); return new Promise((resolve) => { finish = resolve; }); }];
-  const answer = clerk.talk("안녕");
+  const answer = clerk.talk("그렇군요");
   await started;
   await vi.advanceTimersByTimeAsync(35_000);
   finish(saying("안녕하세요."));
@@ -281,7 +281,7 @@ test("오래 걸리면 10초마다 아직 하고 있다고 알린다", async () 
 });
 
 test("화면이 연결을 끊거나 새로 말하면 AI 부르기를 멈춘다", async () => {
-  const body = { conversationId: crypto.randomUUID(), text: "안녕", page: { path: "/", visibleProductIds: [] } };
+  const body = { conversationId: crypto.randomUUID(), text: "그렇군요", page: { path: "/", visibleProductIds: [] } };
   const waiting = () => {
     let heard = (_: AbortSignal) => {};
     const signal = new Promise<AbortSignal>((resolve) => { heard = resolve; });

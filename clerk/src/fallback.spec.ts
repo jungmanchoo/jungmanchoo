@@ -17,12 +17,12 @@ const down = () => new Error("401 sk-secret 검은색 바지");
 const slacks = { path: "/products/slacks", productId: "slacks" };
 const labelsIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers.map(({ label }) => label) : []));
 const sorry = "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요.";
-/** 분명한 첫 말은 AI를 부르지 않으므로(plain-first.spec.ts), 인사를 먼저 하고 이어서 말한다. */
+/** 분명한 첫 말은 AI를 부르지 않으므로(plain-first.spec.ts), 다른 말을 먼저 하고 이어서 말한다. */
 const talkLater = async (text: string, options: Parameters<typeof clerk.talk>[1] = {}) => {
   const conversationId = crypto.randomUUID();
   const { script } = clerk.state;
   clerk.state.script = [saying("안녕하세요.")];
-  await clerk.talk("안녕", { ...options, conversationId });
+  await clerk.talk("그렇군요", { ...options, conversationId });
   clerk.state.heard.pop();
   clerk.state.script = script;
   return clerk.talk(text, { ...options, conversationId });
@@ -37,14 +37,14 @@ test("분명한 말은 규칙으로 찾거나 재고, 그렇다고 알린다", a
 
   clerk.state.script = [down()];
   const measured = await talkLater("이거 저한테 맞아요?", { page: slacks });
-  expect(saidIn(measured)).toEqual([expect.stringMatching(/^지금은 간단한 말만 알아들을 수 있어요\. M이 맞아요\./)]);
+  expect(saidIn(measured)).toEqual([expect.stringMatching(/^M이 맞아요\./)]);
   expect(labelsIn(measured)).toContain("차콜 M 담기");
 
   clerk.state.script = [down()];
   const missed = await talkLater("1천원 이하 바지", { who: "guest" });
   expect(saidIn(missed)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 1,000원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?"]);
   expect(missed.slice(-2)).toEqual([{ type: "notFound", conditions: ["1,000원 이하", "바지"] }, { type: "done" }]);
-  expect(clerk.state.heard).toHaveLength(3);
+  expect(clerk.state.heard).toHaveLength(2);
 });
 
 test("분명하지 않은 말에는 답하기 어렵다고 하고, 준 단추는 AI 없이 모두 답한다", async () => {

@@ -1,12 +1,14 @@
 [Unit]
 Description=Deploy the newest web, api and clerk images
-Requires=docker.service
+# Requires로 두면 Docker가 꺼졌을 때 시작조차 하지 않아 실패를 알리지 못한다.
+Wants=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart=/srv/jungmanchoo/deploy.sh
+ExecStopPost=-/srv/jungmanchoo/alert.sh deploy
 TimeoutStartSec=15min
 SyslogIdentifier=jungmanchoo-deploy
 # 1분마다 도는 시작과 끝 기록은 남기지 않고, 배포 기록과 오류만 남긴다.

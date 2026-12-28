@@ -33,9 +33,9 @@
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
 - 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
-- 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 처음에 한 번 실패하면 그 뒤로는 로그에 아무것도 남지 않으니 `docker ps`에 있는지 봅니다.
+- 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 처음에 한 번 실패하면 그 뒤로는 1분마다 "실패한 새 버전을 건너뜁니다"만 로그에 남습니다.
 - `clerk.env`를 고쳤으면 바로 `restart clerk`를 실행합니다. 파일이 없으면 껄룩이만 켜지지 않지만, `KEY = 값`처럼 이름 뒤에 빈칸이 있으면 `web`과 `api`의 배포까지 멈춥니다.
-- **앱 서버에서 배포나 백업이 실패해도 알림이 오지 않습니다.** `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
+- 배포와 백업의 결과는 팀 워크스페이스 kjg-t1의 "배포" 화면에 나옵니다. 실패하면 준호에게 kjg-t1 알림이 가고, 같은 실패는 하루에 한 번만 알립니다. 앱 서버가 꺼졌거나 타이머가 멈추면 알림은 없고, 화면에 "소식 없음"으로 나옵니다. kjg-t1은 DB 서버에서 돌아서, DB 서버가 꺼지면 둘 다 볼 수 없습니다. 켜진 뒤에 몇 번이고 꺼졌다 켜지는 서버는 알리지 못합니다. 알림이 없어도 `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
 - `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
 
@@ -65,14 +65,27 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
 
 ```bash
+sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --force-recreate photos
 sudo tailscale serve --bg --https=443 http://127.0.0.1:300
 sudo tailscale serve --bg --https=443 --set-path=/api http://127.0.0.1:400
 sudo tailscale serve --bg --https=443 --set-path=/clerk http://127.0.0.1:500
-sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
+sudo tailscale serve --bg --https=443 --set-path=/photos/ http://127.0.0.1:600
 ```
+
+체형 리포트의 3D 몸은 `/srv/jungmanchoo/photos/3d/bodies`에 GLB와 목록 파일 `models.json`을 함께 둡니다. `api`는 이 폴더를 `/models`로 읽습니다. 파일은 레포에 올리지 않고, 목록을 적는 방법은 [`api/README.md`](../api/README.md)의 "3D 옷 보여 주기"에 있습니다. 처음에는 이 순서로 합니다.
+
+1. 새 `compose.yml`을 설치하기 전에 GLB와 `models.json`을 폴더에 넣고, 컨테이너의 계정도 읽을 수 있게 폴더는 755, 파일은 644로 둡니다.
+2. 새 `compose.yml`을 설치하고 `api.env`에 `MODELS_FILE=/models/models.json`을 더합니다. 파일이 없는데 이 값을 적으면 리포트의 3D 몸 요청이 500을 답합니다.
+3. `api`를 다시 만듭니다. `api.env`만 고쳐서는 켜져 있는 `api`가 바뀌지 않습니다.
+
+```bash
+sudo /srv/jungmanchoo/deploy.sh restart api
+```
+
+그다음부터는 파일만 바꾸면 되고 `api`를 다시 켜지 않아도 됩니다. 같은 이름으로 바꾸면 브라우저가 전에 받은 파일을 보여 줄 수 있으니, 몸을 바꿀 때는 새 이름으로 올리고 `bodyUrl`을 고칩니다.
 
 처음 접속할 때는 HTTPS 인증서를 받느라 1분 가까이 걸릴 수 있습니다.
 
@@ -86,6 +99,8 @@ sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
 | `SHOP_API_URL` | `http://api:4000` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_EXTRA_BODY` | 말하는 AI |
 | `EMBED_BASE_URL`, `EMBED_API_KEY`, `EMBED_MODEL` | 뜻으로 옷을 찾는 모델. 옷을 넣을 때와 같아야 합니다 |
+
+`/etc/jungmanchoo/alert.env`에는 `ALERT_URL=받는 주소`와 `ALERT_TOKEN=비밀 값` 두 줄을 적습니다. 비밀 값은 kjg-t1 서버의 `DEPLOY_REPORT_TOKEN`과 같아야 합니다. `sudo chmod 600`으로 관리자만 읽게 하고, 둘 다 채팅이나 레포에 올리지 않습니다. 이 파일이 없으면 결과만 보내지 않고 배포와 백업은 그대로 되지만, 1분마다 "보내지 못했습니다"가 로그에 쌓이니 설치하기 전에 적습니다. 설치한 뒤에는 `sudo SERVICE_RESULT=test /srv/jungmanchoo/alert.sh deploy`로 시험 삼아 보내 봅니다. "배포" 화면에 `실패 (test)`가 나오고, 1분 뒤 다음 배포 확인이 끝나면 정상으로 돌아옵니다. 서버에 `jq`와 `curl`이 있어야 합니다.
 
 DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 

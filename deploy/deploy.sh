@@ -111,6 +111,8 @@ deploy() {
   new=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | awk -v p="$IMAGE_PREFIX-$s@" 'index($0, p) == 1 && !n++')
   [[ -n $new ]] || { echo "$s: 받은 이미지의 번호를 알 수 없습니다: $tag"; return 1; }
   if [[ $new == "$healthy" ]] || grep -qxF -- "$new" "$STATE_DIR/$s.failed" 2>/dev/null; then
+    # 새 버전이 올라가지 않은 것이 잊히지 않게, 건너뛰는 동안은 1분마다 남긴다.
+    [[ $new == "$healthy" ]] || echo "$s: 실패한 새 버전을 건너뜁니다. 고친 버전이 올라올 때까지 지금 상태를 그대로 둡니다."
     still_healthy "$s"
     return
   fi

@@ -10,12 +10,14 @@ import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit } from "@/features/fit/fit-rules";
 import { PostCard } from "@/features/community/community-page";
+import { showLooklog } from "@/features/community/looklog";
 import { useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { Later, usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { KindList, KindShortcuts } from "@/features/shell/site-nav";
 import { Choices, Toggle } from "@/features/shell/ui";
+import { shows } from "@/features/shell/unready";
 import { type Taste, tastes } from "@/features/today/taste-page";
 import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
@@ -42,14 +44,16 @@ function Loaded({ query, loading = <ProductsLoading />, children }: { query: Ret
   return children(query.data.items);
 }
 
-/** 줄마다 모양이 다른 목록. 단추를 누르면 그 자리에서 다음 옷들로 바뀐다. beside는 다른 구역의 옷이고, 여기서는 빼고 보여 준다. */
-function WallSection({ title, more, query, wanted, beside, most = 1 }: { title: string; more: string; query: ReturnType<typeof useProductList>; wanted: RowShape[]; beside?: ReturnType<typeof useProductList>; most?: number }) {
+/** 줄마다 모양이 다른 목록. 단추를 누르면 그 자리에서 다음 옷들로 바뀐다. beside는 다른 구역이고, 그 구역의 첫 화면에 놓인 옷을 여기서는 빼고 보여 준다. */
+function WallSection({ title, more, query, wanted, beside, most = 1 }: { title: string; more: string; query: ReturnType<typeof useProductList>; wanted: RowShape[]; beside?: { query: ReturnType<typeof useProductList>; wanted: RowShape[] }; most?: number }) {
   const [page, setPage] = useState(0);
   const loading = <WallLoading wanted={wanted} hasMore={most > 1} />;
   return (
     <Section title={title} more={more}>
-      {beside?.isPending ? loading : <Loaded query={query} loading={loading}>{(all) => {
-        const others = all.filter(({ id }) => !beside?.data?.items.some((product) => product.id === id));
+      {beside?.query.isPending ? loading : <Loaded query={query} loading={loading}>{(all) => {
+        // 받아 온 옷을 모두 빼면, 자리가 없어 안 보이는 옷이 두 구역 어디에도 나오지 않는다.
+        const shown = beside ? wallPages(mixed(beside.query.data?.items ?? []), beside.wanted, 1).flat().flatMap(({ items }) => items) : [];
+        const others = all.filter(({ id }) => !shown.some((product) => product.id === id));
         const apart = wallPages(mixed(others), wanted, most);
         // 옷이 몇 벌 없는 가게에서는 빈칸보다 겹치는 편이 낫다.
         const pages = apart[0]?.length === wanted.length ? apart : wallPages(mixed(all), wanted, most);
@@ -108,9 +112,12 @@ const Sale = () => <WallSection title="세일 특가" more="/list/sale" query={u
 const pictureOf = (id: string) => sampleProducts.find((product) => product.id === id)!;
 
 const shortcuts = [
-  { href: "/today", label: "오늘 뭐 입지", icon: CloudSun }, { href: "/photo", label: "사진으로 찾기", icon: Camera }, { href: "/taste", label: "추구미 찾기", icon: Sparkles }, { href: "/styles", label: "스타일 입기", icon: Shirt },
-  { href: "/mirror", label: "거울로 보기", icon: ScanFace }, { href: "/gift/knit", label: "선물하기", icon: Gift }, { href: "/me/coupons", label: "쿠폰", icon: Ticket },
+  ...(shows.today ? [{ href: "/today", label: "오늘 뭐 입지", icon: CloudSun }] : []), ...(shows.photoSearch ? [{ href: "/photo", label: "사진으로 찾기", icon: Camera }] : []), { href: "/taste", label: "추구미 찾기", icon: Sparkles }, { href: "/styles", label: "스타일 입기", icon: Shirt },
+  { href: "/mirror", label: "거울로 보기", icon: ScanFace }, ...(shows.gift ? [{ href: "/gift/knit", label: "선물하기", icon: Gift }] : []), { href: "/me/coupons", label: "쿠폰", icon: Ticket },
 ];
+
+/** "인기 상품"의 줄. "신상품"이 여기 놓인 옷을 뺄 때도 쓴다. */
+const chosenRows: RowShape[] = ["strip", "six"];
 
 export function HomePage() {
   const place = usePlace();
@@ -144,14 +151,14 @@ export function HomePage() {
       </div>
       <KindShortcuts />
       <div className="wrap pt-8">
-        <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-7 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href}><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
-        <div className="-mt-6"><WallSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={["strip", "six"]} /></div>
-        <WallSection title="신상품" more="/list/new" query={newest} beside={chosen} wanted={["trio", "six"]} most={3} />
-        <Later place={place} name="colors" height={840}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
+        <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href} className="flex-1"><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
+        <div className="-mt-6"><WallSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={chosenRows} /></div>
+        <WallSection title="신상품" more="/list/new" query={newest} beside={{ query: chosen, wanted: chosenRows }} wanted={["trio", "six"]} most={3} />
+        <Later place={place} name="colors" height={1390}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}
         <Later place={place} name="ranking" height={430}><Section title="베스트 랭킹" more="/list/ranking"><Ranking /></Section></Later>
         {newShop?.place === "홈 신규 입점" && <Section title="신규 입점"><NewShopStrip /></Section>}
-        <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>
+        {showLooklog && <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>}
         {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
         <Later place={place} name="sale" height={1060}><Sale /></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}
