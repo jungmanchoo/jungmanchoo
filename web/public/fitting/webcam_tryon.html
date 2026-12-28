@@ -565,7 +565,7 @@ const hold1=()=>{const m=.5/zoom.z;zoom.x=T.MathUtils.clamp(zoom.x,m,1-m);zoom.y
   const up=e=>{pts.delete(e.pointerId);gap=0};addEventListener("pointerup",up);addEventListener("pointercancel",up);st.addEventListener("dblclick",()=>{if(arOn)zoom.z=1})}
 orbit.zoomToCursor=true;orbit.minDistance=.35;orbit.maxDistance=6;
 /* 마네킹으로 볼 때: 입은 옷에 맞춰 보는 범위를 저절로 잡고, 피팅룸에서는 방 대신 바탕색과 발밑 그림자만 둔다 */
-const lens=new Lens(view,orbit,SHOP),floor=DOLL?stage(SOLE):null;let LOOKBODY=null;if(floor)scene.add(floor);
+const lens=new Lens(view,orbit,SHOP),floor=DOLL?stage(SOLE):null;let LOOKBODY=null;if(floor){scene.add(floor);if(SHOP)floor.scale.x=.62}
 const NEAR=new Set(["","stand","walk","stairs","spin","neck","hem"]);
 function look(dt){if(!DOLL||!LOOKBODY)return;const plain=roomName==="fit",free=arOn||!plain;floor.visible=!arOn&&plain;if(room)room.visible=!arOn&&!plain&&!SHOP;
   const cam_=source==="cam",kind=!cam_&&act==="sit"?"seat":cam_||dressOn||bareLegs&&!sel.t||sel.t&&ownLow||!NEAR.has(act)?"all":sel.t?"upper":"lower";lens.step(dt,kind,LOOKBODY,free,cam_)}
