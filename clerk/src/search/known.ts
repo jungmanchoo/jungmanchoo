@@ -8,10 +8,10 @@ import { type Shopper, wearerOf } from "../shopper.js";
 import { namesOther, saidBefore } from "../tools.js";
 import { isPlainSearch } from "./plain.js";
 import { readQuery } from "./read-query.js";
-import { garmentWords, kindWords, longestFirst, typeWords } from "./words.js";
+import { garmentWords, kindWords, longestFirst, reviewTopics, typeWords } from "./words.js";
 
 /*
- * 상품 질문, 사이즈 질문, 다른 이름으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
+ * 상품 질문, 사이즈 질문, 후기에 어떤 말이 있는지 묻는 말, 다른 이름으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
  * 뜻이나 어느 옷인지가 분명하지 않으면 null이고, AI가 답한다.
  */
 
@@ -178,6 +178,22 @@ export function questionCall(text: string, looking: Garment, conversation: Conve
   // 신축성이 비어 있으면 소재의 스판으로 답한다. 단추("스판 들어 있어요")와 같다.
   const field = topic.field === "stretch" && !looking.facts.stretch && looking.facts.material ? "material" : topic.field;
   return { name: "read_product", args: { field, about: topic.about }, byRules: true };
+}
+
+const reviewWord = /^(?:후기|리뷰)(?:에|에는|엔|에도|에서|를|을|은|는|가|이|도)?$/;
+/** 후기를 물을 때 주제 말고 함께 쓰는 말. "작은 사람 후기"는 "작은"이 주제의 꼴이 아니라서 걸러진다. */
+const reviewFiller = /^(?:이거|이건|혹시|중에|보면|(?:말|얘기|이야기|내용|사람|분|평|글)(?:이|은|도|들)?|있[는나]?|있어요?|있나요|있을까요|없어요?|없나요?|많아요?|많나요|하는|난다는|나는|생긴다는|간다는|보여|알려|줘요?|주세요)$/;
+/**
+ * 후기에 어떤 말이 있는지 묻는 말. 주제가 하나뿐이고 나머지 낱말도 모두 알 때만 답한다. 모르는 낱말이 있으면 물은 것과 다른 후기를 보여 줄 수 있다.
+ * "후기 어때요?"처럼 통틀어 묻는 말은 AI가 간추린다.
+ */
+export function reviewCall(text: string, looking: Garment, conversation: Conversation): Prepared | null {
+  const said = spoken(text, looking);
+  const words = said.split(" ").filter((word) => !reviewFiller.test(word));
+  const asked = words.filter((word) => !reviewWord.test(word));
+  if (asked.length === words.length || asked.length === 0 || !isAboutPage(said, looking, conversation)) return null;
+  const topic = reviewTopics.find((one) => asked.every((word) => one.asked.test(word)));
+  return topic ? { name: "read_product", args: { field: "reviews", about: topic.about }, byRules: true } : null;
 }
 
 type Hint = { said: RegExp; rest: string; /** 그 말만으로 옷을 가리킨다. */ isGarment?: true };
