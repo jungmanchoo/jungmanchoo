@@ -29,7 +29,10 @@ export function mould(body,limbs,{from=null,soft=false}){
   const p=new Float32Array(3*m),ease=new Float32Array(m);for(let i=0;i<n;i++){const y=at[3*i+1],k=id[i];for(let c=0;c<3;c++)p[3*k+c]=at[3*i+c];const chest=from===null?0:smooth(y,from,from+.04)*(1-smooth(y,shoulder+.02,shoulder+.09)),low=soft?smooth(y,hip-.2,hip-.1)*(1-smooth(y,hip+.12,hip+.2)):0,neck=smooth(head[i],.02,.3)*(1-smooth(y,shoulder+.16,shoulder+.24));ease[k]=Math.max(Math.max(chest*.7,low*.12)*(1-smooth(near[id[i]],.4,.8)),neck*.6)*(1-sure[i])}
   spread(p,ease,36,1);
   const nr=new Float32Array(3*m),u=new T.Vector3(),v=new T.Vector3();for(let e=0;e<ix.length;e+=3){const[a,b,c]=[id[ix[e]],id[ix[e+1]],id[ix[e+2]]];u.set(p[3*b]-p[3*a],p[3*b+1]-p[3*a+1],p[3*b+2]-p[3*a+2]);v.set(p[3*c]-p[3*a],p[3*c+1]-p[3*a+1],p[3*c+2]-p[3*a+2]);u.cross(v);for(const q of[a,b,c]){nr[3*q]+=u.x;nr[3*q+1]+=u.y;nr[3*q+2]+=u.z}}
-  const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(nr[3*k],nr[3*k+1],nr[3*k+2])||1;{const h=Math.hypot(face[3*i],face[3*i+1],face[3*i+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=nr[3*k+c]/l*(1-sure[i])+face[3*i+c]/h*sure[i]}}}
+  // 방향도 이웃과 고르게 이어, 겨드랑이 아래와 가슴 옆에 빛이 물결처럼 지지 않게 한다
+  const N3=new Float32Array(3*m),calm=new Float32Array(m);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(nr[3*k],nr[3*k+1],nr[3*k+2])||1,h=Math.hypot(face[3*i],face[3*i+1],face[3*i+2])||1,y=at[3*i+1];for(let c=0;c<3;c++)N3[3*k+c]=nr[3*k+c]/l*(1-sure[i])+face[3*i+c]/h*sure[i];if(from!==null)calm[k]=.9*smooth(y,from,from+.05)*(1-smooth(y,shoulder+.02,shoulder+.12))*(1-smooth(near[k],.8,.97))}
+  if(from!==null)spread(N3,calm,30,1);
+  const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(N3[3*k],N3[3*k+1],N3[3*k+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=N3[3*k+c]/l}}
   g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3))}
 
 /** 신발도 몸과 같은 색으로 칠한다 */
