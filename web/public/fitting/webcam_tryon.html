@@ -456,6 +456,10 @@ const net=async hand=>{mpv??=await import("/photos/3d/vendor/mp/vision_bundle.mj
 async function reader(hand){const near=new URL("/photos/3d/vendor/"+(hand?"hand_landmarker.task":"pose_landmarker_full.task"),location.href).href,far="https://storage.googleapis.com/mediapipe-models/"+(hand?"hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task":"pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task");
   try{const model=(await fetch(near,{method:"HEAD"})).ok?near:far,w=new Worker("./vision.worker.js?v=3");let done=null;await new Promise((ok,no)=>{w.onmessage=e=>e.data.ready?ok():no(new Error(e.data.error));w.onerror=no;w.postMessage({init:1,hand,model,base:new URL("/photos/3d/vendor/",location.href).href})});w.onmessage=e=>{const d=done;done=null;d?.(e.data)};return{read:(c,t)=>new Promise(ok=>{done=ok;const bmp=c.transferToImageBitmap();w.postMessage({bmp,t},[bmp])})}}
   catch(e){console.warn("인식을 따로 돌리지 못해 화면과 함께 돌린다",e);const n=await net(hand);return{read:async(c,t)=>{const t0=performance.now(),r=hand?n.detect(c):n.detectForVideo(c,t);return{ms:performance.now()-t0,landmarks:r.landmarks,worldLandmarks:r.worldLandmarks}}}}}
+// 웹캠을 처음 켤 때 몸과 손을 읽는 파일(약 27MB)을 받고 준비하느라 오래 기다렸다. 옷을 다 입힌 뒤 뒤에서 미리 준비하고, 빈 그림을 한 번 읽혀 첫 장면도 늦지 않게 한다
+const blank=(w,h)=>{const c=new OffscreenCanvas(w,h);c.getContext("2d").fillRect(0,0,w,h);return c};
+let bodyLoad=null;const readBody=()=>bodyLoad??=reader(false).then(async d=>{await d.read(blank(512,288),performance.now()).catch(()=>{});detector=d}).catch(e=>{bodyLoad=null;throw e});
+function loadHand(){if(handLoad)return;handLoad=true;reader(true).then(async n=>{await n.read(blank(256,256),0).catch(()=>{});handNet=n}).catch(e=>{console.warn("손 인식을 쓰지 못함",e);handOn=false})}
 let reading=false,palming=false,clipUrl="";
 async function startCam(file){
   $("start").disabled=true;
@@ -463,9 +467,9 @@ async function startCam(file){
     cam.srcObject?.getTracks().forEach(t=>t.stop());if(clipUrl){URL.revokeObjectURL(clipUrl);clipUrl=""}
     if(file){cam.srcObject=null;clipUrl=cam.src=URL.createObjectURL(file);cam.loop=true;await cam.play()}else{cam.removeAttribute("src");cam.loop=false;say("카메라를 여는 중");const st=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30},facingMode:"user"},audio:false});
     cam.srcObject=st;await cam.play()}
-    detector??=await reader(false);
+    await readBody();
     // 손 인식은 처음 켤 때 몇 초 걸려 첫 동작이 늦어졌다. 웹캠을 켜자마자 미리 불러 둔다
-    if(!handLoad){handLoad=true;reader(true).then(n=>handNet=n).catch(e=>{console.warn("손 인식을 쓰지 못함",e);handOn=false})}
+    loadHand();
     source="cam";lm=img=null;restart();mode();say(file?"찍은 영상을 틀었습니다":"카메라를 켰습니다");
   }catch(e){say(e.name==="NotAllowedError"?"카메라 권한이 꺼져 있습니다. 주소창 왼쪽에서 카메라를 허용한 뒤 다시 눌러 주세요":(file?"영상을 열지 못했습니다: ":"웹캠을 시작하지 못했습니다: ")+e.message)}
   $("start").disabled=false;
@@ -504,7 +508,7 @@ function detect(){
   small2.width=512;small2.height=Math.round(512*c.height/c.width);sx2.drawImage(c,0,0,small2.width,small2.height);
   reading=true;detector.read(small2,stamp).then(d=>{reading=false;if(source==="cam")seenPose(d,c,k)},()=>{reading=false})}
 function seenPose(d,c,k){infer+=(d.ms-infer)*.1;shown=k;drawn=-1;if(tuner){/* 지연 개선 중에는 읽는 일은 그대로 하고, 자세는 보관한 숫자를 쓴다 */raws[k]=null;mine(c);return}got(d);if(!arOn){if(duo()&&wearMe)mineC=c;else mine(c)}newPose=true;seenN.pose++;
-  const w=performance.now()-handAt>(!arOn?Math.max(TUNE.hand,seenN.ms*1.5):grip?.hand?62:95)?handNear():0;if(w){if(handNet)handJob=[c,w];else if(!handLoad){handLoad=true;reader(true).then(n=>handNet=n).catch(e=>{console.warn("손 인식을 쓰지 못함",e);handOn=false})}}
+  const w=performance.now()-handAt>(!arOn?Math.max(TUNE.hand,seenN.ms*1.5):grip?.hand?62:95)?handNear():0;if(w){if(handNet)handJob=[c,w];else loadHand()}
 }
 if("requestVideoFrameCallback"in HTMLVideoElement.prototype){/* 이 장면이 찍힌 시각을 먼저 적고 읽는다. 전에는 읽은 다음에 적어서 바로 앞 장면의 시각이 붙었고, 지연이 카메라 한 장(약 33~42ms)만큼 크게 재졌다 */const f=(now,m)=>{if(m?.captureTime)capNow=m.captureTime;try{detect()}finally{cam.requestVideoFrameCallback(f)}};cam.requestVideoFrameCallback(f)}
 // One Euro 필터: 가만히 있으면 강하게 눌러 떨림을 없애고, 빨리 움직이면 약하게 눌러 늦지 않게 한다
@@ -1084,7 +1088,7 @@ function bestSize(p,want=fitWant){const top=isTop(p),L=p.by?.[sel.g]??p.sizes,k=
   const z=q??e.at(-1);return{z:z.z,ease:z.ease,only:L.length<2,none:!q,why,msg:q&&wear(q)?(top?"치수가 몸보다 작아 천을 늘려 입어야 해요":D.items[`${sel.g}/${p.id}_${q.z}`].fit.waist.say):msg,wear:!!q&&wear(q)}}
 const compareLink=p=>{const t=isTop(p),l=document.createElement("a"),o=t?(bareLegs?"":skirtOn?skirtNow()?.id??"":sel.p):sel.t;l.className="cmp";l.textContent=`${t?"상의":"하의"} 사이즈·착용감 비교`;l.href=`./fit_compare.html?body=${sel.g}&product=${encodeURIComponent(p.id)}&size=${encodeURIComponent(t?sel.ts:p.kind==="skirt"?sel.k:sel.s)}${o?`&other=${encodeURIComponent(o)}&os=${encodeURIComponent((t?skirtOn?sel.k:sel.s:sel.ts)??"")}`:""}`;return l};
 for(const[k,q]of Object.entries(ROOMS)){if(k==="under")continue;const b=document.createElement("button");b.textContent=q.ko;b.dataset.r=k;b.setAttribute("aria-pressed",k==="fit");b.onclick=()=>{if(UI.glow.value)$("glow").click();setRoom(k);for(const c of $("rooms").children)if(c.dataset.r)c.setAttribute("aria-pressed",c===b)};$("rooms").append(b)}
-if(!EMBED&&!want&&!skirtOn&&!dressOn&&new URLSearchParams(location.search).get("body"))wearLook(sel.g);if(!EMBED&&!new URLSearchParams(location.search).get("body"))chooseBody();mode();await pick();say("준비됨. 아바타는 끌어서 돌려 볼 수 있고, 웹캠 시작 → 내 몸에 입히기로 직접 입어 볼 수 있습니다");
+if(!EMBED&&!want&&!skirtOn&&!dressOn&&new URLSearchParams(location.search).get("body"))wearLook(sel.g);if(!EMBED&&!new URLSearchParams(location.search).get("body"))chooseBody();mode();await pick();say("준비됨. 아바타는 끌어서 돌려 볼 수 있고, 웹캠 시작 → 내 몸에 입히기로 직접 입어 볼 수 있습니다");if(!EMBED&&!navigator.connection?.saveData)setTimeout(()=>readBody().then(loadHand,()=>{}),1500);
 // 사이즈 비교 화면(fit_compare.html) 안에서 쓰일 때: 동작과 보는 방향을 옆 화면과 맞춘다
 // ?meter 로 열면 웹캠 없이 아바타 동작별 지연을 바로 잰다. 옷과 물리 계산이 준비될 때까지 기다린다
 if(new URLSearchParams(location.search).has("meter")){const t=setInterval(()=>{if(source==="walk"&&A?.phys?.x){clearInterval(t);setTimeout(()=>$("meter").click(),1500)}},300)}
