@@ -1,7 +1,7 @@
 "use client";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "@/features/shell/ui";
-import type { Garment3d } from "./fitting-list";
+import type { Garment3d } from "./dress-up";
 
 /** 나란히 선 아바타들. 하나를 돌리면 나머지도 같이 돈다. */
 export type AvatarGroup = { frames: Set<HTMLIFrameElement>; turned: { view: number[]; look: number[] } | null };

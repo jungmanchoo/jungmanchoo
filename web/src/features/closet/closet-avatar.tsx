@@ -2,7 +2,8 @@
 import { Rotate3d } from "lucide-react";
 import type { RefObject } from "react";
 import { type AvatarGroup, AvatarView, type Pose } from "@/features/fit/avatar-view";
-import { type Dressed, dressUp, isSimilar, type Lists } from "@/features/fit/fitting-list";
+import { type Dressed, dressUp } from "@/features/fit/dress-up";
+import { isSimilar, type Lists } from "@/features/fit/fitting-list";
 import type { Outfit } from "@/features/shell/life-store";
 import type { Member } from "@/features/shell/shop-store";
 
