@@ -5,7 +5,7 @@
   try { if (top === self || !top.location.pathname.startsWith("/products/")) return; } catch { return; }
   // 손님에게는 밝은 배경을 보여 준다. 비교 화면 안의 아바타 창도 같다
   root.classList.add("bright");
-  // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "자세히"에서만 보인다
+  // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "착용감·치수 비교"에서만 보인다
   if (root.classList.contains("em")) {
     const outer = parent.document.documentElement, calm = () => root.classList.toggle("calm", outer.classList.contains("guest") && !outer.classList.contains("deep"));
     new MutationObserver(calm).observe(outer, { attributes: true, attributeFilter: ["class"] });
@@ -178,7 +178,7 @@
     };
     watch(acts, { childList: true }, setActs);
 
-    // 처음에는 추천과 사이즈마다 한 줄만 보인다. 탭, 단위가 붙은 숫자, 추천한 까닭의 긴 글은 "자세히"를 눌러야 나온다
+    // 처음에는 추천과 사이즈마다 한 줄만 보인다. 탭, 단위가 붙은 숫자, 추천한 까닭의 긴 글은 "착용감·치수 비교"를 눌러야 나온다
     const deep = make("button", { type: "button", id: "deep", textContent: "착용감·치수 비교" });
     deep.onclick = () => {
       const on = root.classList.toggle("deep");
@@ -259,7 +259,7 @@
       const short = where?.[3]?.endsWith("보다 덜") ? `${where[3]} 조여요` : text;
       return `${short.replace(/거의 없어요$/, "거의 없").replace(/조여요$/, "조이")}${isLight ? "지만" : "고"} ${slip}`;
     };
-    // 카드마다 사이즈, 착용감 한 줄, 남는 cm만 먼저 보인다. 원래 글과 숫자는 "자세히"에서 보인다
+    // 카드마다 사이즈, 착용감 한 줄, 남는 cm만 먼저 보인다. 원래 글과 숫자는 "착용감·치수 비교"에서 보인다
     const shorten = () => {
       for (const card of document.querySelectorAll("main:not(.off) section")) {
         const text = card.querySelector(".text"), title = text?.querySelector("h2");
