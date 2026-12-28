@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
-import powder from "@/features/home/scenes/powder.webp";
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
 const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
@@ -32,8 +31,6 @@ export function FittingPage({ productId, bodyId, garmentId, size }: { productId:
     watch.current?.disconnect();
     const page = frame.current?.contentDocument;
     if (!page) return;
-    // 홈의 "색으로 고르기"와 같은 가루 배경(public/fitting/look.css)
-    page.documentElement.style.setProperty("--powder", `url(${powder.src})`);
     setState((now) => (now === "failed" ? now : "ready"));
     if (!page.documentElement.classList.contains("compare")) return setHeight(null);
     const measure = () => setHeight(Math.ceil(page.body.getBoundingClientRect().height));

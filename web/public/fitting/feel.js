@@ -27,7 +27,7 @@ export function blend(a,b){const w=[0,0,0,0,0,0,0,0],c=v=>Math.min(1,Math.max(0,
 function weights(act,phase,sit){const w=[1,0,0,0,0,0,0,0],k=KIND[act];if(k){const s=Math.sin(phase);w[k]=Math.max(0,s);w[k+1]=Math.max(0,-s);w[0]=1-Math.abs(s)}else if(act==="sit"){w[5]=sit;w[0]=1-sit}return w}
 // 옷의 색과 무늬는 그대로 두고, 값이 있는 곳에만 색을 올린다
 const STOP=[[0,.82,.82,.82],[.12,.1,.42,1],[.32,.02,.72,.62],[.5,.12,.75,.05],[.72,1,.72,.01],[1,.9,.02,.01]];
-/* 손님용 차림(guest.js가 calm을 붙인다)에서는 조이는 곳을 한 가지 색으로 옅게 물들인다 */const isCalm=()=>document.documentElement.classList.contains("calm"),CALM=[.8,.17,.21],tint=h=>isCalm()?.66*sm(h,.1,.9):.85*sm(h,.03,.22);
+/* 손님용 차림(guest.js가 calm을 붙인다)에서는 조이는 곳을 한 가지 색으로 옅게 물들인다 */const isCalm=()=>document.documentElement.classList.contains("calm"),CALM=[.8,.17,.21],tint=h=>isCalm()?.62*sm(h,0,1.1)**1.5:.85*sm(h,.03,.22);
 const ramp=v=>{if(isCalm())return CALM;let i=0;while(i<4&&v>STOP[i+1][0])i++;const a=STOP[i],b=STOP[i+1],t=sm(v,a[0],b[0]);return[1,2,3].map(k=>a[k]+(b[k]-a[k])*t)};
 export class DressFeel{
   constructor(K){this.K=K;this.c0=K.mesh.geometry.attributes.color.array.slice();this.w=new Float32Array(8);this.w[0]=1;this.heat=new T.BufferAttribute(new Float32Array(K.n),1);this.over=overlay(K.mesh.geometry,this.heat,1);K.mesh.add(this.over.lines)}
