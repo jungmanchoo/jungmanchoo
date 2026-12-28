@@ -15,8 +15,10 @@ export type Lists = {
   bodies: PresetBody[];
   products: Record<string, { garment: string; bodies: string[] }>;
   /** 입혀 둔 옷. 이름은 "체형/옷_사이즈" */
-  items: Record<string, { fit?: Partial<Record<Part, { body?: unknown }>> }>;
+  items: Record<string, { fit?: Partial<Record<Part, { body?: unknown; ease?: unknown }>> }>;
   skirts: { id: string; g: string[]; sizes: string[] }[];
+  /** 3D 옷의 종류. 예: "top", "pants" */
+  kinds: Record<string, unknown>;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,7 +38,8 @@ const load = async (): Promise<Lists | null> => {
   const [list, made, setting] = await Promise.all([read("products.json"), read("out/items.json"), read("fitting.json")]);
   if (!isList(list) || !isRecord(made) || !isRecord(made.items)) return null;
   const skirts = isRecord(setting) && Array.isArray(setting.skirts) ? setting.skirts.filter((skirt) => isRecord(skirt) && typeof skirt.id === "string" && areTexts(skirt.g) && areTexts(skirt.sizes)) : [];
-  return { ...list, items: made.items as Lists["items"], skirts };
+  const kinds = Object.fromEntries((Array.isArray(made.products) ? made.products : []).filter(isRecord).map(({ id, kind }) => [String(id), kind]));
+  return { ...list, items: made.items as Lists["items"], skirts, kinds };
 };
 
 /** 사이트의 사이즈 "M(30)"은 3D 목록에 "M"으로 적혀 있다. */

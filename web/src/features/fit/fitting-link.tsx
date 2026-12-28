@@ -9,17 +9,17 @@ export type CameraStart = "follow" | "wear";
 const starts = [["follow", "웹캠으로 아바타 움직여 보기", "아바타가 내 동작을 따라 해요"], ["wear", "웹캠으로 직접 입어 보기", "카메라에 비친 내 몸에 옷을 입혀요"]] as const;
 const kindLabel: Partial<Record<GarmentKind, string>> = { top: "상의", pants: "하의", skirt: "하의" };
 
-/** 한 몸에 입힌 옷 그대로 피팅룸을 여는 주소. 상의와 하의를 함께 입었으면 하의는 under로 넘긴다. */
-export const outfitHref = (productId: string, bodyId: string, top: Garment3d | null, bottom: Garment3d | null, start: CameraStart) => {
+/** 한 몸에 입힌 옷 그대로 피팅룸을 여는 주소. 상의와 하의를 함께 입었으면 하의는 under로, 수선해서 저장한 옷이면 고친 곳을 mend로 넘긴다. */
+export const outfitHref = (productId: string, bodyId: string, top: Garment3d | null, bottom: Garment3d | null, start: CameraStart, mend?: { text: string; isTop: boolean }) => {
   const main = top ?? bottom;
-  return main && `/products/${productId}/fitting?${new URLSearchParams({ body: bodyId, garment: main.garment, size: main.size, camera: top ? "top" : "bottom", ...(top && bottom && { under: bottom.garment, underSize: bottom.size }), start })}`;
+  return main && `/products/${productId}/fitting?${new URLSearchParams({ body: bodyId, garment: main.garment, size: main.size, camera: top ? "top" : "bottom", ...(top && bottom && { under: bottom.garment, underSize: bottom.size }), ...(mend && { mend: mend.text, mendw: mend.isTop ? "top" : "low" }), start })}`;
 };
 
 /** 웹캠을 켜는 단추 두 개. 이 서비스의 핵심이라 접어 두지 않고 크게 보여 준다. */
 export function CameraButtons({ hrefOf }: { hrefOf: (start: CameraStart) => string }) {
   return (
     <div className="grid gap-2">{starts.map(([start, label, text]) => (
-      <Link key={start} href={hrefOf(start)} className="press flex min-h-14 items-center gap-3 rounded-xl border-2 border-ink bg-white px-5 py-2.5 text-left font-bold">
+      <Link key={start} href={hrefOf(start)} className={`press flex min-h-14 items-center gap-3 rounded-xl border-2 border-ink px-5 py-2.5 text-left font-bold ${start === "follow" ? "bg-sun" : "bg-white"}`}>
         <Camera aria-hidden size={26} className="shrink-0" />
         <span className="flex-1">{label}<span className="block text-[15px] font-normal">{text}</span></span>
         <ChevronRight aria-hidden size={20} />

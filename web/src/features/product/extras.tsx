@@ -56,7 +56,7 @@ export function MoreActions({ product, color, mirrorHref }: { product: Product; 
   const cell = "press flex min-h-13 items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold hover:bg-stone-200";
   return (
     <>
-      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">{shows.gift && <Link href={`/gift/${product.id}`} className={cell}><Gift size={19} />선물하기</Link>}<Link href={mirrorHref} className={cell}><ScanFace size={19} />거울로 보기</Link><button type="button" onClick={() => setOpen(true)} className={cell}><ZoomIn size={19} />원단 보기</button></div>
+      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">{shows.gift && <Link href={`/gift/${product.id}`} className={cell}><Gift size={19} />선물하기</Link>}<Link href={mirrorHref} className={cell}><ScanFace size={19} />3D 피팅룸</Link><button type="button" onClick={() => setOpen(true)} className={cell}><ZoomIn size={19} />원단 보기</button></div>
       <Sheet title={product.fabric} open={open} onClose={() => setOpen(false)} action={<Button className="w-full" onClick={() => setOpen(false)}>닫기</Button>}>
         {open && <><div className="overflow-hidden rounded-2xl bg-stone-100"><div className="mx-auto h-56" style={{ width: "62%", background: `${fabric.line}, ${color.hex}`, transform: `scaleX(${1 + (pull / 100) * (fabric.stretch / 100) * 0.6})` }} /></div>
           <label className="mt-3 block font-bold">당겨 보기<input type="range" min={0} max={100} value={pull} onChange={(event) => setPull(Number(event.target.value))} className="h-11 w-full accent-ink" /></label>

@@ -36,7 +36,7 @@ export const KindShortcuts = () => (
   </nav>
 );
 
-const tabs = [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/list/sale", "세일"], ...(showLooklog ? [["/community", "룩로그"]] : []), ...(shows.today ? [["/today", "오늘 뭐 입지"]] : [])];
+const tabs = [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/list/sale", "세일"], ["/mirror", "3D 피팅룸"], ...(showLooklog ? [["/community", "룩로그"]] : []), ...(shows.today ? [["/today", "오늘 뭐 입지"]] : [])];
 
 /** 검색 줄 아래의 메뉴 줄. 넓은 화면의 홈에서는 종류 목록이 배너 왼쪽에 늘 펼쳐져 있다. */
 export function MenuRow({ path }: { path: string }) {

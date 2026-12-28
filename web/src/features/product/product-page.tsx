@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "react";
 import type { Garment, Product, ProductColor, Size } from "@/features/catalog/catalog-types";
+import { findProduct } from "@/features/catalog/products";
 import { kindNames } from "@/features/catalog/listing";
 import { photoName, PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
@@ -18,7 +19,9 @@ import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/feat
 import { fitReason, problemOf, sizeSubject, sizeVerdict, subject } from "@/features/fit/fit-words";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { cameraHref, FittingLink } from "@/features/fit/fitting-link";
-import { type Fitting, isSimilar, useFitting } from "@/features/fit/fitting-list";
+import { pairWith } from "@/features/fit/dress-up";
+import { type Fitting, isSimilar, useFitting, useLists } from "@/features/fit/fitting-list";
+import { pickScene, rooms } from "@/features/fit/scene";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -103,6 +106,12 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
 function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture }: { product: Product; member: Member | null; wearer: Member; fitting: Fitting; pair: Size[]; size: Size | null; onPicture: () => void }) {
   const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
   const { body, garment, knownParts } = fitting;
+  // 옷장에서 입어 둔 상의나 하의와 함께, 이 손님과 옷에 어울리는 장소에 세운다.
+  const lists = useLists().data;
+  const { recent, owned, wearing } = useShop();
+  const { room } = pickScene([product], [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id)));
+  const pairOf = lists && garment && pairWith(lists, body.id, garment.id, wearing);
+  const wearingOf = (size: string) => (!pairOf ? { garment: garment!.id, size } : product.kind === "pants" || product.kind === "skirt" ? { garment: pairOf.garment, size: pairOf.size, lower: { garment: garment!.id, size } } : { garment: garment!.id, size, lower: pairOf });
   // 손님의 몸이 아니라 준비해 둔 몸이므로 누구인지 적는다.
   const who = <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isSimilar(fitting, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>;
   const lines = (shownSize: Size) => {
@@ -125,7 +134,7 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
               <SizeName name={shownSize} picked={shownSize === size} />
               {garment && (file
-                ? <><AvatarView bodyId={body.id} wearing={{ garment: garment.id, size: file }} label={`${product.name} ${shownSize} 사이즈를 입은 3D 아바타`} group={group} className={wornHeight} />{who}</>
+                ? <><AvatarView bodyId={body.id} wearing={wearingOf(file)} room={room} label={`${product.name} ${shownSize} 사이즈를 입은 3D 아바타`} group={group} className={wornHeight} />{who}</>
                 : <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">{small ? `키 ${body.heightCm}cm 아바타보다 ${subject(small.label)} ${small.cm}cm 작아서 입혀 볼 수 없어요.` : "이 사이즈는 아직 3D로 입혀 볼 수 없어요."}</p>)}
               {lines(shownSize)}
             </div>
@@ -134,6 +143,7 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
       </div>
       {/* 3D 목록에는 어느 색으로 만들었는지 적혀 있지 않다. 고를 색이 하나뿐이면 헷갈릴 일이 없어서 적지 않는다. */}
       {garment && product.colors.length > 1 && <p className="mt-2 text-center text-sm text-stone-600">아바타의 옷 색은 고른 색과 다를 수 있어요.</p>}
+      {pairOf && <p className="mt-2 text-center text-sm text-stone-600">{pairOf.mine ? "옷장에서 입어 둔 옷과 함께 입혔어요." : "어울려 보이게 다른 옷과 함께 입혔어요."} 배경은 이 옷과 최근 본 옷에 맞춰 골랐어요({rooms[room]}).</p>}
       {member && <p className="mt-2 text-center text-sm text-stone-600">핏은 아바타가 아니라 내 치수로 계산했어요.</p>}
     </div>
   );
@@ -278,7 +288,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
         : <Button tone="line" disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
       {member
-        ? <Button onClick={tryOn} className="flex-1 whitespace-nowrap !px-3">입어 보기</Button>
+        ? <Button onClick={tryOn} className="flex-1 whitespace-nowrap !px-3">내 옷장으로 가기</Button>
         : <Button onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
     </>
   );
