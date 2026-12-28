@@ -173,7 +173,8 @@ html.guest.compare .view .cut{position:absolute;right:6px;bottom:6px;z-index:2;w
 html.guest.compare :is(.text,.short .text){padding:10px 16px 0;font-size:15px}html.guest.compare :is(.text ul,.text dl){font-size:15px}html.guest.compare[data-tab=all] .text>:is(ul,dl){display:none}html.guest.compare:not(.spaced) :is(dt:has(+.gapbar),.gapbar,.gapbar+dd){display:none}
 html.guest.compare footer{padding:10px 8px 0;text-align:center;font-size:13px}
 /* 사이즈가 넷 이상이면 아바타 아래에서 다른 사이즈로 바꾼다 */html.guest.compare .text .set{grid-column:1/-1;justify-content:center;gap:0 14px}html.guest.compare .text .set:empty{display:none}html.guest.compare .text .set button{min-height:40px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:15px;font-weight:500}html.guest.compare .text .set button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}
-html.guest.compare #switches{grid-row:3;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:0 28px;min-height:20px;padding:8px 16px 12px;border-radius:0 0 16px 16px}
+html.guest.compare #switches{grid-row:3;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:20px;padding:10px 16px 12px;border-radius:0 0 16px 16px}
+html.guest.compare #switches>button{padding:0 18px 0 10px;border:1.5px solid var(--ink);border-radius:999px;background-color:#fff;font-weight:700}html.guest.compare #switches>button[aria-pressed=false]::before{background-color:#a8a29e}
 /* 착용감 색을 켰을 때만 나오는 색 설명. 누르면 그 색만 끄고 켠다 */
 html.guest.compare #kinds{flex-basis:100%;display:flex;justify-content:center;gap:0 18px}html.guest.compare:not(.colored) #kinds,html.guest.compare #kinds[hidden]{display:none}
 html.guest.compare #kinds button{min-height:40px;padding:0;border:0;background:none;color:var(--soft);font-size:15px;font-weight:500;opacity:.55}html.guest.compare #kinds button[aria-pressed=true]{color:var(--ink);opacity:1}
@@ -182,5 +183,5 @@ html.guest.compare #scene{grid-area:4/1;margin:4px 0 0;border-bottom:1px solid v
 html.guest.compare:not(.answered) :is(#pick,#reason,#chart){visibility:hidden}
 @media(max-width:860px){html.guest.compare body{display:flex;flex-direction:column;align-items:stretch}html.guest.compare :is(header,#acts){display:contents}
 html.guest.compare h1{order:0;font-size:22px}html.guest.compare #reason{order:0;margin:10px 0 12px}html.guest.compare #tabs:not([hidden]){order:0;margin:0 0 12px}html.guest.compare #quick{order:0}html.guest.compare :is(main,#switches){order:1}html.guest.compare #scene{order:2}html.guest.compare :is(#chart,#because,#pick:not([hidden]),#mending,#buy,#go){order:3}
-html.guest.compare #tabs button{font-size:15px}html.guest.compare #switches{gap:0 16px;padding:4px 8px 8px}html.guest.compare #switches>button{font-size:15px}
+html.guest.compare #tabs button{font-size:15px}html.guest.compare #switches{gap:8px;padding:8px}html.guest.compare #switches>button{padding:0 12px 0 8px;font-size:14px;gap:8px}
 html.guest.compare main:not(.off){grid-template-columns:repeat(var(--n),minmax(150px,1fr))!important;overflow-x:auto;scrollbar-width:none}html.guest.compare .view{height:340px}html.guest.compare :is(.text,.short .text){padding:10px 8px 0}}
