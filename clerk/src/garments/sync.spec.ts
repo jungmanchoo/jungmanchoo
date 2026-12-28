@@ -510,4 +510,47 @@ describe("후기 받기", () => {
     expect(await find("파란색 바지")).toEqual(["new"]);
     expect(logs.filter((words) => words.startsWith("후기를 받지 못함"))).toHaveLength(1);
   });
+
+  test("한 옷의 후기를 받지 못해도 다른 옷의 후기는 받는다. 다음 번에는 받지 못한 옷만 다시 묻는다", async () => {
+    shop.sell("a"); shop.sell("z");
+    for (const id of ["a", "crawled", "z"]) shop.reviews.set(id, [shopReview("좋아요")]);
+    shop.reviewsFailOn = "crawled";
+    const sync = syncWith();
+    await sync.poll();
+    expect([await reviewsOf("a"), await reviewsOf("crawled"), await reviewsOf("z")]).toEqual([expect.anything(), null, expect.anything()]);
+    shop.reviewsAsked = [];
+    await sync.poll();
+    shop.reviewsFailOn = "";
+    await sync.poll();
+    await sync.poll();
+    expect(shop.reviewsAsked).toEqual(["crawled", "crawled"]);
+    expect(await reviewsOf("crawled")).toMatchObject({ count: 1 });
+    expect(logs.filter((words) => words.startsWith("후기를 받지 못함"))).toHaveLength(1);
+  });
+
+  test("품절된 옷의 후기도 다시 받아, 지운 후기를 보여 주지 않는다", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    shop.reviews.set("crawled", [shopReview("좋아요")]);
+    const sync = syncWith();
+    await sync.poll();
+    shop.sell("crawled", {}, [{ size: "M", colorName: "블루", left: 0 }]);
+    shop.reviews.clear();
+    vi.setSystemTime(Date.now() + HOUR_LATER);
+    await sync.poll();
+    expect((await rowOf("crawled"))!.sold_out).toBe(true);
+    expect(await reviewsOf("crawled")).toBeNull();
+  });
+
+  test("후기가 늦으면 30초에서 멈추고 다음 번에 이어서 받는다", async () => {
+    shop.sell("a");
+    for (const id of ["a", "crawled"]) shop.reviews.set(id, [shopReview("좋아요")]);
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const limited = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => ms === 30_000 ? AbortSignal.abort() : timeout(ms));
+    const sync = syncWith();
+    await sync.poll();
+    expect(await reviewsOf("a")).toBeNull();
+    limited.mockRestore();
+    await sync.poll();
+    expect([await reviewsOf("a"), await reviewsOf("crawled")]).toEqual([expect.anything(), expect.anything()]);
+  });
 });

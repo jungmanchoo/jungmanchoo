@@ -10,13 +10,13 @@ type Review = { size: string; heightCm: number | null; stars: number; fit: Fit; 
 const WAIT_MS = 10_000;
 
 /** 옷에 달린 후기를 모두 읽는다. 그사이 그만 파는 옷이면 null이고, 한 쪽이라도 못 받으면 오류를 낸다. 답의 모양은 docs/api.md 5번에 있다. */
-export async function findReviews(shopApiUrl: string, productId: string): Promise<Review[] | null> {
+export async function findReviews(shopApiUrl: string, productId: string, signal: AbortSignal): Promise<Review[] | null> {
   const reviews: Review[] = [];
   let cursor: string | null = null;
   // shortcut: 옷마다 후기를 모두 받는다. 한 옷에 수천 개가 되면 쇼핑몰 서버가 세어 주게 바꾼다.
   do {
     const query = new URLSearchParams({ limit: "50", ...(cursor && { cursor }) });
-    const response = await fetch(`${shopApiUrl}/products/${encodeURIComponent(productId)}/reviews?${query}`, { redirect: "error", signal: AbortSignal.timeout(WAIT_MS) });
+    const response = await fetch(`${shopApiUrl}/products/${encodeURIComponent(productId)}/reviews?${query}`, { redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(WAIT_MS)]) });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`GET /products/:id/reviews가 ${response.status}를 답함`);
     // JSON 오류의 글에는 받은 내용이 들어 있을 수 있어서 옮기지 않는다.

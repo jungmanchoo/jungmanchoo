@@ -58,7 +58,7 @@ pnpm build && node --env-file=.env.shared dist/garments/load-main.js --shop ~/Do
 - 로그에는 고친 벌 수와, 넣지 못한 옷의 번호와 까닭만 남깁니다.
 
 ### 후기로 찾기
-파는 옷의 후기는 켤 때 한 번, 그 뒤로 1시간마다 쇼핑몰 서버의 `GET /products/:id/reviews`에서 모두 받아 `review_digests` 표에 옮깁니다(`src/garments/reviews.ts`). 표는 서버가 만듭니다. 방금 쓴 후기는 1시간 안에 반영되고, 받지 못하면 있던 후기로 답합니다.
+파는 옷의 후기는 켤 때 한 번, 그 뒤로 1시간마다 쇼핑몰 서버의 `GET /products/:id/reviews`에서 모두 받아 `review_digests` 표에 옮깁니다(`src/garments/reviews.ts`). 표는 서버가 만듭니다. 방금 쓰거나 지운 후기는 1시간쯤 뒤에 반영됩니다. 가격과 재고가 늦지 않게 한 번에 30초까지만 받고, 남은 옷과 받지 못한 옷은 1분 뒤에 이어서 받습니다. 그동안은 있던 후기로 답합니다.
 
 | 손님의 말 | 보여 주는 순서 |
 |---|---|
@@ -68,7 +68,7 @@ pnpm build && node --env-file=.env.shared dist/garments/load-main.js --shop ~/Do
 
 - 후기, 리뷰, 별점, 평점을 말했을 때만 씁니다. "안 비치는 셔츠"는 전처럼 상품 설명으로 찾습니다.
 - 후기 한 줄의 뜻은 `src/search/opinions.ts`가, 손님의 말은 `src/search/review-wish.ts`가 규칙으로 읽습니다. 세는 일에 AI를 쓰지 않습니다. 잘못 읽은 후기를 찾으면 `src/reviews.spec.ts`의 표에 그 말을 먼저 넣고 고칩니다.
-- 그런 후기가 달린 옷이 없으면 후기를 빼고 찾았다고 말합니다. "작다는 후기 없는 바지"처럼 없는 것을 찾는 말은 후기로 찾지 않습니다.
+- 그런 후기가 달린 옷이 없으면 후기를 빼고 찾았다고 말합니다. 싼 것부터 볼 때는 별점과 후기 수를 쓰지 않습니다. "작다는 후기 없는 바지"처럼 없는 것을 찾는 말은 후기로 찾지 않습니다.
 
 ### AI 바꾸기
 `.env`의 `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` 세 줄만 바꿉니다. OpenAI 방식(Chat Completions)과 도구 부르기를 지원하면 됩니다. 주소는 [`.env.example`](.env.example)에 있습니다. Claude도 이 방식으로 부를 수 있지만, Anthropic은 시험용이라고 안내합니다. 실제 서비스에서 Claude를 쓰려면 `src/llm.ts`를 Claude의 API로 바꾸는 것이 좋습니다.

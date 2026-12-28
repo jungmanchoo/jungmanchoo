@@ -9,11 +9,13 @@ export type ReviewWish = { by: "stars" } | { by: "count" } | { by: "opinion"; op
 const saysReview = /후기|리뷰|별점|평점/;
 const most = "(?:제일 |가장 |아주 |정말 |진짜 )?";
 /** "후기 좋은 편이에요?"는 옷을 찾는 말이 아니라 묻는 말이다. */
-const asking = "(?! ?(?:편|가요|지요?|건가|거예요|거야|말고|거 ?말고|빼고))";
+const asking = "(?! ?(?:편|가요|지요?|건가|거예요|거야|데))";
+/** "후기 많은 거 말고", "작다는 후기 많은 옷은 싫어요" */
+const refused = /^ ?(?:[가-힣]{1,8} )?(?:[가-힣]{1,3} ?)?(?:말고|빼|싫|제외|아닌)/;
 const said = "((?:[가-힣]+ ){0,2}[가-힣]+(?:다는|단|다고 하는))";
 const talk = "(?:말|얘기|이야기|내용|글|사람)";
 const byOpinion = [
-  new RegExp(`${said} ?(?:후기|리뷰)(?:가|이|도)? ?(?:${most}(?:많은|있는|많이 (?:달린|있는)))?${asking}`),
+  new RegExp(`${said} ?(?:후기|리뷰)(?:가|이|도)? ?${most}(?:많은|있는|많이 (?:달린|있는))(?: ?순(?:으로|서로)?)?${asking}`),
   new RegExp(`(?:후기|리뷰)(?:에|에서|에는|가|중에)? ${said} ?${talk}(?:이|가)? ?${most}(?:많은|있는|많이 있는)${asking}`),
 ];
 /** "작다는 후기 없는 바지"는 많은 순서로 찾으면 반대가 된다. */
@@ -29,23 +31,30 @@ export function readReviewWish(text: string): { wish: ReviewWish; left: string }
   const without = (part: string) => spoken.replace(part, " ").replace(/(?:후기|리뷰)(?:에서|에는|에|가|중에)(?= )|(?<![가-힣])(?:빨아도|빨면|세탁해도|세탁하면)(?= )/g, " ").replace(/\s+/g, " ").trim();
   for (const pattern of byOpinion) {
     const match = spoken.match(pattern);
+    if (match && isRefused(match)) return null;
     const phrase = match && shortest(match[1]!);
     if (phrase) return { wish: { by: "opinion", opinion: phrase.opinion }, left: without(match[0].slice(match[0].indexOf(phrase.words))) };
     // "비싸다는 후기 많은 옷"처럼 세지 않는 이야기를 후기가 많은 순서로 바꿔 답하지 않는다.
     if (match) return null;
   }
+  // "작다는 후기가 걱정인데"처럼 어떤 후기인지 말했는데 찾아 달라는 말은 아니면 AI에게 맡긴다.
+  if (/(?:다는|단|다고 하는) ?(?:후기|리뷰)/.test(spoken)) return null;
   const stars = spoken.match(byStars);
+  if (stars && isRefused(stars)) return null;
   if (stars) return { wish: { by: "stars" }, left: without(stars[0]) };
   const count = spoken.match(byCount);
-  return count ? { wish: { by: "count" }, left: without(count[0]) } : null;
+  return count && !isRefused(count) ? { wish: { by: "count" }, left: without(count[0]) } : null;
 }
+
+const isRefused = (match: RegExpMatchArray) => refused.test(match.input!.slice(match.index! + match[0].length));
 
 /** "코트 따뜻하다는"에서 "따뜻하다는"만 남긴다. "안 비친다는"의 "안"을 빼면 뜻이 뒤집히므로, 의견이 그대로일 때까지만 줄인다. */
 function shortest(phrase: string): { words: string; opinion: Opinion } | null {
   const words = phrase.split(" ");
   const readings = words.map((_, at) => words.slice(at).join(" ")).map((part) => ({ words: part, found: opinionsIn(part.replace(/(?:다는|단|다고 하는)$/, "다")) }));
   const start = readings.findIndex(({ found }) => found.length === 1);
-  if (start < 0) return null;
+  // "안 두껍다는"은 뒤집은 뜻이 분명하지 않아 읽지 못한다. "안"을 떼고 두껍다는 후기로 찾으면 반대가 된다.
+  if (start < 0 || /^(?:안|못|덜)$/.test(words[start - 1] ?? "")) return null;
   const opinion = readings[start]!.found[0]!;
   let end = start;
   while (readings[end + 1]?.found.length === 1 && readings[end + 1]!.found[0] === opinion) end++;

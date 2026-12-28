@@ -23,6 +23,8 @@ export class FakeShop {
   pageSize = 50;
   /** 옷 번호마다 달린 후기 */
   reviews = new Map<string, object[]>();
+  /** 후기를 물은 옷 번호 */
+  reviewsAsked: string[] = [];
   /** 이 옷의 후기를 물으면 500을 답한다. */
   reviewsFailOn = "";
 
@@ -41,6 +43,7 @@ export class FakeShop {
     const { pathname, searchParams: query } = new URL(request.url!, "http://shop");
     const reviewed = pathname.match(/^\/products\/([^/]+)\/reviews$/)?.[1];
     if (reviewed !== undefined) {
+      this.reviewsAsked.push(reviewed);
       if (reviewed === this.reviewsFailOn) { response.writeHead(500).end("{}"); return; }
       const all = this.reviews.get(reviewed) ?? [];
       const from = Number(query.get("cursor") ?? 0);

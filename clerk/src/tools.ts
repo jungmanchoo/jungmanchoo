@@ -295,22 +295,28 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const attempts: Attempt[] = isGuessedSex ? [{ conditions: unsexed }, ...loosened(query.conditions), ...loosened(unsexed)] : loosened(query.conditions);
   let used: Attempt = { conditions: query.conditions };
   let found = await find(query);
+  const loosen = async () => {
+    for (const attempt of attempts) {
+      if (found.length > 0) break;
+      used = attempt;
+      found = await find({ ...query, conditions: attempt.conditions });
+    }
+  };
   let withoutReviews = "";
   if (found.length === 0 && ranked) {
-    // 짐작한 대상 때문에 없는 것이면 후기는 그대로 두고 대상만 푼다.
-    if (isGuessedSex) { used = { conditions: unsexed }; found = await find({ ...query, conditions: unsexed }); }
-    if (found.length === 0) {
-      withoutReviews = reviews!.size === 0 ? "지금은 후기를 불러오지 못해서 후기는 빼고 찾았어요. " : "그런 후기가 달린 옷은 없어서 후기는 빼고 찾았어요. ";
-      ranked = null;
-      used = { conditions: query.conditions };
-      found = await find(query);
+    const leaveOut = reviews!.size === 0 ? "지금은 후기를 불러오지 못해서 후기는 빼고 찾았어요. " : "그런 후기가 달린 옷은 없어서 후기는 빼고 찾았어요. ";
+    // 말한 조건의 옷이 있으면 후기를 빼고 그 옷을 보여 준다. 그런 옷이 아예 없을 때만 후기를 지킨 채 조건을 푼다.
+    const kept = ranked;
+    ranked = null;
+    found = await find(query);
+    if (found.length > 0) withoutReviews = leaveOut;
+    else {
+      ranked = kept;
+      await loosen();
+      if (found.length === 0) { ranked = null; withoutReviews = leaveOut; }
     }
   }
-  for (const attempt of attempts) {
-    if (found.length > 0) break;
-    used = attempt;
-    found = await find({ ...query, conditions: attempt.conditions });
-  }
+  await loosen();
   // 하나도 없으면 풀어 본 조건이 아니라 손님이 말한 조건을 말한다.
   if (found.length === 0) used = { conditions: isGuessedSex ? unsexed : query.conditions };
 
@@ -336,7 +342,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     putsFirst(used.conditions.target) && fitNote(found, fits!, profile!, options.cheapestFirst || ranked !== null),
     why(),
     wish && ranked && !options.cheapestFirst && orderWords(wish, reviews!.get(found[0]!.id)!),
-    options.cheapestFirst && " 싼 것부터 보여 드릴게요.",
+    options.cheapestFirst && (!wish ? " 싼 것부터 보여 드릴게요." : ranked ? " 그런 후기가 달린 옷만 골라 싼 것부터 보여 드릴게요." : " 후기는 빼고 싼 것부터 보여 드릴게요."),
   ].filter(Boolean).join("");
   // 화면은 옷을 바로 앞의 말 아래에 붙인다.
   send({ type: "say", text });
