@@ -131,6 +131,8 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
           );
         })}
       </div>
+      {/* 3D 목록에는 어느 색으로 만들었는지 적혀 있지 않다. 고를 색이 하나뿐이면 헷갈릴 일이 없어서 적지 않는다. */}
+      {garment && product.colors.length > 1 && <p className="mt-2 text-center text-sm text-stone-600">아바타의 옷 색은 고른 색과 다를 수 있어요.</p>}
       {member && <p className="mt-2 text-center text-sm text-stone-600">핏은 아바타가 아니라 내 치수로 계산했어요.</p>}
     </div>
   );
