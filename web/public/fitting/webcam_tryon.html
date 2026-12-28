@@ -460,6 +460,7 @@ async function reader(hand){const near=new URL("/photos/3d/vendor/"+(hand?"hand_
 const blank=(w,h)=>{const c=new OffscreenCanvas(w,h);c.getContext("2d").fillRect(0,0,w,h);return c};
 let bodyLoad=null;const readBody=()=>bodyLoad??=reader(false).then(async d=>{await d.read(blank(512,288),performance.now()).catch(()=>{});detector=d}).catch(e=>{bodyLoad=null;throw e});
 function loadHand(){if(handLoad)return;handLoad=true;reader(true).then(async n=>{await n.read(blank(256,256),0).catch(()=>{});handNet=n}).catch(e=>{console.warn("손 인식을 쓰지 못함",e);handOn=false})}
+if(!EMBED&&/[?&](wear|follow)\b/.test(location.search))readBody().then(loadHand,()=>{}); // 카메라를 켜려고 들어온 주소면 옷을 입히는 동안 같이 준비한다
 let reading=false,palming=false,clipUrl="";
 async function startCam(file){
   $("start").disabled=true;
