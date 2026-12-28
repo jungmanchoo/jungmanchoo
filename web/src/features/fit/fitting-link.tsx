@@ -6,7 +6,7 @@ import type { Fitting, Wearable } from "./fitting-list";
 
 /** 피팅룸을 열자마자 켤 것. follow는 아바타가 내 동작을 따라 하고, wear는 내 몸에 입힌다. */
 export type CameraStart = "follow" | "wear";
-const starts = [["wear", "웹캠으로 직접 입어 보기", "카메라에 비친 내 몸에 옷을 입혀요"], ["follow", "웹캠으로 아바타 움직여 보기", "아바타가 내 동작을 따라 해요"]] as const;
+const starts = [["follow", "웹캠으로 아바타 움직여 보기", "아바타가 내 동작을 따라 해요"], ["wear", "웹캠으로 직접 입어 보기", "카메라에 비친 내 몸에 옷을 입혀요"]] as const;
 const kindLabel: Partial<Record<GarmentKind, string>> = { top: "상의", pants: "하의", skirt: "하의" };
 
 /** 한 몸에 입힌 옷 그대로 피팅룸을 여는 주소. 상의와 하의를 함께 입었으면 하의는 under로 넘긴다. */
