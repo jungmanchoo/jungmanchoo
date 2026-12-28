@@ -91,7 +91,7 @@ export async function startClerk() {
     return readEvents(await response.text());
   };
   const stop = async () => { await app.close(); shop.server.closeAllConnections(); shop.server.close(); await memory.close(); };
-  return { state, memory, products, memories, imageOrigins, url, send, talk, stop };
+  return { state, memory, products, memories, imageOrigins, url, shopOrigin: shop.origin, send, talk, stop };
 }
 
 /** AI가 들은 말. 도구를 부른 번호는 무작위라 우연히 "176"이 들어갈 수 있어서 뺀다. 손님 번호는 글 안에 있으므로 그대로 남는다. */

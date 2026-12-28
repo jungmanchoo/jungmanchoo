@@ -3,6 +3,7 @@ import { Logger } from "@nestjs/common";
 import pg from "pg";
 import { createApp } from "./app.module.js";
 import { readEnv } from "./env.js";
+import { startSync } from "./garments/sync.js";
 import { makeChat, makeEmbed } from "./llm.js";
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -16,6 +17,8 @@ const db = new pg.Pool({ connectionString: env.databaseUrl, connectionTimeoutMil
 // 쉬고 있던 연결이 끊겨도 서버가 꺼지지 않게 한다. 다음 질의는 새 연결로 한다.
 db.on("error", (error) => logger.error(`DB 연결이 끊김: ${error.message}`));
 
-const app = await createApp(env, { db, embed: env.embed && makeEmbed(env.embed), ai: makeChat(env.chat) });
+const embed = env.embed && makeEmbed(env.embed);
+const app = await createApp(env, { db, embed, ai: makeChat(env.chat) });
 app.enableShutdownHooks();
 await app.listen(env.port);
+startSync(env.shopper, db, embed);
