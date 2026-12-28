@@ -65,13 +65,14 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고 `/photos/`로 내보냅니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
 
 ```bash
+sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --force-recreate photos
 sudo tailscale serve --bg --https=443 http://127.0.0.1:300
 sudo tailscale serve --bg --https=443 --set-path=/api http://127.0.0.1:400
 sudo tailscale serve --bg --https=443 --set-path=/clerk http://127.0.0.1:500
-sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
+sudo tailscale serve --bg --https=443 --set-path=/photos/ http://127.0.0.1:600
 ```
 
 처음 접속할 때는 HTTPS 인증서를 받느라 1분 가까이 걸릴 수 있습니다.
