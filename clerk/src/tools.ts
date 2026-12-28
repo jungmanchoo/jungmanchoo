@@ -286,7 +286,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     turn.missed ??= words.conditions ?? [];
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     // 조건이 둘 이상이면 화면이 하나씩 빼는 단추를 주므로 여기서 끝낸다. 그보다 적으면 누를 것이 없어 AI가 이어받는다.
-    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends: turn.missed.length > 1 || undefined };
+    // 코드가 풀어 보지 않은 검색도 AI가 이어받는다. 여자 바지를 본 손님의 "회색으로"를 AI가 보여 준 옷에서만 찾았으면, 스스로 고칠 수 있어야 한다.
+    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends: (mayLoosen && turn.missed.length > 1) || undefined };
   }
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",

@@ -130,10 +130,10 @@ test("처음에 조건 없이 못 찾았으면, AI가 조건을 붙여 다시 �
   expect(turn.missed).toEqual([]);
 });
 
-test("화면의 옷 가운데서 찾거나 맞는 것만 찾을 때는 풀지 않는다", async () => {
+test("화면의 옷 가운데서 찾거나 맞는 것만 찾을 때는 풀지 않고, 없으면 AI가 이어받는다", async () => {
   for (const raw of [{ among: "visible" }, { fitsMe: true }]) {
     const { find, asked } = turnOf("골라 주세요", { page: { path: "/", visibleProductIds: ["w-coat"] } });
-    await find({ types: ["패딩"], colors: ["purple"], ...raw });
+    expect((await find({ types: ["패딩"], colors: ["purple"], ...raw })).ends, JSON.stringify(raw)).toBeUndefined();
     expect(asked, JSON.stringify(raw)).toHaveLength(1);
   }
 });
