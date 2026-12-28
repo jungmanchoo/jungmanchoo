@@ -22,7 +22,7 @@ import { ProductGrid } from "./product-card";
 
 /** 가격 막대의 오른쪽 끝. 끝까지 밀면 위쪽 제한이 없다. */
 const topPrice = 150000;
-/** 순서에서 "내 몸에 맞는 옷 먼저"를 고르면 주소에 적는 값. 맞는 옷끼리는 원래 순서대로 놓는다. */
+/** 순서에서 "맞는 옷 먼저"를 고르면 주소에 적는 값. 맞는 옷끼리는 원래 순서대로 놓는다. */
 const bodySort = "body";
 const manWon = (value: number) => `${value / 10000}만원`;
 /** 주소의 "20000-60000"을 막대가 쓰는 두 값으로 바꾼다. */
@@ -142,7 +142,7 @@ function List({ name, q }: { name: string; q: string }) {
         <div className="ml-auto flex items-center gap-x-2">
           <select aria-label="순서" value={bodyFirst ? bodySort : sort} onChange={(event) => change("sort", event.target.value === list.sort ? [] : [event.target.value])} className="field-sizing-content min-h-11 bg-white px-1 font-medium">
             {sortKeys.map((key) => <option key={key} value={key}>{sorts[key].label}</option>)}
-            {member && !onlyFit && <option value={bodySort}>내 몸에 맞는 옷 먼저</option>}
+            {member && !onlyFit && <option value={bodySort}>맞는 옷 먼저</option>}
           </select>
           <button type="button" onClick={() => setFilterOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
         </div>
