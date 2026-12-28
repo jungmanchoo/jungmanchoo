@@ -1,5 +1,5 @@
 import type { Product, Size } from "@/features/catalog/catalog-types";
-import { familyOf } from "@/features/catalog/color-family";
+import { familyOfColor } from "@/features/catalog/color-family";
 import { kindWords, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct } from "@/features/catalog/products";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
@@ -39,7 +39,7 @@ function listProducts(params: URLSearchParams): Page<Product> {
       && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
       && (!text("minPrice") || product.salePrice >= Number(text("minPrice"))) && (!text("maxPrice") || product.salePrice <= Number(text("maxPrice")))
-      && (colors.length === 0 || product.colors.some(({ hex }) => colors.includes(familyOf(hex))))
+      && (colors.length === 0 || product.colors.some((color) => colors.includes(familyOfColor(color))))
       && (!text("onSale") || product.salePercent > 0)
       && (text("fit") !== "only" || !member || fitsMember(product))
       && (!text("similarTo") || (!!base && product.id !== base.id && slot(product) === slot(base)))
