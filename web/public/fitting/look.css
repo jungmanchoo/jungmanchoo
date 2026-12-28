@@ -89,7 +89,7 @@ html.guest.webcam #answer .fold{margin-top:8px;border-top:1px solid var(--line)}
 html.guest.webcam #answer a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:2px solid var(--ink);border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
 html.guest.webcam #info>strong{display:none}html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
 html.em.calm .ease{display:none!important}
-html.em.bright:not(.shop) body{background:transparent!important}
+html.em.bright,html.em.bright body{background:transparent!important}
 html.guest.webcam nav{max-height:calc(100vh - 88px)}
 html.guest.webcam #panel{scrollbar-width:thin;width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
 html.guest.webcam #panelTop{display:flex;align-items:center;justify-content:space-between;font-size:18px}html.guest.webcam #panelTop button{border:0;padding:6px 4px;text-decoration:underline}
