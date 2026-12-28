@@ -11,13 +11,19 @@ import { toBodyProfile } from "../me/body.js";
 import { limitSchema, type Page, readCursor, textSchema, writeCursor } from "../page.js";
 import { findModel, type ProductModel } from "./models.js";
 import { isOnSale, onSale, type Product, readProducts } from "./product.js";
-import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
+import { matching, type ProductCursor, type ProductQuery, productQuerySchema, searchSchema, suggestedBrands, suggestedNames } from "./product-query.js";
 import { alikeFor } from "./recommend.js";
 
 /** 최근 본 옷은 이만큼 보여 준다. */
 const SEEN_COUNT = 8;
 /** 화면이 몸에 맞지 않는 옷을 빼고 보여 주므로 넉넉하게 준다. */
 const ALIKE_COUNT = 24;
+
+/** 검색창이 적는 동안 보여 주는 줄의 수. 브랜드가 있으면 그만큼 옷 이름을 줄인다. */
+const SUGGESTION_COUNT = 6;
+const SUGGESTED_BRANDS = 2;
+
+const suggestionsSchema = z.object({ q: searchSchema });
 
 const trySchema = z.object({
   size: textSchema("입어 본 사이즈를 적어 주세요."),
@@ -107,6 +113,15 @@ export class ProductsController {
       nextCursor: last && rows.length > shown.length ? writeCursor([last.updatedAt.toISOString(), last.id]) : null,
       total,
     };
+  }
+
+  /** 검색창에 적는 동안 보여 줄 브랜드와 옷 이름 */
+  @Get("suggestions")
+  async suggestions(@Query({ schema: suggestionsSchema }) { q }: z.infer<typeof suggestionsSchema>): Promise<{ brands: string[]; names: string[] }> {
+    if (!q.trim()) return { brands: [], names: [] };
+    const brands = await this.db.$queryRaw<{ name: string }[]>(suggestedBrands(q, SUGGESTED_BRANDS));
+    const names = await this.db.$queryRaw<{ name: string }[]>(suggestedNames(q, SUGGESTION_COUNT - brands.length));
+    return { brands: brands.map(({ name }) => name), names: names.map(({ name }) => name) };
   }
 
   /** 최근 본 옷과, 손님의 기록과 닮은 옷. 로그인하지 않은 손님의 기록은 서버에 없다. */

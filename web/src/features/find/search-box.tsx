@@ -15,8 +15,16 @@ const MIN_POPULAR = 5;
 
 /** 찾는 말과 같은 글자를 도드라지게 한다. */
 function Matched({ text, word }: { text: string; word: string }) {
-  const at = text.indexOf(word);
-  return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{word}</b>{text.slice(at + word.length)}</>;
+  const at = text.toLowerCase().indexOf(word.toLowerCase());
+  return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{text.slice(at, at + word.length)}</b>{text.slice(at + word.length)}</>;
+}
+
+/** "코트"를 적는 사이에는 "콭"이나 "코ㅌ"이 된다. 다음 글자가 될 수 있는 받침이나 자음을 뺀 말. 뺄 것이 없으면 빈 글자 */
+function withoutUnfinished(text: string) {
+  const last = text.charCodeAt(text.length - 1);
+  if (last >= 0x3131 && last <= 0x3163) return text.slice(0, -1).trim();
+  const final = last >= 0xac00 && last <= 0xd7a3 ? (last - 0xac00) % 28 : 0;
+  return final ? text.slice(0, -1) + String.fromCharCode(last - final) : "";
 }
 
 /** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 인기 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */
@@ -36,7 +44,11 @@ export function SearchBox() {
     const timer = window.setTimeout(() => setAsked(text.trim()), 150);
     return () => window.clearTimeout(timer);
   }, [text]);
-  const { brands, names } = useSuggestions(asked).data ?? { brands: [], names: [] };
+  const answer = useSuggestions(asked).data;
+  // 찾은 것이 없으면 쓰는 중인 글자를 빼고 찾아서, 한글을 적는 동안 목록이 깜박이지 않게 한다.
+  const isMissing = !!answer && answer.brands.length + answer.names.length === 0;
+  const before = useSuggestions(isMissing ? withoutUnfinished(asked) : "").data;
+  const { brands, names } = (isMissing ? withoutUnfinished(asked) && before : answer) || { brands: [], names: [] };
   const popular = usePopularSearches(isOpen).data ?? [];
 
   const typed = text.trim();
