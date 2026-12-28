@@ -13,7 +13,7 @@ import { narrowCall, narrowOffers } from "./search/narrow.js";
 import { asksSize, missedIn, wantedOf } from "./search/own-words.js";
 import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
-import { brief, measureSize, namesOther, notStated, type Result, runTool, saidBefore, tools, type Turn, workingWords } from "./tools.js";
+import { isForOther, brief, measureSize, namesOther, notStated, type Result, runTool, saidBefore, tools, type Turn, workingWords } from "./tools.js";
 
 /** 한 답에 AI를 부르는 횟수. 사진을 읽는 것과 빈 답 뒤에 다시 묻는 것도 센다. OpenAI SDK가 연결 오류로 한 번 다시 보내는 것은 세지 않는다. */
 const MAX_CALLS = 3;
@@ -23,12 +23,16 @@ const FOUND = "found";
 const FEW_OFFERS = 4;
 /** 규칙으로도 답할 수 있는 말이면 AI를 이만큼만 기다린다. 나머지는 답이 올 때까지 기다린다. */
 const PLAIN_WAIT_MS = 10_000;
+/** 이미 보여 준 것이 있으면 남은 일은 이만큼만 기다린다. 답 전체의 시간(60초)을 넘기면 한 일도 대화에 남지 않는다. */
+const FOLLOW_WAIT_MS = 20_000;
 /** 두 번까지 시도하는 시간이 답 전체의 시간(60초)을 다 쓰지 않게 한다. */
 const SEE_WAIT_MS = 30_000;
 /** AI 없이 규칙으로 답할 때 앞에 붙이는 말 */
 export const GUESS_NOTE = "지금은 간단한 말만 알아들을 수 있어요. ";
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
 const MAX_SEEN = 12;
+/** 선물할 옷을 찾으면서 사이즈도 물었을 때. 손님의 치수로 재면 틀린 사이즈를 권한다. */
+const NOT_THEIR_SIZE = "다른 분이 입을 옷이면 그분의 치수를 몰라서 사이즈는 재지 못했어요.";
 const NO_GARMENT = "옷 없음";
 /** 도구를 돌리는 차례. 취향을 먼저 들어야 함께 찾는 옷에 쓴다. 사이즈를 잰 답의 단추(담기)가 마지막 말에 붙어야 화면에 보인다. */
 const order = ["remember_taste", "read_product", "find_clothes", "measure_size"];
@@ -118,7 +122,7 @@ export class Clerk {
       trace.by = !turn.prepared ? "AI" : turn.prepared.isGuess ? "AI 대신 규칙" : turn.prepared.byRules ? "규칙" : "단추";
       if (!turn.prepared) trace.calls++;
       try {
-        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, plain && said.length === 0 ? AbortSignal.any([signal, AbortSignal.timeout(PLAIN_WAIT_MS)]) : signal);
+        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, said.length > 0 || plain ? AbortSignal.any([signal, AbortSignal.timeout(said.length > 0 ? FOLLOW_WAIT_MS : PLAIN_WAIT_MS)]) : signal);
       } catch (error) {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
@@ -139,10 +143,10 @@ export class Clerk {
         // 모델이 도구 부름을 잘못 써서 빈 답이 오거나 "find_clothes{...}"가 글로 올 때가 있다. 다시 물으면 대개 제대로 온다.
         if ((!answer.content?.trim() || namesTool(answer.content)) && !askedAgain) { askedAgain = true; continue; }
         // 아무것도 하기 전에 AI가 되물었으면 그 말이 답이다.
-        if (said.length === 0) { jobs.left = []; await this.speak(answer.content ?? "", turn, looking, guest); }
+        if (said.length === 0) { jobs.left = []; turn.unsaid = []; await this.speak(answer.content ?? "", turn, looking, guest); }
         else {
           const { text: more } = checkWords(namesTool(answer.content ?? "") ? "" : answer.content ?? "", conversation.known, guest);
-          if (more) turn.send({ type: "say", text: more });
+          if (more) { turn.unsaid = []; turn.send({ type: "say", text: more }); }
         }
         break;
       }
@@ -150,7 +154,8 @@ export class Clerk {
       messages.push(answer, ...await this.runAll(calls, turn, jobs));
       turn.prepared = undefined;
     }
-    if (said.length === 0) turn.unsaid?.splice(0).forEach(turn.send);
+    // 옷을 보여 준 뒤에 부른 일의 답(못 찾았다는 말, 긴 상품 정보)도 AI가 대신 말하지 않았으면 여기서 한다.
+    turn.unsaid?.splice(0).forEach(turn.send);
     if (said.length === 0) await this.speak("", turn, looking, guest);
     else jobs.sorry().forEach(turn.send);
     // 다른 도구를 함께 썼거나 여러 번 찾았으면 무엇을 이어받을지 알 수 없다. 끊긴 답은 손님이 못 봤다.
@@ -214,7 +219,8 @@ export class Clerk {
         if (name === "find_clothes") {
           const found = isRecord(content) && Array.isArray(content.found) ? content.found : [];
           const [garment] = found.length > 0 ? await turn.store.byIds([found[0].id]) : [];
-          firsts.set(at, waiting && unfinished ? "waiting" : garment ?? null);
+          // 되풀이한 검색은 돌리지 않았으니 앞에서 찾은 옷을 가리킨다.
+          firsts.set(at, waiting && unfinished ? "waiting" : garment ?? (isDone ? jobs.first : null) ?? null);
           if (garment) jobs.first = garment;
         }
         jobs.hasMeasured ||= name === "measure_size";
@@ -238,13 +244,14 @@ export class Clerk {
     if (missed && last) {
       jobs.hasCaughtUp = true;
       const base = missed.isMatch ? jobs.first : undefined;
-      jobs.wait({ name: "find_clothes", kinds: missed.kinds, ...(base ? { match: true, base } : {}) });
-      last.content = JSON.stringify({ ...readObject(String(last.content)), left: `손님의 말에서 "${missed.part}"를 아직 하지 않았음. find_clothes를 이어서 부를 것${base ? `. goesWith는 ${base.id}` : ""}` });
+      jobs.wait({ name: "find_clothes", kinds: missed.wanted.kinds, ...(base ? { match: true, base } : {}) });
+      last.content = JSON.stringify({ ...(readObject(String(last.content)) ?? { result: last.content }), left: `손님의 말에서 "${missed.part}"를 아직 하지 않았음. find_clothes를 이어서 부를 것${base ? `. goesWith는 ${base.id}` : ""}` });
       return;
     }
     if (!jobs.hasMeasured && jobs.first && asksSize(turn.text)) {
       jobs.hasMeasured = true;
-      await measureSize({ productId: jobs.first.id }, turn);
+      if (isForOther(turn)) turn.send({ type: "say", text: NOT_THEIR_SIZE });
+      else await measureSize({ productId: jobs.first.id }, turn);
     }
   }
 
@@ -274,6 +281,10 @@ export class Clerk {
       return { content: text, ends: true };
     }
     raw[field] = first.id;
+    if (name === "measure_size" && isForOther(turn)) {
+      (turn.unsaid ??= []).push({ type: "say", text: NOT_THEIR_SIZE });
+      return { content: NOT_THEIR_SIZE, ends: true };
+    }
     if (name !== "find_clothes") return undefined;
     jobs.baseOf.set(at, first);
     return { content: { goesWith: first.id, garment: brief(first), rule: "이 옷에 어울리는 색과 느낌을 골라, goesWith에 이 번호를 넣고 find_clothes를 다시 부를 것" }, unfinished: true };
@@ -325,6 +336,9 @@ export class Clerk {
   }
 }
 
+/** 같은 옷의 이야기일 수 있는지. 종류를 모르면 그렇다고 본다. */
+const shares = (a: Kind[] = [], b: Kind[] = []) => a.length === 0 || b.length === 0 || a.some((kind) => b.includes(kind));
+
 /** 아직 못 한 부탁. match는 base에 어울리는 옷 찾기 */
 type Left = { name: string; match?: boolean; kinds?: Kind[]; base?: Garment };
 
@@ -350,20 +364,22 @@ class Jobs {
   matching(kinds: Kind[]) { return this.left.find(({ match, kinds: wanted = [] }) => match && (wanted.length === 0 || wanted.some((kind) => kinds.includes(kind))))?.base; }
   /** 어울리는 옷을 기다리는 일만 남긴다. 나머지는 AI가 다시 부르거나 다르게 답한다. */
   restart() { this.left = this.left.filter(({ match }) => match); }
-  wait(job: Left) { this.left = [...this.left.filter(({ name, base }) => name !== job.name || base?.id !== job.base?.id), job]; }
+  wait(job: Left) { this.left = [...this.left.filter(({ name, base, kinds }) => name !== job.name || base?.id !== job.base?.id || !shares(kinds, job.kinds)), job]; }
   finish(name: string, raw: Record<string, unknown> | null) {
-    this.left = this.left.filter((one) => one.name !== name || (one.match && one.base ? raw?.goesWith !== one.base.id : one.match && !raw?.goesWith));
+    const kinds = name === "find_clothes" && raw ? wantedOf(readConditions(raw).conditions).kinds : [];
+    this.left = this.left.filter((one) => one.name !== name || !shares(one.kinds, kinds) || (one.match && one.base ? raw?.goesWith !== one.base.id : one.match && !raw?.goesWith));
   }
   /** 끝내 못 한 일은 무엇인지 말한다. */
   sorry(): ClerkEvent[] {
     const left = this.left.splice(0);
-    const isNamed = ({ name, match }: Left) => match || name === "measure_size" || name === "read_product";
+    const isNamed = ({ name, match, kinds }: Left) => match || kinds?.length || name === "measure_size" || name === "read_product";
     // 무엇을 못 했는지 말할 수 있으면, AI가 지어 부른 도구 같은 것은 따로 말하지 않는다.
     return (left.some(isNamed) ? left.filter(isNamed) : left.slice(0, 1)).flatMap(({ name, match, base, kinds }): ClerkEvent[] => {
       const what = kinds?.length === 1 ? kindNames[kinds[0]!] : "옷";
       if (match) return [{ type: "say", text: `${base ? `${base.name}에 ` : ""}어울리는 ${object(what)} 아직 고르지 못했어요.` }, ...(base ? [{ type: "offer" as const, offers: [{ kind: "say" as const, label: `${base.name}에 어울리는 ${what} 찾아 줘` }] }] : [])];
       if (name === "measure_size") return [{ type: "say", text: "어떤 옷을 재면 될지 몰라서 사이즈는 재지 못했어요. 옷을 열고 물어보시면 바로 재 드릴게요." }];
       if (name === "read_product") return [{ type: "say", text: "어떤 옷을 물으셨는지 몰라서 상품 정보는 읽지 못했어요. 옷을 열고 물어보시면 바로 알려 드릴게요." }];
+      if (kinds?.length === 1) return [{ type: "say", text: `${object(what)} 아직 찾지 못했어요.` }, { type: "offer", offers: [{ kind: "say", label: `${what} 찾아 줘` }] }];
       return [{ type: "say", text: "부탁하신 것 가운데 하나는 하지 못했어요. 다시 한번 말씀해 주세요." }];
     });
   }
@@ -402,7 +418,10 @@ const namesTool = (words: string) => tools.some((tool) => tool.type === "functio
 /** 찾은 옷은 대화가 끝날 때까지 다시 보내므로, 남길 때 한 번만 줄이고 그 뒤로는 고치지 않는다. 말할 때마다 다르게 줄이면 AI 회사가 앞의 글을 다시 쓰지 못한다. */
 function inShort(content: string): string {
   const read = readObject(content);
-  if (!read || !Array.isArray(read.found) || read.found.length === 0) return content;
+  if (!read) return content;
+  // 빠뜨린 일을 알려 준 말은 그 일을 한 뒤에는 틀린 말이다.
+  const { left, ...kept } = read;
+  if (!Array.isArray(read.found) || read.found.length === 0) return left === undefined ? content : JSON.stringify(kept);
   // 사이즈는 도구가 다시 재고, 안감과 배색의 소재는 도구가 다시 읽는다.
   return JSON.stringify({ found: read.found.filter(isRecord).map(({ id, name, brand, type, price, colors, material }) => ({ id, info: [name, brand, type, price, colors, String(material).split(" / ")[0]].join(" | ") })) });
 }
