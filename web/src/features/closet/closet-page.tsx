@@ -80,7 +80,7 @@ export function ClosetPage() {
 
   // 이 화면을 보는 중에 로그인이 끝나면 member가 비워진다. use로 시작하는 함수는 모두 여기보다 위에 둔다.
   if (!member && name) return <NeedsBody path="/closet" />;
-  if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><ButtonLink href="/join" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink></Empty></div>;
+  if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><div className="flex gap-2"><ButtonLink href="/join" tone="line" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink><ButtonLink href="/login" onClick={() => set({ returnTo: "/closet" })}>로그인</ButtonLink></div></Empty></div>;
 
   const suggest = (productId: string): Choice => {
     const product = findProduct(productId)!;
