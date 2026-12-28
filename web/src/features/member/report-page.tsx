@@ -89,8 +89,7 @@ function Report({ member: saved }: { member: Member }) {
       <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="flex min-w-0 flex-col md:max-h-[860px]">
           <WornView model={body3d} label={similar ? "나와 비슷한 체형의 3D 몸" : "3D 아바타"} angle={angle} onTurn={(by) => setAngle((now) => now + by)} spins
-            className={avatarBox}
-            caption={(heightCm) => (similar ? `비슷한 체형(키 ${heightCm}cm)의 3D 몸` : `키 ${heightCm}cm 아바타`)}
+            className={avatarBox} captioned={false}
             instead={<Worn body={body} outfit={{ top: bestChoice(member, "knit"), bottom: bestChoice(member, "slacks") }} label="내 아바타" className={avatarBox} />} />
         </div>
         <div>
