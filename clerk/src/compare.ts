@@ -1,13 +1,13 @@
 import type { ClerkEvent } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Prepared } from "./fixed.js";
-import { bestOf, fitSizes } from "./fit/room.js";
+import { bestOf, fitSizes, rivalOf } from "./fit/room.js";
 import { object } from "./fit/words.js";
 import type { Garment } from "./garment.js";
 import type { ReviewDigest } from "./garments/reviews.js";
 import { kinds, won } from "./search/conditions.js";
 import { MIN_REVIEWS } from "./search/review-wish.js";
-import { isForShopper, isGuessedFor, learn, namesOther, type Result, saidBefore, type Turn } from "./tools.js";
+import { isForOther, isForShopper, isGuessedFor, learn, type Result, type Turn } from "./tools.js";
 
 /*
  * 바로 앞에 보여 준 옷을 견준다. 값과 고르기는 모두 코드가 하고, AI는 손님이 쓸 곳을 말했을 때 한 문장만 덧붙인다.
@@ -34,11 +34,14 @@ export async function compareClothes(raw: Record<string, unknown>, turn: Turn): 
   if (garments.length < 2) return { content: "견줄 옷이 없음. 무엇을 견줄지 손님에게 묻거나 먼저 옷을 찾을 것", unfinished: true };
 
   // 남이 입을 옷이거나 맞춤 추천을 끈 손님이면 치수를 쓰지 않는다.
-  const isTheirs = ![...saidBefore(conversation), turn.text].some((text) => namesOther.test(text)) && garments.every(({ target }) => isForShopper(target, shopper, turn.text));
+  const isTheirs = !conversation.isLastForOther && !isForOther(turn) && garments.every(({ target }) => isForShopper(target, shopper, turn.text));
   const profile = isTheirs && shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
   const sizeOf = (garment: Garment) => {
-    const best = profile && bestOf(fitSizes(profile.body, garment, profile.preference));
-    return best ? best.wearable && best.size : null;
+    const fits = profile ? fitSizes(profile.body, garment, profile.preference) : [];
+    const best = bestOf(fits);
+    if (!best?.wearable) return best && false;
+    const rival = rivalOf(fits, best);
+    return rival ? `${best.size} 또는 ${rival.size}` : best.size;
   };
   const seen = await Promise.all(garments.map(async (garment): Promise<Seen> => ({ garment, size: sizeOf(garment), reviews: await store.reviewsOf(garment.id) })));
   const shown = seen.sort((a, b) => fitRank(b) - fitRank(a) || (starsOf(b) ?? 0) - (starsOf(a) ?? 0) || a.garment.price - b.garment.price || a.garment.id.localeCompare(b.garment.id)).slice(0, MOST);
@@ -64,19 +67,22 @@ export async function compareClothes(raw: Record<string, unknown>, turn: Turn): 
   const purpose = typeof raw.purpose === "string" ? raw.purpose.trim().slice(0, 100) : "";
   if (!purpose) return { content: { rows, text }, ends: true };
   return {
-    content: { rows, text, about: shown.map(({ garment: { name, description } }) => ({ name, about: description.slice(0, 200) })), rule: `표와 권한 옷은 손님에게 이미 보여 줬음. "${purpose}"에 어느 옷이 왜 맞는지 about에 적힌 것만으로 한 문장만 덧붙일 것` },
+    content: { rows, text, about: shown.map(({ garment: { name, description } }) => ({ name, about: description.slice(0, 200) })), rule: `표와 권한 옷은 손님에게 이미 보여 줬음. ${reason ? `권한 옷(${first!.garment.name})이` : "어느 옷이"} "${purpose}"에 어떤지 about에 적힌 것만으로 한 문장만 덧붙일 것` },
     ends: true, asksWords: true,
   };
 }
 
-/** 맨 앞의 옷을 권하는 까닭. 다른 옷보다 나은 것만 말하고, 나은 것이 없으면 null */
+/** 맨 앞의 옷을 권하는 까닭. 맞는 정도가 같은 옷끼리만 별점과 값을 견준다. 나은 것이 없으면 null */
 function reasonFor([first, ...others]: Seen[], isGuessed: boolean): string | null {
   if (!first || others.length === 0 || first.size === false) return null;
+  const guessed = isGuessed ? "짐작한 치수로 보면 " : "";
+  const peers = others.filter((one) => fitRank(one) === fitRank(first));
+  if (peers.length === 0) return first.size ? `${guessed}맞는 사이즈가 있는 옷은 이것뿐이에요.` : null;
   const reasons = [];
-  if (first.size && others.every(({ size }) => size === false)) reasons.push(`${isGuessed ? "짐작한 치수로 보면 " : ""}맞는 사이즈가 있는 옷은 이것뿐이에요.`);
-  const [mine, rest] = [starsOf(first), others.map(starsOf).filter((stars) => stars !== null)];
+  const mine = starsOf(first), rest = peers.map(starsOf).filter((stars) => stars !== null);
   // 화면에는 소수 첫째 자리까지 보이므로, 보이는 값이 같으면 더 높다고 하지 않는다.
   if (mine !== null && rest.length > 0 && rest.every((stars) => stars.toFixed(1) < mine.toFixed(1))) reasons.push(`후기가 ${MIN_REVIEWS}개 이상인 옷 가운데 별점이 가장 높아요.`);
-  if (others.every(({ garment }) => garment.price > first.garment.price)) reasons.push("제일 싸요.");
-  return reasons.length > 0 ? reasons.join(" ") : null;
+  if (peers.every(({ garment }) => garment.price > first.garment.price)) reasons.push("제일 싸요.");
+  if (reasons.length === 0) return null;
+  return `${peers.length < others.length ? `${guessed}맞는 사이즈가 있는 옷 가운데 골랐어요. 그중 ` : ""}${reasons.join(" ")}`;
 }

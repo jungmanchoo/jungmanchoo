@@ -499,7 +499,7 @@ function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, 
         {lines.map((line, index) => line.from === "guest"
           ? <p key={line.id} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2 text-white">{line.text}</p>
           : <div key={line.id}>
-              <p className="text-[17px]">{line.text}</p>
+              {line.text && <p className="text-[17px]">{line.text}</p>}
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
               {line.productIds && <Found ids={line.productIds} isWide={desk} />}
               {line.compare && <CompareCard card={line.compare} isWide={desk} />}

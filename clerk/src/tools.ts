@@ -15,7 +15,7 @@ import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { opinionsIn } from "./search/opinions.js";
 import type { Vague } from "./search/narrow.js";
-import { ownWords, type Wanted, wantedOf } from "./search/own-words.js";
+import { missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
 import type { CartLine } from "./shop-cart.js";
@@ -210,6 +210,8 @@ function amongOf(raw: unknown, text: string, { page, conversation, earlier = con
 
 /** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
 export const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|며느리|사위(?!원)|장모|장인어른|이모(?!티)|고모|삼촌|손녀|손자|애인|동료|룸메|우리\s?애|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+/** 이번 말이나 앞의 세 마디에서 남이 입을 옷이라고 했는지 */
+export const isForOther = ({ conversation, text }: Turn) => [...saidBefore(conversation), text].some((one) => namesOther.test(one));
 export const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
   const wearer = wearerOf(shopper);
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
@@ -260,8 +262,13 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const base = outfit?.base ?? (raw.goesWith ? await chosen(raw.goesWith, turn) : null);
   if (raw.goesWith && !base) return unclear;
   // 다른 옷도 함께 찾는 말이면 이 옷의 이야기에서만 조건을 읽는다. 누가 입을지와 취향은 말 전체에서 본다.
-  const words = (turn.searches?.length ?? 0) > 1 ? ownWords(turn.text, wantedOf(query.conditions), turn.searches!) : turn.text;
+  const searches = turn.searches ?? [];
+  // AI가 빠뜨린 부탁도 다른 옷의 이야기다. "니트 보여 주고 5만원 이하 바지도"에서 니트만 불렀어도 값은 바지의 것이다.
+  const mine = wantedOf(query.conditions);
+  const missed = mine.kinds.length > 0 ? missedIn(turn.text, searches)?.wanted : undefined;
+  const words = searches.length > 1 || missed ? ownWords(turn.text, mine, missed ? [...searches, missed] : searches) : turn.text;
   const said = readQuery(words).conditions;
+  said.target ??= readQuery(turn.text).conditions.target;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
   // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
   if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;

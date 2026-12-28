@@ -51,6 +51,13 @@ function turnOf(text = "골라 주세요", over: Partial<Turn> = {}) {
   return { turn, asked, find, said, shown };
 }
 
+test("함께 찾는 옷 앞에 말한 성별도 풀지 않는다", async () => {
+  const searches = [{ kinds: ["outer" as const], types: ["코트"] }, { kinds: ["pants" as const], types: ["슬랙스"] }];
+  const { find, shown } = turnOf("여자 코트랑 슬랙스 보여 줘", { searches });
+  await find({ types: ["슬랙스"], target: "여성" });
+  expect(shown()).not.toContain("m-slacks");
+});
+
 test.each<[string, string, Record<string, unknown>, keyof ReadQuery["conditions"]]>([
   ["값", "골라 주세요", { types: ["코트"], colors: ["purple"], maxPrice: 1_000 }, "maxPrice"],
   ["싫다고 한 색", "골라 주세요", { kinds: ["dress"], colors: ["red"], notColors: ["black"], season: "summer" }, "notColors"],
