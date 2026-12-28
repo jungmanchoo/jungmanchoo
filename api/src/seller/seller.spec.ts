@@ -70,6 +70,16 @@ test("입점을 신청하고 승인받아 올린 옷이 운영자가 확인한 �
   expect((await app.db.product.findUniqueOrThrow({ where: { id: listing.id } })).listedAt).toEqual(listedAt);
 });
 
+test("색 이름과 색 값이 다르면 이름의 색 목록에 들어간다", async () => {
+  const [me, ops] = [await seller("회색 가게"), await operator()];
+  const { body } = await upload(me, { ...pants, colors: [{ name: "그레이", hex: "#7e8260" }], stock: ["S", "M"].map((size) => ({ size, colorName: "그레이", left: 10 })) });
+  const { id } = body.items[0];
+  await decide(ops, [id], { status: "selling" });
+  const found = async (color: string) => (await app.ask("GET", `/products?brand=${encodeURIComponent("회색 가게")}&color=${color}`)).body.items.map((item: { id: string }) => item.id);
+  expect(await found("gray")).toEqual([id]);
+  expect(await found("khaki")).toEqual([]);
+});
+
 test("가게 이름은 겹칠 수 없고, 고쳐 달라는 말을 받으면 다시 신청한다", async () => {
   await app.shop("Moon 옷방", []);
   const [me, other, ops] = [await join(app), await join(app), await operator()];

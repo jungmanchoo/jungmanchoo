@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Connection } from "../db.js";
 import { GarmentGender, GarmentKind, type GarmentPart, type ProductStatus } from "../generated/prisma/enums.js";
 import { textSchema } from "../page.js";
-import { familyOf } from "../products/color-family.js";
+import { familyOfColor } from "../products/color-family.js";
 import { cmName, partsOf, type Product, readProducts } from "../products/product.js";
 import { oddMeasures, riskOf, sayOdd } from "./check.js";
 
@@ -131,7 +131,7 @@ export async function saveListing(tx: Connection, brandId: string, input: Listin
 
   const colorIds = new Map<string, string>();
   for (const [sortOrder, { name, hex }] of colors.entries()) {
-    const values = { hex, family: familyOf(hex), sortOrder };
+    const values = { hex, family: familyOfColor({ name, hex }), sortOrder };
     colorIds.set(name, (await tx.productColor.upsert({ where: { productId_name: { productId, name } }, update: values, create: { productId, name, ...values } })).id);
   }
   for (const [sortOrder, garment] of sizes.entries()) {

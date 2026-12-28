@@ -43,3 +43,30 @@ pnpm build
 ## 폴더
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
 - `src/app/globals.css`: 색, 글꼴처럼 모든 화면이 함께 쓰는 모양입니다.
+
+## 3D 피팅 화면
+`public/fitting/`은 Next.js를 거치지 않고 그대로 열리는 화면입니다. 계산은 모두 보는 사람의 브라우저에서 합니다.
+
+- `/fitting/fit_compare.html`: 사이즈별 비교, 착용감 비교, 종합 추천과 수선
+- `/fitting/webcam_tryon.html`: 내가 직접 움직여 보기, 내가 직접 입어 보기
+- `/fitting/phones.html`: 휴대폰 5대로 보는 발표용 화면
+
+3D 옷과 체형, 몸을 읽는 모델은 레포에 올리지 않고 서버의 `/photos/3d/`에 둡니다. 없으면 상품 화면에 버튼이 나오지 않습니다.
+
+| 자리 | 넣는 것 |
+|---|---|
+| `/photos/3d/out/` | 3D 옷, 체형, 치수와 착용감 값 |
+| `/photos/3d/vendor/` | Three.js, MediaPipe와 모델 |
+| `/photos/3d/products.json` | 상품 번호와 3D 옷을 짝지은 목록 |
+| `/photos/3d/fitting.json` | 치마 치수, 겉옷과 정장 목록, 체형마다 처음 입는 옷. 상품에서 온 값이라 레포에 올리지 않습니다 |
+
+```json
+{
+  "bodies": [{ "id": "p", "sex": "female", "heightCm": 163 }],
+  "products": { "00000000-0000-7000-8000-000000000021": { "garment": "bluedenim", "bodies": ["p"] } }
+}
+```
+
+- 추천 기준은 상품 화면과 같습니다. `src/features/fit/fit-rules.ts`의 숫자를 바꾸면 `public/fitting/fit-rule.js`도 같이 바꿉니다. 다르면 `pnpm test`가 실패합니다.
+- 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나옵니다.
+- 천을 계산하는 `cloth.wasm`의 원본은 `fitting-engine/`에 있고, `fitting-engine/build.sh`로 다시 만듭니다.
