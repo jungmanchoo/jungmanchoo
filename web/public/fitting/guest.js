@@ -301,6 +301,18 @@
       buy.disabled = data.buy.isOff;
       buy.textContent = data.buy.text ?? "";
     });
+    // 추천 사이즈는 바깥의 상품 화면이 손님의 치수로 고른 것을 따른다(fitting-page.tsx). 이 화면의 3D와 숫자는 아바타의 몸으로 잰 것이라 누구 기준인지 적는다.
+    // 로그인하지 않았거나 치수를 모르는 옷이면 오지 않고, 그때는 아바타에게 맞는 사이즈를 그대로 쓴다. size가 null이면 손님에게 맞는 사이즈가 없다
+    let mine = null;
+    const basis = make("p", { id: "basis", hidden: true });
+    const bestSize = () => mine ? mine.size : $("why").dataset.bySize || null;
+    addEventListener("message", ({ origin, source, data }) => {
+      if (origin !== location.origin || source !== parent || !data?.mine) return;
+      mine = data.mine;
+      basis.textContent = `3D와 숫자는 ${mine.basis} 아바타에 입힌 결과예요`;
+      basis.hidden = false;
+      explain(); shorten(); compareSizes();
+    });
     // 수선: 고치면 몸에 맞는 옷이면 처음부터 알려 주고, 고친 모습을 켜 보고 옷장에 넣을 수 있다
     const mendText = make("span"), after = make("button", { type: "button", id: "after", textContent: "모든 사이즈 수선 후 보기", onclick: () => $("trim").click() });
     const keepText = "수선 후 옷장에 저장", plain = (mend) => mend.replace(/ → [\d.]+cm/g, "");
@@ -320,7 +332,7 @@
     const mending = make("details", { id: "mending", className: "fold", hidden: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
     $("name").after(reason);
-    $("tabs").after(chart, because, $("pick"), mending, buy, $("go"));
+    $("tabs").after(basis, chart, because, $("pick"), mending, buy, $("go"));
     const tell = (title, text) => {
       const said = title + text;
       if (reason.dataset.said === said) return;
@@ -338,6 +350,10 @@
       }
       const bySize = why.querySelector(".r")?.textContent ?? "";
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
+      const isMine = !!mine && mine.size !== (sizes[0] ?? null);
+      const whose = isMine ? "아바타 기준 추천 이유" : "추천 이유";
+      if (because.textContent !== whose) because.textContent = whose;
+      if (isMine) return tell(mine.size ? `종합 추천 ${mine.size}` : "맞는 사이즈가 없어요", mine.size ? "상품 화면처럼 내 치수로 고른 사이즈예요" : "상품 화면처럼 내 치수로 계산했어요");
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
       const [size] = sizes, byFeel = why.querySelectorAll(".r")[1]?.textContent ?? "", looser = byFeel.match(/착용감으로 보면 (\S+) 가장 덜/)?.[1], slips = byFeel.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
       tell(`종합 추천 ${size}`, why.dataset.only || (slips ? `${josa(looser, "이", "가")} 덜 조이지만, ${slips}cm 더 흘러내려서 ${josa(size, "을", "를")} 골랐어요`
@@ -347,7 +363,7 @@
     const factsOf = (lines) => {
       const all = lines.join("\n"), where = all.match(/^(?:(.+) 때|(계단)에서) (\S+)[을를] (가장 세게|\S+보다 덜)? ?조여요/m), slip = all.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
       const facts = lines.flatMap((line) => {
-        if (/^\S+: .+로 고쳐 몸과 같아요$/.test(line)) return [[`${line.split(":")[0]}둘레 여유`, "고치면 맞음"]];
+        if (/^\S+: .+로 고쳐 몸과 같아요$/.test(line)) return [[`${line.split(":")[0]}둘레 여유`, "수선 후 0cm"]];
         const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/);
         return found ? [[`${found[1]}둘레 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : [];
       });
@@ -358,7 +374,7 @@
       return new Map(facts);
     };
     const compareSizes = () => {
-      const best = $("why").dataset.bySize || null;
+      const best = bestSize();
       tellPick(best);
       if (root.dataset.tab !== "all") return;
       const columns = [...document.querySelectorAll("main:not(.off) section")].filter((card) => card.dataset.size).map((card) => {
@@ -380,8 +396,8 @@
         if (!view.querySelector(".cut")) view.append(make("div", { className: "cut", hidden: true }, make("small", { textContent: "천과 몸 사이" }), make("canvas")));
         const { size, fit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : mode === "feel" ? feel : "";
-        const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        const badge = isMended ? (isOut(mend) ? ask : "수선하면 맞아요") : card.classList.contains("best") ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
+        const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel : "", isBest = mode === "all" && mine ? mine.size === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
+        const badge = isMended ? (isOut(mend) ? ask : isBest ? "추천" : "수선 후 모습") : isBest ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn);
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
