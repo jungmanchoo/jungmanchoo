@@ -79,7 +79,7 @@ html.guest.webcam #bar button[aria-pressed=true]{background:var(--ink);font-weig
 html.guest.webcam #quick{position:fixed;left:16px;bottom:16px;z-index:2;display:flex;gap:6px;flex-wrap:wrap}
 html.guest.webcam #quick button{border-radius:999px}
 html.guest.webcam body.mirror #quick{display:none}
-html.guest.webcam #answer{position:fixed;right:16px;top:16px;z-index:2;box-sizing:border-box;width:236px;max-height:calc(100% - 96px);overflow:auto;padding:14px 16px 4px;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 1px 6px #0002}
+html.guest.webcam #answer{position:fixed;right:16px;top:16px;z-index:2;box-sizing:border-box;width:256px;max-height:calc(100% - 96px);overflow:auto;padding:14px 16px 4px;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 1px 6px #0002}
 html.guest.webcam #answer .sizes{display:flex;gap:6px;flex-wrap:wrap}html.guest.webcam #answer .sizes button{flex:1;padding:6px 8px;white-space:nowrap;font-size:18px;font-weight:700}html.guest.webcam #answer .sizes strong{font-size:22px;font-weight:900}
 html.guest :is(#answer .sizes,.brief) em{margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--sun);color:var(--ink);font-size:13px;font-style:normal;font-weight:700;vertical-align:2px}
 html.guest.webcam #answer>p{margin:10px 0 0;font-size:16px;font-weight:700}html.guest.webcam #answer>p:empty{display:none}html.guest.webcam #answer>p.small{color:var(--alert)}
@@ -103,7 +103,9 @@ html.guest.webcam #say{bottom:76px;border:0;box-shadow:0 1px 6px #0002}
 @media(max-width:760px){
 html.guest.webcam nav{z-index:4}
 html.guest.webcam #bar{left:8px;right:8px;top:8px}html.guest.webcam #bar button{flex:1;padding:6px 4px;font-size:14px}
-html.guest.webcam #answer{left:8px;right:8px;top:68px;width:auto;max-height:46vh}
+html.guest.webcam #answer{left:8px;right:8px;top:64px;width:auto;max-height:46vh;padding:8px 12px 10px}
+html.guest.webcam #answer .sizes{margin-right:84px}html.guest.webcam #answer .sizes button{min-height:40px;font-size:16px}html.guest.webcam #answer>p{margin-top:6px}
+html.guest.webcam #answer>.fold{margin:0;border:0}html.guest.webcam #answer>.fold>summary{position:absolute;right:12px;top:6px;gap:8px}
 html.guest.webcam #quick{left:8px;bottom:8px;gap:4px;flex-wrap:nowrap}html.guest.webcam #quick button{padding:4px 10px;font-size:14px;white-space:nowrap}
 html.guest.webcam #after{top:126px}}
 
