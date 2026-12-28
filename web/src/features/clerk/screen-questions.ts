@@ -20,6 +20,9 @@ const situations: Record<GarmentKind | "any", string[]> = {
   any: ["소개팅 때 입을 바지", "검정 아우터 추천해 줘"],
 };
 
+/** 보고 있는 상품의 번호. 입어 보는 화면(/products/번호/fitting)도 그 상품을 보고 있는 것이다. */
+export const productOn = (path: string) => path.match(/^\/products\/([^/]+)/)?.[1];
+
 /** 목록에서 보고 있는 종류. 원피스는 메뉴에 없어서 주소의 ?kind=로만 온다. */
 export function kindOn(path: string, kindParam: string | null): GarmentKind | null {
   const isKind = (name: string | null | undefined): name is GarmentKind => !!name && Object.hasOwn(kindNames, name);
@@ -50,6 +53,9 @@ export function cartWords(misfits: { name: string; size: string; problem: string
 /** 목록에서 보여 주는 질문인지. 이 질문은 앞에서 찾던 조건을 잇지 않고 새로 찾는다. */
 export const isListQuestion = (text: string) =>
   ([null, ...Object.keys(kindNames)] as (GarmentKind | null)[]).some((kind) => [true, false].some((canFit) => screenQuestions("/search", kind, canFit).includes(text)));
+
+/** 다른 화면으로 옮긴 뒤에도 남길 단추. "저한테 맞아요?" 같은 말은 옮기면 무엇을 묻는지 알 수 없어서 뺀다. */
+export const keptOffers = (offers: ClerkOffer[], hasMoved: boolean) => (hasMoved ? offers.filter(({ kind }) => kind !== "say") : offers);
 
 export const toOffers = (questions: string[]): ClerkOffer[] => questions.map((label) => ({ kind: "say", label }));
 

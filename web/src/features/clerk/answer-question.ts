@@ -24,7 +24,7 @@ const topics: { topic: string; title: string; words: RegExp }[] = [
   { topic: "fabric", title: "옷감이 무엇인가요?", words: /소재|옷감|재질|원단|천이/ },
   { topic: "color", title: "어떤 색이 있나요?", words: /색|컬러/ },
   { topic: "price", title: "가격이 얼마인가요?", words: /얼마(?!나)|얼마나 (해|하나|비싸)|가격|할인|세일/ },
-  { topic: "length", title: "총장이 몇 cm인가요?", words: /총장/ },
+  { topic: "length", title: "총장이 몇 cm인가요?", words: /총장이? ?(몇|얼마)/ },
   { topic: "size", title: "어떤 사이즈가 맞나요?", words: /사이즈|맞을|맞아|맞나|커요|클까|큰가|작을|작아|작나|길어|길까|긴가|짧|허리|엉덩이|어깨|기장|핏|넉넉/ },
   { topic: "color", title: "어떤 색이 있나요?", words: /검정|검은|까만|블랙|흰|하얀|화이트|아이보리|크림|베이지|네이비|그레이|차콜|브라운|카멜/ },
 ];
