@@ -43,7 +43,7 @@ function findOutside(isBase: (at: number) => boolean, width: number, height: num
   return spread(flooded, 1, width).map((value, at) => value & base[at]);
 }
 
-/** 옷에서 떨어진 작은 표시(사진 구석의 상표)를 바탕으로 친다. 옷의 끈처럼 옷과 같은 높이와 폭 안에 있는 조각은 남긴다. */
+/** 옷에서 떨어진 작은 표시(사진 구석의 상표)를 바탕으로 친다. 소매 끈처럼 옷 옆에 있는 조각은 남기고, 옷보다 위나 아래에 있는 조각만 지운다. */
 function dropMarks(outside: Uint8Array, width: number) {
   const seen = outside.slice();
   const parts = [];
@@ -52,24 +52,21 @@ function dropMarks(outside: Uint8Array, width: number) {
     const points: number[] = [];
     const visit = (at: number) => { if (seen[at] === 0) { seen[at] = 1; points.push(at); } };
     visit(start);
-    let left = width, right = 0;
     for (let next = 0; next < points.length; next++) {
       const at = points[next], x = at % width;
-      if (x < left) left = x;
-      if (x > right) right = x;
       if (x > 0) visit(at - 1);
       if (x < width - 1) visit(at + 1);
       visit(at - width);
       visit(at + width);
     }
-    parts.push({ points, left, right, top: Math.floor(start / width), bottom: 0 });
+    parts.push({ points, top: Math.floor(start / width), bottom: 0 });
   }
   if (parts.length < 2) return;
   for (const part of parts) part.bottom = Math.floor(part.points.reduce((big, at) => Math.max(big, at), 0) / width);
   const garment = parts.reduce((big, part) => (part.points.length > big.points.length ? part : big));
-  for (const { points, left, right, top, bottom } of parts) {
-    const isApart = right < garment.left || left > garment.right || bottom < garment.top || top > garment.bottom;
-    if (isApart && points.length < garment.points.length * 0.01) for (const at of points) outside[at] = 1;
+  for (const { points, top, bottom } of parts) {
+    const isApart = bottom < garment.top || top > garment.bottom;
+    if (isApart && points.length < garment.points.length * 0.03) for (const at of points) outside[at] = 1;
   }
 }
 
