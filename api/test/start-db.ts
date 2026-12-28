@@ -4,7 +4,7 @@ import { PostgreSqlContainer } from "@testcontainers/postgresql";
 
 /**
  * 테스트마다 쓰고 버리는 DB를 Docker로 켠다. 내 컴퓨터의 연습 DB나 공유 DB는 건드리지 않는다.
- * GitHub의 Windows와 맥에서는 Docker로 켤 수 없어서, CI가 켜 둔 빈 DB(TEST_DATABASE_URL)를 쓴다.
+ * GitHub의 Windows에서는 Docker로 켤 수 없어서, CI가 켜 둔 빈 DB(TEST_DATABASE_URL)를 쓴다.
  */
 export default async function startDb() {
   const given = process.env.TEST_DATABASE_URL;
