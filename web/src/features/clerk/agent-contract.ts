@@ -48,6 +48,8 @@ export type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  /** 바로 앞에 보여 준 옷을 견준 표. 세 벌까지고, values는 productIds와 같은 순서다. 모르는 값은 null. pick은 권하는 옷이고, 권할 까닭이 없으면 null. 말(say) 뒤에 온다. */
+  | { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: { productId: string; reason: string } | null }
   /** 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. 말(say) 뒤에 한 번 오고, 알아들은 조건이 없으면 오지 않는다. */
   | { type: "notFound"; conditions: string[] }
   | { type: "go"; path: string }

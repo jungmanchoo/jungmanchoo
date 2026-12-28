@@ -55,7 +55,7 @@ test("몸 치수는 AI에게 보내지 않는다", async () => {
 test("옷 찾기: 쓴 조건과 벌 수를 말하고 옷을 보여 준 뒤, AI에게 다시 묻지 않고 끝낸다", async () => {
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], colors: ["black"], maxPrice: 45_000 }])];
   const events = await clerk.talk("입을 만한 4만 5천원 아래 검정 바지");
-  expect(typesOf(events)).toEqual(["working", "say", "products", "done"]);
+  expect(typesOf(events)).toEqual(["working", "say", "products", "offer", "done"]);
   expect(saidIn(events)).toEqual(["검은색, 45,000원 이하, 바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
   expect(clerk.state.heard).toHaveLength(1);
   expect(shownIn(events)).toHaveLength(6);
@@ -314,7 +314,7 @@ test("사진: 글로 바꿔 옷을 찾고, 허락하지 않은 주소면 까닭�
   clerk.imageOrigins.push(origin);
   clerk.state.script = [calling(["find_clothes", { types: ["슬랙스"], colors: ["black"] }])];
   const events = await clerk.talk("", { imageUrls: [`${origin}/a.png`] });
-  expect(typesOf(events)).toEqual(["working", "working", "say", "products", "done"]);
+  expect(typesOf(events)).toEqual(["working", "working", "say", "products", "offer", "done"]);
   for (const id of shownIn(events)) expect(garment(id)).toMatchObject({ type: "슬랙스", colors: expect.arrayContaining(["black"]) });
   const heard = JSON.stringify(clerk.state.heard[0]);
   expect(heard).toContain("[손님이 보낸 사진 속 옷: 검정 슬랙스]");

@@ -947,6 +947,7 @@ type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  | { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: { productId: string; reason: string } | null } // 앞에 보여 준 옷을 견준 표. 세 벌까지, values는 productIds와 같은 순서, 모르는 값은 null. say 뒤에 옴
   | { type: "notFound"; conditions: string[] } // 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. say 뒤에 한 번, 조건이 없으면 안 옴
   | { type: "go"; path: string }
   | { type: "point"; target: { kind: "product"; productId: string } | { kind: "size"; size: Size } | { kind: "sizeTable" } }

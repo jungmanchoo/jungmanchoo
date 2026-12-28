@@ -62,7 +62,7 @@ test("한 번에 여러 가지를 부탁하면 모두 답하고, 단추는 하�
   // 옷마다 바로 앞의 말이 짝이고, "그중에"는 둘 다 가리킨다.
   clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["skirt"] }]), calling(["find_clothes", { among: "previous", cheapestFirst: true }])];
   const two = await clerk.talk("니트랑 치마 하나씩 추천해 줘", { conversationId });
-  expect(typesOf(two).filter((type) => type !== "working")).toEqual(["say", "products", "say", "products", "done"]);
+  expect(typesOf(two).filter((type) => type !== "working")).toEqual(["say", "products", "say", "products", "offer", "done"]);
   const cheapest = await clerk.talk("그중에 제일 싼 거", { conversationId });
   expect(saidIn(cheapest)).toEqual([expect.stringMatching(/^보여 드린 옷 가운데 .* 싼 것부터 보여 드릴게요\.$/)]);
   expect(shownIn(cheapest).every((id) => shownIn(two).includes(id))).toBe(true);

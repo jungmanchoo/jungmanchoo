@@ -13,7 +13,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 test("분명한 첫 말은 AI 없이 답하고, AI가 멈췄다고 하지 않는다", async () => {
   const found = await clerk.talk("검은색 바지", { who: "guest" });
-  expect(found.map(({ type }) => type)).toEqual(["working", "say", "products", "done"]);
+  expect(found.map(({ type }) => type)).toEqual(["working", "say", "products", "offer", "done"]);
   expect(saidIn(found)).toEqual(["검은색, 바지 조건으로 6벌 골라 왔어요."]);
   for (const id of shownIn(found)) expect(garment(id)).toMatchObject({ kind: "pants", colors: expect.arrayContaining(["black"]) });
 

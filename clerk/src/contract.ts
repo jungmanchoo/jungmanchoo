@@ -27,6 +27,7 @@ export type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: Basis }
   | { type: "products"; productIds: string[] }
+  | { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: { productId: string; reason: string } | null }
   | { type: "notFound"; conditions: string[] }
   | { type: "go"; path: string }
   | { type: "point"; target: PointTarget }

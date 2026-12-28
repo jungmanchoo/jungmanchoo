@@ -1,4 +1,5 @@
 import { answerCart } from "./cart-answers.js";
+import { compareClothes } from "./compare.js";
 import type { Basis, ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Prepared } from "./fixed.js";
@@ -62,12 +63,14 @@ export type Turn = {
   earlier?: string[];
   /** 이번 답에서 AI가 찾는 옷들. 둘 이상이면 손님의 말에서 그 옷의 이야기만 읽는다. */
   searches?: Wanted[];
+  /** 마지막 검색이 한 종류를 두 벌 이상 보여 줘서 견줄 수 있음 */
+  isComparable?: boolean;
   /** 이번 답에서 사이즈를 재는 옷이 둘 이상이라 단추에 옷 이름을 적는다. */
   measuresMany?: boolean;
 };
 type Say = Extract<ClerkEvent, { type: "say" }>;
 /** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았는데 손님에게 줄 단추가 없으면 AI가 조건을 고쳐 다시 찾는다. */
-export type Result = { content: unknown; ends?: true; /** 손님의 부탁을 아직 하지 못함. 다른 일을 해서 말했더라도 AI에게 다시 묻는다. */ unfinished?: true };
+export type Result = { content: unknown; ends?: true; /** 손님의 부탁을 아직 하지 못함. 다른 일을 해서 말했더라도 AI에게 다시 묻는다. */ unfinished?: true; /** 답은 했지만 AI가 한 문장 덧붙이면 더 좋음. 못 해도 그만이다. */ asksWords?: true };
 
 export const SHOWN = 6;
 /** 한 대화에서 지키는 취향의 수 */
@@ -121,6 +124,9 @@ export const tools: Tool[] = [
     productId,
     size: { type: "string", description: "손님이 콕 집어 물은 사이즈. 예: M" },
   }),
+  define("compare_clothes", "바로 앞에 보여 준 옷을 표로 견주고 하나를 권한다. '뭐가 제일 나아요', '비교해 줘', '하나만 골라 줘'에 쓴다.", {
+    purpose: { type: "string", description: "손님이 말한 쓸 곳. 예: 면접. 말하지 않았으면 비운다" },
+  }),
   define("read_product", "상품 정보에 적힌 것을 읽는다. 적혀 있지 않으면 판매자에게 묻는 단추를 보여 주고 끝낸다.", {
     productId,
     field: { type: "string", enum: readable, description: "material 소재, thickness 두께, stretch 신축성, lining 안감, waistBanding 허리 밴딩, washing 세탁, reviews 후기, note 상품 설명, sizeChart 사이즈표 치수, other 나머지 모두(배송, 재고, 원산지 등)" },
@@ -128,13 +134,14 @@ export const tools: Tool[] = [
   }, ["field", "about"]),
 ];
 
-export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요", answer_cart: "장바구니를 보고 있어요" };
+export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요", compare_clothes: "옷을 견줘 보고 있어요", answer_cart: "장바구니를 보고 있어요" };
 
 export async function runTool(name: string, raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   if (name === "find_clothes") return findClothes(raw, turn);
   if (name === "remember_taste") return rememberTaste(raw, turn);
   if (name === "measure_size") return measureSize(raw, turn);
   if (name === "read_product") return readProduct(raw, turn);
+  if (name === "compare_clothes") return compareClothes(raw, turn);
   // 장바구니는 화면의 단추로만 읽는다. AI의 도구 목록에 없고, AI가 지어 부르면 없는 도구다.
   if (name === "answer_cart" && turn.prepared?.name === name) return answerCart(raw.about, turn);
   return { content: `${name}이라는 도구는 없음`, unfinished: true };
@@ -152,7 +159,7 @@ async function chosen(raw: unknown, { page, conversation, earlier, store }: Turn
 }
 const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것", unfinished: true };
 
-function learn({ conversation, signal }: Turn, fact: unknown) {
+export function learn({ conversation, signal }: Turn, fact: unknown) {
   signal.throwIfAborted();
   conversation.known.push(typeof fact === "string" ? fact : JSON.stringify(fact));
 }
@@ -203,13 +210,13 @@ function amongOf(raw: unknown, text: string, { page, conversation, earlier = con
 
 /** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
 export const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|며느리|사위(?!원)|장모|장인어른|이모(?!티)|고모|삼촌|손녀|손자|애인|동료|룸메|우리\s?애|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
-const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
+export const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
   const wearer = wearerOf(shopper);
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
 };
 
 /** 이 옷들을 견준 부위를 손님이 직접 재지 않았는지 */
-const isGuessedFor = (found: Garment[], { measuredParts }: BodyProfile) => found.some(({ kind }) => !measuredParts.includes(mainPart(kind) === "waist" ? "waistGirthCm" : "chestGirthCm"));
+export const isGuessedFor = (found: Garment[], { measuredParts }: BodyProfile) => found.some(({ kind }) => !measuredParts.includes(mainPart(kind) === "waist" ? "waistGirthCm" : "chestGirthCm"));
 /** 보여 준 옷 가운데 몇 벌이 치수에 맞는지. 견준 부위를 직접 재지 않았으면 짐작이라고 말한다. 치수는 말하지 않는다. */
 function fitNote(found: Garment[], fits: (garment: Garment) => boolean, profile: BodyProfile, isByPrice: boolean): string {
   const count = found.filter(fits).length;
@@ -411,6 +418,7 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const content = { found: found.map(brief) };
   learn(turn, content);
   carry();
+  turn.isComparable = found.length > 1 && found.every(({ kind }) => kind === found[0]!.kind);
   const isVague = (["kinds", "types", "colors", "notColors", "minPrice", "maxPrice"] as const).every((key) => used.conditions[key] === undefined);
   if (isVague && !base && !similarTo && !wish && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto) {
     const kept = carried(used.conditions, query.rest, turn);

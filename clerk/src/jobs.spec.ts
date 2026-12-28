@@ -51,7 +51,7 @@ describe("앞에서 찾은 옷 가리키기", () => {
     expect(pants!.every((id) => garment(id).kind === "pants")).toBe(true);
     expect(saidIn(events)).toEqual([expect.stringContaining("니트 조건으로"), expect.stringContaining(`${garment(knits![0]!).name}에 어울리는 옷으로`)]);
     // 첫 결과가 먼저 나가고, 화면이 그것을 바로 보여 주도록 working이 뒤따른다.
-    expect(typesOf(events)).toEqual(["working", "say", "products", "working", "working", "say", "products", "done"]);
+    expect(typesOf(events)).toEqual(["working", "say", "products", "working", "working", "say", "products", "offer", "done"]);
   });
 
   test.each([undefined, "없는 번호"])("AI가 두 번째에 옷 번호를 빠뜨리거나 틀려도 기다리던 옷에 어울리게 찾는다: %s", async (goesWith) => {
@@ -128,7 +128,7 @@ describe("못 한 일", () => {
     const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
     const { name } = garment(shownIn(events)[0]!);
     expect(saidIn(events).slice(1)).toEqual(["어떤 느낌의 바지가 좋으세요?", `${name}에 어울리는 바지를 아직 고르지 못했어요.`]);
-    expect(labelsIn(events)).toEqual([`${name}에 어울리는 바지 찾아 줘`]);
+    expect(labelsIn(events)).toEqual([`${name}에 어울리는 바지 찾아 줘`, "비교해 줘"]);
   });
 
   test("AI가 두 번째에 멈추면 처음부터 다시 찾지 않고, 한 일은 대화에 남긴다", async () => {
@@ -236,7 +236,7 @@ describe("막연한 부탁", () => {
 
   test("종류나 값을 말했거나 남이 입을 옷이면 주지 않는다", async () => {
     clerk.state.script = [vague({ kinds: ["outer"] })];
-    expect(labelsIn(await clerk.talk("겨울에 입을 겉옷 좀 골라 줘", { who: "guest" }))).toEqual([]);
+    expect(labelsIn(await clerk.talk("겨울에 입을 겉옷 좀 골라 줘", { who: "guest" }))).toEqual(["비교해 줘"]);
     clerk.state.script = [vague()];
     expect(labelsIn(await clerk.talk("엄마 겨울에 입으실 거 좀 골라 줘", { who: "guest" }))).toEqual([]);
   });

@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkOffer, type ClerkRequest, isRecord } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Garment, Kind } from "./garment.js";
+import { compareCall, compareLabel } from "./compare.js";
 import { fixedCall, type Prepared, smallTalk, sureOffers } from "./fixed.js";
 import { object } from "./fit/words.js";
 import { checkWords } from "./guard.js";
@@ -31,7 +32,7 @@ export const GUESS_NOTE = "지금은 간단한 말만 알아들을 수 있어요
 const MAX_SEEN = 12;
 const NO_GARMENT = "옷 없음";
 /** 도구를 돌리는 차례. 취향을 먼저 들어야 함께 찾는 옷에 쓴다. 사이즈를 잰 답의 단추(담기)가 마지막 말에 붙어야 화면에 보인다. */
-const order = ["remember_taste", "read_product", "find_clothes", "measure_size"];
+const order = ["remember_taste", "read_product", "find_clothes", "compare_clothes", "measure_size"];
 /** 손님이 자기 몸에 맞는지 직접 묻는 말 */
 const asksFit = /사이즈|치수|(?:저한테|나한테|저에게|나에게|몸에)\s*(?:잘\s*)?(?:맞|클|크|작)/;
 const tasteWords: Record<Taste, string> = { neat: "차분한 출근길", easy: "느긋한 주말", bold: "눈에 띄는 하루" };
@@ -92,7 +93,7 @@ export class Clerk {
       send(event);
       if (event.type === "say") said.push(event.text);
       // 끊긴 답이면 send가 멈추므로, 손님이 본 옷만 "그중에"의 대상이 된다.
-      if (event.type === "products") conversation.shownIds = jobs.show(event.productIds);
+      if (event.type === "products") { conversation.shownIds = jobs.show(event.productIds); conversation.lastShown = event.productIds; }
     } };
     const { looking, visible } = await this.seen(request);
     // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
@@ -106,7 +107,7 @@ export class Clerk {
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
     // 글이 정해진 단추, 어느 옷인지 분명한 상품 질문과 사이즈 질문, 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없고 줄 단추도 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     // 이어지는 말은 하나만 바꾸는 말(followUp)만 코드가 답한다. 나머지는 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
-    turn.prepared = request.imageUrls.length > 0 ? undefined : narrowCall(text, vague, shopper) ?? fixedCall(text, looking, shopper)
+    turn.prepared = request.imageUrls.length > 0 ? undefined : narrowCall(text, vague, shopper) ?? compareCall(text, conversation) ?? fixedCall(text, looking, shopper)
       ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) ?? reviewCall(text, looking, conversation) : null)
       ?? (!page.productId ? followUp(text, conversation, lastSearch, shopper) ?? (conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) ?? reviewedSearch(text, shopper) : null) : null) ?? undefined;
     let askedAgain = false;
@@ -114,7 +115,7 @@ export class Clerk {
     while ((said.length === 0 || jobs.left.length > 0) && (turn.prepared || trace.calls < MAX_CALLS)) {
       let answer: Answer;
       // 화면은 옷 아래에 붙일 단추를 기다리느라 마지막 말을 들고 있다. 이것을 받으면 바로 보여 준다.
-      if (said.length > 0) send({ type: "working", text: jobs.left.some(({ match }) => match) ? "어울리는 옷을 찾아보고 있어요" : "남은 부탁을 하고 있어요" });
+      if (said.length > 0) send({ type: "working", text: jobs.left.some(({ match }) => match) ? "어울리는 옷을 찾아보고 있어요" : jobs.left.some(({ isExtra }) => !isExtra) ? "남은 부탁을 하고 있어요" : "어디에 입을지 생각해 보고 있어요" });
       trace.by = !turn.prepared ? "AI" : turn.prepared.isGuess ? "AI 대신 규칙" : turn.prepared.byRules ? "규칙" : "단추";
       if (!turn.prepared) trace.calls++;
       try {
@@ -161,6 +162,7 @@ export class Clerk {
       const narrower = narrowOffers(found).slice(0, Math.max(0, FEW_OFFERS - offers.length));
       if (narrower.length > 0) { offers.push(...narrower); conversation.vague = kept; }
     }
+    if (turn.isComparable && jobs.hasShown() && offers.length < FEW_OFFERS) offers.push({ kind: "say", label: compareLabel });
     sendOffers();
     if (turn.missed?.length && !jobs.hasShown()) send({ type: "notFound", conditions: turn.missed });
     return unkept ? null : [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
@@ -177,6 +179,8 @@ export class Clerk {
     const seen = new Set(jobs.done);
     const asked = calls.map((call, at) => ({ call, at, name: call.function.name, raw: readArguments(call) }));
     const measures = asked.some(({ name }) => name === "measure_size");
+    // 한 문장 덧붙이라고 했는데 AI가 도구를 부르면, 더 기다리지 않는다.
+    jobs.left = jobs.left.filter(({ isExtra }) => !isExtra);
     // 아직 아무것도 보여 주지 못했으면 AI가 조건을 바꿔 처음부터 다시 하는 것이다. 앞에서 못 찾은 검색을 다른 부탁으로 세지 않는다.
     if (!jobs.hasShown()) { jobs.restart(); turn.searches = jobs.left.map(({ kinds = [] }) => ({ kinds, types: [] })); }
     turn.searches = [...(turn.searches ?? []), ...asked.flatMap(({ name, raw }) => (name === "find_clothes" && raw ? [wantedOf(readConditions(raw).conditions)] : []))];
@@ -209,7 +213,7 @@ export class Clerk {
         seen.add(key);
         if (!isDone && !waiting && workingWords[name]) send({ type: "working", text: workingWords[name] });
         const queued = turn.unsaid.length;
-        const { content, ends, unfinished } = waiting || (isDone ? { content: "이미 답했음" } : raw ? await runTool(name, raw, turn) : { content: "인자가 JSON이 아님. 다시 부를 것", unfinished: true as const });
+        const { content, ends, unfinished, asksWords } = waiting || (isDone ? { content: "이미 답했음" } : raw ? await runTool(name, raw, turn) : { content: "인자가 JSON이 아님. 다시 부를 것", unfinished: true as const });
         if (ends) { ended = true; jobs.done.add(key); }
         if (name === "find_clothes") {
           const found = isRecord(content) && Array.isArray(content.found) ? content.found : [];
@@ -220,6 +224,7 @@ export class Clerk {
         jobs.hasMeasured ||= name === "measure_size";
         if (unfinished) jobs.wait({ name, ...(waiting && name === "find_clothes" ? { match: true, kinds: wantedOf(readConditions(raw!).conditions).kinds, base: jobs.baseOf.get(at) } : {}) });
         else if (ends || turn.unsaid.length > queued) jobs.finish(name, raw);
+        if (asksWords) jobs.wait({ name, isExtra: true });
         results[at] = { role: "tool", tool_call_id: call.id, content: typeof content === "string" ? content : JSON.stringify(content) };
         if (events.some(({ type }) => type === "products")) flush();
       }
@@ -325,7 +330,7 @@ export class Clerk {
 }
 
 /** 아직 못 한 부탁. match는 base에 어울리는 옷 찾기 */
-type Left = { name: string; match?: boolean; kinds?: Kind[]; base?: Garment };
+type Left = { name: string; /** 못 해도 말하지 않는 일 */ isExtra?: boolean; match?: boolean; kinds?: Kind[]; base?: Garment };
 
 /** 답 하나에서 한 일과 못 한 일. 하나를 끝내고 말했어도, 못 한 일이 남으면 AI에게 다시 묻는다. */
 class Jobs {
@@ -355,7 +360,7 @@ class Jobs {
   }
   /** 끝내 못 한 일은 무엇인지 말한다. */
   sorry(): ClerkEvent[] {
-    const left = this.left.splice(0);
+    const left = this.left.splice(0).filter(({ isExtra }) => !isExtra);
     const isNamed = ({ name, match }: Left) => match || name === "measure_size" || name === "read_product";
     // 무엇을 못 했는지 말할 수 있으면, AI가 지어 부른 도구 같은 것은 따로 말하지 않는다.
     return (left.some(isNamed) ? left.filter(isNamed) : left.slice(0, 1)).flatMap(({ name, match, base, kinds }): ClerkEvent[] => {
