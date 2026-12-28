@@ -45,7 +45,7 @@ pnpm build
 - `src/app/globals.css`: 색, 글꼴처럼 모든 화면이 함께 쓰는 모양입니다.
 
 ## 3D 피팅 화면
-`public/fitting/`은 Next.js를 거치지 않고 그대로 열리는 화면입니다. 손님은 `/products/상품번호/fitting`에서 사이트의 메뉴 아래에 끼워 넣은 모습으로 봅니다(`src/features/fit/fitting-page.tsx`). 색과 글꼴, 단추 모양은 `public/fitting/look.css`에서 사이트에 맞춥니다. 계산은 모두 보는 사람의 브라우저에서 합니다.
+`public/fitting/`은 Next.js를 거치지 않고 그대로 열리는 화면입니다. 손님은 `/products/상품번호/fitting`에서 사이트의 메뉴 아래에 끼워 넣은 모습으로 봅니다(`src/features/fit/fitting-page.tsx`). 색과 글꼴, 단추 모양은 `public/fitting/look.css`에서 사이트에 맞춥니다. 이때만 `guest.js`가 자세한 값과 단추를 접고 배경을 밝게 합니다. 아래 주소를 바로 열면 모든 단추가 보입니다. 계산은 모두 보는 사람의 브라우저에서 합니다.
 
 - `/fitting/fit_compare.html`: 사이즈별 비교, 착용감 비교, 종합 추천과 수선
 - `/fitting/webcam_tryon.html`: 내가 직접 움직여 보기, 내가 직접 입어 보기
