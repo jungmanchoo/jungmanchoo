@@ -21,7 +21,7 @@ curl -N localhost:4100/clerk/messages -H 'content-type: application/json' \
 ```
 
 ### 화면과 잇기
-화면의 `web/.env.local`에 `NEXT_PUBLIC_CLERK_URL=http://localhost:4100`을 적고 화면을 다시 켭니다. 이 서버의 `.env`에서는 `EXAMPLE_SHOPPER=guest`로 바꿉니다. 화면은 손님의 치수를 이 서버에 보내지 않으므로, `body`로 두면 화면은 "XS가 맞아요", 껄룩이는 "M이 맞아요"처럼 서로 다른 사이즈를 말합니다. 쇼핑몰 서버(`api/`)도 함께 켤 때는 `EXAMPLE_SHOPPER`를 비우고 `SHOP_API_URL`을 적습니다. 그러면 `GET /me`로 손님과 저장한 치수를, `GET /me/memories`로 저장한 취향을 읽고, 색 이름이 없는 옷은 `GET /products/:id`로 색과 재고를 읽습니다. `EXAMPLE_SHOPPER`로 켜면 셋 다 부르지 않습니다.
+화면의 `web/.env.local`에 `NEXT_PUBLIC_CLERK_URL=http://localhost:4100`을 적고 화면을 다시 켭니다. 이 서버의 `.env`에서는 `EXAMPLE_SHOPPER=guest`로 바꿉니다. 화면은 손님의 치수를 이 서버에 보내지 않으므로, `body`로 두면 화면은 "XS가 맞아요", 껄룩이는 "M이 맞아요"처럼 서로 다른 사이즈를 말합니다. 쇼핑몰 서버(`api/`)도 함께 켤 때는 `EXAMPLE_SHOPPER`를 비우고 `SHOP_API_URL`을 적습니다. 그러면 `GET /me`로 손님과 저장한 치수를, `GET /me/memories`로 저장한 취향을 읽고, 색 이름이 없는 옷은 `GET /products/:id`로 색과 재고를 읽습니다. 바뀐 상품은 `GET /products/changes`로 받습니다(아래 "바뀐 상품 반영하기"). `EXAMPLE_SHOPPER`로 켜면 넷 다 부르지 않습니다.
 
 ### 진짜 옷 넣기
 크롤링한 옷은 `crawl.db`를 받아 넣습니다. 다른 회사의 상품 정보이므로 레포에 올리지 않습니다. 넣을 때마다 표를 새로 만들어 앞의 옷은 지워집니다. 말이 안 되는 값(허리 390cm, 가격 0원)이 있는 옷은 까닭을 알리고 뺍니다.
@@ -41,7 +41,21 @@ pnpm load ~/Downloads/crawl.db ~/Downloads/"사진 보고 채운 값.json"
 pnpm build && node --env-file=.env.shared dist/garments/load-main.js --shop ~/Downloads/crawl.db ~/Downloads/"사진 보고 채운 값.json"
 ```
 
-상품(판매가, 판매 상태, 새 상품)이 바뀌면 다시 넣습니다. 쇼핑몰의 상품 표가 있는 DB에는 `--shop` 없이 넣을 수 없습니다.
+쇼핑몰의 상품 표가 있는 DB에는 `--shop` 없이 넣을 수 없습니다. 상품이 바뀌었다고 다시 넣지 않아도 됩니다. 크롤링한 옷의 설명이나 치수를 고쳤을 때만 다시 넣고, 그때 지워진 판매자의 옷은 켜져 있는 서버가 1분쯤 뒤에 되살립니다.
+
+### 바뀐 상품 반영하기
+`SHOP_API_URL`을 적고 켜면 쇼핑몰 서버의 `GET /products/changes`를 켤 때 한 번, 그 뒤로 1분마다 불러 옷 표에 옮깁니다. 켤 때, 옷을 다시 넣었을 때, 1시간마다는 파는 옷을 처음부터 다시 받습니다. (`src/garments/sync.ts`)
+
+| 옷 | 반영하는 것 |
+|---|---|
+| 판매자가 올린 옷 | 모두. 종류는 이름에서 규칙으로 읽고, 설명은 판매자가 쓴 글을 씁니다. |
+| `pnpm load`로 넣은 옷 | 판매가와 품절만. 사진을 보고 채운 설명과 어림한 치수가 쇼핑몰에 없기 때문입니다. |
+| 그만 파는 옷 | 지우지 않고 품절로 두어 찾기에서 뺍니다. |
+
+- 옷 표가 비어 있어도 되지만, 표는 있어야 합니다. `pnpm load`로 만듭니다.
+- `pnpm load`로 넣은 옷이 쇼핑몰에 하나도 없으면 다른 쇼핑몰 서버로 보고 아무것도 고치지 않습니다. 예시 옷(`pnpm load sample`)을 넣고 `api/`를 함께 켠 때가 그렇습니다.
+- 켜져 있는 서버가 옷 표를 고치므로, 내 컴퓨터의 서버를 함께 쓰는 DB의 주소로 켜지 않습니다.
+- 로그에는 고친 벌 수와, 넣지 못한 옷의 번호와 까닭만 남깁니다.
 
 ### AI 바꾸기
 `.env`의 `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` 세 줄만 바꿉니다. OpenAI 방식(Chat Completions)과 도구 부르기를 지원하면 됩니다. 주소는 [`.env.example`](.env.example)에 있습니다. Claude도 이 방식으로 부를 수 있지만, Anthropic은 시험용이라고 안내합니다. 실제 서비스에서 Claude를 쓰려면 `src/llm.ts`를 Claude의 API로 바꾸는 것이 좋습니다.

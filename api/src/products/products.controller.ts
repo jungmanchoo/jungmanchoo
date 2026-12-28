@@ -8,9 +8,9 @@ import { Db } from "../db.js";
 import { Env } from "../env.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { toBodyProfile } from "../me/body.js";
-import { type Page, textSchema, writeCursor } from "../page.js";
+import { limitSchema, type Page, readCursor, textSchema, writeCursor } from "../page.js";
 import { findModel, type ProductModel } from "./models.js";
-import { onSale, type Product, readProducts } from "./product.js";
+import { isOnSale, onSale, type Product, readProducts } from "./product.js";
 import { matching, type ProductCursor, type ProductQuery, productQuerySchema } from "./product-query.js";
 import { alikeFor } from "./recommend.js";
 
@@ -27,9 +27,30 @@ const trySchema = z.object({
 
 const modelSchema = z.object({ size: textSchema("사이즈를 적어 주세요."), colorName: textSchema("색을 적어 주세요.") });
 
+const timeMessage = "2026-12-28T00:00:00.000Z 같은 UTC 시각을 적어 주세요.";
+// 0000년은 ISO로는 맞지만 PostgreSQL이 담지 못해 500이 된다.
+const timeSchema = z.iso.datetime(timeMessage).refine((time) => !time.startsWith("0000"), timeMessage).transform((time) => new Date(time));
+const changesSchema = z.object({
+  since: timeSchema.optional(),
+  limit: limitSchema,
+  cursor: z.string().transform((text, context) => {
+    const cursor = readCursor(z.tuple([timeSchema, z.uuid()]), text);
+    if (cursor) return cursor;
+    context.addIssue({ code: "custom", message: "받은 nextCursor를 그대로 보내 주세요." });
+    return z.NEVER;
+  }).optional(),
+});
+
+/** 상품의 재고를 사이즈, 색 순서로 읽는다. */
+const stockQuery = { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } satisfies Prisma.ProductVariantFindManyArgs;
+const toStock = (variants: Prisma.ProductVariantGetPayload<typeof stockQuery>[]) => variants.map(({ size, color, stock }) => ({ size: size.label, colorName: color.name, left: stock }));
+
+type Stock = ReturnType<typeof toStock>;
+type ProductChange = { productId: string; product: Product | null; stock: Stock; changedAt: string };
+
 type ProductDetail = {
   product: Product;
-  stock: { size: string; colorName: string; left: number | null }[];
+  stock: Stock;
   viewerCount: null;
   similarBodies: null;
 };
@@ -56,6 +77,34 @@ export class ProductsController {
     return {
       items: await readProducts(this.db, shown.map(({ id }) => id)),
       nextCursor: last && rows.length > shown.length ? writeCursor([query.sort, last.key, last.id] satisfies ProductCursor) : null,
+      total,
+    };
+  }
+
+  /** 껄룩이 서버가 바뀐 옷을 따라간다. docs/api.md 10번. ":id"보다 위에 있어야 한다. */
+  @Get("changes")
+  async changes(@Query({ schema: changesSchema }) { since, limit, cursor }: z.output<typeof changesSchema>): Promise<Page<ProductChange>> {
+    // since가 있으면 그만 파는 옷도 알려 준다. 판 적 없는 옷은 뺀다.
+    const where: Prisma.ProductWhereInput = since ? { updatedAt: { gte: since }, listedAt: { not: null } } : onSale;
+    const after: Prisma.ProductWhereInput = cursor ? { OR: [{ updatedAt: { gt: cursor[0] } }, { updatedAt: cursor[0], id: { gt: cursor[1] } }] } : {};
+    const [rows, total] = await Promise.all([
+      this.db.product.findMany({
+        where: { AND: [where, after] },
+        select: { id: true, updatedAt: true, status: true, brand: { select: { status: true } }, variants: stockQuery },
+        orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+        take: limit + 1,
+      }),
+      this.db.product.count({ where }),
+    ]);
+    const shown = rows.slice(0, limit);
+    const last = shown.at(-1);
+    const products = new Map((await readProducts(this.db, shown.filter(isOnSale).map(({ id }) => id))).map((product) => [product.id, product]));
+    return {
+      items: shown.map(({ id, updatedAt, variants }) => {
+        const product = products.get(id) ?? null;
+        return { productId: id, product, stock: product ? toStock(variants) : [], changedAt: updatedAt.toISOString() };
+      }),
+      nextCursor: last && rows.length > shown.length ? writeCursor([last.updatedAt.toISOString(), last.id]) : null,
       total,
     };
   }
@@ -116,13 +165,13 @@ export class ProductsController {
   async read(@Param("id") id: string): Promise<ProductDetail> {
     const found = z.uuid().safeParse(id).success && (await this.db.product.findUnique({
       where: { id, ...onSale },
-      select: { variants: { include: { size: true, color: true }, orderBy: [{ size: { sortOrder: "asc" } }, { color: { sortOrder: "asc" } }] } },
+      select: { variants: stockQuery },
     }));
     const [product] = found ? await readProducts(this.db, [id]) : [];
     if (!found || !product) throw new HttpException({ code: "PRODUCT_NOT_FOUND", message: "없는 상품이에요." }, 404);
     return {
       product,
-      stock: found.variants.map(({ size, color, stock }) => ({ size: size.label, colorName: color.name, left: stock })),
+      stock: toStock(found.variants),
       // 지금 보는 사람과 비슷한 몸의 구매 기록은 아직 세지 않는다. 0으로 적으면 아무도 없는 것으로 보인다.
       viewerCount: null,
       similarBodies: null,

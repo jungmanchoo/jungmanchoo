@@ -15,6 +15,7 @@ create table search_products (
   colors      text[] not null,          -- 색 묶음(black, gray ...)
   description text not null default '',
   sold_out    boolean not null default false,
+  from_shop   boolean not null default false,  -- 쇼핑몰에서 받아 넣은 옷(garments/sync.ts). 사람이 넣은 옷이면 false
   color_names text[] not null default '{}',  -- 판매자가 적은 색 이름
   facts       jsonb not null default '{}',
   sizes       jsonb not null default '[]',   -- 없는 치수는 null
