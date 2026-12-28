@@ -1,0 +1,52 @@
+// 우리 사이트 안에서 손님이 볼 때의 아바타: 매장 마네킹. 몸 전체를 무광 한 색으로 칠하고 얼굴과 몸의 세부를 매끈하게 정리한다.
+// 화면에 그리는 모양만 바꾼다(dollP, dollN). 치수, 옷, 착용감을 재는 몸(position)은 그대로다.
+import * as T from "three";
+export const DOLL=document.documentElement.classList.contains("bright");
+export const COLOR=new T.Color("#cbc4ba");
+const smooth=T.MathUtils.smoothstep,FLAT=/upperarm|lowerarm|wrist|finger|metacarpal/,HEAD=/^(head|eye|jaw|tongue|special|oris|levator|orbicularis|risorius|temporalis|oculi)/;
+
+/** 몸의 점마다 옮길 거리와 새 방향을 만든다. from: 이 높이부터 위의 몸통을 매끈하게 한다(옷이 덮은 곳은 그대로), soft: 치마나 맨몸일 때 골반도 매끈하게 */
+export function mould(body,limbs,{from=null,soft=false}){
+  const g=body.geometry,P=g.attributes.position,I=g.attributes.skinIndex,W=g.attributes.skinWeight,n=P.count,names=body.skeleton.bones.map(b=>b.name),arm=new Float32Array(n),head=new Float32Array(n),at=P.array.slice(),/* 새 모양의 식에서 바로 구한 방향과 그 비율. 접힌 세부(입, 배꼽)의 면은 방향이 뒤집혀 자국이 남는다 */face=new Float32Array(3*n),sure=new Float32Array(n),hip=limbs[0].home.y,shoulder=limbs[4].home.y;
+  for(let i=0;i<n;i++)for(let k=0;k<4;k++){const b=names[I.getComponent(i,k)],w=W.getComponent(i,k);if(FLAT.test(b))arm[i]+=w;if(HEAD.test(b))head[i]+=w}
+  // 같은 자리의 점을 묶는다. 팔과 몸통의 경계도 이웃과 고르게 이어 겨드랑이에 주름이 남지 않게 한다
+  const key=new Map(),id=new Uint32Array(n);let m=0;for(let i=0;i<n;i++){const k=Math.round(P.getX(i)*2e4)+","+Math.round(P.getY(i)*2e4)+","+Math.round(P.getZ(i)*2e4);if(!key.has(k))key.set(k,m++);id[i]=key.get(k)}
+  const ix=(body.userData.full??g.index).array,spread=(v,w,rounds,k)=>{const z=v.length/m,sum=new Float32Array(v.length),cnt=new Float32Array(m);for(let t=0;t<rounds;t++){sum.fill(0);cnt.fill(0);for(let e=0;e<ix.length;e+=3)for(let q=0;q<3;q++){const a=id[ix[e+q]],b=id[ix[e+(q+1)%3]];if(w&&!w[a]&&!w[b])continue;for(let c=0;c<z;c++){sum[z*a+c]+=v[z*b+c];sum[z*b+c]+=v[z*a+c]}cnt[a]++;cnt[b]++}for(let a=0;a<m;a++)if(cnt[a]&&(!w||w[a]))for(let c=0;c<z;c++)v[z*a+c]+=(sum[z*a+c]/cnt[a]-v[z*a+c])*(w?w[a]:k)}};
+  const near=new Float32Array(m);for(let i=0;i<n;i++)near[id[i]]=arm[i];spread(near,null,25,.6);
+  // 머리: 이목구비 없이 달걀 모양
+  {let y0=9,y1=-9,z0=9,z1=-9,x1=0;const own=[];for(let i=0;i<n;i++)if(head[i]>=.5){own.push(i);y0=Math.min(y0,at[3*i+1]);y1=Math.max(y1,at[3*i+1]);z0=Math.min(z0,at[3*i+2]);z1=Math.max(z1,at[3*i+2])}
+    for(const i of own)if(at[3*i+1]>y0+(y1-y0)*.45)x1=Math.max(x1,Math.abs(at[3*i]));
+    const H=y1-y0,cy=y0+H*.52,cz=(z0+z1)/2-.012,rx=x1*.84,rz=(z1-z0)/2*.88;
+    for(const i of own){let x=at[3*i]/rx,y=at[3*i+1]-cy,z=(at[3*i+2]-cz)/rz;const ry=y>0?H*.5:H*.56;y/=ry;const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;const t=1+.16*Math.max(-1,Math.min(1,y));at[3*i]=x*rx*t;at[3*i+1]=cy+y*ry;at[3*i+2]=cz+z*rz*t;face[3*i]=x/rx;face[3*i+1]=y/ry;face[3*i+2]=z/rz;sure[i]=smooth(head[i],.5,.8)}}
+  // 몸통: 높이마다 바깥을 감싼 매끈한 모양으로 옮긴다. 가슴과 배의 굴곡, 골이 남지 않는다
+  if(from!==null){const DY=.01,A=48,lo=hip-.12,N=Math.ceil((shoulder+.06-lo)/DY)+1,sup=Array.from({length:N},()=>new Float32Array(A).fill(-9)),zc=new Float32Array(N),zn=new Float32Array(N),row=y=>Math.max(0,Math.min(N-1.001,(y-lo)/DY)),dirs=Array.from({length:A},(_,a)=>[Math.cos(a/A*2*Math.PI),Math.sin(a/A*2*Math.PI)]);
+    for(let i=0;i<n;i++)if(arm[i]<.15&&at[3*i+1]>=lo&&at[3*i+1]<=lo+(N-1)*DY){const k=Math.round(row(at[3*i+1]));for(const j of[k-1,k,k+1])if(sup[j]){zc[j]+=at[3*i+2];zn[j]++;for(let a=0;a<A;a++)sup[j][a]=Math.max(sup[j][a],at[3*i]*dirs[a][0]+at[3*i+2]*dirs[a][1])}}
+    const S=7,flat=sup.map((_,j)=>Float32Array.from({length:A},(_,a)=>{let s=0,w=0;for(let d=-S;d<=S;d++){const q=sup[j+d];if(!q||q[a]<-8)continue;const e=Math.exp(-d*d/(2*3.2*3.2));s+=e*q[a];w+=e}return w?s/w:0}));
+    for(let j=0;j<N;j++)zc[j]=zn[j]?zc[j]/zn[j]:0;
+    const reach=(j,c,s,z0)=>{let r=9;for(let a=0;a<A;a++){const d=dirs[a][0]*c+dirs[a][1]*s;if(d>.2)r=Math.min(r,(flat[j][a]-z0*dirs[a][1])/d)}return r},shell=(f,t)=>{f=Math.max(0,Math.min(N-1.001,f));const j=f|0,u=f-j,z0=zc[j]*(1-u)+zc[j+1]*u,c=Math.cos(t),s=Math.sin(t),q=reach(j,c,s,z0)*(1-u)+reach(j+1,c,s,z0)*u;return new T.Vector3(q*c,lo+f*DY,z0+q*s)};
+    for(let i=0;i<n;i++){const y=at[3*i+1],k=smooth(y,from,from+.05)*(1-smooth(y,shoulder-.045,shoulder+.03))*(1-smooth(near[id[i]],.18,.6));if(k<=0)continue;const f=row(y),z0=zc[f|0]*(1-f%1)+zc[(f|0)+1]*(f%1),t=Math.atan2(at[3*i+2]-z0,at[3*i]),q=shell(f,t);if(q.length()>8)continue;at[3*i]+=(q.x-at[3*i])*k;at[3*i+2]+=(q.z-at[3*i+2])*k;
+      const up=shell(f+1.5,t).sub(shell(f-1.5,t)),round=shell(f,t+.12).sub(shell(f,t-.12)),o=up.cross(round).normalize();if(o.x*q.x+o.z*(q.z-z0)<0)o.negate();o.toArray(face,3*i);sure[i]=smooth(k,.94,1)}}
+  const p=new Float32Array(3*m),ease=new Float32Array(m);for(let i=0;i<n;i++){const y=at[3*i+1],k=id[i];for(let c=0;c<3;c++)p[3*k+c]=at[3*i+c];const chest=from===null?0:smooth(y,from,from+.04)*(1-smooth(y,shoulder+.02,shoulder+.09)),low=soft?smooth(y,hip-.2,hip-.1)*(1-smooth(y,hip+.12,hip+.2)):0,neck=smooth(head[i],.02,.3)*(1-smooth(y,shoulder+.16,shoulder+.24));ease[k]=Math.max(Math.max(chest*.7,low*.12)*(1-smooth(near[id[i]],.4,.8)),neck*.6)*(1-sure[i])}
+  spread(p,ease,36,1);
+  const nr=new Float32Array(3*m),u=new T.Vector3(),v=new T.Vector3();for(let e=0;e<ix.length;e+=3){const[a,b,c]=[id[ix[e]],id[ix[e+1]],id[ix[e+2]]];u.set(p[3*b]-p[3*a],p[3*b+1]-p[3*a+1],p[3*b+2]-p[3*a+2]);v.set(p[3*c]-p[3*a],p[3*c+1]-p[3*a+1],p[3*c+2]-p[3*a+2]);u.cross(v);for(const q of[a,b,c]){nr[3*q]+=u.x;nr[3*q+1]+=u.y;nr[3*q+2]+=u.z}}
+  const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(nr[3*k],nr[3*k+1],nr[3*k+2])||1;{const h=Math.hypot(face[3*i],face[3*i+1],face[3*i+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=nr[3*k+c]/l*(1-sure[i])+face[3*i+c]/h*sure[i]}}}
+  g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3))}
+
+/** 신발도 몸과 같은 색으로 칠한다 */
+export function paintShoes(shoes){for(const {material:m} of shoes)if(m.vertexColors){m.vertexColors=false;m.color.copy(COLOR);m.roughness=1;m.needsUpdate=true}}
+
+/** 손님이 고르지 않은 바지(상의만 볼 때 허리 아래를 가리는 것)는 옷처럼 보이지 않게 마네킹 색으로 둔다 */
+export function plainLow(mat){const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;mat.map=white;mat.normalMap=null;mat.color.copy(COLOR);mat.roughness=1;mat.needsUpdate=true}
+
+/** 발밑 그림자. 빛으로 계산하지 않고 그림 한 장을 깐다. 윤곽을 살리는 뒤쪽 빛도 여기 둔다 */
+export function stage(sole){const g=new T.Group(),c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),r=x.createRadialGradient(128,128,4,128,128,126);r.addColorStop(0,"rgba(40,34,28,.5)");r.addColorStop(.45,"rgba(40,34,28,.22)");r.addColorStop(1,"rgba(40,34,28,0)");x.fillStyle=r;x.fillRect(0,0,256,256);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const disc=new T.Mesh(new T.PlaneGeometry(1.15,.75),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));disc.rotation.x=-Math.PI/2;disc.position.set(0,-sole-.002,.06);disc.renderOrder=-2;const rim=new T.DirectionalLight(0xffffff,1.1);rim.position.set(2.5,2.2,-2);g.add(disc,rim);return g}
+
+// 보는 자리: 입은 옷에 맞춰 하체(lower), 상체(upper), 전신(all), 앉은 모습(seat)을 잡는다. 손님이 확대하면 그대로 둔다
+const FAR=8.2,YAW=28*Math.PI/180;
+export class Lens{
+  constructor(view,orbit,shop){Object.assign(this,{view,orbit,shop,free:true,touched:false,zoomed:false,auto:false});orbit.addEventListener("start",()=>{this.touched=true});orbit.addEventListener("change",()=>{if(!this.auto&&!this.free&&Math.abs(view.position.distanceTo(orbit.target)-FAR)>.02)this.zoomed=true})}
+  goal(kind,b,aspect){const[top,low,wide,z=0]=kind==="seat"?[b.tall-.33,-.17,1,.17]:kind==="lower"?[b.hip*1.285,-.07,this.shop?.72:aspect<.6?.8:.92]:kind==="upper"?[b.shoulder+.17,b.hip-.24,.92]:[b.tall+.045,-.055,.9],[over,under]=this.pad??[0,0],/* 휴대폰에서는 위아래 단추에 가리는 만큼을 빼고, 남는 자리의 가운데에 세운다 */high=Math.max((top-low)/(1-over-under),wide/aspect);return{z,y:(top+low)/2+high*(over-under)/2,fov:2*Math.atan(high/2/FAR)*180/Math.PI}}
+  set(y,z,fov){const{view,orbit}=this;this.auto=true;view.position.y+=y-orbit.target.y;view.position.z+=z-orbit.target.z;orbit.target.y=y;orbit.target.z=z;if(Math.abs(view.fov-fov)>1e-4){view.fov=fov;view.updateProjectionMatrix()}orbit.update();this.auto=false}
+  step(dt,kind,b,free,front){const{view,orbit}=this;if(free){if(!this.free){this.free=true;view.fov=35;view.updateProjectionMatrix();orbit.minDistance=.35;orbit.maxDistance=6;orbit.minPolarAngle=0;orbit.maxPolarAngle=Math.PI;if(view.position.distanceTo(orbit.target)>6){view.position.set(0,1,3.6);orbit.target.set(0,.95,0)}this.auto=true;orbit.update();this.auto=false}return}
+    document.documentElement.dataset.range=kind;const g=this.goal(kind,b,view.aspect),yaw=front?0:YAW;if(this.free||front!==this.front){this.free=this.touched=this.zoomed=false;this.front=front;orbit.minDistance=2.4;orbit.maxDistance=FAR*1.3;orbit.minPolarAngle=.6;orbit.maxPolarAngle=Math.PI*.52;this.auto=true;orbit.target.set(0,g.y,0);view.position.set(Math.sin(yaw)*FAR,g.y+.35,Math.cos(yaw)*FAR);orbit.update();if(this.shop)orbit.minPolarAngle=orbit.maxPolarAngle=orbit.getPolarAngle();this.set(g.y,g.z,g.fov);return}
+    if(this.zoomed)return;const k=1-Math.exp(-dt*5),y=orbit.target.y+(g.y-orbit.target.y)*k,z=orbit.target.z+(g.z-orbit.target.z)*k,fov=view.fov+(g.fov-view.fov)*k;if(Math.abs(y-orbit.target.y)+Math.abs(z-orbit.target.z)>1e-5||Math.abs(fov-view.fov)>1e-4)this.set(y,z,fov)}}

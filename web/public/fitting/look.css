@@ -1,6 +1,8 @@
 /* 상품 화면의 "입은 모습"에 끼워 넣은 창(주소에 shop). 배경과 치수표 없이 아바타만 보인다 */
 html.shop,html.shop body{background:transparent!important}
-html.shop body.embed{background:radial-gradient(ellipse 13vh 2.4vh at 50% 96%,#0004,#0000)!important}/* 발 그림자 */
+html.shop:not(.bright) body.embed{background:radial-gradient(ellipse 13vh 2.4vh at 50% 96%,#0004,#0000)!important}/* 발 그림자 */
+/* 배경 칸이 창보다 커서, 몸이 잘리는 쪽은 배경에 스며들게 한다 */
+html.shop.bright[data-range=lower] #stage{mask-image:linear-gradient(transparent,#000 48px)}html.shop.bright[data-range=upper] #stage{mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}
 html.shop .ease{display:none!important}
 /* 아바타 위에서도 손가락으로 화면을 위아래로 넘길 수 있다. 옆으로 밀면 아바타가 돈다 */
 html.shop #stage{touch-action:pan-y!important}
@@ -81,7 +83,6 @@ html.guest.webcam #quick button{border-radius:999px}
 html.guest.webcam body.mirror #quick{display:none}
 html.guest.webcam #answer{position:fixed;right:16px;top:16px;z-index:2;box-sizing:border-box;width:256px;max-height:calc(100% - 96px);overflow:auto;padding:14px 16px 4px;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 1px 6px #0002}
 html.guest.webcam #answer .sizes{display:flex;gap:6px;flex-wrap:wrap}html.guest.webcam #answer .sizes button{flex:1;padding:6px 8px;white-space:nowrap;font-size:18px;font-weight:700}html.guest.webcam #answer .sizes strong{font-size:22px;font-weight:900}
-html.guest :is(#answer .sizes,.brief) em{margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--sun);color:var(--ink);font-size:13px;font-style:normal;font-weight:700;vertical-align:2px}
 html.guest.webcam #answer>p{margin:10px 0 0;font-size:16px;font-weight:700}html.guest.webcam #answer>p:empty{display:none}html.guest.webcam #answer>p.small{color:var(--alert)}
 html.guest :is(#bar button,#go a)>svg{margin-right:6px;flex:none;vertical-align:-4px}
 html.guest.webcam #answer ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:16px}
@@ -90,7 +91,7 @@ html.guest.webcam #answer .fold{margin-top:8px;border-top:1px solid var(--line)}
 html.guest.webcam #answer a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:2px solid var(--ink);border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
 html.guest.webcam #info>strong{display:none}html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
 html.em.calm .ease{display:none!important}
-html.em.bright:not(.shop) body{background:#f6f6f5!important}
+html.em.bright,html.em.bright body{background:transparent!important}
 html.guest.webcam nav{max-height:calc(100vh - 88px)}
 html.guest.webcam #panel{scrollbar-width:thin;width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
 html.guest.webcam #panelTop{display:flex;align-items:center;justify-content:space-between;font-size:18px}html.guest.webcam #panelTop button{border:0;padding:6px 4px;text-decoration:underline}
@@ -107,15 +108,49 @@ html.guest.webcam #answer{left:8px;right:8px;top:64px;width:auto;max-height:46vh
 html.guest.webcam #answer .sizes{margin-right:84px}html.guest.webcam #answer .sizes button{min-height:40px;font-size:16px}html.guest.webcam #answer>p{margin-top:6px}
 html.guest.webcam #answer>.fold{margin:0;border:0}html.guest.webcam #answer>.fold>summary{position:absolute;right:12px;top:6px;gap:8px}
 html.guest.webcam #quick{left:8px;bottom:8px;gap:4px;flex-wrap:nowrap}html.guest.webcam #quick button{padding:4px 10px;font-size:14px;white-space:nowrap}
-html.guest.webcam #after{top:126px}}
+html.guest.webcam #after{top:126px}
+/* 바지나 치마만 볼 때는 사이즈 칸 위로 어깨가 비치지 않게 한다 */html.guest.bright[data-range=lower] body:not(.ar) #gl{mask-image:linear-gradient(transparent 180px,#000 216px)}}
 
-html.guest.compare #back{display:none}
-html.guest.compare #tabs:not(.none){order:3}html.guest.compare:not(.deep) #tabs{display:none!important}
-html.guest.compare #pick{order:4}html.guest.compare #acts{order:5;flex-basis:auto}html.guest.compare #restActs{order:5;min-height:40px;border-radius:999px;padding:4px 14px}
-html.guest.compare #go{order:6;margin-left:auto}html.guest.compare #deep{order:7;border-color:transparent;padding:6px 8px;text-decoration:underline}html.guest.compare #deep[aria-pressed=true]{border-color:transparent;background:none;color:inherit}html.guest.compare #alone{display:none}
+/* 비교 화면: 상품 상세와 목록처럼. 큰 제목, 밑줄 탭, 테두리 없는 사진 칸과 그 아래 글. 추천한 사이즈의 칸만 햇빛색이다 */
+html.guest.compare #back,html.guest.compare #alone{display:none}
+html.guest.compare header{gap:0 24px}
+html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
+html.guest.compare #reason{flex:1 1 calc(100% - 300px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
+html.guest.compare #go{order:0;align-self:flex-end;gap:8px}
+html.guest.compare #go a{min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#f5f5f4;font-size:16px;font-weight:500}html.guest.compare #go a:hover{background:#e7e5e4}
+html.guest.compare :is(#acts,#restActs,#tight,#deep){order:3;margin-top:20px}html.guest.compare #acts{flex:0 1 auto;gap:0 24px}html.guest.compare #tight{order:4;margin-left:auto}html.guest.compare #deep{order:5}html.guest.compare header:has(#tight[hidden]) #deep{margin-left:auto}
+html.guest.compare :is(#acts button,#restActs){min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:17px;font-weight:500}
+html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}html.guest.compare :is(#acts button,#restActs):hover{color:var(--ink)}
 html.guest.compare #acts:not(.all) button:not(.first){display:none}
-html.guest.compare:not(.deep) :is(.unit,#cut,#trim,.gap:not(.mend),footer,.now,.r,.text h2,.text ul){display:none!important}
-html.guest.compare:not(.deep).oneBest #pick,html.guest.compare.deep .brief{display:none!important}
-html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;font-size:17px}html.guest.compare .brief strong{font-size:24px;font-weight:900}html.guest.compare .brief em{margin:0}html.guest.compare .brief span{font-weight:700}
-html.guest.compare section{grid-template-rows:clamp(420px,56vw,680px) auto}html.guest.compare:not(.deep) .text{padding:12px 20px 14px}
-html.guest.compare:not(.answered) #pick{visibility:hidden}
+html.guest.compare #deep{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:16px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+html.guest.compare :is(#tabs:not(.none),#pick){order:6}
+html.guest.compare:not(.deep) :is(#tabs,#pick,.unit,.gap:not(.mend),.bar,footer,.now,.text h2,.text ul,.text dl){display:none!important}
+html.guest.compare.deep :is(.brief,#tight,#why.all .h){display:none!important}html.guest.compare.deep #deep{margin-left:auto}html.guest.compare #pick p{padding:4px 0;background:none;font-weight:500}
+/* 켜고 끄는 단추는 사이트의 Toggle(src/features/shell/ui.tsx)과 같은 크기와 색 */
+html.guest #tight{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:10px}html.guest #tight[hidden]{display:none}
+html.guest #tight::before{content:"";flex:none;width:48px;height:28px;border-radius:999px;background:radial-gradient(circle at 14px 50%,#fff 9.5px,transparent 10.5px),#d6d3d1;transition:background-color .2s}
+html.guest #tight[aria-pressed=true]::before{background:radial-gradient(circle at 34px 50%,#fff 9.5px,transparent 10.5px),var(--ink)}
+html.guest.compare main{padding-top:14px}
+html.guest.compare :is(section,section.best){grid-template-rows:auto auto;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}
+html.guest.compare .view{height:clamp(380px,46vw,580px);border-radius:16px;overflow:hidden;background:var(--paper)}html.guest.compare section.best .view{background:var(--sunlight)}html.guest.compare .view:has(>iframe.on)>span{display:none}
+html.guest.compare :is(.text,.short .text){padding:12px 2px 0;overflow:visible}
+html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font-size:22px;font-weight:900;line-height:1.4}
+html.guest.compare .brief em{padding:1px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font-size:14px;font-style:normal;font-weight:700}
+html.guest.compare .brief :is(b,span){flex-basis:100%}html.guest.compare .brief b{margin-top:2px;font-size:16px;font-weight:500}html.guest.compare .brief span{font-size:15px;color:var(--soft)}html.guest.compare .brief :empty{display:none}
+/* 피팅룸 화면도 같은 모양: 밑줄 탭과 흰 칸 */
+html.guest.webcam body{background:var(--paper)}
+html.guest.webcam #bar{gap:0 24px;padding:0 4px;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 24px;padding:0 4px}
+html.guest.webcam :is(#bar,#quick) button{padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:17px;font-weight:500}html.guest.webcam :is(#bar,#quick) button:hover{color:var(--ink)}
+html.guest.webcam :is(#bar,#quick) button[aria-pressed=true]{background:none;color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}
+html.guest.webcam #answer{width:272px;padding:16px 20px 10px;box-shadow:none}
+html.guest.webcam #answer .sizes{gap:0 20px;align-items:center}html.guest.webcam #answer .sizes :is(button,strong){flex:none;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:22px;font-weight:700}html.guest.webcam #answer .sizes strong{color:var(--ink);font-weight:900;line-height:44px}
+html.guest.webcam #answer .sizes button[aria-pressed=true]{color:var(--ink);font-weight:900;box-shadow:inset 0 -3px var(--ink)}
+html.guest.webcam #answer .sizes em{margin-left:6px;padding:1px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font-size:13px;font-style:normal;font-weight:700;vertical-align:3px}
+html.guest.webcam #answer>p{font-weight:500}html.guest.webcam #answer #tight{margin-top:6px}
+html.guest.webcam #answer .fold{margin-top:4px;border:0}html.guest.webcam #answer .fold>summary{font-weight:500}
+@media(max-width:760px){html.guest.webcam #answer{width:auto;padding:8px 14px 6px}html.guest.webcam #answer .sizes :is(button,strong){font-size:19px;min-height:40px;line-height:40px}html.guest.webcam #bar{gap:0 16px;right:auto}html.guest.webcam #bar button{flex:none;font-size:15px}html.guest.webcam #quick{gap:0 16px}html.guest.webcam #quick button{padding:0;font-size:15px}}
+html.guest.compare:not(.answered) :is(#pick,#reason){visibility:hidden}
+@media(max-width:760px){html.guest.compare h1{font-size:15px}html.guest.compare #reason{flex-basis:100%}html.guest.compare #reason span{font-size:16px}
+html.guest.compare #go{margin-top:12px}html.guest.compare :is(#acts,#restActs,#tight,#deep){margin-top:8px}html.guest.compare #acts{gap:0 18px}html.guest.compare #restActs{flex:1 0 auto;white-space:nowrap;text-align:left}html.guest.compare #tight{flex:1 0 60%;margin-left:0;white-space:nowrap}html.guest.compare :is(#tight,#deep){margin-top:0}html.guest.compare :is(header,#go){column-gap:12px}html.guest.compare #go a{white-space:nowrap}
+html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;gap:12px;overflow-x:auto;scrollbar-width:none}
+html.guest.compare:not(.deep) .view{height:320px}html.guest.compare .brief b{font-size:15px}html.guest.compare .brief span{font-size:14px}}
