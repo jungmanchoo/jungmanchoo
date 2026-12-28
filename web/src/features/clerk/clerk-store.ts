@@ -45,3 +45,11 @@ export const callClerk = (request = "") => {
   useClerkOff.setState({ off: false });
   useClerk.getState().set({ open: true, resting: false, request });
 };
+
+/** 로그인이나 체형이 없어서 못 한 답이 마지막에 남아 있으면 걷어 내고 같은 말을 다시 묻는다. "기억해 줘"는 손님이 다시 누르게 남겨 둔다. */
+export const askAgain = () => useClerk.setState(({ lines }) => {
+  const offers = lines.at(-1)?.offers ?? [];
+  const asked = lines.findLastIndex(({ from }) => from === "guest");
+  const wasStuck = offers.some((offer) => offer.kind === "open" && (offer.path === "/login" || offer.path === "/join")) && !offers.some(({ kind }) => kind === "remember");
+  return asked >= 0 && wasStuck ? { lines: lines.slice(0, asked), request: lines[asked].text } : {};
+});
