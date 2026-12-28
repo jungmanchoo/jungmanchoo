@@ -66,3 +66,50 @@ html.webcam #back{border-radius:16px;background:var(--ink)}
 html.webcam .tag{background:var(--sun);color:var(--ink)}html.webcam .ease{background:var(--ink)}html.webcam .ease.bad{background:var(--alert)}
 html.webcam #bodies{background:#fff;color:var(--ink)}html.webcam #bodies h1{font-weight:900;letter-spacing:-.02em}
 html.webcam #bodies button{border:2px solid var(--line);border-radius:16px}html.webcam #bodies button:hover{border-color:var(--ink)}html.webcam #bodies button[aria-pressed=true]{border-color:var(--ink);background:#fff;color:var(--ink);box-shadow:0 0 0 3px var(--sun)}html.webcam #bodies small{color:var(--soft)}
+
+/* 손님용 차림(html.guest, guest.js가 붙인다). 상품 화면에서 들어왔을 때만 쓴다 */
+html.guest .fold>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;list-style:none;padding:0}
+html.guest .fold>summary::-webkit-details-marker{display:none}
+html.guest .fold>summary::after{content:"";width:8px;height:8px;margin:0 4px 4px;border:solid var(--ink);border-width:0 2px 2px 0;rotate:45deg}html.guest .fold[open]>summary::after{rotate:225deg;margin-bottom:-4px}
+
+html.guest.webcam :is(#pickb,#moveb,#infoBox){display:none!important}
+html.guest.webcam #bar{gap:0;flex-wrap:nowrap;padding:4px;border-radius:14px;background:#fff;box-shadow:0 1px 6px #0002}
+html.guest.webcam #bar button{border:0;border-radius:10px;background:none;font-weight:500}
+html.guest.webcam #bar button[aria-pressed=true]{background:var(--ink);font-weight:700}
+html.guest.webcam #quick{position:fixed;left:16px;bottom:16px;z-index:2;display:flex;gap:6px;flex-wrap:wrap}
+html.guest.webcam #quick button{border-radius:999px}
+html.guest.webcam body.mirror #quick{display:none}
+html.guest.webcam #answer{position:fixed;right:16px;top:16px;z-index:2;box-sizing:border-box;width:280px;max-height:calc(100% - 96px);overflow:auto;padding:4px 18px;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 1px 6px #0002}
+html.guest.webcam #answer[open]{padding-bottom:16px}
+html.guest.webcam #answer>summary{min-height:48px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+html.guest.webcam #answer>summary::-webkit-details-marker{display:none}
+html.guest.webcam #answer>summary strong{font-size:19px;font-weight:900}
+html.guest.webcam #answer>summary em{margin-left:auto;padding:2px 10px;border-radius:999px;background:var(--sun);font-size:14px;font-style:normal;font-weight:700}
+html.guest.webcam #answer .sizes{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}html.guest.webcam #answer .sizes button{flex:1;padding:6px 8px}
+html.guest.webcam #answer ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:16px}
+html.guest.webcam #answer small{display:block;margin-top:10px;font-size:14px;color:var(--soft)}
+html.guest.webcam #answer .fold{margin-top:8px;border-top:1px solid var(--line)}
+html.guest.webcam #answer a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:2px solid var(--ink);border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
+html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
+html.guest.webcam #panel{width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
+html.guest.webcam #panelTop{display:flex;align-items:center;justify-content:space-between;font-size:18px}html.guest.webcam #panelTop button{border:0;padding:6px 4px;text-decoration:underline}
+html.guest.webcam #moves{gap:0}html.guest.webcam #moves .fold{border-top:1px solid var(--line);padding-bottom:4px}html.guest.webcam #moves .fold[open]{padding-bottom:14px}
+html.guest.webcam #feelBox{position:static;width:auto;padding:0;border-width:1px 0 0;border-radius:0;background:none}
+html.guest.webcam #home{align-self:flex-start;padding:9px 0;text-decoration:underline}
+html.guest.webcam #after{top:80px;bottom:auto;font-size:16px;padding:8px 18px;box-shadow:0 1px 6px #0002}
+html.guest.webcam #say{bottom:76px;border:0;box-shadow:0 1px 6px #0002}
+@media(min-width:761px){html.guest.webcam body.mirror:not(.ar) #answer{right:calc(50% + 16px);top:76px}}
+@media(max-width:760px){
+html.guest.webcam nav{z-index:4}
+html.guest.webcam #bar{left:8px;right:8px;top:8px}html.guest.webcam #bar button{flex:1;padding:6px 4px;font-size:14px}
+html.guest.webcam #answer{left:8px;right:8px;top:68px;width:auto;max-height:46vh}
+html.guest.webcam #quick{left:8px;bottom:8px;right:80px}html.guest.webcam #quick button{padding:6px 14px}
+html.guest.webcam #after{top:126px}}
+
+html.guest.compare #back{display:none}
+html.guest.compare #tabs:not(.none){order:3}html.guest.compare:not(.deep) #tabs{display:none!important}
+html.guest.compare #pick{order:4}html.guest.compare #acts{order:5;flex-basis:auto}html.guest.compare #restActs{order:5;min-height:40px;border-radius:999px;padding:4px 14px}
+html.guest.compare #deep{order:6;margin-left:auto}html.guest.compare #go{order:7;flex-basis:100%}html.guest.compare #alone{display:none}
+html.guest.compare #acts:not(.all) button:not(.first){display:none}
+html.guest.compare:not(.deep) :is(.unit,#cut,#trim,.gap:not(.mend),#key){display:none!important}
+html.guest.compare:not(.answered) #pick{visibility:hidden}
