@@ -25,7 +25,9 @@ test("다른 낱말 속의 글자는 읽지 않는다", () => {
   assert.deepEqual(of("숏 퍼 자켓"), ["bold"]);
   assert.deepEqual(of("겨울 후드 집업"), ["easy"]);
   assert.deepEqual(of("서울 후드 집업"), ["easy"]);
-  assert.deepEqual(of("울 자켓"), ["neat"]);
+  for (const name of ["울 자켓", "램스울 자켓", "캐시미어울 자켓", "메리노울 자켓", "버진울 자켓"]) assert.deepEqual(of(name), ["neat"], name);
+  for (const name of ["멀티 셔츠", "시티 셔츠"]) assert.deepEqual(of(name), ["neat"], name);
+  for (const name of ["티 셔츠", "로고 티 셔츠", "반팔티셔츠"]) assert.deepEqual(of(name), ["easy"], name);
   for (const name of ["LOGO T-SHIRT", "LOGO T SHIRT", "로고 T셔츠", "SWEAT SHIRT"]) assert.deepEqual(of(name), ["easy"], name);
   for (const name of ["버튼다운 셔츠", "버튼 다운 셔츠", "BUTTON DOWN SHIRT", "BUTTON-DOWN SHIRT"]) assert.deepEqual(of(name), ["neat"], name);
 });

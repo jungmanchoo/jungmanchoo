@@ -75,7 +75,7 @@ export function TastePage() {
     <Page title={<>내 추구미는 “{tastes[mine].name}”</>} action={rounds.length > 0 && <Button tone="line" onClick={() => setPicked([])}>다시 고르기</Button>}>
       <p className="mb-8 rounded-2xl bg-sunlight px-6 py-5 text-xl font-bold">{tastes[mine].text}</p>
       {save.error && <div role="alert" className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-alert px-4 py-3 font-bold">추구미를 저장하지 못했어요. {save.error.message}<Button tone="line" onClick={() => save.mutate(mine)}>다시 저장하기</Button></div>}
-      {found.length > 0 ? <ProductGrid products={found} /> : <Empty title="지금은 이 추구미에 맞는 옷이 없어요"><ButtonLink href="/list/all">다른 옷 보기</ButtonLink></Empty>}
+      {found.length > 0 ? <ProductGrid products={found} /> : <Empty title={allPieces.some(({ product }) => suits(product, mine)) ? "내 사이즈에 맞는 옷이 아직 없어요" : "지금은 이 추구미에 맞는 옷이 없어요"}><ButtonLink href="/list/all">다른 옷 보기</ButtonLink></Empty>}
       <div className="mt-8 flex justify-end"><ButtonLink href="/styles">비슷한 스타일 입어 보기</ButtonLink></div>
     </Page>
   );
