@@ -49,8 +49,8 @@
     // 위: 보는 방법 세 가지
     const avatar = make("button", { type: "button", onclick: () => { if (isCamera()) $("moveb").click(); else close(); } });
     label(avatar, "avatar", "아바타", "아바타로 보기");
-    label($("start"), "camera", "카메라", "카메라로 입어 보기");
-    label($("follow"), "follow", "따라 하기", "내 동작 따라 하기");
+    label($("start"), "camera", "직접 입어 보기", "카메라로 내 몸에 입어 보기");
+    label($("follow"), "follow", "직접 움직여 보기", "카메라로 내 동작 따라 하기");
     $("bar").prepend(avatar);
 
     // 아래: 자주 쓰는 동작. 나머지 동작과 옷은 단추를 눌러야 나온다
@@ -158,8 +158,8 @@
     tab("size").textContent = "치수";
     tab("feel").textContent = "착용감";
     $("tabs").prepend(tab("all"));
-    label(document.querySelector("#go [data-go=wear]"), "camera", "카메라", "카메라로 입어 보기");
-    label(document.querySelector("#go [data-go=follow]"), "follow", "따라 하기", "내 동작 따라 하기");
+    label(document.querySelector("#go [data-go=wear]"), "camera", "직접 입어 보기", "카메라로 내 몸에 입어 보기");
+    label(document.querySelector("#go [data-go=follow]"), "follow", "직접 움직여 보기", "카메라로 내 동작 따라 하기");
 
     // 이 창은 내용만큼 길어서 손님 화면의 높이를 모른다. 아바타가 첫 화면에 들어오게 look.css에 알려 준다
     const setScreen = () => root.style.setProperty("--screen", `${top.innerHeight}px`);
