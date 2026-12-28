@@ -4,23 +4,25 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
+import type { Garment3d } from "./dress-up";
+import type { CameraStart } from "./fitting-link";
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
 const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
 
 /**
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
- * camera가 있으면 비교를 건너뛰고 바로 카메라를 켜서 내 몸에 입힌다. 값은 옷이 상의인지 하의인지다.
+ * camera가 있으면 비교를 건너뛰고 바로 카메라를 켠다. 값은 옷이 상의인지 하의인지다. start는 카메라로 무엇부터 할지이고, 없으면 거울처럼 내 몸에 입힌다. under는 상의와 함께 입은 하의다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
  */
-export function FittingPage({ productId, bodyId, garmentId, size, camera }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null }) {
+export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const watch = useRef<ResizeObserver>(null);
   // 카메라 화면은 상의의 사이즈를 top과 ts로, 하의의 사이즈를 product와 size로 받는다. from이 있어야 하의의 사이즈를 따른다.
   const src = camera
-    ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: garmentId, ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror", wear: "" })}`
+    ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: under?.garment ?? garmentId, ...(under && { size: under.size }), ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror", [start ?? "wear"]: "" })}`
     : `/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId })}`;
   const canOpen = !!bodyId && !!garmentId;
   useEffect(() => {
