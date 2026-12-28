@@ -114,7 +114,7 @@ html.guest.webcam #after{top:126px}}
 html.guest.compare #back,html.guest.compare #alone{display:none}
 html.guest.compare header{gap:0 24px}
 html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
-html.guest.compare #reason{flex:1 1 calc(100% - 300px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
+html.guest.compare #reason{flex:1 1 calc(100% - 380px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
 html.guest.compare #go{order:0;align-self:flex-end;gap:8px}
 html.guest.compare #go a{min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#f5f5f4;font-size:16px;font-weight:500}html.guest.compare #go a:hover{background:#e7e5e4}
 html.guest.compare :is(#acts,#restActs,#tight,#roomy,#deep){order:3;margin-top:20px}html.guest.compare #acts{flex:0 1 auto;gap:0 24px}html.guest.compare #tight{order:4;margin-left:auto}html.guest.compare #roomy{order:4}html.guest.compare #deep{order:5}html.guest.compare header:has(#tight[hidden]) #deep{margin-left:auto}
