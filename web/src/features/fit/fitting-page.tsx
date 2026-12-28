@@ -6,7 +6,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAddToCart, useProduct } from "@/api/queries";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
+import type { Garment3d } from "./dress-up";
 import { fileSize } from "./fitting-list";
+import type { CameraStart } from "./fitting-link";
 
 /** 비교 화면이 추천한 사이즈를 담는 단추. 단추는 안쪽 화면(guest.js)에 있고, 글과 하는 일은 여기서 정한다. */
 function useBuy(productId: string, pick: string | null) {
@@ -28,10 +30,10 @@ const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
 
 /**
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
- * camera가 있으면 비교를 건너뛰고 피팅룸을 연다. 아바타가 먼저 나오고, 위의 단추를 누르면 카메라를 켠다. 값은 옷이 상의인지 하의인지다.
+ * camera가 있으면 비교를 건너뛰고 피팅룸을 연다. 아바타가 먼저 나오고, 위의 단추를 누르면 카메라를 켠다. 값은 옷이 상의인지 하의인지다. start가 있으면 열자마자 카메라를 켠다. under는 상의와 함께 입은 하의다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
  */
-export function FittingPage({ productId, bodyId, garmentId, size, camera }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null }) {
+export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -42,7 +44,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera }: { pr
   const press = useEffectEvent(() => { if (!buy.isOff) buy.run(); });
   // 카메라 화면은 상의의 사이즈를 top과 ts로, 하의의 사이즈를 product와 size로 받는다. from이 있어야 하의의 사이즈를 따른다.
   const src = camera
-    ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: garmentId, ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror" })}`
+    ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: under?.garment ?? garmentId, ...(under && { size: under.size }), ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror", ...(start && { [start]: "" }) })}`
     : `/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId })}`;
   const canOpen = !!bodyId && !!garmentId;
   useEffect(() => {

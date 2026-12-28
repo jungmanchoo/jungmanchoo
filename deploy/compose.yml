@@ -1,5 +1,5 @@
-# 서버에서 web, api, clerk를 켜는 설정. 이미지는 deploy.sh가 정해서 넘깁니다.
-# 세 포트는 서버 안에서만 열리고, 밖으로는 tailscale serve만 내보냅니다.
+# 서버에서 web, api, clerk, photos를 켜는 설정. photos 말고는 이미지를 deploy.sh가 정해서 넘깁니다.
+# 네 포트는 서버 안에서만 열리고, 밖으로는 tailscale serve만 내보냅니다.
 # 1024보다 작은 포트를 써서, 컨테이너를 바꾸는 사이에 일반 계정이 포트를 가로채지 못하게 합니다.
 name: jungmanchoo
 
@@ -46,3 +46,20 @@ services:
       # required: false가 없으면, 이 파일이 없을 때 web과 api까지 배포가 멈춘다.
       - { path: "${CLERK_ENV_FILE:-/etc/jungmanchoo/clerk.env}", format: raw, required: false }
     logging: { driver: journald, options: { tag: jungmanchoo-clerk } }
+  # 옷 사진과 3D 파일을 압축해 내보낸다. deploy.sh가 다루지 않아서 처음에 한 번 직접 켠다.
+  photos:
+    <<: *app
+    image: nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+    # 이 이미지의 계정. 다른 계정은 압축한 파일을 두는 photos-cache에 쓸 수 없다.
+    user: "101:101"
+    ports: ["127.0.0.1:600:8080"]
+    mem_limit: 64m
+    tmpfs: [/tmp]
+    volumes:
+      - ${PHOTOS_DIR:-/srv/jungmanchoo/photos}:/usr/share/nginx/html:ro
+      - ./photos.conf:/etc/nginx/conf.d/default.conf:ro
+      - photos-cache:/var/cache/nginx
+    logging: { driver: journald, options: { tag: jungmanchoo-photos } }
+
+volumes:
+  photos-cache:

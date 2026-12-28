@@ -38,6 +38,26 @@ test("후기는 있는데 물은 이야기가 없으면 없다고 하고, 후기
   expect(clerk.state.heard).toEqual([]);
 });
 
+test("후기에 적힌 여러 꼴을 알아보고, 물은 쪽의 말을 먼저 보여 준다", async () => {
+  const quoted = async (text: string, ...reviews: string[]) => {
+    await clerk.memory.query("update search_products set facts = facts || $1 where id = 'corduroy'", [{ reviews: reviews.join("\n") }]);
+    const said = (await clerk.talk(text, { page: { path: "/products/corduroy", productId: "corduroy" } })).find((event) => event.type === "say");
+    return said?.type === "say" ? said.basis?.value ?? said.text : null;
+  };
+  const [long, big, small] = ["후기에 길다는 말 있어요?", "후기에 크다는 말 있어요?", "후기에 작다는 말 있어요?"];
+  for (const review of ["길게 나왔어요", "길더라고요", "좀 긴데 예뻐요", "소매가 긴 편", "바지가길어요"]) expect(await quoted(long, review), review).toBe(review);
+  for (const review of ["크더라고요", "큰편이에요", "저한테 커서 바꿨어요"]) expect(await quoted(big, review), review).toBe(review);
+  for (const review of ["작더라고요", "좀 작네요"]) expect(await quoted(small, review), review).toBe(review);
+  // 다른 낱말 속에 든 글자는 그 이야기가 아니다.
+  expect(await quoted(long, "보풀이 생긴 적 없어요", "안긴 느낌이에요")).toBe("후기에 그 이야기는 없어요.");
+  expect(await quoted(big, "체크 무늬가 예뻐요", "크림색이 예뻐요", "작년에도 샀어요", "입기 시작했어요")).toBe("후기에 그 이야기는 없어요.");
+  const both = ["짧아요", "기장이 짧네요", "저한테는 길어요"];
+  expect(await quoted(long, ...both)).toBe("저한테는 길어요 / 짧아요");
+  expect(await quoted("후기에 짧다는 말 있어요?", ...both)).toBe("짧아요 / 기장이 짧네요");
+  expect(await quoted("후기에 기장 얘기 있어요?", ...both)).toBe("짧아요 / 기장이 짧네요");
+  expect(clerk.state.heard).toEqual([]);
+});
+
 test("후기 질문은 주제 하나를 분명히 물을 때만 고른다", () => {
   const clear: [text: string, about: string][] = [
     ["후기에 길다는 말 있어요?", "길이"], ["짧다는 후기 있어요?", "길이"], ["후기 중에 길이가 길다는 말 있나요?", "길이"], ["후기에 작다는 사람 있어요?", "크기"], ["크다는 리뷰 많아요?", "크기"],
