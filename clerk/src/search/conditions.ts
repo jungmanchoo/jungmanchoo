@@ -38,7 +38,7 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | und
 const priceOf = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined);
 
 /** 고를 수 없는 종류("스커트", "플리츠스커트")를 적었으면 넓은 종류로 바꾼다. 버리면 조건 없이 아무 옷이나 나온다. */
-function kindsOf(raw: unknown): Kind[] | undefined {
+export function kindsOf(raw: unknown): Kind[] | undefined {
   const known = [...typeRules.map(([, type, kind]) => ({ type, kind })), ...typeWords];
   const found = Array.isArray(raw) ? kinds.filter((kind) => known.some((one) => one.kind === kind && raw.includes(one.type))) : [];
   return found.length > 0 ? found : undefined;

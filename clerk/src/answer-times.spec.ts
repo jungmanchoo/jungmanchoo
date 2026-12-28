@@ -23,7 +23,7 @@ test("어떻게 답했는지, 첫 말과 끝까지 걸린 시간, AI를 부른 �
   const conversationId = crypto.randomUUID();
   await clerk.talk("소개팅 때 입을 바지");
   await clerk.talk("검은색 바지");
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], colors: ["black"], maxPrice: 1 }]), calling(["find_clothes", { kinds: ["pants"] }])];
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], colors: ["black"], maxPrice: 1 }])];
   await clerk.talk("편한 바지 있을까요", { conversationId });
   clerk.state.script = [down()];
   await clerk.talk("검은색 바지", { conversationId });
@@ -32,7 +32,7 @@ test("어떻게 답했는지, 첫 말과 끝까지 걸린 시간, AI를 부른 �
   expect(lines()).toEqual([
     expect.stringMatching(new RegExp(`^답함: 단추, 첫 말 ${time}, 끝 ${time}, AI 0번, done$`)),
     expect.stringMatching(new RegExp(`^답함: 규칙, 첫 말 ${time}, 끝 ${time}, AI 0번, done$`)),
-    expect.stringMatching(new RegExp(`^답함: AI, 첫 말 ${time}, 끝 ${time}, AI 2번, done$`)),
+    expect.stringMatching(new RegExp(`^답함: AI, 첫 말 ${time}, 끝 ${time}, AI 1번, done$`)),
     expect.stringMatching(new RegExp(`^답함: AI 대신 규칙, 첫 말 ${time}, 끝 ${time}, AI 1번, done$`)),
     expect.stringMatching(new RegExp(`^답함: AI 대신 규칙, 첫 말 ${time}, 끝 ${time}, AI 1번, done$`)),
   ]);

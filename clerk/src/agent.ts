@@ -73,7 +73,7 @@ export class Clerk {
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
-    // 글이 정해진 단추와 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
+    // 글이 정해진 단추와 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없고 줄 단추도 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     // 이어지는 말은 "치마"처럼 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? (conversation.turns.length === 0 ? plain : null) ?? undefined;
     let askedAgain = false;
