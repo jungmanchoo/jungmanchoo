@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { GarmentKind, Product, Size } from "@/features/catalog/catalog-types";
 import type { Garment3d } from "./dress-up";
 import type { Fitting, Wearable } from "./fitting-list";
+import { mendNames } from "./mending";
 
 /** 피팅룸을 열자마자 켤 것. follow는 아바타가 내 동작을 따라 하고, wear는 내 몸에 입힌다. */
 export type CameraStart = "follow" | "wear";
@@ -12,7 +13,7 @@ const kindLabel: Partial<Record<GarmentKind, string>> = { top: "상의", pants: 
 /** 한 몸에 입힌 옷 그대로 피팅룸을 여는 주소. 상의와 하의를 함께 입었으면 하의는 under로, 수선해서 저장한 옷이면 고친 곳을 mend로 넘긴다. */
 export const outfitHref = (productId: string, bodyId: string, top: Garment3d | null, bottom: Garment3d | null, start: CameraStart, mend?: { text: string; isTop: boolean }) => {
   const main = top ?? bottom;
-  return main && `/products/${productId}/fitting?${new URLSearchParams({ body: bodyId, garment: main.garment, size: main.size, camera: top ? "top" : "bottom", ...(top && bottom && { under: bottom.garment, underSize: bottom.size }), ...(mend && { mend: mend.text, mendw: mend.isTop ? "top" : "low" }), start })}`;
+  return main && `/products/${productId}/fitting?${new URLSearchParams({ body: bodyId, garment: main.garment, size: main.size, camera: top ? "top" : "bottom", ...(top && bottom && { under: bottom.garment, underSize: bottom.size }), ...(mend && { mend: mendNames(mend.text), mendw: mend.isTop ? "top" : "low" }), start })}`;
 };
 
 /** 웹캠을 켜는 단추 두 개. 이 서비스의 핵심이라 접어 두지 않고 크게 보여 준다. */

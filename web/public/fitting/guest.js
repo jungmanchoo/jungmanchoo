@@ -305,12 +305,15 @@
     // 로그인하지 않았거나 치수를 모르는 옷이면 오지 않고, 그때는 아바타에게 맞는 사이즈를 그대로 쓴다. size가 null이면 손님에게 맞는 사이즈가 없다
     let mine = null;
     const basis = make("p", { id: "basis", hidden: true });
-    const bestSize = () => mine ? mine.size : $("why").dataset.bySize || null;
+    const isTrimmed = () => $("trim").getAttribute("aria-pressed") === "true" && root.dataset.tab === "all";
+    // 수선 후 보기에서는 고친 치수로 다시 고른 사이즈를 권한다. 치수를 모르는 손님에게는 아바타에게 맞는 사이즈가 없을 때만, 줄이면 입을 수 있는 사이즈를 권한다
+    const before = () => mine ? mine.size : $("why").dataset.bySize || null;
+    const mended = () => { const { bySize, mend, mendSize } = $("why").dataset; return mine ? mine.after ?? null : !bySize && mend && !isOut(mend) ? mendSize : null; };
+    const bestSize = () => (isTrimmed() && mended()) || before();
     addEventListener("message", ({ origin, source, data }) => {
       if (origin !== location.origin || source !== parent || !data?.mine) return;
-      mine = data.mine;
-      basis.textContent = `3D와 숫자는 ${mine.basis} 아바타에 입힌 결과예요`;
-      basis.hidden = false;
+      mine = window.mine = data.mine;
+      dispatchEvent(new Event("mine"));
       explain(); shorten(); compareSizes();
     });
     // 수선: 고치면 몸에 맞는 옷이면 처음부터 알려 주고, 고친 모습을 켜 보고 옷장에 넣을 수 있다
@@ -339,20 +342,30 @@
       reason.dataset.said = said;
       reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []));
     };
+    const setBasis = () => {
+      if (!mine) return;
+      const text = isTrimmed() ? `수선 길이는 ${mine.isGuessed ? "짐작한 " : ""}내 치수로 쟀어요. 3D는 ${mine.basis} 아바타예요` : `3D와 숫자는 ${mine.basis} 아바타에 입힌 결과예요`;
+      if (basis.textContent !== text) basis.textContent = text;
+      basis.hidden = false;
+    };
     const explain = () => {
+      setBasis();
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
       if (!why.classList.contains("all") || !heads.length) return;
-      const mendSaid = `${why.dataset.mendSize} 사이즈: ${why.dataset.mend}${isOut(why.dataset.mend) ? `. ${ask}하세요` : ""}`;
+      const mendSaid = !why.dataset.mend ? `${why.dataset.mendSize} 사이즈는 고칠 곳이 없어요` : `${why.dataset.mendSize} 사이즈: ${plain(why.dataset.mend)}${isOut(why.dataset.mend) ? `. ${ask}하세요` : ""}`;
       if (mendText.textContent !== mendSaid) {
         // 다른 옷이나 사이즈로 바뀌면 다시 저장할 수 있다
         if (plain(mendSaid) !== plain(mendText.textContent)) { keep.textContent = keepText; keep.disabled = false; }
         mendText.textContent = mendSaid;
+        keep.hidden = !why.dataset.mend;
       }
       const bySize = why.querySelector(".r")?.textContent ?? "";
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       const isMine = !!mine && mine.size !== (sizes[0] ?? null);
       const whose = isMine ? "아바타 기준 추천 이유" : "추천 이유";
       if (because.textContent !== whose) because.textContent = whose;
+      const after = isTrimmed() && mended(), waistCm = (why.dataset.mend ?? "").match(/허리 줄임 ([\d.]+)cm/)?.[1];
+      if (after && after !== before()) return tell(`수선하면 ${after} 추천`, `${waistCm ? `허리를 ${waistCm}cm 줄이면 ${josa(after, "이", "가")} 가장 잘 맞아요. ` : ""}수선은 따로 맡겨야 해요`);
       if (isMine) return tell(mine.size ? `종합 추천 ${mine.size}` : "맞는 사이즈가 없어요", mine.size ? "상품 화면처럼 내 치수로 고른 사이즈예요" : "상품 화면처럼 내 치수로 계산했어요");
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
       const [size] = sizes, byFeel = why.querySelectorAll(".r")[1]?.textContent ?? "", looser = byFeel.match(/착용감으로 보면 (\S+) 가장 덜/)?.[1], slips = byFeel.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
@@ -396,10 +409,8 @@
         if (!view.querySelector(".cut")) view.append(make("div", { className: "cut", hidden: true }, make("small", { textContent: "천과 몸 사이" }), make("canvas")));
         const { size, fit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : mode === "feel" ? feel : "";
-        const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel : "", isBest = mode === "all" && mine ? mine.size === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        // 그대로는 맞는 사이즈가 없고 줄이면 입을 수 있으면, 수선 후에는 그 사이즈를 권한다(fit_compare.html의 fixed). 손님에게 작은 옷은 줄여도 못 입으니 권하지 않는다
-        const isFixed = isMended && !$("why").dataset.bySize && (!mine || !mine.size && mine.isLoose) && card.classList.contains("best");
-        const badge = isMended ? (isOut(mend) ? ask : isFixed ? "수선하면 추천" : isBest ? "추천" : "수선 후 모습") : isBest ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
+        const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel : "", isBest = mode === "all" && (mine || isTrimmed()) ? bestSize() === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
+        const badge = isMended ? (isOut(mend) ? ask : !isBest ? "수선 후 모습" : size === before() ? "추천" : "수선하면 추천") : isBest ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn);
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
@@ -416,7 +427,8 @@
         cap.dataset.said = said;
         cap.replaceChildren(make("strong", { textContent: size }), ...(badge ? [make("em", { textContent: badge })] : []), ...(words ? [make("span", { textContent: words })] : []));
       }
-      mending.hidden = mode !== "all" || !$("why").dataset.mend;
+      // 추천한 사이즈는 고칠 곳이 없어도, 다른 사이즈를 고쳐 볼 수 있으면 보여 준다
+      mending.hidden = mode !== "all" || ![...document.querySelectorAll("main:not(.off) section")].some((card) => card.dataset.mend);
     };
     watch(document.body, { childList: true, subtree: true }, () => { explain(); wrap(); shorten(); compareSizes(); });
     // 움직이는 동안의 단면을 아바타 창에서 가져와 그림의 오른쪽 아래에 겹쳐 그린다
