@@ -18,6 +18,7 @@ import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
+import { showLooklog } from "@/features/community/looklog";
 import { FriendPicker } from "./friend-picker";
 
 const poses = { stand: "서기", walk: "걷기", sit: "앉기" };
@@ -160,7 +161,7 @@ export function ClosetPage() {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.length}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
-            <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>
+            {showLooklog && <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>}
             <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
           </div>
         </section>

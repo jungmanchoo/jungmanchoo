@@ -372,7 +372,7 @@ export function ClerkCompanion() {
 
   return (
     <aside aria-label="점원 껄룩이">
-      <button ref={button} type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onLostPointerCapture={drop} onClick={press}
+      <button ref={button} id="clerk-cat" type="button" aria-label={resting ? "쉬는 껄룩이 부르기" : "껄룩이에게 말하기"} aria-expanded={open} onPointerDown={grab} onPointerMove={pull} onPointerUp={drop} onPointerCancel={() => { drop(); drag.current = null; }} onLostPointerCapture={drop} onClick={press}
         className={`fixed left-0 top-0 [view-transition-name:clerk] touch-none overflow-visible !scale-100 cursor-grab active:cursor-grabbing ${held ? "z-50" : "z-40"}`}
         style={{ width, height: resting && !held ? height * 0.5 : height, transform: "translateX(-300px)" }}>
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
@@ -403,15 +403,17 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
     return () => watcher.disconnect();
   }, []);
   // 껄룩이가 움직일 때만 따라 움직이고, 글이 늘어날 때는 바로 자리를 잡는다.
-  const placed = useRef(spot);
-  const isMoving = placed.current !== spot;
-  useEffect(() => { if (tall) placed.current = spot; }, [spot, tall]);
+  // 껄룩이의 자리가 정해지기 전(spot.y가 0)에는 화면 왼쪽 위에 보이지 않게 숨기고, 정해지면 미끄러지지 않고 그 자리에 바로 나온다.
+  const isReady = tall > 0 && spot.y > 0;
+  const placed = useRef(spot.y > 0 ? spot : null);
+  const isMoving = placed.current !== null && placed.current !== spot;
+  useEffect(() => { if (isReady) placed.current = spot; }, [spot, isReady]);
   const wide = Math.min(desk && isWide ? deskSize.wide : isWide ? 380 : 420, innerWidth - 16);
   const x = Math.max(8, Math.min(spot.x + width / 2 - wide * 0.7, innerWidth - wide - 8));
   const y = Math.max(8, spot.y - tall - 10);
   const room = spot.y - 20;
   return (
-    <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: tall ? "visible" : "hidden" }}>
+    <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: isReady ? "visible" : "hidden" }}>
       <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > innerWidth / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
     </div>
   );
