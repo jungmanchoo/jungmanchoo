@@ -162,7 +162,17 @@ export function ClosetPage() {
             })}
           </ul>
           {choices[list].length === 0 && !(list === "owned" && (isFetching || error)) && <p className="py-8 text-center text-stone-600">{{ wishes: "하트를 누른 옷이 여기에 모여요.", owned: "산 옷이 여기에 모여요.", recent: "아직 본 옷이 없어요." }[list]}<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
-          {list === "owned" && photoClothes.length > 0 && <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">{photoClothes.map((cloth) => <li key={cloth.id} className="text-center text-sm"><ProductPicture product={findProduct(cloth.productId)!} className="h-20 w-full rounded-lg bg-[#e5dccb] p-1" />{cloth.name}</li>)}</ul>}
+          {list === "owned" && photoClothes.length > 0 && (
+            <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">
+              {photoClothes.map(({ id, name, photo }) => (
+                <li key={id} className="text-center text-sm">
+                  <img src={photo} alt="" className="h-20 w-full rounded-lg bg-stone-100 object-contain" />
+                  <span className="wrap-anywhere">{name}</span>
+                  <button type="button" aria-label={`${name} 빼기`} onClick={() => put({ photoClothes: photoClothes.filter((cloth) => cloth.id !== id) })} className="block min-h-11 w-full font-bold underline underline-offset-4">빼기</button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div hidden={looks.length === 0} className="mt-5 border-t border-stone-300 pt-3">
             <h2 className="font-bold">룩북</h2>
             <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink">{fittings ? <LookPictures outfit={look.outfit} /> : <Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />}{look.name}{Object.values(look.outfit).map((choice) => choice?.mend && <span key={choice.productId} className="block text-xs font-medium text-stone-600">{mendText(choice)}</span>)}</button></li>)}</ul>
