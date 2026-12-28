@@ -236,13 +236,16 @@ export function ClerkCompanion() {
     set({ open: true, target: null, working: "듣고 있어요", askedOn: screenNow.current });
     add({ from: "guest", text, path: pathNow.current });
     let said = null as Omit<Line, "id"> | null;
+    let hasShown = false;
+    const show = () => { if (said) { add(said); hasShown = true; said = null; } };
     try {
       for await (const event of answer(mine.signal)) {
         if (mine.signal.aborted) return;
-        if (event.type === "working") set({ working: event.text });
+        // 옷을 찾은 뒤에 할 일이 남았으면, 기다리는 동안 볼 수 있게 찾은 옷부터 보여 준다.
+        if (event.type === "working") { if (said?.productIds) show(); set({ working: event.text }); }
         else if (event.type === "go") router.push(event.path);
         else if (event.type === "point") set({ target: event.target });
-        else if (event.type === "say") { if (said) add(said); said = { from: "clerk", text: event.text, basis: event.basis }; }
+        else if (event.type === "say") { show(); said = { from: "clerk", text: event.text, basis: event.basis }; }
         else if (event.type === "products") {
           await loadProducts(event.productIds);
           said = { from: "clerk", text: "", ...said, productIds: event.productIds };
@@ -251,12 +254,12 @@ export function ClerkCompanion() {
         else if (event.type === "notFound") said = { from: "clerk", text: "", ...said, drops: await dropsOf(event.conditions) };
       }
       if (mine.signal.aborted) return;
-      if (said) add(said);
+      show();
     } catch (error) {
       if (mine.signal.aborted) return;
       console.warn(error);
-      if (said) add(said);
-      add({ from: "clerk", text: said ? "죄송해요, 답하다가 끊겼어요. 다시 말씀해 주시겠어요?" : "죄송해요, 잠깐 못 들었어요. 다시 말씀해 주시겠어요?" });
+      show();
+      add({ from: "clerk", text: hasShown ? "죄송해요, 답하다가 끊겼어요. 다시 말씀해 주시겠어요?" : "죄송해요, 잠깐 못 들었어요. 다시 말씀해 주시겠어요?" });
     } finally {
       if (listening.current === mine) { listening.current = null; set({ working: "" }); }
     }
