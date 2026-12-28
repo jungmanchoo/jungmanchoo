@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deploy.sh를 가짜 docker로, compose.yml을 진짜 docker로 시험합니다. 사용법: bash deploy/deploy.test.sh
+# deploy.sh를 가짜 docker로, compose.yml을 진짜 docker로, alert.sh를 가짜 curl로 시험합니다. 사용법: bash deploy/deploy.test.sh
 set -uo pipefail
 
 here=$(dirname "$(readlink -f "$0")")
@@ -198,8 +198,62 @@ touch "$work/api.env"; echo 'LLM_API_KEY = x' > "$work/clerk.env"
 config() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE=$1 docker compose -f "$here/compose.yml" config -q > "$work/out" 2>&1; echo $?; }
 expect missing "$(config "$work/none.env")" 0; expect malformed "$(config "$work/clerk.env")" 1
 
+# alert.sh는 가짜 journalctl과 curl로 시험한다.
+#   journal: 이번 배포(this-run)의 기록, offline: Discord 끊김, posts: 보낸 글, args: curl에 붙인 값
+cat > "$work/bin/journalctl" <<'FAKE_JOURNALCTL'
+#!/usr/bin/env bash
+[[ "$*" != *"-t jungmanchoo-deploy _SYSTEMD_INVOCATION_ID=this-run" ]] || cat "$FAKE/journal"
+FAKE_JOURNALCTL
+cat > "$work/bin/curl" <<'FAKE_CURL'
+#!/usr/bin/env bash
+[[ ! -e $FAKE/offline ]] || exit 6
+echo "$*" >> "$FAKE/args"
+cat "${*: -1}" > "$FAKE/url"
+jq -r .content >> "$FAKE/posts"
+FAKE_CURL
+chmod +x "$work/bin/journalctl" "$work/bin/curl"
+webhook=https://discord.com/api/webhooks/123/abc_DEF-9
+begin_alert() {
+  begin "$1"
+  echo "DISCORD_WEBHOOK_URL=$webhook" > "$FAKE/alert.env"
+  echo "web: 새 버전이 켜지지 않았습니다" > "$FAKE/journal"
+  touch "$FAKE/posts"
+}
+alert() { PATH="$work/bin:$PATH" ALERT_ENV="$FAKE/alert.env" ALERT_STATE="$FAKE/alert" SERVICE_RESULT=$2 INVOCATION_ID=this-run bash "$here/alert.sh" "$1" > "$work/out" 2>&1; code=$?; }
+posts() { grep -c -- "$1" "$FAKE/posts"; }
+
+begin_alert "배포가 성공하면 알리지 않음"
+alert deploy success; expect code "$code" 0; expect posts "$(posts '팀 서버')" 0
+
+begin_alert "배포가 실패하면 deploy.sh가 쓴 줄만 알림"
+echo "Error: postgresql://api:secret@db/x" >> "$FAKE/journal"
+alert deploy exit-code; expect code "$code" 0; expect posts "$(posts '팀 서버 배포 실패')" 1
+expect line "$(posts '^web: 새 버전이 켜지지 않았습니다$')" 1; expect secret "$(posts secret)" 0
+expect url "$(cat "$FAKE/url")" "url = \"$webhook\""; expect hidden "$(grep -c webhooks "$FAKE/args")" 0
+
+begin_alert "같은 실패는 한 번만, 다른 실패와 다시 난 실패는 또 알림"
+alert deploy exit-code; alert deploy exit-code; expect same "$(posts '팀 서버')" 1
+echo "api: 이미지를 받지 못했습니다" > "$FAKE/journal"; alert deploy exit-code; expect other "$(posts '팀 서버')" 2
+alert deploy success; alert deploy exit-code; expect again "$(posts '팀 서버')" 3
+
+begin_alert "Discord가 끊겨 못 보낸 알림은 다음에 보냄"
+touch "$FAKE/offline"; alert deploy exit-code; expect code "$code" 1; expect posts "$(posts '팀 서버')" 0
+rm "$FAKE/offline"; alert deploy exit-code; expect later "$(posts '팀 서버')" 1
+
+begin_alert "알림 주소가 없거나 잘못되면 보내지 않음"
+echo 'DISCORD_WEBHOOK_URL=https://example.com/x' > "$FAKE/alert.env"; alert deploy exit-code; expect wrong "$code" 1
+rm "$FAKE/alert.env"; alert deploy exit-code; expect missing "$code" 1; expect message "$(says DISCORD_WEBHOOK_URL)" 1
+expect posts "$(posts '팀 서버')" 0
+
+begin_alert "백업 실패는 배포와 따로, 날마다 알림"
+alert deploy exit-code; alert backup timeout; alert backup timeout; alert backup success; alert deploy exit-code
+expect deploy "$(posts '배포 실패')" 1; expect backup "$(posts '백업 실패.*timeout')" 2; expect line "$(posts '^web: ')" 1
+
+begin "배포와 백업이 끝나면 alert.sh를 부름"
+for s in deploy backup; do expect "$s" "$(grep -cxF "ExecStopPost=-/srv/jungmanchoo/alert.sh $s" "$here/systemd/jungmanchoo-$s.service")" 1; done
+
 begin "잘못된 명령을 거절함"
 run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2
 
 if [[ $failures -gt 0 ]]; then echo "FAIL ${failures}개"; exit 1; fi
-echo "PASS deploy.sh"
+echo "PASS deploy.sh, alert.sh"

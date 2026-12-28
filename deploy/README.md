@@ -35,7 +35,7 @@
 - 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
 - 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 처음에 한 번 실패하면 그 뒤로는 로그에 아무것도 남지 않으니 `docker ps`에 있는지 봅니다.
 - `clerk.env`를 고쳤으면 바로 `restart clerk`를 실행합니다. 파일이 없으면 껄룩이만 켜지지 않지만, `KEY = 값`처럼 이름 뒤에 빈칸이 있으면 `web`과 `api`의 배포까지 멈춥니다.
-- **앱 서버에서 배포나 백업이 실패해도 알림이 오지 않습니다.** `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
+- 배포나 백업이 실패하면 준호의 Discord로 알림이 옵니다. 배포는 같은 실패가 이어지면 처음 한 번만 옵니다. 앱 서버가 꺼졌거나, 타이머가 멈췄거나, 켜진 뒤에 몇 번이고 꺼졌다 켜지는 서버는 알리지 못합니다. 알림이 없어도 `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
 - `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
 
@@ -86,6 +86,8 @@ sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
 | `SHOP_API_URL` | `http://api:4000` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_EXTRA_BODY` | 말하는 AI |
 | `EMBED_BASE_URL`, `EMBED_API_KEY`, `EMBED_MODEL` | 뜻으로 옷을 찾는 모델. 옷을 넣을 때와 같아야 합니다 |
+
+`/etc/jungmanchoo/alert.env`에는 `DISCORD_WEBHOOK_URL=웹훅 주소` 한 줄을 적습니다. 주소를 아는 사람은 누구나 글을 쓸 수 있으니 `sudo chmod 600`으로 관리자만 읽게 하고, 채팅이나 레포에 올리지 않습니다. 이 파일이 없으면 알림만 오지 않고 배포와 백업은 그대로 됩니다. 적은 뒤에는 `sudo SERVICE_RESULT=시험 /srv/jungmanchoo/alert.sh deploy`로 시험 알림을 보내 봅니다. 서버에 `jq`와 `curl`이 있어야 합니다.
 
 DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
