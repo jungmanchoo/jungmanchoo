@@ -21,13 +21,12 @@ describe("AI에게 보내는 글", () => {
     expect(found).not.toContain(description.slice(0, 20));
   });
 
-  test("보고 있는 상품과 보이는 옷은 있을 때만 알린다", async () => {
+  test("보고 있는 상품과 보이는 옷을 알리고, 없으면 없다고 적는다", async () => {
     clerk.state.script = [saying("네, 말씀하세요."), saying("네, 말씀하세요.")];
     await clerk.talk("음 고민되네요", { who: "guest", page });
     await clerk.talk("음 고민되네요", { who: "guest" });
     const [looking, home] = clerk.state.heard.map(([system]) => String(system!.content));
     expect(looking).toContain(`지금 보고 있는 상품: {"id":"slacks"`);
-    expect(home).not.toContain("지금 보고 있는 상품:");
-    expect(home).not.toContain("화면에 보이는 옷:");
+    expect(home).toContain("지금 보고 있는 상품: 없음\n화면에 보이는 옷: 없음");
   });
 });
