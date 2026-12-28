@@ -11,6 +11,7 @@ import { useProducts } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { bodyTypeOf } from "@/features/fit/body-type";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
+import { SIMILAR_CM } from "@/features/fit/fitting-list";
 import { WornView } from "@/features/fit/worn-view";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
@@ -80,14 +81,16 @@ function Report({ member: saved }: { member: Member }) {
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
   // 몸과 기본옷이 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
   const body3d = bodyModel.data && { status: "ready" as const, reason: null, presetId: bodyModel.data.presetId, presetBody: bodyModel.data.presetBody, files: { bodyUrl: null, garmentUrl: bodyModel.data.bodyUrl, pressureUrl: null } };
+  // 키와 상관없이 가장 가까운 몸을 보여 주므로, 키가 많이 다르면 비슷하다고 하지 않는다.
+  const similar = !!bodyModel.data && Math.abs(bodyModel.data.presetBody.heightCm - saved.info.heightCm) <= SIMILAR_CM;
   const shownType = bodyModel.data ? bodyTypeOf(saved.info.sex, bodyModel.data.presetBody).nearest : undefined;
   return (
     <Page title={`${member.name} 님의 체형 리포트`} back={{ href: "/me", label: "마이페이지" }}>
       <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="flex min-w-0 flex-col md:max-h-[860px]">
-          <WornView model={body3d} label="나와 비슷한 체형의 3D 몸" angle={angle} onTurn={(by) => setAngle((now) => now + by)} spins
+          <WornView model={body3d} label={similar ? "나와 비슷한 체형의 3D 몸" : "3D 아바타"} angle={angle} onTurn={(by) => setAngle((now) => now + by)} spins
             className={avatarBox}
-            caption={(heightCm) => `비슷한 체형(키 ${heightCm}cm)의 3D 몸`}
+            caption={(heightCm) => (similar ? `비슷한 체형(키 ${heightCm}cm)의 3D 몸` : `키 ${heightCm}cm 아바타`)}
             instead={<Worn body={body} outfit={{ top: bestChoice(member, "knit"), bottom: bestChoice(member, "slacks") }} label="내 아바타" className={avatarBox} />} />
         </div>
         <div>

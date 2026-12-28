@@ -67,7 +67,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   // 상품 화면은 사는 단추가, 장바구니는 주문 단추가 아래쪽을 쓴다.
-  const isProduct = path.startsWith("/products/");
+  const isProduct = /^\/products\/[^/]+$/.test(path);
   const hasMenuBar = current === "/" && !isProduct && !["/cart", "/checkout", "/join", "/login"].includes(path);
   useEffect(() => {
     // 휴대폰에서 지금 있는 메뉴가 화면 밖에 있으면 보이게 옮긴다.

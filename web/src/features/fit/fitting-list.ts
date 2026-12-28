@@ -99,5 +99,5 @@ export function useFitting(product: Product, member: Member | null): Fitting | n
 }
 
 /** 키 차이가 이보다 크면 "비슷한 체형"이라고 하지 않는다. 임시 값 (cm) */
-const SIMILAR_CM = 5;
+export const SIMILAR_CM = 5;
 export const isSimilar = ({ body }: Fitting, member: Member | null) => !!member && Math.abs(body.heightCm - member.info.heightCm) <= SIMILAR_CM;
