@@ -1,7 +1,7 @@
 // 껄룩이가 화면마다 그 화면에 맞는 질문을 보여 주는지 본다
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindOn, productQuestions, screenQuestions } from "../src/features/clerk/screen-questions.ts";
+import { cartWords, kindOn, productQuestions, screenQuestions } from "../src/features/clerk/screen-questions.ts";
 
 const common = ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"];
 
@@ -25,6 +25,19 @@ test("치수로 고를 수 없는 손님에게는 치수로 고르는 질문을 
 test("상품 화면과 그 밖의 화면", () => {
   for (const path of ["/products/slacks", "/products/slacks/fitting"]) assert.deepEqual(screenQuestions(path, null, true), ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 찾아 줘"]);
   for (const path of ["/", "/closet", "/me/orders", "/listing"]) assert.deepEqual(screenQuestions(path, null, true), common, path);
+});
+
+test("장바구니에서는 담은 옷이 있을 때만 담은 옷에 대해 묻는다", () => {
+  assert.deepEqual(screenQuestions("/cart", null, false, true), ["담은 옷 저한테 다 맞아요?", "곧 품절되는 옷 있어요?", "담은 옷이랑 어울리는 옷 찾아 줘"]);
+  assert.deepEqual(screenQuestions("/cart", null, true, false), common);
+  assert.deepEqual(screenQuestions("/", null, true, true), common);
+});
+
+test("장바구니에서는 맞지 않는 옷이 있을 때만 먼저 말한다", () => {
+  const slacks = { name: "와이드 슬랙스", size: "S", problem: "허리가 작아요" };
+  assert.equal(cartWords([]), null);
+  assert.equal(cartWords([slacks]), "담으신 와이드 슬랙스 S 사이즈는 허리가 작아요. 담은 옷을 모두 봐 드릴까요?");
+  assert.equal(cartWords([slacks, { ...slacks, size: "M" }]), "담은 옷 가운데 2벌이 치수에 안 맞아요. 어떤 옷인지 봐 드릴까요?");
 });
 
 test("종류는 주소의 이름이 먼저고, 없으면 ?kind=를 본다", () => {

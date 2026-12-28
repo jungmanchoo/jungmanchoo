@@ -7,6 +7,8 @@ import type { ClerkOffer } from "./agent-contract";
  */
 
 const kindNames: Record<GarmentKind, string> = { pants: "바지", skirt: "스커트", top: "상의", outer: "아우터", dress: "원피스" };
+/** 담은 옷이 있을 때의 질문. 껄룩이 서버가 장바구니를 읽어 답한다. */
+export const cartQuestions = ["담은 옷 저한테 다 맞아요?", "곧 품절되는 옷 있어요?", "담은 옷이랑 어울리는 옷 찾아 줘"] as const;
 const common = ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"];
 /** 팔고 있는 옷이 나오는 말만 넣는다. 스커트와 원피스는 몇 벌뿐이라 값이나 색으로 거르면 나오는 옷이 없다. */
 const situations: Record<GarmentKind | "any", string[]> = {
@@ -26,14 +28,23 @@ export function kindOn(path: string, kindParam: string | null): GarmentKind | nu
   return isKind(kindParam) ? kindParam : null;
 }
 
-/** canFit은 치수를 넣고 맞춤 추천을 켠 손님인지. 아니면 치수로 고르는 질문을 뺀다. */
-export function screenQuestions(path: string, kind: GarmentKind | null, canFit: boolean): string[] {
+/** canFit은 치수를 넣고 맞춤 추천을 켠 손님인지. 아니면 치수로 고르는 질문을 뺀다. hasCart는 담은 옷이 있는지 */
+export function screenQuestions(path: string, kind: GarmentKind | null, canFit: boolean, hasCart = false): string[] {
+  if (path === "/cart" && hasCart) return [...cartQuestions];
   if (path.startsWith("/products/")) return ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 찾아 줘"];
   if (!/^\/(list|search|brand)(\/|$)/.test(path)) return common;
   const name = kind ? kindNames[kind] : "옷";
   // 화면에는 원피스의 핏 식이 없다.
   const fitting = canFit && kind !== "dress" ? [`저한테 맞는 ${name} 보여 줘`] : [];
   return [...fitting, `싼 ${name}부터 보여 줘`, ...situations[kind ?? "any"]].slice(0, 3);
+}
+
+/** 장바구니에서 먼저 건네는 말. 치수에 맞지 않는 옷이 있을 때만 말한다. problem은 "허리가 작아요"처럼 맞지 않는 까닭 */
+export function cartWords(misfits: { name: string; size: string; problem: string }[]): string | null {
+  if (misfits.length === 0) return null;
+  if (misfits.length > 1) return `담은 옷 가운데 ${misfits.length}벌이 치수에 안 맞아요. 어떤 옷인지 봐 드릴까요?`;
+  const [{ name, size, problem }] = misfits;
+  return `담으신 ${name} ${size} 사이즈는 ${problem}. 담은 옷을 모두 봐 드릴까요?`;
 }
 
 /** 목록에서 보여 주는 질문인지. 이 질문은 앞에서 찾던 조건을 잇지 않고 새로 찾는다. */

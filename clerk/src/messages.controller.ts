@@ -7,6 +7,7 @@ import { Conversations, ownerOf, Replaced } from "./conversations.js";
 import type { Env } from "./env.js";
 import { findMemories, type SavedMemories } from "./memories.js";
 import { PhotoError } from "./photo.js";
+import { type CartLine, findCart } from "./shop-cart.js";
 import { findShopper } from "./shopper.js";
 
 /** 화면은 20초 동안 아무것도 안 오면 사과한다. 그 절반마다 아직 하고 있다고 알린다. */
@@ -45,7 +46,9 @@ export class MessagesController {
         running.throwIfAborted();
         let saved: Promise<SavedMemories> | undefined;
         const memories = () => (saved ??= findMemories(this.source, cookie, running));
-        end(await untilAborted(this.clerk.answer(asked, shopper, conversation, running, (event) => { running.throwIfAborted(); if (event.type === "say") firstSay ??= performance.now(); stream.send(event); }, trace, memories), running));
+        let lines: Promise<CartLine[] | null> | undefined;
+        const cart = () => (lines ??= findCart(this.source, cookie, running));
+        end(await untilAborted(this.clerk.answer(asked, shopper, conversation, running, (event) => { running.throwIfAborted(); if (event.type === "say") firstSay ??= performance.now(); stream.send(event); }, trace, memories, cart), running));
       } finally {
         end(null);
       }
