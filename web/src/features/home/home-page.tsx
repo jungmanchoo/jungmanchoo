@@ -6,6 +6,7 @@ import type { Product } from "@/features/catalog/catalog-types";
 import { PriceLine, ProductRow } from "@/features/catalog/product-card";
 import { useBrands, usePersonalize, useProductList, useRecentProducts } from "@/api/queries";
 import { SERVER } from "@/api/server";
+import { isForSex } from "@/features/catalog/products";
 import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -38,15 +39,17 @@ function Section({ title, more, children }: { title: string; more?: string; chil
   );
 }
 
+type ListQuery = Pick<ReturnType<typeof useProductList>, "isPending" | "data" | "error" | "refetch">;
+
 /** 구역마다 따로 받아 와서, 하나가 늦거나 실패해도 나머지는 보인다. */
-function Loaded({ query, loading = <ProductsLoading />, children }: { query: ReturnType<typeof useProductList>; loading?: ReactNode; children: (products: Product[]) => ReactNode }) {
+function Loaded({ query, loading = <ProductsLoading />, children }: { query: ListQuery; loading?: ReactNode; children: (products: Product[]) => ReactNode }) {
   if (query.isPending) return loading;
   if (!query.data) return <LoadFailed what="옷을" error={query.error} onRetry={() => void query.refetch()} />;
   return children(query.data.items);
 }
 
 /** 줄마다 모양이 다른 목록. 단추를 누르면 그 자리에서 다음 옷들로 바뀐다. beside는 다른 구역이고, 그 구역의 첫 화면에 놓인 옷을 여기서는 빼고 보여 준다. */
-function WallSection({ title, more, query, wanted, beside, most = 1 }: { title: string; more: string; query: ReturnType<typeof useProductList>; wanted: RowShape[]; beside?: { query: ReturnType<typeof useProductList>; wanted: RowShape[] }; most?: number }) {
+function WallSection({ title, more, query, wanted, beside, most = 1 }: { title: string; more: string; query: ListQuery; wanted: RowShape[]; beside?: { query: ListQuery; wanted: RowShape[] }; most?: number }) {
   const [page, setPage] = useState(0);
   const loading = <WallLoading wanted={wanted} hasMore={most > 1} />;
   return (
@@ -127,21 +130,21 @@ export function HomePage() {
   const taste = useLife((state) => state.taste);
   const { member, account, personalized } = useShop();
   const personalize = usePersonalize();
-  const wantsFit = !SERVER && !!member && personalized;
+  const wearer = personalized ? member : null;
+  // 서버는 몸에 맞는 옷을 고르지 못해서(docs/api.md 3번), 손님 성별의 인기 상품을 넉넉히 받아 여기서 고른다.
+  const popular = useProductList(wearer ? { sort: "popular", gender: wearer.info.sex, limit: 50 } : { sort: "popular", limit: 21 });
+  const wearable = wearer && popular.data?.items.filter((product) => bestFit(wearer.body, product, wearer.preference).wearable);
   // 몸에 맞는 옷이 한 벌도 없으면 빈칸 대신 인기 상품을 보여 준다.
-  const fitting = useProductList({ sort: "popular", fit: "only", limit: 6 }, wantsFit);
-  const isPersonal = wantsFit && fitting.data?.items.length !== 0;
+  const isPersonal = !!wearer && wearable?.length !== 0;
+  const chosen: ListQuery = { ...popular, data: popular.data && { ...popular.data, items: (wearable?.length ? wearable : popular.data.items).slice(0, 21) } };
   // 한 가게가 옷을 한꺼번에 올려도 여러 가게의 옷이 섞이게 넉넉히 받는다.
   const newest = useProductList({ sort: "new", limit: 50 });
-  const chosen = useProductList({ sort: "popular", fit: isPersonal ? "only" : undefined, limit: 21 });
   const { seen, alike: found } = useRecentProducts().data ?? { seen: [], alike: [] };
   // 몸에 안 맞는 옷은 닮았어도 권하지 않는다. 치수를 몰라 잴 수 없는 옷은 남긴다.
   const fitsMe = (product: Product) => { const fit = member && bestFit(member.body, product, member.preference); return !fit?.known || fit.wearable; };
   const alike = personalized ? found.filter(fitsMe).slice(0, 8) : [];
-  // 성별을 모르는 옷(null)은 서버의 목록처럼 남긴다.
-  const forMySex = ({ gender }: Product) => !member || !gender || gender === "unisex" || gender === member.info.sex;
   // 본 옷이 쌓이기 전에는 가입할 때 고른 추구미로 고른다.
-  const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter((product) => forMySex(product) && fitsMe(product) && suits(product, taste as Taste)).slice(0, 8);
+  const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter((product) => isForSex(product, member?.info.sex) && fitsMe(product) && suits(product, taste as Taste)).slice(0, 8);
 
   return (
     <>
@@ -155,7 +158,7 @@ export function HomePage() {
       <KindShortcuts />
       <div className="wrap pt-8">
         <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href} className="flex-1"><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
-        <div className="-mt-6"><WallSection title={isPersonal ? `${member.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={chosenRows} /></div>
+        <div className="-mt-6"><WallSection title={isPersonal ? `${wearer.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? "/list/all?fit=only" : "/list/ranking"} query={chosen} wanted={chosenRows} /></div>
         <WallSection title="신상품" more="/list/new" query={newest} beside={{ query: chosen, wanted: chosenRows }} wanted={["trio", "six"]} most={3} />
         <Later place={place} name="colors" height={1390}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}

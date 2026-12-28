@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { SERVER } from "@/api/server";
 import { sellingOf, useSellingListings, useWork } from "@/features/seller/work-store";
+import type { Member } from "@/features/shell/shop-store";
 import type { Product } from "./catalog-types";
 import { moreProducts, moreReviews } from "./more-products";
 import { type Review, sampleProducts, sampleReviews } from "./sample-products";
@@ -38,6 +39,9 @@ export function useProducts(): Product[] {
   const listings = useSellingListings();
   return SERVER ? received : [...listings, ...everyProduct];
 }
+
+/** 손님의 성별에 권할 수 있는 옷인지. 성별을 모르는 옷은 서버의 목록처럼 남긴다. */
+export const isForSex = ({ gender }: Product, sex?: Member["info"]["sex"]) => !sex || !gender || gender === "unisex" || gender === sex;
 
 /** 장바구니에 담을 수 있는 옷인지. 서버에 연결하면 옷장의 연습 옷은 담을 수 없다. */
 export const canBuy = (id: string) => !SERVER || useReceived.getState().products.some((product) => product.id === id);
