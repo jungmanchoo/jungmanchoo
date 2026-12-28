@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { useAddToCart, useRemember } from "@/api/queries";
-import { PriceLine, ProductPicture } from "@/features/catalog/product-card";
+import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct, useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { fitLabel, bestFit } from "@/features/fit/fit-rules";
@@ -24,6 +24,8 @@ import { betweenSizes, firstWords, starters } from "./practice-agent";
 
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
 const deskSize = { wide: 360, tall: 300 };
+/** 옷 목록이 있을 때의 말풍선 너비. 옷 여섯 벌이 두 줄로 다 보이게 넓힌다. */
+const LIST_WIDE = 440;
 /** 결제와 가입처럼 손님이 집중해야 하는 화면에서는 나오지 않는다. */
 export const quietPlaces = ["/checkout", "/join", "/login", "/screens"];
 /** 스크롤바를 뺀 화면 너비. innerWidth에는 스크롤바가 들어 있어서, 오른쪽 끝에 두면 그 밑으로 들어간다. */
@@ -378,6 +380,7 @@ export function ClerkCompanion() {
   };
 
   if (isQuiet) return null;
+  const shown = desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines;
 
   return (
     <aside aria-label="점원 껄룩이">
@@ -387,9 +390,9 @@ export function ClerkCompanion() {
         <span className="absolute inset-x-0 bottom-0 block" style={{ height }}><ClerkBody ref={picture} className="size-full" /></span>
       </button>
       {(open || nudge) && !resting && !held && (
-        <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk}>
+        <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk} hasList={shown.some(({ productIds }) => productIds)}>
           {open
-            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
+            ? <Talk lines={shown} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
                 // 누른 단추가 사라지므로, 키보드를 쓰는 손님은 다시 켜는 단추에서 이어 간다.
                 onOff={() => { turnOffClerk(); requestAnimationFrame(() => document.getElementById("clerk-on")?.focus()); }} />
             : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
@@ -401,8 +404,8 @@ export function ClerkCompanion() {
 
 const CloseButton = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" aria-label={label} onClick={onClick} className="absolute right-1 top-1 grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button>;
 
-/** 껄룩이 곁에 뜨는 말풍선. 업무 모드에서는 구석에 작게 붙는다. */
-function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: number; y: number; ms: number }; width: number; height: number; isWide: boolean; desk: boolean; children: React.ReactNode }) {
+/** 껄룩이 곁에 뜨는 말풍선. 업무 모드에서는 구석에 작게 붙고, 옷 목록이 있으면 커진다. */
+function Bubble({ spot, width, height, isWide, desk, hasList, children }: { hasList: boolean; spot: { x: number; y: number; ms: number }; width: number; height: number; isWide: boolean; desk: boolean; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState(0);
   useLayoutEffect(() => {
@@ -417,13 +420,13 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
   const placed = useRef(spot.y > 0 ? spot : null);
   const isMoving = placed.current !== null && placed.current !== spot;
   useEffect(() => { if (isReady) placed.current = spot; }, [spot, isReady]);
-  const wide = Math.min(desk && isWide ? deskSize.wide : isWide ? 380 : 420, viewWidth() - 16);
+  const wide = Math.min(isWide ? (hasList ? LIST_WIDE : desk ? deskSize.wide : 380) : 420, viewWidth() - 16);
   const x = Math.max(8, Math.min(spot.x + width / 2 - wide * 0.7, viewWidth() - wide - 8));
   const y = Math.max(8, spot.y - tall - 10);
   const room = spot.y - 20;
   return (
     <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: isReady ? "visible" : "hidden" }}>
-      <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > viewWidth() / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
+      <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > viewWidth() / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk && !hasList ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
     </div>
   );
 }
@@ -448,14 +451,14 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRe
   return (
     <>
       {desk ? <CloseButton label="말풍선 닫기" onClick={onClose} /> : <div className="flex shrink-0 items-center justify-between pl-4 pr-1 pt-1"><b>껄룩이</b><span className="flex items-center"><button type="button" onClick={onRest} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">쉬게 하기</button><button type="button" onClick={onOff} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">끄기</button><button type="button" aria-label="말풍선 닫기" onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button></span></div>}
-      <div ref={end} aria-live="polite" className={`grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-1 ${desk ? "pr-12 pt-3" : ""}`}>
+      <div ref={end} aria-live="polite" className={`grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-1 ${desk ? "pr-12 pt-3" : ""}`}>
         {lines.length === 0 && !working && <div><p className="text-[17px]">어서 오세요! 어떤 옷 찾으세요?</p><Offers offers={starters(path)} onTake={onTake} /></div>}
         {lines.map((line, index) => line.from === "guest"
           ? <p key={line.id} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2 text-white">{line.text}</p>
           : <div key={line.id}>
               <p className="text-[17px]">{line.text}</p>
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
-              {line.productIds && <Found ids={line.productIds} isSmall={desk} />}
+              {line.productIds && <Found ids={line.productIds} isWide={desk} />}
               {line.offers && index === lines.length - 1 && !working && <Offers offers={line.offers} onTake={onTake} />}
               {!!line.drops?.length && index === lines.length - 1 && !working && <Drops drops={line.drops} onDrop={onDrop} />}
             </div>)}
@@ -469,31 +472,19 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRe
   );
 }
 
-function Found({ ids, isSmall }: { ids: string[]; isSmall: boolean }) {
+function Found({ ids, isWide }: { ids: string[]; /** 닫기 단추 옆까지 넓힌다. */ isWide: boolean }) {
   useProducts(); // 늦게 온 옷도 오는 대로 보여 준다.
   const member = useShop((state) => state.member);
-  if (isSmall) return (
-    <ul className="-mr-8 mt-2 grid grid-cols-3 gap-2">
-      {ids.map((id) => {
-        const product = findProduct(id);
-        return product && (
-          <li key={id} className="min-w-0"><Link href={`/products/${id}`} aria-label={product.name} className="press-card block rounded-xl border-2 border-stone-200 p-1.5 leading-snug hover:border-ink">
-            <span className="block h-16 rounded-lg bg-[#f1efec] p-1"><ProductPicture product={product} className="size-full" /></span>
-            <b className="mt-1 block truncate text-[15px]">{product.name}</b>
-            <span className="block truncate text-[15px]">{won(product.salePrice)}</span>
-          </Link></li>
-        );
-      })}
-    </ul>
-  );
   return (
-    <ul className="mt-2 grid gap-2">
+    <ul className={`mt-2 grid grid-cols-3 gap-2 ${isWide ? "-mr-8" : ""}`}>
       {ids.map((id) => {
         const product = findProduct(id);
         return product && (
-          <li key={id}><Link href={`/products/${id}`} className="press-card flex items-center gap-3 rounded-2xl border-2 border-stone-200 p-2 hover:border-ink">
-            <span className="h-20 w-16 shrink-0 rounded-xl bg-[#f1efec] p-1.5"><ProductPicture product={product} className="size-full" /></span>
-            <span className="min-w-0 leading-snug"><span className="block text-[15px] text-stone-600">{product.brand}</span><b className="block truncate">{product.name}</b><PriceLine product={product} />{member && <span className="block text-[15px] font-bold">{fitLabel(bestFit(member.body, product, member.preference))}</span>}</span>
+          <li key={id} className="min-w-0"><Link href={`/products/${id}`} className="press-card block h-full rounded-xl border-2 border-stone-200 p-1.5 text-[15px] leading-snug hover:border-ink">
+            <span className="block h-16 rounded-lg bg-[#f1efec] p-1"><ProductPicture product={product} className="size-full" /></span>
+            <b className="mt-1 line-clamp-2 break-words">{product.name}</b>
+            <span className="block truncate">{won(product.salePrice)}</span>
+            {member && <span className="block font-bold">{fitLabel(bestFit(member.body, product, member.preference))}</span>}
           </Link></li>
         );
       })}
