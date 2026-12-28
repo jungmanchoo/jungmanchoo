@@ -87,9 +87,10 @@ function List({ name, q }: { name: string; q: string }) {
   const isOnlySearch = !!q && filterCount === 0 && !onlyFit && !kind;
   const title = q ? `"${q}" 검색 결과` : list.title;
 
+  const wornToggle = member && <Toggle label="내가 입은 모습" checked={worn === "yes"} onChange={(value) => setWorn(value ? "yes" : "")} />;
   const filters = (
-    <div className="grid gap-6">
-      {allBrands.length > 0 && <fieldset>
+    <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-10">
+      {allBrands.length > 0 && <fieldset className="lg:col-span-2">
         <legend className="mb-2 font-bold">브랜드</legend>
         <div className="flex flex-wrap gap-x-6">
           {allBrands.map((brand) => (
@@ -102,11 +103,11 @@ function List({ name, q }: { name: string; q: string }) {
       <RangeBar legend="가격" max={topPrice} step={10000} marks={[0, 50000, 100000, topPrice]} format={manWon} value={[minPrice, maxPrice]} onChange={([from, to]) => change("price", from === 0 && to === topPrice ? [] : [`${from}-${to}`])} />
       <fieldset className="min-w-0">
         <legend className="mb-2 font-bold">색상</legend>
-        <div className="grid grid-cols-5 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-3">
+        <div className="grid grid-cols-5 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-3 lg:gap-x-1">
           {(Object.keys(colorFamilies) as ColorFamily[]).map((key) => { const { label, hex } = colorFamilies[key]; const on = colors.includes(key); return (
             <label key={key} className="group flex w-14 cursor-pointer flex-col items-center gap-1.5 text-sm max-sm:w-auto">
               <input type="checkbox" name="color" checked={on} className="peer sr-only" onChange={() => change("color", on ? colors.filter((item) => item !== key) : [...colors, key])} />
-              <span style={{ background: hex }} className="grid size-11 place-items-center rounded-full border border-black/15 ring-ink ring-offset-3 ring-offset-white transition-transform group-hover:scale-105 peer-checked:ring-2 peer-focus-visible:ring-4 peer-focus-visible:ring-sun">
+              <span style={{ background: hex }} className="grid size-11 place-items-center rounded-full border border-black/15 ring-ink ring-offset-3 ring-offset-white transition-transform group-hover:scale-105 peer-checked:ring-2 peer-focus-visible:ring-4 peer-focus-visible:ring-sun lg:ring-offset-stone-100">
                 {on && <Check size={21} strokeWidth={3} color={key === "white" || key === "beige" ? "#222" : "#fff"} />}
               </span>
               <span className={on ? "font-bold" : "text-stone-700"}>{label}</span>
@@ -114,7 +115,6 @@ function List({ name, q }: { name: string; q: string }) {
           ); })}
         </div>
       </fieldset>
-      {member && <Toggle label="내가 입은 모습으로 보기" checked={worn === "yes"} onChange={(value) => setWorn(value ? "yes" : "")} />}
     </div>
   );
 
@@ -130,6 +130,7 @@ function List({ name, q }: { name: string; q: string }) {
           </button>
         ))}
       </div>
+      <div className="mt-4 hidden rounded-2xl bg-stone-100 px-6 py-4 lg:block">{filters}</div>
 
       <div className="mb-5 mt-4 flex flex-wrap items-center gap-x-6 border-b border-ink pb-1">
         <p aria-live="polite" className="text-lg">옷 <b className="tabular-nums">{isPending ? "" : total}</b>벌</p>
@@ -137,12 +138,13 @@ function List({ name, q }: { name: string; q: string }) {
           {member ? <Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} />
             : <Link href={account ? "/join" : "/login"} onClick={comeBack} className="press inline-flex min-h-11 items-center font-bold underline underline-offset-4">내 몸에 맞는 옷만 보기</Link>}
         </div>
+        <div className="max-lg:hidden">{wornToggle}</div>
         <div className="ml-auto flex items-center gap-x-2">
           <select aria-label="순서" value={bodyFirst ? bodySort : sort} onChange={(event) => change("sort", event.target.value === list.sort ? [] : [event.target.value])} className="field-sizing-content min-h-11 bg-white px-1 font-medium">
             {sortKeys.map((key) => <option key={key} value={key}>{sorts[key].label}</option>)}
             {member && !onlyFit && <option value={bodySort}>내 몸에 맞는 옷 먼저</option>}
           </select>
-          <button type="button" onClick={() => setFilterOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
+          <button type="button" onClick={() => setFilterOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
         </div>
       </div>
       {onlyFit && <p className="mb-5 text-stone-700">{guessesGirth(member) && "짐작한 치수로 골랐어요. "}치수를 모르는 옷과 원피스는 뺐어요.{gender && <> <button type="button" onClick={() => change("gender", [])} className="min-h-11 font-bold text-ink underline underline-offset-4">다른 성별의 옷도 보기</button></>}</p>}
@@ -154,7 +156,7 @@ function List({ name, q }: { name: string; q: string }) {
       </div>
       {isFetchNextPageError ? <div className="mt-9"><LoadFailed what="다음 옷을" error={error} onRetry={() => void fetchNextPage()} /></div> : hasNextPage && <div key={products.length} ref={more} className="mt-9"><ProductsLoading /></div>}
 
-      <Sheet title="필터" open={filterOpen} onClose={() => setFilterOpen(false)} action={<Button className="w-full" onClick={() => setFilterOpen(false)}>옷 {total}벌 보기</Button>}>{filterOpen && filters}</Sheet>
+      <Sheet title="필터" open={filterOpen} onClose={() => setFilterOpen(false)} action={<Button className="w-full" onClick={() => setFilterOpen(false)}>옷 {total}벌 보기</Button>}>{filterOpen && <>{filters}<div className="mt-5">{wornToggle}</div></>}</Sheet>
     </div>
   );
 }
