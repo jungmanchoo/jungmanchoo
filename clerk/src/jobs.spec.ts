@@ -61,6 +61,12 @@ describe("앞에서 찾은 옷 가리키기", () => {
     expect(clerk.state.heard).toHaveLength(2);
   });
 
+  test("AI가 두 번째에 종류를 빠뜨리면 손님이 말한 종류만 찾는다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { goesWith: "found" }]), calling(["find_clothes", { rest: "단정한" }])];
+    const [, matched] = searchesIn(await clerk.talk("니트 찾고 거기에 어울리는 겉옷도 찾아 줘"));
+    expect(matched!.every((id) => garment(id).kind === "outer")).toBe(true);
+  });
+
   test("찾은 옷이 없으면 어울리는 옷도 고르지 못했다고 말한다", async () => {
     clerk.state.script = [calling(["find_clothes", { types: ["니트"], maxPrice: 10 }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }])];
     const events = await clerk.talk("10원 이하 니트랑 어울리는 바지");

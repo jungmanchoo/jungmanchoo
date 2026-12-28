@@ -35,12 +35,16 @@ function partsOf(text: string): string[] {
   });
 }
 
-/** mine을 찾는 이야기만 돌려준다. 다른 검색의 옷과 섞여 가를 수 없으면 빈 글이고, 그때는 AI가 읽은 조건을 그대로 믿는다. */
+/**
+ * mine을 찾는 이야기만 돌려준다. 다른 검색의 옷과 섞여 가를 수 없으면 빈 글이고, 그때는 AI가 읽은 조건을 그대로 믿는다.
+ * AI가 종류를 빠뜨렸으면 다른 검색이 찾지 않는 옷의 이야기를 고른다.
+ */
 export function ownWords(text: string, mine: Wanted, all: Wanted[]): string {
   const others = all.filter((one) => !overlaps(one, mine));
+  const isMine = (named: Wanted) => mine.kinds.length === 0 || overlaps(named, mine);
   return partsOf(text).filter((part) => {
     const named = namedIn(part);
-    return named.kinds.length === 0 ? aboutAll.test(part) : overlaps(named, mine) && !others.some((one) => overlaps(one, named));
+    return named.kinds.length === 0 ? aboutAll.test(part) : isMine(named) && !others.some((one) => overlaps(one, named));
   }).join(" ");
 }
 
