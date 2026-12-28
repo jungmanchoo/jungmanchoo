@@ -13,6 +13,7 @@ import { findModel, type ProductModel } from "./models.js";
 import { isOnSale, onSale, type Product, readProducts } from "./product.js";
 import { matching, type ProductCursor, type ProductQuery, productQuerySchema, searchSchema, suggestedBrands, suggestedNames } from "./product-query.js";
 import { alikeFor } from "./recommend.js";
+import { unfinishedPattern } from "./search-words.js";
 
 /** 최근 본 옷은 이만큼 보여 준다. */
 const SEEN_COUNT = 8;
@@ -118,10 +119,17 @@ export class ProductsController {
   /** 검색창에 적는 동안 보여 줄 브랜드와 옷 이름 */
   @Get("suggestions")
   async suggestions(@Query({ schema: suggestionsSchema }) { q }: z.infer<typeof suggestionsSchema>): Promise<{ brands: string[]; names: string[] }> {
-    if (!q.trim()) return { brands: [], names: [] };
-    const brands = await this.db.$queryRaw<{ name: string }[]>(suggestedBrands(q, SUGGESTED_BRANDS));
-    const names = await this.db.$queryRaw<{ name: string }[]>(suggestedNames(q, SUGGESTION_COUNT - brands.length));
-    return { brands: brands.map(({ name }) => name), names: names.map(({ name }) => name) };
+    const word = q.trim();
+    if (!word) return { brands: [], names: [] };
+    const suggest = async (unfinished?: string) => {
+      const brands = await this.db.$queryRaw<{ name: string }[]>(suggestedBrands(word, SUGGESTED_BRANDS, unfinished));
+      const names = await this.db.$queryRaw<{ name: string }[]>(suggestedNames(word, SUGGESTION_COUNT - brands.length, unfinished));
+      return { brands: brands.map(({ name }) => name), names: names.map(({ name }) => name) };
+    };
+    const found = await suggest();
+    // "슬랙스"를 적는 사이의 "슬래"처럼 찾은 것이 없으면, 이어질 수 있는 이름을 찾아 목록이 깜박이지 않게 한다.
+    const unfinished = found.brands.length + found.names.length === 0 && unfinishedPattern(word);
+    return unfinished ? suggest(unfinished) : found;
   }
 
   /** 최근 본 옷과, 손님의 기록과 닮은 옷. 로그인하지 않은 손님의 기록은 서버에 없다. */

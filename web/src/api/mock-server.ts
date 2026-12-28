@@ -2,7 +2,7 @@ import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOfColor } from "@/features/catalog/color-family";
 import { kindWords, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct, reviewsOf } from "@/features/catalog/products";
-import { hasWord } from "@/features/catalog/search-words";
+import { hasWord, joinedPattern, unfinishedPattern } from "@/features/catalog/search-words";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
@@ -36,7 +36,7 @@ function listProducts(params: URLSearchParams): Page<Product> {
   const base = findProduct(text("similarTo") || text("boughtWith"));
   let found = allProducts().filter((product) => {
     const about = `${product.brand} ${product.name} ${product.note} ${kindWords[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`.toLowerCase();
-    return words.every((word) => hasWord(about, product.kind, word))
+    return words.every((word) => hasWord(about, product.kind, word) || new RegExp(joinedPattern(word)).test(`${product.brand} ${product.name}`.toLowerCase()))
       && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
       && (!text("minPrice") || product.salePrice >= Number(text("minPrice"))) && (!text("maxPrice") || product.salePrice <= Number(text("maxPrice")))
@@ -57,18 +57,25 @@ function listProducts(params: URLSearchParams): Page<Product> {
   return { items: found.slice(start, end), nextCursor: end < found.length ? String(end) : null, total: found.length };
 }
 
-/** 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서로 보여 준다. 쇼핑몰 서버(api/src/products/product-query.ts)와 같게 둔다. */
+/** 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서로 보여 주고, 없으면 이어질 수 있는 이름을 보여 준다. 쇼핑몰 서버(api/src/products/product-query.ts)와 같게 둔다. */
 function suggest(q: string) {
-  const plain = (text: string) => text.toLowerCase().replace(/\s+/g, "");
-  const word = plain(q);
+  const word = q.trim().toLowerCase();
   if (!word) return { brands: [], names: [] };
-  const words = q.split(/\s+/).filter(Boolean);
-  const products = allProducts();
-  const brands = [...new Set(products.map(({ brand }) => brand))].filter((brand) => plain(brand).includes(word)).slice(0, 2);
-  const order = (name: string) => { const at = plain(name).indexOf(word); return at < 0 ? 2 : Math.min(at, 1); };
-  const found = sorted(products, "popular").filter(({ name, kind }) => order(name) < 2 || words.every((each) => hasWord(name.toLowerCase(), kind, each)));
-  const names = [...new Set(found.map(({ name }) => name))].sort((a, b) => order(a) - order(b));
-  return { brands, names: names.slice(0, 6 - brands.length) };
+  const words = word.split(/\s+/);
+  const joined = new RegExp(joinedPattern(word));
+  const products = sorted(allProducts(), "popular");
+  const pick = (hasName: (name: string, kind: Product["kind"]) => boolean, hasBrand: (name: string) => boolean) => {
+    const brands = [...new Set(products.map(({ brand }) => brand))].filter((brand) => hasBrand(brand.toLowerCase())).slice(0, 2);
+    const names = [...new Set(products.filter(({ name, kind }) => hasName(name.toLowerCase(), kind)).map(({ name }) => name))];
+    return { brands, names: names.sort((a, b) => order(a) - order(b)).slice(0, 6 - brands.length) };
+  };
+  const has = (name: string) => name.includes(word) || joined.test(name);
+  const order = (name: string) => { const text = name.toLowerCase(); return !has(text) ? 2 : text.startsWith(word) || text.search(joined) === 0 ? 0 : 1; };
+  const found = pick((name, kind) => has(name) || words.every((each) => hasWord(name, kind, each)), has);
+  const pattern = found.brands.length + found.names.length === 0 && unfinishedPattern(word);
+  if (!pattern) return found;
+  const unfinished = new RegExp(pattern);
+  return pick((name) => unfinished.test(name), (name) => unfinished.test(name));
 }
 
 /** 최근에 본 옷과, 두 벌 넘게 본 종류에서 고른 비슷한 옷 */
