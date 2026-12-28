@@ -6,13 +6,14 @@ import type { Prepared } from "../fixed.js";
 import type { Garment } from "../garment.js";
 import { type Shopper, wearerOf } from "../shopper.js";
 import { namesOther, saidBefore } from "../tools.js";
+import { types } from "./conditions.js";
 import { isPlainSearch } from "./plain.js";
 import { readQuery } from "./read-query.js";
 import { readReviewWish } from "./review-wish.js";
-import { garmentWords, kindWords, longestFirst, reviewTopics, typeWords } from "./words.js";
+import { colorWords, garmentWords, kindWords, longestFirst, reviewTopics, typeWords } from "./words.js";
 
 /*
- * 상품 질문, 사이즈 질문, 후기에 어떤 말이 있는지 묻는 말, 다른 이름으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
+ * 상품 질문, 사이즈 질문, 후기에 어떤 말이 있는지 묻는 말, 다른 이름으로 옷을 찾는 첫 말, 찾은 다음에 하나만 바꾸는 말에 AI 없이 답할 도구 부름을 만든다.
  * 뜻이나 어느 옷인지가 분명하지 않으면 null이고, AI가 답한다.
  */
 
@@ -234,4 +235,54 @@ export function hintedSearch(text: string, shopper: Shopper): Prepared | null {
   const isNamed = found.some(({ isGarment }) => isGarment) && !garmentWords.some((word) => left.includes(word));
   if (!isPlainSearch(isNamed ? `바지 ${left}` : left)) return null;
   return { name: "find_clothes", args: { target: wearerOf(shopper), ...readQuery(left).conditions, rest: found.map(({ rest }) => rest).join(" ") }, byRules: "near" };
+}
+
+/* 옷을 찾은 다음에 하나만 바꾸는 말. 글 전체가 아래 모양일 때만 답하고, 모르는 낱말이 하나라도 남으면 AI가 답한다. */
+const opening = "(?:(?:그럼|그러면|이번엔|이번에는) )?";
+const ending = "(?:요|[은는](?:요| ?어때요?)?|(?:으)?로(?:요| ?(?:보여|해|바꿔) ?(?:줘|주세요)요?)?)?";
+const only = (words: string) => new RegExp(`^${opening}(${words})${ending}$`);
+/** "흰 거", "검은 거"는 보여 준 옷 하나를 가리킬 수 있고, "연청"은 색 계열보다 좁은 말이다. */
+const notColorNouns = ["흰", "하얀", "까만", "검은", "파란", "빨간", "노란", "진청", "중청", "연청"];
+const onlyColor = only(`(?:${longestFirst(Object.values(colorWords).flat().filter((word) => !notColorNouns.includes(word))).join("|")})색?`);
+/** "반팔은?"은 보던 셔츠의 반팔일 수 있고, "점퍼"는 패딩이 아닌 것도 부른다. "짧은 치마", "마이"처럼 옷에 붙지 않는 종류는 넓은 종류로 바뀌어 버린다. */
+const garmentChanges = garmentWords.filter((word) => !["반팔", "반소매", "긴팔", "점퍼"].includes(word) && (readQuery(word).conditions.types ?? []).every((type) => types.includes(type)));
+const onlyGarment = only(garmentChanges.join("|"));
+const onlyPrice = only("\\d+(?:\\.\\d+)? ?[만천](?: ?\\d ?천)? ?원? ?(?:이하|미만|안쪽|안으로|까지|밑|아래|이상|부터)");
+const cheaperOfShown = new RegExp(`^${opening}그 ?중(?:에서?)? ?(?:더|제일|가장) ?(?:싼|저렴한) ?(?:거|것|게|걸(?:로)?|옷)(?:요|[은는]요?| ?(?:뭐야|뭐예요|있어요?|보여 ?줘요?|보여 ?주세요))?$`);
+
+type Search = NonNullable<Conversation["lastSearch"]>;
+/** 앞의 조건에서 색, 옷 종류, 값의 한쪽 가운데 하나만 바꾼다. 바꾸는 말이 아니면 null */
+function changed(said: string, { conditions, rest, byRules }: Search): Pick<Search, "conditions" | "rest"> | null {
+  const color = said.match(onlyColor)?.[1];
+  if (color) {
+    const colors = readQuery(color).conditions.colors!;
+    const notColors = conditions.notColors?.filter((one) => !colors.includes(one));
+    return { conditions: { ...conditions, colors, notColors }, rest };
+  }
+  const garment = said.match(onlyGarment)?.[1];
+  if (garment) {
+    // "골덴", "후리스"를 바꾼 낱말은 앞의 종류에만 맞을 수 있다.
+    if (byRules === "near") return null;
+    const { kinds, types } = readQuery(garment).conditions;
+    // 계절은 옷 종류를 빼는 조건이라 새 종류와 함께 두지 않는다.
+    const { season: _, ...kept } = conditions;
+    return { conditions: { ...kept, kinds, types }, rest: garment };
+  }
+  if (!onlyPrice.test(said)) return null;
+  const { minPrice, maxPrice } = readQuery(said).conditions;
+  // 다른 쪽 값이 있으면 그것도 그대로인지 알 수 없다. 0원은 값으로 읽지 않는다.
+  if (maxPrice ? conditions.minPrice !== undefined : !minPrice || conditions.maxPrice !== undefined) return null;
+  return { conditions: { ...conditions, ...(maxPrice ? { maxPrice } : { minPrice }) }, rest };
+}
+
+/** 상품 화면이 아닌 곳에서 하는, 앞의 검색에서 하나만 바꾸는 말. last는 바로 앞 답이 옷 찾기 한 번이었을 때만 있다. */
+export function followUp(text: string, conversation: Conversation, last: Conversation["lastSearch"], shopper: Shopper): Prepared | null {
+  const said = text.replace(/\s+/g, " ").replace(/[?.!~, ]+$/, "").trim();
+  // "아빠 선물" 다음의 말에 코드가 답하면 손님의 몸에 견주게 된다.
+  if (saidBefore(conversation).some((one) => namesOther.test(one))) return null;
+  if (cheaperOfShown.test(said)) return conversation.shownIds.length > 0 ? { name: "find_clothes", args: { among: "previous", cheapestFirst: true }, byRules: true } : null;
+  const next = last && changed(said, last);
+  if (!next) return null;
+  const { target } = next.conditions;
+  return { name: "find_clothes", args: { ...next.conditions, target: target ?? wearerOf(shopper), rest: next.rest }, byRules: last.byRules, ...(target ? { namedTarget: true } : {}) };
 }

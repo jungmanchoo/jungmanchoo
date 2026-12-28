@@ -106,7 +106,7 @@ test("이어지는 말: 그중에 더 싼 것은 앞에서 보여 준 옷에서�
   const first = shownIn(await clerk.talk("바지 보여 줘", { conversationId }));
   // 모델이 "그중에"를 놓치고 전체에서 찾으려 해도 앞에서 보여 준 옷에서만 고른다.
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], cheapestFirst: true }]), saying("싼 것부터 보여 드려요.")];
-  const second = shownIn(await clerk.talk("그중에 더 싼 거 있어?", { conversationId }));
+  const second = shownIn(await clerk.talk("그중에 좀 싼 거 있어?", { conversationId }));
   expect(second).toEqual([...first].sort((a, b) => garment(a).price - garment(b).price || second.indexOf(a) - second.indexOf(b)));
   expect(JSON.stringify(clerk.state.heard.at(-1))).toContain("바지 보여 줘");
 
