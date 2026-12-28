@@ -218,7 +218,8 @@ test("AI가 빈 답을 하거나 도구 이름을 글로 쓰면 한 번 더 묻�
   expect(await clerk.talk("음")).toEqual([{ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." }, { type: "done" }]);
   clerk.state.script = Array.from({ length: 9 }, () => calling(["measure_size", "{oops"], ["fly", {}]));
   const events = await clerk.talk("음");
-  expect(clerk.state.heard).toHaveLength(2 + 2 + 2 + 5);
+  // 한 답에 AI를 세 번까지만 부른다. (docs/specs/clerk-agent.md의 "못 한 일")
+  expect(clerk.state.heard).toHaveLength(2 + 2 + 2 + 3);
   expect(typesOf(events).slice(-2)).toEqual(["say", "done"]);
 });
 

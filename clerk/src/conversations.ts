@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { NewMemory } from "./contract.js";
 import type { Conditions } from "./garment.js";
 import type { Message } from "./llm.js";
+import type { Vague } from "./search/narrow.js";
 import type { Shopper } from "./shopper.js";
 
 /** 같은 대화에 새 말이 와서 멈춘 답 */
@@ -18,6 +19,8 @@ export type Conversation = {
   heard?: NewMemory[];
   /** 바로 앞 답이 옷 찾기 한 번이었으면 그때 실제로 쓴 조건. "흰색은?"처럼 하나만 바꾸는 말이 이어받는다. 대상(target)은 손님이 말한 것만 담는다. */
   lastSearch?: { conditions: Conditions; rest: string; byRules: true | "near" };
+  /** 바로 앞 말이 종류, 색, 값 없이 막연했으면 그때 찾은 조건. 좁히는 단추가 이어받는다. */
+  vague?: Vague;
 };
 type Kept = { conversation: Conversation; usedAt: number; arrival: number; running: AbortController | null };
 

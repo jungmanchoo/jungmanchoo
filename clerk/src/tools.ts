@@ -13,6 +13,8 @@ import { colors, conditionWords, kindNames, kinds, kindsOf, readConditions, seas
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { opinionsIn } from "./search/opinions.js";
+import type { Vague } from "./search/narrow.js";
+import { ownWords, type Wanted, wantedOf } from "./search/own-words.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
 import type { CartLine } from "./shop-cart.js";
@@ -54,10 +56,18 @@ export type Turn = {
   prepared?: Prepared;
   /** 이번 답의 검색 가운데 다음 말이 이어받을 수 있는 것 */
   searched?: Conversation["lastSearch"];
+  /** 종류, 색, 값을 말하지 않은 검색과 그때 보여 준 옷. 좁히는 단추를 만든다. */
+  vague?: Vague & { found: Garment[] };
+  /** 이번 답을 시작할 때 "그중에"가 가리키던 옷. 답하는 동안 새로 보여 준 옷과 섞이지 않는다. 없으면 대화에 적힌 것을 쓴다. */
+  earlier?: string[];
+  /** 이번 답에서 AI가 찾는 옷들. 둘 이상이면 손님의 말에서 그 옷의 이야기만 읽는다. */
+  searches?: Wanted[];
+  /** 이번 답에서 사이즈를 재는 옷이 둘 이상이라 단추에 옷 이름을 적는다. */
+  measuresMany?: boolean;
 };
 type Say = Extract<ClerkEvent, { type: "say" }>;
 /** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았는데 손님에게 줄 단추가 없으면 AI가 조건을 고쳐 다시 찾는다. */
-export type Result = { content: unknown; ends?: true };
+export type Result = { content: unknown; ends?: true; /** 손님의 부탁을 아직 하지 못함. 다른 일을 해서 말했더라도 AI에게 다시 묻는다. */ unfinished?: true };
 
 export const SHOWN = 6;
 /** 한 대화에서 지키는 취향의 수 */
@@ -82,7 +92,7 @@ const list = (values: readonly string[], description: string) => ({ type: "array
 const sameAs = (field: string, description: string, tool = "find_clothes의 ") => ({ type: "array", items: { type: "string" }, description: `${description}. ${tool}${field}에 있는 값` });
 const define = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): Tool =>
   ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
-const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품" };
+const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품. 이번에 함께 찾는 옷이면 found" };
 
 export const tools: Tool[] = [
   define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 찾기, 추천, 이어서 좁히기에 쓴다. '후기 좋은 바지'처럼 후기로 찾을 때도 쓰고, 후기 이야기는 적지 않는다.", {
@@ -96,7 +106,7 @@ export const tools: Tool[] = [
     season: { type: "string", enum: seasons, description: "손님이 계절을 말했을 때" },
     rest: { type: "string", description: "조건으로 나타낼 수 없는 말. 손님이 쓴 낱말을 맨 앞에 그대로 적고, 상품 이름에 쓰일 다른 이름이 있으면 나란히 적는다. 예: 야상이면 '야상, 필드 자켓, field jacket'. 느낌과 상황은 상품 설명에 나올 말로 푼다. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'. 손님이 말하지 않은 계절이나 종류는 덧붙이지 않는다" },
     among: { type: "string", enum: ["all", "previous", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
-    goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다" },
+    goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다. 이번에 함께 찾는 옷이면 found" },
     cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
     fitsMe: { type: "boolean", description: "손님이 자기 몸에 맞는 것만 보여 달라고 할 때" },
   }),
@@ -127,7 +137,7 @@ export async function runTool(name: string, raw: Record<string, unknown>, turn: 
   if (name === "read_product") return readProduct(raw, turn);
   // 장바구니는 화면의 단추로만 읽는다. AI의 도구 목록에 없고, AI가 지어 부르면 없는 도구다.
   if (name === "answer_cart" && turn.prepared?.name === name) return answerCart(raw.about, turn);
-  return { content: `${name}이라는 도구는 없음` };
+  return { content: `${name}이라는 도구는 없음`, unfinished: true };
 }
 
 /** AI에게 알려 주는 옷의 모양. 여기 적힌 값은 AI가 말해도 된다. */
@@ -135,12 +145,12 @@ export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: 
   ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: won(price), colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
 
 /** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
-async function chosen(raw: unknown, { page, conversation, store }: Turn): Promise<Garment | null> {
+async function chosen(raw: unknown, { page, conversation, earlier, store }: Turn): Promise<Garment | null> {
   const id = typeof raw === "string" && raw !== "" ? raw : page.productId;
-  if (!id || ![page.productId, ...page.visibleProductIds, ...conversation.shownIds].includes(id)) return null;
+  if (!id || ![page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds].includes(id)) return null;
   return (await store.byIds([id]))[0] ?? null;
 }
-const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것" };
+const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것", unfinished: true };
 
 function learn({ conversation, signal }: Turn, fact: unknown) {
   signal.throwIfAborted();
@@ -182,11 +192,11 @@ function keepPrice(given: Conditions, said: Conditions, text: string) {
     if (given.minPrice !== undefined && given.minPrice > given.maxPrice) given.minPrice = said.minPrice;
   }
 }
-function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | undefined {
+function amongOf(raw: unknown, text: string, { page, conversation, earlier = conversation.shownIds }: Turn): string[] | undefined {
   const isClear = !saysOther.test(text) && !saysOtherKind.test(text);
   if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
   const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
-  if (isPrevious && conversation.shownIds.length > 0) return conversation.shownIds;
+  if (isPrevious && earlier.length > 0) return earlier;
   // 가리키는 옷이 하나도 없으면 "없어요"라고 하기보다 모든 옷에서 찾는다.
   return (isPrevious || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
 }
@@ -242,16 +252,18 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const query = readConditions(raw);
   const base = outfit?.base ?? (raw.goesWith ? await chosen(raw.goesWith, turn) : null);
   if (raw.goesWith && !base) return unclear;
-  const said = readQuery(turn.text).conditions;
+  // 다른 옷도 함께 찾는 말이면 이 옷의 이야기에서만 조건을 읽는다. 누가 입을지와 취향은 말 전체에서 본다.
+  const words = (turn.searches?.length ?? 0) > 1 ? ownWords(turn.text, wantedOf(query.conditions), turn.searches!) : turn.text;
+  const said = readQuery(words).conditions;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
   // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
   if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;
   // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
-  if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(turn.text) && !refusesKind.test(turn.text)) query.conditions.kinds = said.kinds;
+  if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(words) && !refusesKind.test(words)) query.conditions.kinds = said.kinds;
   if (base?.target === "키즈") query.conditions.target = "키즈";
   // "아이 입힐 겨울 바지"라고 했는데 모델이 대상을 빠뜨리면 어른 옷만 나온다.
   if (!query.conditions.target && wantsKidsClothes(turn.text)) query.conditions.target = "키즈";
-  keepPrice(query.conditions, said, turn.text);
+  keepPrice(query.conditions, said, words);
 
   // 넣을 때 저장한 뜻끼리 견주므로 AI를 부르지 않는다. 저장한 뜻이 없으면 같은 종류를 낱말로 찾는다.
   // 코드가 읽은 말은 뜻을 묻지 않는다. 다 읽었으면 물을 것이 없고, 다른 이름을 바꿨으면 상품에 쓰는 낱말이 이미 있다.
@@ -261,7 +273,7 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   if (like && !meaning) query.rest = like.type;
 
   // 후기로 찾아 달라는 말은 코드가 읽고 센다. 비슷한 옷은 단추로 찾으므로 보지 않는다.
-  const wish = similarTo ? undefined : readReviewWish(turn.text)?.wish;
+  const wish = similarTo ? undefined : readReviewWish(words)?.wish;
   if (wish) query.rest = withoutWish(query.rest, wish);
   // 싼 것부터 볼 때는 별점과 후기 수의 순서를 함께 지킬 수 없다.
   const reviews = wish && (wish.by === "opinion" || raw.cheapestFirst !== true) ? await store.reviewed() : null;
@@ -275,7 +287,7 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const putsFirst = (target: Conditions["target"]) => !onlyFitting && fits !== undefined && isForShopper(target, shopper, turn.text);
   const options = {
     count: SHOWN,
-    among: amongOf(raw.among, turn),
+    among: amongOf(raw.among, words, turn),
     except: outfit ? outfit.except : base ? [base.id] : similarTo ? [similarTo.id] : undefined,
     keep: onlyFitting ? fits : undefined,
     cheapestFirst: raw.cheapestFirst === true,
@@ -354,11 +366,11 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   // 다른 방법으로 찾았거나, AI나 단추가 남은 말을 쓴 검색은 조건만으로 다시 만들 수 없어 이어받지 않는다.
   const isOrdinary = !base && !similarTo && !wish && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto && !turn.prepared?.isGuess && (!query.rest || byRules !== undefined);
   const carry = () => { if (isOrdinary) turn.searched = carried(used.conditions, query.rest, turn); };
-  const words = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
-  const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
+  const wordsFor = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
+  const place = !options.among ? "" : options.among === (turn.earlier ?? conversation.shownIds) ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   // 조건이 둘 이상인 단추는 아래의 말과 조건을 빼는 단추로 답한다. 그보다 적으면 뺄 것이 없어 따로 말한다.
-  if (found.length === 0 && turn.prepared?.settles && (words.conditions?.length ?? 0) < 2) {
+  if (found.length === 0 && turn.prepared?.settles && (wordsFor.conditions?.length ?? 0) < 2) {
     const kind = used.conditions.kinds?.[0];
     const name = kind ? kindNames[kind] : "옷";
     // 그런 옷이 하나도 없으면 치수 탓이 아니다.
@@ -371,8 +383,8 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
     return { content: { found: [] }, ends: true };
   }
   if (found.length === 0) {
-    turn.missed ??= words.conditions ?? [];
-    (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
+    turn.missed ??= wordsFor.conditions ?? [];
+    (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${wordsFor.missing}` });
     // 조건이 둘 이상이면 화면이 하나씩 빼는 단추를 주므로 여기서 끝낸다. 그보다 적으면 누를 것이 없어 AI가 이어받는다.
     // 코드가 풀어 보지 않은 검색도 AI가 이어받는다. 여자 바지를 본 손님의 "회색으로"를 AI가 보여 준 옷에서만 찾았으면, 스스로 고칠 수 있어야 한다.
     const ends = turn.prepared?.settles || (mayLoosen && turn.missed.length > 1) || undefined;
@@ -386,7 +398,7 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
     // 어울리는 옷의 색은 손님이 말했을 때만 뺐다고 말한다. 아니면 AI가 고른 색이다.
     used.dropped && !(base && used.dropped.colors && !used.dropped.colors.some((color) => said.colors?.includes(color))) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
     unfitted,
-    `${place}${words.found} ${found.length}벌 골라 왔어요.`,
+    `${place}${wordsFor.found} ${found.length}벌 골라 왔어요.`,
     onlyFitting && profile && (isGuessedFor(found, profile) ? " 짐작한 치수로 보고 맞는 옷만 골랐어요." : " 치수를 보고 몸에 맞는 옷만 골랐어요."),
     putsFirst(used.conditions.target) && fitNote(found, fits!, profile!, options.cheapestFirst || ranked !== null),
     why(),
@@ -399,6 +411,11 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const content = { found: found.map(brief) };
   learn(turn, content);
   carry();
+  const isVague = (["kinds", "types", "colors", "notColors", "minPrice", "maxPrice"] as const).every((key) => used.conditions[key] === undefined);
+  if (isVague && !base && !similarTo && !wish && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto) {
+    const kept = carried(used.conditions, query.rest, turn);
+    turn.vague = kept && { conditions: kept.conditions, rest: kept.rest, found };
+  }
   return { content, ends: true };
 }
 
@@ -514,10 +531,11 @@ function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[
   // 품절이거나, 남은 색이 없거나, 색 이름을 모르면 담을 수 없다. 다른 옷을 찾거나 상품 화면에서 직접 고르게 한다.
   if (offered.length === 0) return page.productId === garment.id ? [{ kind: "say", label: "비슷한 옷 보여 줘" }] : [{ kind: "open", label: "상품 보기", path }];
   const productId = garment.id;
+  const name = turn.measuresMany ? `${garment.name} ` : "";
   // 밑단을 줄이면 교환과 반품이 안 되므로 줄이지 않고 담는다. 줄일지는 장바구니에서 손님이 고른다.
   return [
-    ...offered.flatMap(({ size, colors }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
-    ...offered.map(({ size, hemCutCm, colors }): ClerkOffer => ({ kind: "wear", label: `${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
+    ...offered.flatMap(({ size, colors }) => colors.map((colorName): ClerkOffer => ({ kind: "addToCart", label: `${name}${colorName} ${size} 담기`, item: { productId, size, colorName, hemCutCm: 0 } }))),
+    ...offered.map(({ size, hemCutCm, colors }): ClerkOffer => ({ kind: "wear", label: `${name}${colors[0]} ${size} 입어 보기`, item: { productId, size, colorName: colors[0]!, hemCutCm } })),
   ];
 }
 

@@ -1,0 +1,217 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { calling, garment, saidIn, saying, shownIn, startClerk, typesOf } from "./app.spec-util.js";
+import type { ClerkEvent } from "./contract.js";
+
+/* 한 번에 여러 일을 부탁한 말. 명세는 docs/specs/clerk-agent.md */
+
+let clerk: Awaited<ReturnType<typeof startClerk>>;
+beforeAll(async () => { clerk = await startClerk(); }, 60_000);
+afterAll(() => clerk.stop());
+beforeEach(() => { clerk.state.script = []; clerk.state.heard = []; });
+
+const slacks = { path: "/products/slacks", productId: "slacks" };
+const searchesIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? [event.productIds] : []));
+const labelsIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers.map(({ label }) => label) : []));
+const pricesOf = (ids: string[]) => ids.map((id) => garment(id).price);
+const resultsOf = (heard: number) => clerk.state.heard[heard]!.flatMap(({ role, content }) => (role === "tool" ? [String(content)] : []));
+
+describe("앞에서 찾은 옷 가리키기", () => {
+  test("찾은 옷의 사이즈는 AI를 더 부르지 않고 잰다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["measure_size", { productId: "found" }])];
+    const events = await clerk.talk("니트 찾고 사이즈도 봐 줘");
+    expect(clerk.state.heard).toHaveLength(1);
+    const [first] = shownIn(events);
+    expect(saidIn(events)[1]).toContain(`${garment(first!).name} 치수로 재 봤어요.`);
+  });
+
+  test("도구를 돌리는 차례와 상관없이, AI가 적은 순서에서 바로 앞의 검색을 가리킨다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["read_product", { productId: "found", field: "material", about: "소재" }], ["find_clothes", { kinds: ["pants"] }], ["measure_size", { productId: "found" }])];
+    const events = await clerk.talk("니트 찾아서 소재 알려 주고 바지 찾아서 사이즈도 봐 줘");
+    const [knits, pants] = searchesIn(events);
+    const said = saidIn(events).join("\n");
+    expect(said).toContain(`${garment(knits![0]!).name}의 소재`);
+    expect(said).toContain(`${garment(pants![0]!).name} 치수로 재 봤어요.`);
+  });
+
+  test("어울리는 옷은 찾은 옷을 AI에게 알려 주고 한 번 더 부른다", async () => {
+    clerk.state.script = [
+      calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }]),
+      async (messages) => {
+        const { goesWith } = JSON.parse(String(messages.findLast(({ role }) => role === "tool")!.content)) as { goesWith: string };
+        return calling(["find_clothes", { kinds: ["pants"], colors: ["black"], goesWith }]);
+      },
+    ];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    expect(clerk.state.heard).toHaveLength(2);
+    const [knits, pants] = searchesIn(events);
+    expect(pants!.every((id) => garment(id).kind === "pants")).toBe(true);
+    expect(saidIn(events)).toEqual([expect.stringContaining("니트 조건으로"), expect.stringContaining(`${garment(knits![0]!).name}에 어울리는 옷으로`)]);
+    // 첫 결과가 먼저 나가고, 화면이 그것을 바로 보여 주도록 working이 뒤따른다.
+    expect(typesOf(events)).toEqual(["working", "say", "products", "working", "working", "say", "products", "done"]);
+  });
+
+  test.each([undefined, "없는 번호"])("AI가 두 번째에 옷 번호를 빠뜨리거나 틀려도 기다리던 옷에 어울리게 찾는다: %s", async (goesWith) => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }]), calling(["find_clothes", { kinds: ["pants"], goesWith }])];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    expect(saidIn(events)[1]).toContain(`${garment(shownIn(events)[0]!).name}에 어울리는 옷으로`);
+    expect(clerk.state.heard).toHaveLength(2);
+  });
+
+  test("찾은 옷이 없으면 어울리는 옷도 고르지 못했다고 말한다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"], maxPrice: 10 }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }])];
+    const events = await clerk.talk("10원 이하 니트랑 어울리는 바지");
+    expect(saidIn(events)).toEqual([expect.stringContaining("못 찾았어요"), "먼저 찾을 옷이 없어서 어울리는 옷은 고르지 못했어요."]);
+    expect(events).toContainEqual({ type: "notFound", conditions: ["10원 이하", "니트"] });
+  });
+});
+
+describe("부탁마다 다른 조건", () => {
+  // AI가 값을 빠뜨렸을 때 코드가 손님의 말에서 채우는 값
+  const search = async (text: string, ...calls: Record<string, unknown>[]) => {
+    clerk.state.script = [calling(...calls.map((args): [string, Record<string, unknown>] => ["find_clothes", args]))];
+    return clerk.talk(text, { who: "guest" });
+  };
+  const knit = { types: ["니트"] };
+  const pants = { kinds: ["pants"] };
+
+  test.each(["니트랑 5만원 이하 바지 보여 줘요", "니트 보여 주고 5만원 이하 바지도 찾아 줘"])("%s: 값은 바지에만 건다", async (text) => {
+    const [knits, found] = searchesIn(await search(text, knit, pants));
+    expect(Math.max(...pricesOf(found!))).toBeLessThanOrEqual(50_000);
+    expect(knits).toEqual(shownIn(await search("니트 보여 줄래요?", knit)));
+  });
+
+  test("10만원 이하 상의랑 5만원 이하 바지 보여 줘요: 저마다 제 값을 지킨다", async () => {
+    const said = saidIn(await search("10만원 이하 상의랑 5만원 이하 바지 보여 줘요", { kinds: ["top"] }, pants));
+    expect(said).toEqual([expect.stringContaining("100,000원 이하, 상의 조건으로"), expect.stringContaining("50,000원 이하, 바지 조건으로")]);
+  });
+
+  test("후기 좋은 니트랑 바지: 바지는 후기로 찾지 않는다", async () => {
+    const said = saidIn(await search("후기 좋은 니트랑 바지", knit, pants));
+    expect(said[0]).toContain("후기");
+    expect(said[1]).not.toContain("후기");
+  });
+
+  test("니트랑 그거에 어울리는 5만원 이하 바지: 니트에는 값을 걸지 않는다", async () => {
+    const said = saidIn(await search("니트랑 그거에 어울리는 5만원 이하 바지", knit, { ...pants, goesWith: "found" }));
+    expect(said[0]).toMatch(/^니트 조건으로/);
+  });
+
+  test("둘 다 5만원 이하라고 하면 둘 다 지킨다", async () => {
+    const said = saidIn(await search("반팔티랑 바지 보여 줘요. 둘 다 5만원 이하로요", { types: ["반팔티"] }, pants));
+    expect(said).toEqual([expect.stringContaining("50,000원 이하"), expect.stringContaining("50,000원 이하")]);
+  });
+
+  test("한 가지를 다시 찾을 때는 말 전체의 값을 지킨다", async () => {
+    clerk.state.script = [calling(["find_clothes", { maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
+    const shown = shownIn(await clerk.talk("4만원 이하로 있을까요?", { who: "guest" }));
+    expect(shown.length).toBeGreaterThan(0);
+    expect(Math.max(...pricesOf(shown))).toBeLessThanOrEqual(40_000);
+  });
+});
+
+describe("못 한 일", () => {
+  /** 부를 때마다 새로 만든다. 서버가 받은 답의 "found"를 진짜 번호로 고쳐 쓴다. */
+  const twoJobs = () => calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }]);
+
+  test("AI가 두 번째에 말로만 답하면, 그 말을 하고 못 고른 옷을 다시 부탁하는 단추를 준다", async () => {
+    clerk.state.script = [twoJobs(), saying("어떤 느낌의 바지가 좋으세요?")];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    const { name } = garment(shownIn(events)[0]!);
+    expect(saidIn(events).slice(1)).toEqual(["어떤 느낌의 바지가 좋으세요?", `${name}에 어울리는 바지를 아직 고르지 못했어요.`]);
+    expect(labelsIn(events)).toEqual([`${name}에 어울리는 바지 찾아 줘`]);
+  });
+
+  test("AI가 두 번째에 멈추면 처음부터 다시 찾지 않고, 한 일은 대화에 남긴다", async () => {
+    const options = { conversationId: crypto.randomUUID() };
+    clerk.state.script = [twoJobs()];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘", options);
+    expect(searchesIn(events)).toHaveLength(1);
+    expect(saidIn(events)[1]).toMatch(/어울리는 바지를 아직 고르지 못했어요\.$/);
+    clerk.state.script = [saying("네, 말씀하세요.")];
+    clerk.state.heard = [];
+    await clerk.talk("음 고민되네요", options);
+    expect(resultsOf(0)).toHaveLength(2);
+  });
+
+  test("AI가 첫 검색을 되풀이하면 두 번 보여 주지 않는다", async () => {
+    clerk.state.script = [twoJobs(), calling(["find_clothes", { types: ["니트"] }]), saying("더 필요한 것이 있으세요?")];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    expect(searchesIn(events)).toHaveLength(1);
+    expect(clerk.state.heard).toHaveLength(3);
+  });
+
+  test("한 답에 AI를 세 번까지만 부른다", async () => {
+    const again = () => calling(["fly", {}]);
+    clerk.state.script = [twoJobs(), again(), again(), again()];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    expect(clerk.state.heard).toHaveLength(3);
+    expect(saidIn(events).at(-1)).toMatch(/고르지 못했어요\.$/);
+  });
+
+  test("취향이 아닌 말과 되풀이한 부름은 못 한 일이 아니다", async () => {
+    clerk.state.script = [calling(["remember_taste", { likes: false, kinds: ["skirt"] }], ["find_clothes", { kinds: ["pants"] }], ["find_clothes", { kinds: ["pants"] }])];
+    await clerk.talk("치마 말고 바지 보여 줄래요?");
+    expect(clerk.state.heard).toHaveLength(1);
+  });
+
+  test("아무것도 하기 전에 AI가 되물으면 그 말만 한다", async () => {
+    clerk.state.script = [calling(["measure_size", { productId: "없는 번호" }]), saying("어떤 옷을 말씀하세요?")];
+    expect(saidIn(await clerk.talk("그거 맞을까"))).toEqual(["어떤 옷을 말씀하세요?"]);
+  });
+});
+
+test("같은 말 안의 그중에는 앞의 답에서 보여 준 옷이고, 다음 말의 그중에는 이번에 보여 준 옷 모두다", async () => {
+  const options = { conversationId: crypto.randomUUID() };
+  clerk.state.script = [calling(["find_clothes", { types: ["니트"] }])];
+  const knits = shownIn(await clerk.talk("포근한 니트 좀 골라 줄래요?", options));
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"] }], ["find_clothes", { types: ["니트"], among: "previous", cheapestFirst: true }])];
+  const events = await clerk.talk("바지 보여 주고 아까 니트 가운데 싼 것도 알려 줘", options);
+  expect(searchesIn(events)[1]!.every((id) => knits.includes(id))).toBe(true);
+  clerk.state.script = [calling(["find_clothes", { among: "previous", cheapestFirst: true }])];
+  const next = await clerk.talk("그중에 제일 싼 거", options);
+  expect(shownIn(next).every((id) => shownIn(events).includes(id))).toBe(true);
+});
+
+test("두 옷의 사이즈를 재면 담기 단추에 옷 이름을 적는다", async () => {
+  clerk.state.script = [calling(["measure_size", {}], ["find_clothes", { types: ["니트"] }], ["measure_size", { productId: "found" }])];
+  const events = await clerk.talk("이거 맞아요? 니트도 찾아서 사이즈 봐 줘", { page: slacks });
+  const carts = labelsIn(events).filter((label) => label.endsWith("담기"));
+  const [knit] = shownIn(events);
+  expect(carts.some((label) => label.startsWith(garment("slacks").name))).toBe(true);
+  expect(carts.some((label) => label.startsWith(garment(knit!).name))).toBe(true);
+});
+
+describe("막연한 부탁", () => {
+  const vague = (messages = {}) => calling(["find_clothes", { season: "winter", rest: "데일리", ...messages }]);
+
+  test("먼저 보여 주고 좁히는 단추를 준다. 누르면 AI 없이, 상품 화면에서도 앞의 조건을 지킨다", async () => {
+    const options = { conversationId: crypto.randomUUID(), who: "guest" } as const;
+    clerk.state.script = [vague()];
+    const events = await clerk.talk("겨울에 입을 거 좀 골라 줘", options);
+    const kinds = new Set(shownIn(events).map((id) => garment(id).kind));
+    const labels = labelsIn(events);
+    expect(kinds.size).toBeGreaterThan(1);
+    expect(labels.length).toBeGreaterThan(0);
+    clerk.state.heard = [];
+    const next = await clerk.talk(labels[0]!, { ...options, page: slacks });
+    expect(clerk.state.heard).toHaveLength(0);
+    expect(saidIn(next)[0]).toContain("겨울");
+    expect(new Set(shownIn(next).map((id) => garment(id).kind)).size).toBe(1);
+  });
+
+  test("종류나 값을 말했거나 남이 입을 옷이면 주지 않는다", async () => {
+    clerk.state.script = [vague({ kinds: ["outer"] })];
+    expect(labelsIn(await clerk.talk("겨울에 입을 겉옷 좀 골라 줘", { who: "guest" }))).toEqual([]);
+    clerk.state.script = [vague()];
+    expect(labelsIn(await clerk.talk("엄마 겨울에 입으실 거 좀 골라 줘", { who: "guest" }))).toEqual([]);
+  });
+
+  test("다른 말을 한 뒤에는 그 단추의 글을 특별히 다루지 않는다", async () => {
+    const options = { conversationId: crypto.randomUUID(), who: "guest" } as const;
+    clerk.state.script = [vague(), saying("네, 말씀하세요."), saying("어떤 상의를 찾으세요?")];
+    const [label] = labelsIn(await clerk.talk("겨울에 입을 거 좀 골라 줘", options));
+    await clerk.talk("음 고민되네요", options);
+    await clerk.talk(label!, options);
+    expect(clerk.state.heard).toHaveLength(3);
+  });
+});
