@@ -20,7 +20,7 @@ export function RangeBar({ legend, max, step, value, marks, format, onChange }: 
   const [from, to] = shown;
   const text = from === 0 && to === max ? "전체" : to === max ? `${format(from)} 이상` : from === 0 ? `${format(to)} 이하` : `${format(from)} ~ ${format(to)}`;
   return (
-    <fieldset className="w-full min-w-0 lg:w-96">
+    <fieldset className="w-full min-w-0">
       <legend className="sr-only">{legend}</legend>
       <p className="mb-1 flex items-baseline justify-between"><b>{legend}</b><output className="text-lg font-bold tabular-nums">{text}</output></p>
       <div className="range-bar relative h-11">

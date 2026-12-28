@@ -4,18 +4,19 @@ import type { Cm, Garment, GarmentKind, Product, Size } from "@/features/catalog
 import { findOddCells, type OddCell } from "./odd-values";
 import type { Draft, Evidence, Listing } from "./seller-types";
 
+/** 이름은 손님이 보는 사이즈표(product-page.tsx)와 같다. 단면은 둘레가 아니라 옷을 펴 놓고 잰 폭이다. */
 export const measures: Record<GarmentKind, { key: string; label: string }[]> = {
-  pants: [{ key: "waist", label: "허리" }, { key: "hip", label: "엉덩이" }, { key: "length", label: "총장" }],
-  skirt: [{ key: "waist", label: "허리" }, { key: "hip", label: "엉덩이" }, { key: "length", label: "총장" }],
-  top: [{ key: "shoulder", label: "어깨" }, { key: "chest", label: "가슴" }, { key: "sleeve", label: "소매" }, { key: "length", label: "총장" }],
-  outer: [{ key: "shoulder", label: "어깨" }, { key: "chest", label: "가슴" }, { key: "sleeve", label: "소매" }, { key: "length", label: "총장" }],
-  dress: [{ key: "shoulder", label: "어깨" }, { key: "chest", label: "가슴" }, { key: "sleeve", label: "소매" }, { key: "length", label: "총장" }],
+  pants: [{ key: "waist", label: "허리단면" }, { key: "hip", label: "엉덩이단면" }, { key: "length", label: "총장" }],
+  skirt: [{ key: "waist", label: "허리단면" }, { key: "hip", label: "엉덩이단면" }, { key: "length", label: "총장" }],
+  top: [{ key: "shoulder", label: "어깨너비" }, { key: "chest", label: "가슴단면" }, { key: "sleeve", label: "소매길이" }, { key: "length", label: "총장" }],
+  outer: [{ key: "shoulder", label: "어깨너비" }, { key: "chest", label: "가슴단면" }, { key: "sleeve", label: "소매길이" }, { key: "length", label: "총장" }],
+  dress: [{ key: "shoulder", label: "어깨너비" }, { key: "chest", label: "가슴단면" }, { key: "sleeve", label: "소매길이" }, { key: "length", label: "총장" }],
 };
 
 /** 몰라도 올릴 수 있는 치수. 적으면 손님에게 밑단 줄이기까지 알려 줄 수 있다. */
 export const extraMeasures: Record<GarmentKind, { key: string; label: string }[]> = {
-  pants: [{ key: "inseam", label: "안쪽 기장" }, { key: "hem", label: "밑단" }, { key: "thigh", label: "허벅지" }, { key: "frontRise", label: "앞밑위" }, { key: "backRise", label: "뒤밑위" }],
-  skirt: [{ key: "hem", label: "밑단" }], dress: [{ key: "hem", label: "밑단" }], top: [], outer: [],
+  pants: [{ key: "inseam", label: "안쪽 기장" }, { key: "hem", label: "밑단단면" }, { key: "thigh", label: "허벅지단면" }, { key: "frontRise", label: "앞밑위" }, { key: "backRise", label: "뒤밑위" }],
+  skirt: [{ key: "hem", label: "밑단단면" }], dress: [{ key: "hem", label: "밑단단면" }], top: [], outer: [],
 };
 /** 화면의 칸과 서버의 치수 이름 */
 const cmNames: Record<string, string> = {

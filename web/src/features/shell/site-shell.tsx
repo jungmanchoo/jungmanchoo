@@ -50,7 +50,7 @@ function WorkHeader({ isSeller, path, logoutButton, logoutError }: { isSeller: b
 
 const footerLinks: [string, [string, string][]][] = [
   ["고객센터", [...(shows.askSeller ? [["/me/questions", "상품 문의"] as [string, string]] : []), ["/me/orders", "주문과 배송 조회"], ["/care", "수선"]]],
-  ["쇼핑", [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ["/me/coupons", "쿠폰"]]],
+  ["쇼핑", [["/list/new", "신상품"], ["/list/ranking", "랭킹"], ...(SERVER ? [] : [["/me/coupons", "쿠폰"] as [string, string]])]],
   ["입점", [["/seller", "판매자 센터"]]],
 ];
 

@@ -2,6 +2,7 @@
 import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
+import { askAgain } from "@/features/clerk/clerk-store";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
 import { type Member, useShop } from "@/features/shell/shop-store";
@@ -39,6 +40,8 @@ export function followStores(client: QueryClient) {
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
+      // 로그인 화면과 가입 화면에는 껄룩이가 없어서, 돌아온 화면에서 다시 묻는다.
+      if ((now.accountId && now.accountId !== old.accountId) || (now.member && !old.member)) askAgain();
       if (now.recent !== old.recent) refresh("recent");
       // 어느 화면에서 입혀 보든 여기로 모인다. 밑단만 고친 것은 다시 입어 본 것으로 치지 않고, 서버에 없는 예시 옷은 알리지 않는다.
       // 옷을 벗은 칸은 키가 남고 값만 undefined다.
