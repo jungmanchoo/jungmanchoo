@@ -10,7 +10,7 @@ const presetSchema = z.object({
   /** 이 체형을 "비슷한 체형"으로 보여 줄 손님의 키. 양쪽 끝을 포함한다. */
   forHeightCm: z.tuple([cm, cm]).refine(([from, to]) => from <= to, "forHeightCm은 작은 키를 먼저 적어야 합니다."),
   body: z.object({ heightCm: cm, shoulderCm: cm, chestGirthCm: cm, waistGirthCm: cm, hipGirthCm: cm, inseamCm: cm }),
-  /** 이 체형의 몸만 든 GLB. 없으면 null */
+  /** 이 체형의 몸과 기본옷이 든 GLB. 없으면 null */
   bodyUrl: z.string().min(1).nullable().default(null),
 });
 type Preset = z.infer<typeof presetSchema>;
@@ -43,7 +43,7 @@ export type ProductModel = {
   files: { bodyUrl: string | null; garmentUrl: string; pressureUrl: null };
 };
 
-/** docs/api.md 12번의 BodyModel. 이 체형의 몸만 든 파일 */
+/** docs/api.md 12번의 BodyModel. 이 체형의 몸과 기본옷이 든 파일 */
 export type BodyModel = {
   presetId: string;
   presetBody: Preset["body"];
@@ -76,7 +76,7 @@ export async function findModel(file: string, profile: BodyProfile, wanted: { pr
   return { status: "ready", reason: null, presetId: preset.id, presetBody: preset.body, files: { bodyUrl: model.bodyUrl, garmentUrl: model.garmentUrl, pressureUrl: null } };
 }
 
-/** 손님과 비슷한 체형의 몸만 든 3D 파일. 없으면 null. */
+/** 손님과 비슷한 체형의 몸과 기본옷이 든 3D 파일. 없으면 null. */
 export async function findBodyModel(file: string, profile: BodyProfile): Promise<BodyModel | null> {
   const list = await readList(file);
   if (!list) return null;
