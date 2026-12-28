@@ -292,8 +292,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",
     isGuessedSex && !used.conditions.target && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
-    // 어울리는 옷의 색은 AI가 골랐을 수 있어 뺐다고 말하지 않는다.
-    used.dropped && !(base && used.dropped.colors) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
+    // 어울리는 옷의 색은 손님이 말했을 때만 뺐다고 말한다. 아니면 AI가 고른 색이다.
+    used.dropped && !(base && used.dropped.colors && !used.dropped.colors.some((color) => said.colors?.includes(color))) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
     onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",

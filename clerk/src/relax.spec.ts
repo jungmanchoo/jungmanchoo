@@ -145,6 +145,13 @@ test("어울리는 옷의 색은 뺐다고 말하지 않는다", async () => {
   expect(shown()).toEqual(["m-slacks", "w-shorts"]);
 });
 
+test("어울리는 옷이라도 손님이 말한 색이면 뺐다고 말한다", async () => {
+  const { find, said, shown } = turnOf("이거에 어울리는 보라색 바지", { page: { path: "/products/w-coat", productId: "w-coat", visibleProductIds: [] } });
+  await find({ goesWith: "w-coat", colors: ["purple"] });
+  expect(said()).toBe("보라색 조건에 맞는 옷이 없어서 그 조건은 뺐어요. w-coat에 어울리는 옷으로 2벌 골라 왔어요.");
+  expect(shown()).toEqual(["m-slacks", "w-shorts"]);
+});
+
 test("조건을 풀어 몇 번을 다시 찾아도 뜻은 한 번만 묻는다. 뜻을 읽는 AI가 멈춰도 같다", async () => {
   vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
   for (const fails of [false, true]) {
