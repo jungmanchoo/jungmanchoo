@@ -287,9 +287,9 @@
         if (parts.length > 1) node.replaceWith(...parts.map((part, at) => at % 2 ? make("span", { className: "unit", textContent: part }) : part));
       }
     };
-    // 종합 추천과 한 줄 까닭, 사이즈끼리 견준 표, 담기. 숫자가 든 까닭은 원래 글(#why)이 말하고, 눌러야 나온다
+    // 종합 추천과 한 줄 이유, 사이즈끼리 견준 표, 담기. 숫자가 든 이유는 원래 글(#why)이 말하고, 눌러야 나온다
     const reason = make("p", { id: "reason" }), chart = make("table", { id: "chart" });
-    const because = make("button", { type: "button", id: "because", textContent: "추천한 까닭 자세히", onclick: () => { because.setAttribute("aria-expanded", root.classList.toggle("because")); } });
+    const because = make("button", { type: "button", id: "because", textContent: "추천 이유", onclick: () => { because.setAttribute("aria-expanded", root.classList.toggle("because")); } });
     because.setAttribute("aria-expanded", false);
     // 담기는 바깥의 상품 화면이 한다(fitting-page.tsx). 여기서는 추천한 사이즈를 알리고, 받은 글을 단추에 적는다
     const buy = make("button", { type: "button", id: "buy", hidden: true, onclick: () => parent.postMessage({ buy: true }, location.origin) });
