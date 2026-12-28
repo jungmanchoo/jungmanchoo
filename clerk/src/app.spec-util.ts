@@ -15,6 +15,8 @@ import { exampleShoppers } from "./shopper-examples.js";
 /* 가짜 AI, 가짜 쇼핑몰 서버, 메모리 속 PostgreSQL로 서버 전체를 켠다. */
 
 export const samples = JSON.parse(readFileSync(new URL("../data/samples.json", import.meta.url), "utf8")) as Garment[];
+/** 후기가 없는 가짜 옷 저장소에 붙인다. */
+export const noReviews = { reviewsOf: async () => null, reviewed: async () => new Map() };
 export const garment = (id: string) => samples.find((one) => one.id === id)!;
 
 async function sampleDb(): Promise<PGlite> {

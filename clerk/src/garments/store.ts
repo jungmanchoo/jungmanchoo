@@ -2,7 +2,9 @@ import { Logger } from "@nestjs/common";
 import type { Db } from "../db.js";
 import type { Garment, ReadQuery } from "../garment.js";
 import type { Embed } from "../llm.js";
+import type { Counted } from "../search/review-wish.js";
 import { byConditions, byMeaning, byWords, mix, type Filter } from "../search/search.js";
+import type { ReviewDigest } from "./reviews.js";
 
 const CANDIDATES = 40;
 export type FindOptions = { count: number; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; /** 이 옷을 앞에 놓는다. 빼지는 않는다. 값 순서에서는 쓰지 않는다. */ first?: (garment: Garment) => boolean; /** 보여 줄 만큼 자르기 전에 순서를 다시 정한다. first 다음에 하고, 값 순서에서는 쓰지 않는다. */ arrange?: (found: Garment[]) => Garment[]; /** first와 arrange로 옮길 옷을 찾을 가까운 옷의 수. 없으면 조건에 맞는 옷을 모두 본다. */ reach?: number; cheapestFirst?: boolean; signal?: AbortSignal; /** 이미 아는 뜻. null이면 낱말로만 찾고, 없으면 rest의 뜻을 AI에게 묻는다. */ meaning?: number[] | null };
@@ -55,6 +57,26 @@ export class GarmentStore {
     const { rows } = await this.db.query("select meaning::text as meaning from search_products where id = $1", [id]);
     const [row] = rows as { meaning: string | null }[];
     return row?.meaning ? (JSON.parse(row.meaning) as number[]) : null;
+  }
+
+  /** 쇼핑몰에 달린 후기. 없으면 null */
+  async reviewsOf(id: string): Promise<ReviewDigest | null> {
+    return (await this.digests("select count, stars, fits, lines, opinions from review_digests where product_id = $1", [id]))[0] ?? null;
+  }
+
+  /** 옷마다 센 후기. 글은 길어서 읽지 않는다. shortcut: 모든 옷을 읽는다. 수만 벌이 되어 느리면 순서를 SQL로 정한다. */
+  async reviewed(): Promise<Map<string, Counted>> {
+    return new Map((await this.digests('select product_id as id, count, stars, opinions from review_digests', [])).map(({ id, ...counted }) => [id, counted]));
+  }
+
+  /** 켜자마자는 표가 아직 없을 수 있다. 그때는 후기가 없는 것으로 본다. 42P01은 PostgreSQL이 없는 표에 주는 번호다. */
+  private async digests(sql: string, values: unknown[]) {
+    try {
+      return (await this.db.query(sql, values)).rows;
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "42P01") return [];
+      throw error;
+    }
   }
 
   /** 뜻을 읽는 AI가 늦거나 멈춰도 검색은 되어야 하므로, 그때는 낱말 순위만 쓴다. */

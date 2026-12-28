@@ -60,6 +60,8 @@ function Report({ member: saved }: { member: Member }) {
   const { body, preference, info, measuredParts = [], photoParts = [] } = member;
   const savedPhotoParts = saved.photoParts ?? [];
   const sourceOf = (part: BodyPart) => (measuredParts.includes(part) ? "직접 잰 값" : photoParts.includes(part) ? "사진으로 잰 값" : "짐작한 값");
+  // 다섯 치수가 모두 짐작한 값이면 줄마다 되풀이하지 않고 위에 한 번만 적는다.
+  const allGuessed = !editing && parts.every(({ key }) => !measuredParts.includes(key) && !photoParts.includes(key));
   const guessed = guessesGirth(member);
   const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])], photoParts });
   const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts, photoParts }); };
@@ -116,9 +118,10 @@ function Report({ member: saved }: { member: Member }) {
             {/* 저장하는 동안 적은 값은 사라지므로 칸을 막는다. */}
             <fieldset disabled={saveBody.isPending} className="min-w-0 disabled:opacity-60">
               {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} />{savedPhotoParts.length > 0 && !sameInfo(info, saved.info) && <p className="rounded-xl bg-sunlight px-4 py-3 font-bold">키, 몸무게, 나이, 성별을 바꾸면 사진으로 잰 치수가 지워져요. 저장한 뒤 사진을 다시 재 주세요.</p>}<p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
+              {allGuessed && <p className="mb-3 text-stone-700">키와 몸무게로 짐작한 치수예요.</p>}
               <dl className="divide-y divide-stone-200 border-y border-stone-200">
                 {!editing && <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>}
-                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}<span className="ml-2 text-[15px] text-stone-600">{sourceOf(key)}</span>{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
+                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!allGuessed && <span className="ml-2 text-[15px] text-stone-600">{sourceOf(key)}</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className={`w-16 tabular-nums ${editing ? "text-center" : "text-right"}`}>{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
               </dl>
             </fieldset>
           </form>
