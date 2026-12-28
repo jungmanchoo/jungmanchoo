@@ -3,7 +3,9 @@
 (() => {
   const root = document.documentElement;
   try { if (top === self || !top.location.pathname.startsWith("/products/")) return; } catch { return; }
-  // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "자세히 보기"에서만 보인다
+  // 손님에게는 밝은 배경을 보여 준다. 비교 화면 안의 아바타 창도 같다
+  root.classList.add("bright");
+  // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "자세히"에서만 보인다
   if (root.classList.contains("em")) {
     const outer = parent.document.documentElement, calm = () => root.classList.toggle("calm", outer.classList.contains("guest") && !outer.classList.contains("deep"));
     new MutationObserver(calm).observe(outer, { attributes: true, attributeFilter: ["class"] });
@@ -16,15 +18,30 @@
   const watch = (target, options, run) => { new MutationObserver(run).observe(target, options); run(); };
   const press = (button, on) => { if (button.getAttribute("aria-pressed") !== String(on)) button.setAttribute("aria-pressed", on); };
 
+  // 짧은 이름 앞에 그림을 붙이고, 온전한 이름은 화면을 읽어 주는 기능과 마우스를 올렸을 때 나오게 둔다
+  const icons = { avatar: "M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5 11h14M12 11v5M12 16l-3 5M12 16l3 5", camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6", follow: "M7 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 11v5l-2 4M7 16l2 4M4 13l3-2 3 2M17 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 11v5l-2 4M17 16l2 4M14 13l3-2 3 2" };
+  const label = (target, icon, short, full) => {
+    target.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[icon]}"/></svg>${short}`;
+    target.title = full;
+    target.setAttribute("aria-label", full);
+  };
+  /** 부위마다 남거나 모자란 cm를 한 줄로 줄인다. 예: "허리 3cm, 엉덩이 10cm 여유" */
+  const brief = (parts) => {
+    const say = (list, word) => (list.length ? `${list.map(([part, cm]) => `${part} ${Math.round(Math.abs(cm))}cm`).join(", ")} ${word}` : "");
+    const near = parts.filter(([, cm]) => Math.abs(cm) < 0.5).map(([part]) => part);
+    return [say(parts.filter(([, cm]) => cm <= -0.5), "작음"), near.length ? `${near.join(", ")} 딱 맞음` : "", say(parts.filter(([, cm]) => cm >= 0.5), "여유")].filter(Boolean).join(", ");
+  };
+
   // ---------- 웹캠 화면 ----------
   function webcam() {
     const isCamera = () => document.body.classList.contains("mirror");
     const close = () => { $("panel").hidden = true; };
 
     // 위: 보는 방법 세 가지
-    const avatar = make("button", { type: "button", textContent: "아바타로 보기", onclick: () => { if (isCamera()) $("moveb").click(); else close(); } });
-    $("start").textContent = "카메라로 입어 보기";
-    $("follow").textContent = "내 동작 따라 하기";
+    const avatar = make("button", { type: "button", onclick: () => { if (isCamera()) $("moveb").click(); else close(); } });
+    label(avatar, "avatar", "아바타", "아바타로 보기");
+    label($("start"), "camera", "카메라", "카메라로 입어 보기");
+    label($("follow"), "follow", "따라 하기", "내 동작 따라 하기");
     $("bar").prepend(avatar);
 
     // 아래: 자주 쓰는 동작. 나머지 동작과 옷은 단추를 눌러야 나온다
@@ -58,8 +75,9 @@
     $("items").before($("home"));
 
     // 오른쪽 위: 이 사이즈가 맞는지
-    const head = make("summary"), body = make("div"), link = make("a", { textContent: "사이즈끼리 견주기" });
-    const card = make("details", { id: "answer", open: innerWidth > 760, hidden: true }, head, body, make("details", { className: "fold" }, make("summary", { textContent: "자세한 치수" }), $("info")), link);
+    const head = make("div", { className: "sizes" }), line = make("p"), body = make("div"), link = make("a", { textContent: "사이즈 비교" });
+    const more = make("details", { className: "fold" }, make("summary", { textContent: "자세히" }), body, $("info"), link);
+    const card = make("div", { id: "answer", hidden: true }, head, line, more);
     document.body.append(card);
     const josa = (word, a, b) => word + ((word.charCodeAt(word.length - 1) - 44032) % 28 ? a : b);
     const answer = () => {
@@ -82,13 +100,17 @@
       if (hem) lines.push(`바지가 발목보다 ${hem[1]}cm ${hem[2] === "깁" ? "길어요" : "짧아요"}`);
       const advice = [...(note?.querySelectorAll("li") ?? [])].map((line) => line.textContent).filter((line) => /추천 사이즈|입을 수 있는 사이즈|맞는 사이즈|흘러내릴/.test(line)).sort((a, b) => Number(/사이즈/.test(b)) - Number(/사이즈/.test(a)));
       const height = $("items").querySelector("strong")?.textContent.match(/\d{3}/)?.[0];
-      head.replaceChildren(make("strong", { textContent: size && size !== "예시" ? `${size} 사이즈` : "입은 결과" }), ...(fit ? [make("span", { textContent: fit })] : []), ...(isBest ? [make("em", { textContent: "추천" })] : []));
+      const best = isBest ? size : advice.join(" ").match(/추천 사이즈는 (.+?)(?:예요|이에요)/)?.[1];
+      const named = (tag, name) => make(tag, tag === "button" ? { type: "button" } : {}, name, ...(name === best ? [make("em", { textContent: "추천" })] : []));
+      head.replaceChildren(...(sizes.length > 1 ? sizes.map((own) => { const button = named("button", own.textContent); button.onclick = () => own.click(); press(button, own.getAttribute("aria-pressed") === "true"); return button; }) : size && size !== "예시" ? [named("strong", size)] : []));
+      const eases = cells.filter(([part]) => part !== "허벅지").map(([part, , , ease]) => [part, Number(ease)]).filter(([, cm]) => Number.isFinite(cm));
+      line.textContent = stretches && eases.some(([, cm]) => cm < 0) ? "몸에 붙게 늘려 입는 옷" : brief(eases);
+      line.className = !stretches && eases.some(([, cm]) => cm <= -0.5) ? "small" : "";
       const own = note?.querySelector(".cmp");
       link.hidden = !own || sizes.length < 2;
       if (own) link.href = own.href;
       body.replaceChildren(
-        ...(sizes.length > 1 ? [make("div", { className: "sizes" }, ...sizes.map((own) => { const button = make("button", { type: "button", textContent: own.textContent, onclick: () => own.click() }); press(button, own.getAttribute("aria-pressed") === "true"); return button; }))] : []),
-        make("ul", {}, ...[...new Set([...advice, ...lines])].map((line) => make("li", { textContent: line }))),
+        make("ul", {}, ...[...new Set([...(fit ? [fit] : []), ...advice, ...lines])].map((line) => make("li", { textContent: line }))),
         make("small", { textContent: height ? `키 ${height}cm 아바타에게 입힌 결과예요` : "아바타에게 입힌 결과예요" }));
     };
     watch($("items"), { childList: true }, answer);
@@ -105,7 +127,7 @@
       if (title.textContent !== name) title.textContent = name;
       if ($("home").hidden === isClothes) $("home").hidden = !isClothes;
       // 카메라를 켜면 내 모습을 가리지 않게 접는다
-      if (isCamera() !== wasCamera) { wasCamera = isCamera(); card.open = !wasCamera && innerWidth > 760; }
+      if (isCamera() !== wasCamera) { wasCamera = isCamera(); if (wasCamera) more.open = false; }
     };
     watch(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "hidden", "aria-pressed"] }, show);
   }
@@ -117,12 +139,12 @@
     tab("size").textContent = "치수";
     tab("feel").textContent = "착용감";
     $("tabs").prepend(tab("all"));
-    document.querySelector("#go [data-go=wear]").textContent = "카메라로 입어 보기";
-    document.querySelector("#go [data-go=follow]").textContent = "내 동작 따라 하기";
+    label(document.querySelector("#go [data-go=wear]"), "camera", "카메라", "카메라로 입어 보기");
+    label(document.querySelector("#go [data-go=follow]"), "follow", "따라 하기", "내 동작 따라 하기");
 
-    // 동작은 넷만 먼저 보인다
-    const first = ["", "walk", "sit", "stairs"], acts = $("acts");
-    const rest = make("button", { type: "button", textContent: "다른 동작", id: "restActs", onclick: () => { acts.classList.toggle("all"); rest.textContent = acts.classList.contains("all") ? "접기" : "다른 동작"; } });
+    // 동작은 셋만 먼저 보인다
+    const first = ["", "walk", "sit"], acts = $("acts");
+    const rest = make("button", { type: "button", textContent: "더 보기", id: "restActs", onclick: () => { acts.classList.toggle("all"); rest.textContent = acts.classList.contains("all") ? "접기" : "더 보기"; } });
     const setActs = () => {
       if (!acts.children.length || rest.isConnected) return;
       for (const name of first) { const button = acts.querySelector(`[data-a="${name}"]`); button.classList.add("first"); acts.append(button); }
@@ -131,11 +153,11 @@
     };
     watch(acts, { childList: true }, setActs);
 
-    // 치수와 착용감 탭, 단위가 붙은 숫자는 "자세히 보기"를 눌러야 나온다
-    const deep = make("button", { type: "button", id: "deep", textContent: "자세히 보기" });
+    // 추천한 까닭, 치수와 착용감 탭, 단위가 붙은 숫자는 "자세히"를 눌러야 나온다
+    const deep = make("button", { type: "button", id: "deep", textContent: "자세히" });
     deep.onclick = () => {
       const on = root.classList.toggle("deep");
-      deep.textContent = on ? "간단히 보기" : "자세히 보기";
+      deep.textContent = on ? "간단히" : "자세히";
       press(deep, on);
       if (!on) tab("all").click();
     };
@@ -161,7 +183,20 @@
         if (parts.length > 1) node.replaceWith(...parts.map((part, at) => at % 2 ? make("span", { className: "unit", textContent: part }) : part));
       }
     };
-    watch(document.body, { childList: true, subtree: true }, wrap);
+    // 카드마다 사이즈와 한 줄만 먼저 보인다. 원래 글은 "자세히"에서 보인다
+    const shorten = () => {
+      const cards = [...document.querySelectorAll("main:not(.off) section")];
+      for (const card of cards) {
+        const text = card.querySelector(".text"), title = text?.querySelector("h2");
+        if (!title || text.querySelector(".brief")) continue;
+        const parts = [...text.querySelectorAll("li")].flatMap((item) => { const found = item.textContent.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/); return found ? [[found[1], Number(found[2]) * (found[3] === "커요" ? 1 : -1)]] : []; });
+        const isBest = card.classList.contains("best");
+        title.after(make("div", { className: "brief" }, make("strong", { textContent: title.textContent.split(" ")[0] }), ...(isBest ? [make("em", { textContent: "추천" })] : []), make("span", { textContent: brief(parts) })));
+      }
+      // 하나만 추천할 때는 카드의 표시로 충분하다. 추천이 없거나 둘이면 위의 한 줄로 까닭을 말한다
+      root.classList.toggle("oneBest", cards.filter((card) => card.classList.contains("best")).length === 1);
+    };
+    watch(document.body, { childList: true, subtree: true }, () => { wrap(); shorten(); });
   }
 
   document.addEventListener("DOMContentLoaded", () => (root.classList.contains("compare") ? compare() : webcam()));

@@ -33,19 +33,22 @@ export const FUR_BODY=`{float w=max(length(dFdx(vHair)),length(dFdy(vHair)));
   if(a<.02)discard;diffuseColor.a=a*mix(1.,.55,layer);diffuseColor.rgb*=mix(.62,1.22,layer);}`;
 
 // ---------- 장면: 배경과 조명 ----------
+const BRIGHT_LIGHT={sky:"#ffffff",ground:"#d6d6d6",sun:"#ffffff",sunI:2.2,amb:2.1};
 export const ROOMS={
   fit:   {ko:"피팅룸",  wall:"#d9d2c6",floor:"#9b7a58",sky:"#fff6ea",ground:"#a08a74",sun:"#fff1dd",sunI:2.1,amb:1.5,at:[1.2,3.4,2.6],curtain:"#b9ab97"},
   office:{ko:"사무실",  wall:"#c9d0d6",floor:"#7c838a",sky:"#f1f6ff",ground:"#8b9298",sun:"#f2f7ff",sunI:1.7,amb:1.9,at:[0,4,1.5]},
   cafe:  {ko:"저녁 카페",wall:"#5b4334",floor:"#3a2a20",sky:"#ffc98f",ground:"#3c2a1e",sun:"#ffb46b",sunI:2.3,amb:.75,at:[2.2,2.4,1.6]},
   out:   {ko:"맑은 야외",wall:"#a9cdec",floor:"#b9b4a6",sky:"#cfe6ff",ground:"#a79f8c",sun:"#fff7e2",sunI:3.4,amb:1.5,at:[2.6,4,2.2],open:true}};
+// 우리 사이트 안에서 손님이 볼 때의 피팅룸(guest.js가 bright를 붙인다): 커튼과 마루 없이 밝은 무채색. 주소로 바로 열면 위의 피팅룸 그대로다
+if(document.documentElement.classList.contains("bright"))Object.assign(ROOMS.fit,{wall:"#f6f6f5",floor:"#ececeb",curtain:null,plain:true,...BRIGHT_LIGHT});
 const tex=(w,h,f)=>{const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t};
 export function makeRoom(name){const r=ROOMS[name],g=new T.Group(),flat=(geo,o)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({fog:false,...o}));g.add(m);return m};
-  const wall=tex(1024,512,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,r.wall);q.addColorStop(1,"#"+new T.Color(r.wall).multiplyScalar(r.open?1.12:.8).getHexString());x.fillStyle=q;x.fillRect(0,0,w,h);
+  const wall=tex(1024,512,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,r.wall);q.addColorStop(1,"#"+new T.Color(r.wall).multiplyScalar(r.open?1.12:r.plain?.94:.8).getHexString());x.fillStyle=q;x.fillRect(0,0,w,h);
     if(r.open){x.fillStyle="#ffffff88";for(const[a,b,s]of[[180,120,60],[250,135,80],[700,90,70],[770,110,50]]){x.beginPath();x.ellipse(a,b,s,s*.3,0,0,7);x.fill()}}
-    else{const l=x.createRadialGradient(w/2,60,20,w/2,120,420);l.addColorStop(0,"#ffffff66");l.addColorStop(1,"#ffffff00");x.fillStyle=l;x.fillRect(0,0,w,h);x.strokeStyle="#00000018";x.lineWidth=3;for(let i=0;i<6;i++)x.strokeRect(i*w/6+18,60,w/6-36,h-120)}});
+    else{const l=x.createRadialGradient(w/2,60,20,w/2,120,420);l.addColorStop(0,"#ffffff66");l.addColorStop(1,"#ffffff00");x.fillStyle=l;x.fillRect(0,0,w,h);if(!r.plain){x.strokeStyle="#00000018";x.lineWidth=3;for(let i=0;i<6;i++)x.strokeRect(i*w/6+18,60,w/6-36,h-120)}}});
   const W=flat(new T.PlaneGeometry(9,4.4),{map:wall});W.position.set(0,2.2,-2.1);
-  const fl=tex(1024,1024,(x,w,h)=>{x.fillStyle=r.floor;x.fillRect(0,0,w,h);for(let i=0;i<16;i++){x.fillStyle=i%2?"#00000010":"#ffffff0c";x.fillRect(i*w/16,0,w/16,h);x.fillStyle="#00000030";x.fillRect(i*w/16,0,2,h)}
-    const s=x.createRadialGradient(w/2,h*.42,10,w/2,h*.42,150);s.addColorStop(0,"#000000a0");s.addColorStop(.35,"#00000050");s.addColorStop(1,"#00000000");x.fillStyle=s;x.fillRect(0,0,w,h)});
+  const fl=tex(1024,1024,(x,w,h)=>{x.fillStyle=r.floor;x.fillRect(0,0,w,h);if(!r.plain)for(let i=0;i<16;i++){x.fillStyle=i%2?"#00000010":"#ffffff0c";x.fillRect(i*w/16,0,w/16,h);x.fillStyle="#00000030";x.fillRect(i*w/16,0,2,h)}
+    const s=x.createRadialGradient(w/2,h*.42,10,w/2,h*.42,150);s.addColorStop(0,r.plain?"#00000050":"#000000a0");s.addColorStop(.35,r.plain?"#00000024":"#00000050");s.addColorStop(1,"#00000000");x.fillStyle=s;x.fillRect(0,0,w,h)});
   const F=flat(new T.PlaneGeometry(9,6),{map:fl});F.rotation.x=-Math.PI/2;F.position.set(0,-.004,.42);
   if(r.curtain)for(const s of[-1,1]){const c=new T.PlaneGeometry(1,3.2,60,1),p=c.attributes.position,k=new Float32Array(p.count*3),col=new T.Color(r.curtain);for(let i=0;i<p.count;i++){const z=Math.sin(p.getX(i)*44);p.setZ(i,z*.05);col.clone().multiplyScalar(.72+.38*z).toArray(k,3*i)}c.setAttribute("color",new T.BufferAttribute(k,3));const m=flat(c,{vertexColors:true,side:T.DoubleSide});m.position.set(s*1.75,1.6,-1.7)}
   g.userData=r;return g}
