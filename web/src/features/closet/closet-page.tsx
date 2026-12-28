@@ -8,18 +8,21 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
 import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
+import type { AvatarGroup } from "@/features/fit/avatar-view";
 import { bestFit, guessesLength, hemToSuggest, isShorts, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
+import { useLists } from "@/features/fit/fitting-list";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { alertNames } from "@/features/shell/wish-alert";
 import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
-import { useLife, useMark } from "@/features/shell/life-store";
+import { type Outfit, useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
 import { shows } from "@/features/shell/unready";
 import { showLooklog } from "@/features/community/looklog";
+import { ClosetAvatar } from "./closet-avatar";
 import { FriendPicker } from "./friend-picker";
 
 const poses = { stand: "서기", walk: "걷기", sit: "앉기" };
@@ -30,7 +33,17 @@ const backdrops = {
   street: { label: "낮 거리", background: "linear-gradient(#bfe0f2 0 58%, #e9e4d8 58% 82%, #c9c5bd 82%)" },
   evening: { label: "저녁 불빛", background: "radial-gradient(circle at 70% 18%, #ffd9a0 0, #d58f6b 34%, #6d4c63 82%)" },
 };
+const stageHeight = "h-[clamp(420px,64vh,680px)] w-full";
 const slotNames: Record<Slot, string> = { top: "상의", bottom: "하의", outer: "아우터" };
+
+/** 3D 아바타 옆에서는 룩북에 그림 마네킹 대신 옷 사진을 보여 준다. */
+const LookPictures = ({ outfit }: { outfit: Outfit }) => (
+  <span className="flex h-24 items-center justify-center gap-1 rounded-lg bg-[#f1efec] p-1">{(["outer", "top", "bottom"] as Slot[]).flatMap((slot) => {
+    const choice = outfit[slot];
+    const product = choice && findProduct(choice.productId);
+    return product ? [<ProductPicture key={slot} product={product} color={product.colors.find(({ name }) => name === choice.colorName)} className="h-full min-w-0 flex-1" />] : [];
+  })}</span>
+);
 
 export function ClosetPage() {
   const router = useRouter();
@@ -45,6 +58,9 @@ export function ClosetPage() {
   const [pose, setPose] = useState<keyof typeof poses>("stand");
   const name = useMyName();
   const [savedCount, setSavedCount] = useState(0);
+  // 서버에 3D 목록이 없으면 그림 마네킹을 보여 준다.
+  const { data: fittings, isPending: isFittingsPending } = useLists();
+  const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
   const friend = friends.find(({ id, shares }) => id === togetherId && shares);
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
@@ -99,13 +115,14 @@ export function ClosetPage() {
   const fit = garment && measureFit(member.body, garment, member.preference);
   const change = (next: Partial<Choice>) => current && choice && wear(current, { ...choice, ...next });
   const hemNeeded = fit ? hemToSuggest(fit) : 0;
+  const shade = <span aria-hidden className="pointer-events-none absolute inset-0 z-1 bg-[#3b2a55]" style={{ opacity: (100 - Number(light || 100)) / 160 }} />;
 
   return (
     <div className="wrap pt-8">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href="/mirror" className="!min-h-11">거울로 보기</ButtonLink></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href={product ? `/mirror?product=${product.id}` : "/mirror"} className="!min-h-11">거울로 보기</ButtonLink></div></div>
       {!photoAsked && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sunlight px-5 py-4">
-          <p className="max-w-2xl"><b>적어 주신 키와 몸무게로 만든 마네킹이에요.</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> 더 정확하게 맞춰 드려요.</p>
+          <p className="max-w-2xl"><b>{fittings ? "적어 주신 키와 비슷한 아바타예요." : "적어 주신 키와 몸무게로 만든 마네킹이에요."}</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> {fittings && "사이즈를 "}더 정확하게 맞춰 드려요.</p>
           <Button tone="line" onClick={() => set({ photoAsked: true })}>이대로 입어 보기</Button>
         </div>
       )}
@@ -139,22 +156,31 @@ export function ClosetPage() {
           {list === "owned" && photoClothes.length > 0 && <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">{photoClothes.map((cloth) => <li key={cloth.id} className="text-center text-sm"><ProductPicture product={findProduct(cloth.productId)!} className="h-20 w-full rounded-lg bg-[#e5dccb] p-1" />{cloth.name}</li>)}</ul>}
           <div className="mt-5 border-t border-stone-300 pt-3">
             <h2 className="font-bold">룩북</h2>
-            <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink"><Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />{look.name}</button></li>)}</ul>
+            <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink">{fittings ? <LookPictures outfit={look.outfit} /> : <Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />}{look.name}</button></li>)}</ul>
           </div>
           {shows.alerts && alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
         </section>
 
         <section aria-label="입은 모습" className="order-1 min-w-0 lg:order-2">
-          <Magnifier>
+          {/* 돋보기는 그림을 한 벌 더 그려서 키우므로 3D에는 쓰지 않는다. */}
+          {fittings || isFittingsPending ? <div className="relative overflow-hidden rounded-2xl bg-stone-100">
+            {/* 아래에 붙는 설명 글까지 배경이 늘어나면 바닥이 발보다 내려간다. */}
+            <div aria-hidden className={`absolute inset-x-0 top-0 ${stageHeight}`} style={{ background: backdrops[backdrop].background }} />
+            <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-1 ${stageHeight}`}>{shade}</div>
+            {!fittings ? <div className={stageHeight} /> : <div className={friend ? "grid grid-cols-2" : ""}>
+              <ClosetAvatar isMe lists={fittings} member={member} outfit={wearing} pose={pose} label="고른 옷을 입은 3D 아바타" group={group} className={stageHeight} />
+              {friend && <ClosetAvatar lists={fittings} member={friend.member} outfit={refit(friend.member, wearing)} pose={pose} label={`${subject(friend.member.name)} 같은 옷을 입은 3D 아바타`} group={group} className={stageHeight} />}
+            </div>}
+          </div> : <Magnifier>
           <div className="relative" style={{ background: backdrops[backdrop].background }}>
-            <span aria-hidden className="pointer-events-none absolute inset-0 z-1 bg-[#3b2a55]" style={{ opacity: (100 - Number(light || 100)) / 160 }} />
+            {shade}
             <div className={friend ? "grid grid-cols-2 pt-14" : ""}>
-            <Mannequin body={member.body} items={items} showHemLine={hemNeeded !== choice?.hemCutCm} label="고른 옷을 입은 모습" className="h-[clamp(420px,64vh,680px)] w-full py-3" />
-            {friend && <Worn body={friend.member.body} outfit={refit(friend.member, wearing)} label={`${subject(friend.member.name)} 같은 옷을 입은 모습`} className="h-[clamp(420px,64vh,680px)] w-full py-3" />}
+            <Mannequin body={member.body} items={items} showHemLine={hemNeeded !== choice?.hemCutCm} label="고른 옷을 입은 모습" className={`${stageHeight} py-3`} />
+            {friend && <Worn body={friend.member.body} outfit={refit(friend.member, wearing)} label={`${subject(friend.member.name)} 같은 옷을 입은 모습`} className={`${stageHeight} py-3`} />}
             </div>
             {pose !== "stand" && <p className="absolute inset-x-6 bottom-6 z-2 rounded-xl bg-ink/85 px-4 py-3 text-center font-bold text-white">{poses[pose]} 모습은 준비 중이에요</p>}
           </div>
-          </Magnifier>
+          </Magnifier>}
           <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
             <Choices hideLegend legend="배경" value={backdrop} onChange={setBackdrop} options={(Object.keys(backdrops) as (keyof typeof backdrops)[]).map((value) => ({ value, label: backdrops[value].label }))} />
             <Choices hideLegend legend="자세" value={pose} onChange={setPose} options={(Object.keys(poses) as (keyof typeof poses)[]).map((value) => ({ value, label: poses[value] }))} />
@@ -168,7 +194,7 @@ export function ClosetPage() {
         </section>
 
         <section aria-label="입은 옷" className="order-3 min-w-0">
-          {!choice || !product || !fit || !current ? <p className="rounded-xl bg-stone-100 px-5 py-10 text-center text-lg">옷을 누르면 마네킹이 입어요.</p> : <>
+          {!choice || !product || !fit || !current ? <p className="rounded-xl bg-stone-100 px-5 py-10 text-center text-lg">옷을 누르면 {fittings ? "아바타가" : "마네킹이"} 입어요.</p> : <>
             {slots.length > 1 && <Choices hideLegend legend="살펴볼 옷" value={current} onChange={setSelected} options={slots.map((slot) => ({ value: slot, label: slotNames[slot] }))} />}
             <div className="mt-4 flex items-start justify-between gap-2">
               <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(product.salePrice)}</p></div>
@@ -184,6 +210,7 @@ export function ClosetPage() {
                 return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}{line.guessed && <GuessMark />}</dd></div>;
               })}
             </dl>
+            {fittings && <p className="mt-2 text-sm text-stone-600">핏은 아바타가 아니라 내 치수로 계산했어요.</p>}
             {garment.kind === "pants" && !isShorts(garment) && (
               <div className="mt-5">
                 <label htmlFor="hem-cut" className="flex items-baseline justify-between font-bold">밑단 줄이기 <output className="text-2xl font-black">{choice.hemCutCm}cm</output></label>

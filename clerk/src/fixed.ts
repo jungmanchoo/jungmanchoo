@@ -4,7 +4,7 @@ import { type Shopper, wearerOf } from "./shopper.js";
 
 /*
  * 글이 정해진 단추는 무슨 뜻인지 이미 알고 있어서, AI에게 묻지 않고 AI가 할 도구 부름을 여기서 만든다.
- * 단추의 글은 화면(web/src/features/clerk)에 있다. 글이 바뀌면 fixed.spec.ts가 실패하니 여기도 고친다.
+ * 단추의 글은 화면(web/src/features/clerk)에 있다. 글이 바뀌면 fixed.spec.ts가 실패하니 여기도 고친다. 인사도 글 전체가 정해진 말이라 여기서 답한다.
  */
 
 /** AI 대신 코드가 정한 도구 부름 */
@@ -39,6 +39,17 @@ const anywhere = new Map<string, Prepared["args"]>([
 /** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */
 export const sureOffers = (looking: Garment | undefined): ClerkOffer[] =>
   (looking ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 보여 줘"] : [...anywhere.keys()]).map((label) => ({ kind: "say", label }));
+
+const smallTalks: [said: RegExp, reply: string][] = [
+  [/^(?:안녕(?:하세요|하십니까)?|하이|헬로|hi|hello|반가(?:워요?|습니다))$/i, "안녕하세요. 찾는 옷이나 궁금한 점을 말씀해 주세요."],
+  [/^(?:(?:정말|너무|진짜) )?(?:고마워요?|고맙습니다|감사합니다|감사해요|땡큐)$/, "별말씀을요. 더 찾는 옷이 있으면 말씀해 주세요."],
+  [/^(?:(?:너는?|넌|껄룩이[는가]?) )?(?:누구(?:세요|예요|야)|이름이 뭐(?:예요|야))$/, "저는 떼껄룩의 AI 점원 껄룩이예요. 옷을 찾고, 맞는 사이즈를 재 드려요."],
+];
+/** 인사, 고맙다는 말, 누구냐는 물음에 할 말. 글 전체가 그 말일 때만 고른다. */
+export function smallTalk(text: string): string | null {
+  const said = text.replace(/[\s.,?!~^ㅎㅋ]+/g, " ").trim().replace(/^껄룩[이아] (?!누구|이름)| 껄룩[이아]$/g, "");
+  return smallTalks.find(([words]) => words.test(said))?.[1] ?? null;
+}
 
 /** 글 전체가 단추와 같을 때만 고른다. looking은 DB에서 찾은, 지금 보고 있는 상품 */
 export function fixedCall(text: string, looking: Garment | undefined, shopper: Shopper): Prepared | null {
