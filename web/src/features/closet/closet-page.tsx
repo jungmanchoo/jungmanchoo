@@ -18,6 +18,7 @@ import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
+import { shows } from "@/features/shell/unready";
 import { showLooklog } from "@/features/community/looklog";
 import { FriendPicker } from "./friend-picker";
 
@@ -140,7 +141,7 @@ export function ClosetPage() {
             <h2 className="font-bold">룩북</h2>
             <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink"><Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />{look.name}</button></li>)}</ul>
           </div>
-          {alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
+          {shows.alerts && alerts.length > 0 && <ul aria-label="켜 둔 알림" className="mt-4 border-t border-stone-300 pt-2">{alerts.map((kind) => <li key={kind} className="flex items-center justify-between gap-2">새 {alertNames[kind].short} 알림 켜짐<button type="button" aria-label={`새 ${alertNames[kind].short} 알림 끄기`} onClick={() => stopAlert(kind)} className="min-h-11 px-2 font-bold underline underline-offset-4">끄기</button></li>)}</ul>}
         </section>
 
         <section aria-label="입은 모습" className="order-1 min-w-0 lg:order-2">
