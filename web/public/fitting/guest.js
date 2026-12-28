@@ -54,8 +54,8 @@
     $("items").before($("home"));
 
     // 오른쪽 위: 이 사이즈가 맞는지
-    const head = make("summary"), body = make("div"), card = make("details", { id: "answer", open: innerWidth > 760, hidden: true }, head, body);
-    const table = make("details", { className: "fold" }, make("summary", { textContent: "자세한 치수" }), $("info"));
+    const head = make("summary"), body = make("div"), link = make("a", { textContent: "사이즈끼리 견주기" });
+    const card = make("details", { id: "answer", open: innerWidth > 760, hidden: true }, head, body, make("details", { className: "fold" }, make("summary", { textContent: "자세한 치수" }), $("info")), link);
     document.body.append(card);
     const josa = (word, a, b) => word + ((word.charCodeAt(word.length - 1) - 44032) % 28 ? a : b);
     const answer = () => {
@@ -79,13 +79,13 @@
       const advice = [...(note?.querySelectorAll("li") ?? [])].map((line) => line.textContent).filter((line) => /추천 사이즈|입을 수 있는 사이즈|맞는 사이즈|흘러내릴/.test(line));
       const height = $("items").querySelector("strong")?.textContent.match(/\d{3}/)?.[0];
       head.replaceChildren(make("strong", { textContent: size && size !== "예시" ? `${size} 사이즈` : "입은 결과" }), ...(fit ? [make("span", { textContent: fit })] : []), ...(isBest ? [make("em", { textContent: "추천" })] : []));
-      const link = note?.querySelector(".cmp");
+      const own = note?.querySelector(".cmp");
+      link.hidden = !own || sizes.length < 2;
+      if (own) link.href = own.href;
       body.replaceChildren(
         ...(sizes.length > 1 ? [make("div", { className: "sizes" }, ...sizes.map((own) => { const button = make("button", { type: "button", textContent: own.textContent, onclick: () => own.click() }); press(button, own.getAttribute("aria-pressed") === "true"); return button; }))] : []),
         make("ul", {}, ...[...new Set([...advice, ...lines])].map((line) => make("li", { textContent: line }))),
-        make("small", { textContent: height ? `키 ${height}cm 아바타에게 입힌 결과예요` : "아바타에게 입힌 결과예요" }),
-        table,
-        ...(link && sizes.length > 1 ? [make("a", { href: link.href, textContent: "사이즈끼리 견주기" })] : []));
+        make("small", { textContent: height ? `키 ${height}cm 아바타에게 입힌 결과예요` : "아바타에게 입힌 결과예요" }));
     };
     watch($("items"), { childList: true }, answer);
     watch($("info"), { childList: true }, answer);
