@@ -10,7 +10,7 @@ import { readQuery } from "./read-query.js";
 import { garmentWords, kindWords, longestFirst, typeWords } from "./words.js";
 
 /*
- * 아는 말만으로 된 상품 질문, 사이즈 질문, 다른 이름으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
+ * 아는 말만으로 된 상품 질문, 사이즈 질문, 다른 이름이나 쓸 곳으로 옷을 찾는 첫 말에 AI 없이 답할 도구 부름을 만든다.
  * 모르는 낱말이 하나라도 있거나 어느 옷인지 분명하지 않으면 null이고, AI가 답한다.
  */
 
@@ -117,9 +117,19 @@ const synonyms: Hint[] = [
   { said: whole("소매 ?없는"), rest: "민소매 슬리브리스 sleeveless" },
   { said: whole("밑단이? ?넓은"), rest: "부츠컷 와이드 플레어" },
 ];
-const hints: Hint[] = [...synonyms];
+/** 쓸 곳 뒤에 붙어도 같은 말인 "때", "갈 때 입을" */
+const tail = "(?: ?(?:할|갈|볼)? ?때)?(?: ?입을)?";
+/** 쓸 곳은 상품 설명에 나올 말로 푼다. "단정하고 깔끔한"은 단추(fixed.ts)의 소개팅과 같다. */
+const uses: Hint[] = [
+  { said: whole(`면접${tail}`), rest: "단정하고 격식 있는 무늬 없는" },
+  { said: whole(`소개팅${tail}`), rest: "단정하고 깔끔한" },
+  { said: whole(`운동${tail}`), rest: "트랙 트레이닝 운동" },
+  { said: whole(`등산${tail}`), rest: "클라이밍 소프트쉘 등산" },
+  { said: whole(`비 ?오는 ?날에?${tail}`), rest: "방수 발수 나일론" },
+];
+const hints: Hint[] = [...synonyms, ...uses];
 
-/** 다른 이름이 섞인 첫 말. 그 말을 빼고도 뜻이 분명할 때만 고른다. 남은 말은 뜻을 AI에게 묻지 않고 낱말로만 견준다. */
+/** 다른 이름이나 쓸 곳이 섞인 첫 말. 그 말을 빼고도 뜻이 분명할 때만 고른다. 남은 말은 뜻을 AI에게 묻지 않고 낱말로만 견준다. */
 export function hintedSearch(text: string, shopper: Shopper): Prepared | null {
   let left = text.replace(/\s+/g, " ");
   const found: Hint[] = [];
