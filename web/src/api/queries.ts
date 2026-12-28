@@ -221,7 +221,7 @@ export function usePlaceOrder() {
 export const useOrder = (id: string) => useQuery({ queryKey: ["order", id], queryFn: () => api.orderById(id) });
 
 /** 배송 단계는 시간이 지나면 바뀌어서 볼 때마다 새로 받는다. */
-export const useOrders = () => useQuery({ queryKey: ["orders"], queryFn: api.orders, staleTime: 0 });
+export const useOrders = (enabled = true) => useQuery({ queryKey: ["orders"], queryFn: api.orders, staleTime: 0, enabled });
 function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrder>) {
   const client = useQueryClient();
   return useMutation({
@@ -231,7 +231,7 @@ function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrde
   });
 }
 /** 판매자가 묻거나 받으면 바뀌어서 볼 때마다 새로 받는다. */
-export const useReturns = () => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0 });
+export const useReturns = (enabled = true) => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0, enabled });
 function useReturnChange<T>(change: (value: T) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({ mutationFn: change, onSettled: () => client.invalidateQueries({ queryKey: ["returns"] }) });

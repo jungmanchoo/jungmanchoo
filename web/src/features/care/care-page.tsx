@@ -8,9 +8,11 @@ import { won } from "@/features/catalog/sample-products";
 import { Mannequin } from "@/features/fit/mannequin";
 import type { RepairShop } from "@/api/contract";
 import { daysText, repairShops } from "@/features/checkout/order-rules";
+import { useOwned } from "@/features/closet/use-owned";
 import { useLife } from "@/features/shell/life-store";
+import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { MemberOnly, Page, Stars } from "@/features/shell/parts";
-import { type Member, useShop } from "@/features/shell/shop-store";
+import type { Member, Owned } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
 
 const works: Record<string, [string, number][]> = {
@@ -28,9 +30,8 @@ export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; valu
   );
 }
 
-function Care({ member }: { member: Member }) {
+function Care({ member, owned }: { member: Member; owned: Owned[] }) {
   const router = useRouter();
-  const owned = useShop((state) => state.owned);
   const { repairs, put } = useLife();
   const [tab, setTab] = useState<"fix" | "make">("fix");
   const [index, setIndex] = useState(0);
@@ -77,4 +78,11 @@ function Care({ member }: { member: Member }) {
     </Page>
   );
 }
-export const CarePage = () => <MemberOnly path="/care">{(member) => <Care member={member} />}</MemberOnly>;
+/** 산 옷이 나중에 끼어들면 고른 옷의 자리가 밀려 다른 옷을 맡기게 되므로, 다 받은 뒤에 고르게 한다. */
+function CareWhenReady({ member }: { member: Member }) {
+  const { owned, isFetching, error, retry } = useOwned();
+  if (isFetching) return <Page title="수선 / 맞춤 제작"><BoxLoading /></Page>;
+  if (error) return <Page title="수선 / 맞춤 제작"><LoadFailed what="산 옷을" error={error} onRetry={retry} /></Page>;
+  return <Care member={member} owned={owned} />;
+}
+export const CarePage = () => <MemberOnly path="/care">{(member) => <CareWhenReady member={member} />}</MemberOnly>;
