@@ -9,7 +9,7 @@ const en = (words: string) => `(?<![a-z0-9])(?:${words})(?![a-z0-9])`;
 const alone = (words: string) => `(?<![가-힣])(?:${words})(?![가-힣])`;
 const same = (words: string, find: string, kind?: Kind): Same => ({ words: words.split(","), find, kind });
 
-// 정규식은 SQL(PostgreSQL)과 JavaScript에서 뜻이 같은 문법만 쓴다. 손님이 적은 글자는 넣지 않는다.
+// 정규식은 SQL(PostgreSQL)과 JavaScript에서 뜻이 같은 문법만 쓴다. 손님이 적은 글자는 lettersOf로만 넣는다.
 export const searchGroups: Same[] = [
   // 색은 같은 색을 부르는 이름만 묶는다. 회색으로 차콜을, 흰색으로 아이보리를 찾지 않는다.
   same("검정,검정색,검은,검은색,까만,까만색,블랙,black", `검정|검은|까만|블랙|${en("black")}`),
@@ -90,3 +90,38 @@ export function splitWord(word: string): [string, string] | null {
 export const hasWord = (about: string, kind: string, word: string): boolean =>
   about.includes(word.toLowerCase()) || synonymsOf(word).some((each) => (!each.kind || each.kind === kind) && new RegExp(each.find).test(about))
   || (splitWord(word)?.every((part) => hasWord(about, kind, part)) ?? false);
+
+/** 손님이 적은 글자를 그대로 찾는 정규식. 찾을 글의 띄어쓰기는 가리지 않는다. */
+const lettersOf = (text: string) => [...text.toLowerCase().replace(/\s+/g, "")].map((letter) => letter.replace(/[^\p{L}\p{N}]/u, "\\$&")).join("\\s*");
+
+/** 붙여 쓴 "일자슬랙스"로 "일자 슬랙스"를 찾는 정규식. "코트 니트"가 "트니"에 걸리지 않게 낱말의 처음부터 견준다. */
+export const joinedPattern = (text: string) => `(?:^|\\s)${lettersOf(text)}`;
+
+const FIRST = 0xac00; // "가"
+const FINALS = 28;
+const VOWELS = 21;
+const initials = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+/** 받침마다 남는 받침과, 다음 글자의 첫소리가 될 자음. "닭"은 "달ㄱ"이 될 수 있다. */
+const finals = ["", "ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ", "ㄹㅌ", "ㄹㅍ", "ㄹㅎ", "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+/** 더 적으면 다른 모음이 되는 모음(ㅗ, ㅜ, ㅡ)과, 될 수 있는 모음의 수. "스웨터"를 적을 때 "스우"를 지난다. */
+const moreVowels: Record<number, number> = { 8: 3, 13: 3, 18: 1 };
+/** 더 적으면 겹받침이 되는 받침(ㄱ, ㄴ, ㄹ, ㅂ)과, 될 수 있는 받침의 수. "밝은"을 적을 때 "발"을 지난다. */
+const moreFinals: Record<number, number> = { 1: 2, 4: 2, 8: 7, 17: 1 };
+const letters = (from: number, count: number) => `[${String.fromCharCode(from)}-${String.fromCharCode(from + count - 1)}]`;
+const startingWith = (initial: string) => letters(FIRST + initials.indexOf(initial) * VOWELS * FINALS, VOWELS * FINALS);
+
+/** 마지막 한글을 아직 다 적지 않은 말에서 이어질 수 있는 글을 찾는 정규식. "슬래"는 "슬랙스", "콭"과 "코ㅌ"은 "코트"가 된다. 이어질 수 없으면 null */
+export function unfinishedPattern(text: string): string | null {
+  const last = text.slice(-1);
+  const before = () => joinedPattern(text.slice(0, -1)) + (text.length > 1 ? "\\s*" : "");
+  if (last && initials.includes(last)) return before() + startingWith(last);
+  const code = last.charCodeAt(0) - FIRST;
+  if (!(code >= 0 && code < initials.length * VOWELS * FINALS)) return null;
+  const final = code % FINALS;
+  if (final === 0) return before() + letters(FIRST + code, ((moreVowels[(code / FINALS) % VOWELS] ?? 0) + 1) * FINALS);
+  const next = finals[final].slice(-1);
+  const kept = finals.indexOf(finals[final].slice(0, -1));
+  // "코튼"이 "코트 나일론"에 걸리지 않게, 받침이 옮겨 가는 글자는 띄어 있지 않아야 한다.
+  const moved = joinedPattern(text.slice(0, -1) + String.fromCharCode(FIRST + code - final + kept)) + startingWith(next);
+  return `${before()}${letters(FIRST + code, (moreFinals[final] ?? 0) + 1)}|${moved}`;
+}

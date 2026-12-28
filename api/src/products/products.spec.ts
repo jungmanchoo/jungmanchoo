@@ -222,6 +222,29 @@ test("적는 동안 파는 옷의 이름과 브랜드를 보여 주고, 그 이�
   expect((await ask("/products/suggestions", { q: "가".repeat(101) })).status).toBe(400);
 });
 
+test("한글을 적는 사이에는 이어질 수 있는 이름만 보여 주고, 추천된 옷은 Enter를 눌러도 나온다", async () => {
+  await shop("너구리 상점", [
+    { name: "너구리 일자 슬랙스", kind: "pants" },
+    { name: "너구리 롱 코트 나일론", kind: "outer" },
+    { name: "너구리 가바딘", kind: "pants" },
+    { name: "너구리 스웨터", kind: "top" },
+  ]);
+  const suggest = async (q: string) => (await ask("/products/suggestions", { q })).body;
+  const typing = {
+    "너구리 일자 슬랙스": ["너구리 일자 슬래", "너구리일자슬래", "너구리 일자 슬랛", "너구리 일자 스", "너구리 일자 ㅅ"],
+    "너구리 롱 코트 나일론": ["너구리 롱 콭", "너구리롱코ㅌ"],
+    "너구리 스웨터": ["너구리 스우", "너구리 스웨ㅌ", "너구리 스윁"],
+  };
+  for (const [name, words] of Object.entries(typing)) for (const word of words) expect((await suggest(word)).names, word).toEqual([name]);
+  // 다 적은 말에 맞는 옷이 없으면 비슷한 글자의 옷을 보여 주지 않는다.
+  for (const word of ["너구리 가방", "너구리 롱 코튼", "너구리 (", "너구리 슬래%"]) expect(await suggest(word), word).toEqual({ brands: [], names: [] });
+
+  expect(await names({ q: "일자슬랙스", brand: "너구리 상점" })).toEqual(["너구리 일자 슬랙스"]);
+  expect(await names({ q: "너구리상점 롱코트" })).toEqual(["너구리 롱 코트 나일론"]);
+  // 두 낱말에 걸친 글자는 찾지 않는다.
+  expect(await names({ q: "트나", brand: "너구리 상점" })).toEqual([]);
+});
+
 test("옷이 많아도 브랜드와 이름을 더해 여섯 줄까지만 보여 준다", async () => {
   for (const brand of ["미어캣가", "미어캣나", "미어캣다"]) await shop(brand, [1, 2, 3].map((each) => ({ name: `미어캣 ${brand} ${each}` })));
   const { brands, names } = (await ask("/products/suggestions", { q: "미어캣" })).body;
