@@ -26,10 +26,12 @@ import { betweenSizes, firstWords, starters } from "./practice-agent";
 const deskSize = { wide: 360, tall: 300 };
 /** 결제와 가입처럼 손님이 집중해야 하는 화면에서는 나오지 않는다. */
 export const quietPlaces = ["/checkout", "/join", "/login", "/screens"];
+/** 스크롤바를 뺀 화면 너비. innerWidth에는 스크롤바가 들어 있어서, 오른쪽 끝에 두면 그 밑으로 들어간다. */
+const viewWidth = () => document.documentElement.clientWidth;
 
 const targetSelector = (target: PointTarget) =>
   target.kind === "product" ? `[data-clerk="product:${target.productId}"]` : target.kind === "size" ? `[data-clerk="size:${target.size}"]` : "#sizes";
-const isOnScreen = (rect: DOMRect) => rect.width > 0 && rect.top < innerHeight - 80 && rect.bottom > 80 && rect.left >= 0 && rect.right <= innerWidth + 2;
+const isOnScreen = (rect: DOMRect) => rect.width > 0 && rect.top < innerHeight - 80 && rect.bottom > 80 && rect.left >= 0 && rect.right <= viewWidth() + 2;
 /** 같은 상품이 여러 번 나오면 지금 화면에 보이는 것을 고른다. */
 function findTarget(target: PointTarget): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>(targetSelector(target))].filter((item) => item.getBoundingClientRect().width > 0);
@@ -58,7 +60,7 @@ function freeSpot(wanted: number, y: number, width: number, height: number) {
     }
     return cost;
   };
-  const last = innerWidth - width * 1.14; // 꼬리가 잘리지 않을 만큼 남긴다.
+  const last = viewWidth() - width * 1.14; // 꼬리가 잘리지 않을 만큼 남긴다.
   let best = { x: wanted, cost: Infinity };
   for (let x = last; x >= 8; x -= 24) {
     const cost = costAt(x) + Math.abs(x - wanted) / 600;
@@ -73,7 +75,7 @@ function hiddenButtons(side: Side, top: number) {
   const wide = deskSize.wide + 16;
   return [...document.querySelectorAll("main button, main input, main select")].filter((item) => {
     const rect = item.getBoundingClientRect();
-    return rect.width > 0 && rect.bottom > top && rect.top < innerHeight && (side === "right" ? rect.right > innerWidth - wide : rect.left < wide);
+    return rect.width > 0 && rect.bottom > top && rect.top < innerHeight && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide);
   }).length;
 }
 
@@ -93,18 +95,18 @@ function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: 
   const place = useCallback((x: number, y: number, ms: number) => { goal.current = { x, y }; setSpot({ x, y, ms }); }, []);
   const move = useCallback((x: number, y: number, hurry = false) => {
     if (motion.mode === "held" || motion.mode === "fall") return;
-    const safeX = Math.max(4, Math.min(x, innerWidth - width - 4));
+    const safeX = Math.max(4, Math.min(x, viewWidth() - width - 4));
     place(safeX, y, motion.go(safeX, y, hurry));
   }, [motion, place, width]);
 
   // 처음에는 오른쪽 아래에서 걸어 나온다. 창 크기가 바뀌면 바닥에 다시 선다.
   const isOut = useRef(false);
   useEffect(() => {
-    const measure = () => { motion.floor = floor(); motion.bounds = innerWidth; };
+    const measure = () => { motion.floor = floor(); motion.bounds = viewWidth(); };
     measure();
-    if (!isOut.current) motion.put(innerWidth, floor());
-    const start = setTimeout(() => { isOut.current = true; move(freeSpot(innerWidth - width - 10, floor(), width, height), floor()); }, 60);
-    const settle = () => { measure(); const x = Math.max(4, Math.min(motion.x, innerWidth - width - 10)); motion.put(x, floor()); place(x, floor(), 0); setHeld(false); };
+    if (!isOut.current) motion.put(viewWidth(), floor());
+    const start = setTimeout(() => { isOut.current = true; move(freeSpot(viewWidth() - width - 10, floor(), width, height), floor()); }, 60);
+    const settle = () => { measure(); const x = Math.max(4, Math.min(motion.x, viewWidth() - width - 10)); motion.put(x, floor()); place(x, floor(), 0); setHeld(false); };
     motion.onLand = () => { setHeld(false); if (!motion.isMoving || Math.abs(motion.y - floor()) < 2) place(motion.x, motion.y, 0); };
     window.addEventListener("resize", settle);
     return () => { clearTimeout(start); window.removeEventListener("resize", settle); };
@@ -150,7 +152,7 @@ function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: 
       if (Date.now() - touched < 3000 || document.activeElement?.matches("input, textarea, select")) return;
       const step = (120 + Math.random() * 420) * (Math.random() < 0.5 ? -1 : 1);
       const next = goal.current.x + step;
-      move(freeSpot(next < 8 || next > innerWidth - width - 8 ? goal.current.x - step : next, floor(), width, height), floor());
+      move(freeSpot(next < 8 || next > viewWidth() - width - 8 ? goal.current.x - step : next, floor(), width, height), floor());
     };
     return () => { motion.wander = null; clearTimeout(stopped); names.forEach((name) => window.removeEventListener(name, touch)); };
   }, [canStep, canWander, motion, floor, move, width, height]);
@@ -195,11 +197,11 @@ export function ClerkCompanion() {
     const top = floor() - deskSize.tall;
     const side = only ?? (isWide && hiddenButtons("left", top) + 1 < hiddenButtons("right", top) ? "left" : "right");
     motion.aim = side === "right" ? 1 : -1;
-    move(side === "right" ? innerWidth - width * 1.14 : width * 0.16, floor(), true);
+    move(side === "right" ? viewWidth() - width * 1.14 : width * 0.16, floor(), true);
   }, [motion, move, floor, width, isWide]);
   useEffect(() => { motion.desk = desk; if (desk) goToCorner(); }, [motion, desk, goToCorner]);
   // 쉬러 갈 때는 오른쪽 구석으로 걸어가 웅크린다.
-  useEffect(() => { if (resting) move(freeSpot(innerWidth - width - 8, floor(), width, height), floor()); }, [resting, move, floor, width, height]);
+  useEffect(() => { if (resting) move(freeSpot(viewWidth() - width - 8, floor(), width, height), floor()); }, [resting, move, floor, width, height]);
   useEffect(() => motion.keep(resting ? "sleep" : target ? "point" : working ? "work" : null), [motion, resting, target, working]);
 
   /** 지금 듣고 있는 답. 손님이 새로 말하면 멈춘다. */
@@ -268,9 +270,9 @@ export function ClerkCompanion() {
       element = findTarget(target);
       if (!element) return set({ target: null });
       const top = 84;
-      const wide = isWide ? deskSize.wide + 24 : innerWidth;
+      const wide = isWide ? deskSize.wide + 24 : viewWidth();
       const clear = floor() - deskSize.tall - 20;
-      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > innerWidth - wide : rect.left < wide);
+      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide);
       const before = element.getBoundingClientRect();
       const isSeen = before.top >= top && before.bottom <= innerHeight - 8 && (!isHidden(before, "right") || !isHidden(before, "left"));
       // 다 들어갈 자리가 없으면 윗부분부터 보여 준다.
@@ -415,13 +417,13 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
   const placed = useRef(spot.y > 0 ? spot : null);
   const isMoving = placed.current !== null && placed.current !== spot;
   useEffect(() => { if (isReady) placed.current = spot; }, [spot, isReady]);
-  const wide = Math.min(desk && isWide ? deskSize.wide : isWide ? 380 : 420, innerWidth - 16);
-  const x = Math.max(8, Math.min(spot.x + width / 2 - wide * 0.7, innerWidth - wide - 8));
+  const wide = Math.min(desk && isWide ? deskSize.wide : isWide ? 380 : 420, viewWidth() - 16);
+  const x = Math.max(8, Math.min(spot.x + width / 2 - wide * 0.7, viewWidth() - wide - 8));
   const y = Math.max(8, spot.y - tall - 10);
   const room = spot.y - 20;
   return (
     <div className="fixed left-0 top-0 z-40 [view-transition-name:clerk-talk]" style={{ width: wide, transform: `translate(${x}px, ${y}px)`, transition: isMoving ? `transform ${Math.min(spot.ms, 900)}ms ease-out` : "none", visibility: isReady ? "visible" : "hidden" }}>
-      <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > innerWidth / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
+      <div ref={box} className={`relative flex flex-col overflow-hidden rounded-3xl border-2 border-ink bg-white shadow-[0_10px_30px_rgb(0_0_0/0.16)] ${spot.x > viewWidth() / 2 ? "ml-auto" : ""}`} style={{ maxHeight: Math.max(170, Math.min(room, desk ? deskSize.tall : isWide ? 520 : 440)) }}>{children}</div>
     </div>
   );
 }
