@@ -143,7 +143,7 @@ function List({ name, q }: { name: string; q: string }) {
       <div className={isPlaceholderData ? "opacity-50 transition-opacity delay-100" : ""}>
         {isPending ? <ProductsLoading count={8} />
           : !data ? <LoadFailed what="옷을" error={error} onRetry={() => void refetch()} />
-          : products.length > 0 ? <ProductGrid products={products} families={colors} worn={worn === "yes"} ranked={list.isRanking && sort === "popular" && !bodyFirst} />
+          : products.length > 0 ? <ProductGrid products={products} families={colors} worn={worn === "yes"} ranked={list.isRanking && sort === "popular" && !bodyFirst && !onlyFit} />
           : <Empty picture={<ClerkPanic className="w-52 sm:w-60" />} title={q && filterCount === 0 && !kind ? `"${q}"에 맞는 옷이 없어요` : "조건에 맞는 옷이 없어요"}><Button onClick={() => (q && filterCount === 0 && !kind ? router.push("/list/all") : clear())}>{q && filterCount === 0 && !kind ? "전체보기" : "조건 모두 지우기"}</Button></Empty>}
       </div>
       {isFetchNextPageError ? <div className="mt-9"><LoadFailed what="다음 옷을" error={error} onRetry={() => void fetchNextPage()} /></div> : hasNextPage && <div key={products.length} ref={more} className="mt-9"><ProductsLoading /></div>}
