@@ -30,15 +30,16 @@ export function TastePage() {
   const { account } = useShop();
   const { taste, put } = useLife();
   const save = useSaveTaste();
-  const { products, pieces, isPending, error, retry } = useWardrobe();
+  const { products, allPieces, isPending, error, retry } = useWardrobe();
   const [picked, setPicked] = useState<Taste[] | null>(taste ? null : []);
+  // 취향을 고르는 데에는 사이즈가 필요 없어서, 맞는 사이즈가 없는 옷도 견준다.
   const rounds = useMemo(() => {
-    const looks = makeLooks(pieces, pairs.flatMap(([a, b, slots]) => [{ taste: a, slots }, { taste: b, slots }]));
+    const looks = makeLooks(allPieces, pairs.flatMap(([a, b, slots]) => [{ taste: a, slots }, { taste: b, slots }]));
     return pairs.flatMap(([a, b], index) => {
       const [one, other] = [looks[index * 2], looks[index * 2 + 1]];
       return one && other ? [[{ taste: a, look: one }, { taste: b, look: other }]] : [];
     });
-  }, [pieces]);
+  }, [allPieces]);
 
   if (isPending) return <Page title={picked ? "어느 쪽이 더 좋으세요?" : "내 추구미"}><BoxLoading className="h-[60vh]" /></Page>;
   if (error) return <Page title="추구미 찾기"><LoadFailed what="옷을" error={error} onRetry={retry} /></Page>;

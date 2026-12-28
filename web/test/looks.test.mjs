@@ -23,6 +23,22 @@ test("다른 낱말 속의 글자는 읽지 않는다", () => {
   // 점퍼의 "퍼"는 털이 아니다.
   assert.deepEqual(of("다운 점퍼"), ["easy"]);
   assert.deepEqual(of("숏 퍼 자켓"), ["bold"]);
+  assert.deepEqual(of("겨울 후드 집업"), ["easy"]);
+  assert.deepEqual(of("서울 후드 집업"), ["easy"]);
+  assert.deepEqual(of("울 자켓"), ["neat"]);
+  for (const name of ["LOGO T-SHIRT", "LOGO T SHIRT", "로고 T셔츠", "SWEAT SHIRT"]) assert.deepEqual(of(name), ["easy"], name);
+  for (const name of ["버튼다운 셔츠", "버튼 다운 셔츠", "BUTTON DOWN SHIRT", "BUTTON-DOWN SHIRT"]) assert.deepEqual(of(name), ["neat"], name);
+});
+
+test("다른 추구미의 옷을 한 벌에 섞지 않는다", () => {
+  const rule = (taste) => ({ taste, slots: ["bottom", "top"], wants: { top: /니트/ } });
+  const leopard = piece("top", "레오파드 니트", { family: "brown" });
+  const [slacks, velvet, shirt] = [piece("bottom", "일자 슬랙스"), piece("bottom", "벨벳 팬츠"), piece("top", "옥스퍼드 셔츠")];
+  assert.equal(names(makeLooks([leopard, shirt, slacks], [rule("neat")])[0]).top, "옥스퍼드 셔츠");
+  assert.equal(makeLooks([leopard, slacks], [rule("neat")])[0], null);
+  // 눈에 띄는 한 벌은 한 점만 눈에 띄어도 된다.
+  assert.deepEqual(names(makeLooks([shirt, velvet], [rule("bold")])[0]), { bottom: "벨벳 팬츠", top: "옥스퍼드 셔츠" });
+  assert.equal(makeLooks([shirt, slacks], [rule("bold")])[0], null);
 });
 
 test("읽을 말이 없으면 추구미를 붙이지 않는다", () => assert.deepEqual(of("방수재킷"), []));

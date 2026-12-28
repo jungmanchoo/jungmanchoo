@@ -8,14 +8,14 @@ import { Page, Tag } from "@/features/shell/parts";
 import { useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Empty } from "@/features/shell/ui";
 import { LookPicture } from "./look-picture";
-import { type Look, type LookRule, makeLooks } from "./looks";
+import { type Look, type LookRule, makeLooks, reads, word } from "./looks";
 import { putOn, useWardrobe } from "./use-wardrobe";
 
 /** wants는 옷 이름에서 먼저 찾는 말. 맞는 옷이 없으면 같은 추구미의 다른 옷으로 채운다. */
 const styles: (LookRule & { name: string; tag: string; bg: string })[] = [
-  { name: "드라마 속 팀장님", tag: "드라마", bg: "#dfe3e8", taste: "neat", slots: ["bottom", "top", "outer"], wants: { top: /(?<!티|스웻|스웨트)셔츠|니트|스웨터|\b(?:shirt|knit|sweater)\b/i, bottom: /슬랙스|치노|테이퍼드|\b(?:slacks|chino|tapered)\b/i, outer: /코트|블레이저|울 |\b(?:coat|blazer|wool)\b/i } },
-  { name: "무대 뒤 가수", tag: "무대", bg: "#f3d9df", taste: "bold", slots: ["outer", "bottom", "top"], wants: { top: /그래픽|프린트|니트|\b(?:graphic|print|knit)\b/i, bottom: /부츠컷|플레어|데님|\b(?:flare|denim)\b/i, outer: /가죽|퍼 |무스탕|시어링|크롭|MA-1|\b(?:leather|fur|shearling)\b/i } },
-  { name: "공항에서 만난 배우", tag: "공항", bg: "#e6e0d3", taste: "easy", slots: ["bottom", "top", "outer"], wants: { top: /후드|후디|맨투맨|니트|\b(?:hoody|hoodie|knit)\b/i, bottom: /와이드|데님|카고|\b(?:wide|denim|cargo|sweatpants)\b/i, outer: /점퍼|다운|파카|\b(?:jumper|down|parka)\b/i } },
+  { name: "드라마 속 팀장님", tag: "드라마", bg: "#dfe3e8", taste: "neat", slots: ["bottom", "top", "outer"], wants: { top: reads(word.shirt, /니트|스웨터|\b(?:knit|sweater)\b/), bottom: /슬랙스|치노|테이퍼드|\b(?:slacks|chino|tapered)\b/i, outer: reads(word.wool, /코트|블레이저|\b(?:coat|blazer)\b/) } },
+  { name: "무대 뒤 가수", tag: "무대", bg: "#f3d9df", taste: "bold", slots: ["outer", "bottom", "top"], wants: { top: /그래픽|프린트|니트|\b(?:graphic|print|knit)\b/i, bottom: /부츠컷|플레어|데님|\b(?:flare|denim)\b/i, outer: reads(word.fur, /가죽|무스탕|시어링|크롭|MA-1|\b(?:leather|shearling)\b/) } },
+  { name: "공항에서 만난 배우", tag: "공항", bg: "#e6e0d3", taste: "easy", slots: ["bottom", "top", "outer"], wants: { top: /후드|후디|맨투맨|니트|\b(?:hoody|hoodie|knit)\b/i, bottom: /와이드|데님|카고|\b(?:wide|denim|cargo|sweatpants)\b/i, outer: reads(word.down, /점퍼|파카|\b(?:jumper|parka)\b/) } },
   { name: "화보 속 모델", tag: "화보", bg: "#dce8df", taste: "bold", slots: ["bottom", "top"], wants: { top: /니트|스웨터|\b(?:knit|sweater)\b/i, bottom: /스커트|벨벳|부츠컷|플레어|코듀로이|\b(?:skirt|velvet|flare|corduroy)\b/i } },
 ];
 
