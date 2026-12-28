@@ -34,14 +34,14 @@ export const FUR_BODY=`{float w=max(length(dFdx(vHair)),length(dFdy(vHair)));
 
 // ---------- 장면: 배경과 조명 ----------
 // 옷 네 벌을 상품 사진과 견주어, 원래 조명보다 사진의 색에 가까운 값으로 골랐다
-const BRIGHT_LIGHT={sky:"#fffdf8",ground:"#d2cdc6",sun:"#fffcf6",sunI:2.15,amb:1.95};
+const BRIGHT_LIGHT={sky:"#ffffff",ground:"#c4bdb3",sun:"#fffaf2",sunI:2.1,amb:1.7,at:[-2.2,3.2,2.8]};
 export const ROOMS={
   fit:   {ko:"피팅룸",  wall:"#d9d2c6",floor:"#9b7a58",sky:"#fff6ea",ground:"#a08a74",sun:"#fff1dd",sunI:2.1,amb:1.5,at:[1.2,3.4,2.6],curtain:"#b9ab97"},
   office:{ko:"사무실",  wall:"#c9d0d6",floor:"#7c838a",sky:"#f1f6ff",ground:"#8b9298",sun:"#f2f7ff",sunI:1.7,amb:1.9,at:[0,4,1.5]},
   cafe:  {ko:"저녁 카페",wall:"#5b4334",floor:"#3a2a20",sky:"#ffc98f",ground:"#3c2a1e",sun:"#ffb46b",sunI:2.3,amb:.75,at:[2.2,2.4,1.6]},
   out:   {ko:"맑은 야외",wall:"#a9cdec",floor:"#b9b4a6",sky:"#cfe6ff",ground:"#a79f8c",sun:"#fff7e2",sunI:3.4,amb:1.5,at:[2.6,4,2.2],open:true}};
 // 우리 사이트 안에서 손님이 볼 때의 피팅룸(guest.js가 bright를 붙인다): 커튼과 마루 없이 밝은 무채색. 주소로 바로 열면 위의 피팅룸 그대로다
-if(document.documentElement.classList.contains("bright"))Object.assign(ROOMS.fit,{wall:"#d3dedd",floor:"#cdd8d7",curtain:null,plain:true,...BRIGHT_LIGHT});
+if(document.documentElement.classList.contains("bright"))Object.assign(ROOMS.fit,{wall:"#f1efec",floor:"#eae7e2",curtain:null,plain:true,...BRIGHT_LIGHT});
 const tex=(w,h,f)=>{const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t};
 export function makeRoom(name){const r=ROOMS[name],g=new T.Group(),flat=(geo,o)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({fog:false,...o}));g.add(m);return m};
   const wall=tex(1024,512,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,r.wall);q.addColorStop(1,"#"+new T.Color(r.wall).multiplyScalar(r.open?1.12:r.plain?.94:.8).getHexString());x.fillStyle=q;x.fillRect(0,0,w,h);

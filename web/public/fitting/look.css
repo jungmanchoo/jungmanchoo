@@ -1,6 +1,6 @@
 /* 상품 화면의 "입은 모습"에 끼워 넣은 창(주소에 shop). 배경과 치수표 없이 아바타만 보인다 */
 html.shop,html.shop body{background:transparent!important}
-html.shop body.embed{background:radial-gradient(ellipse 13vh 2.4vh at 50% 96%,#0004,#0000)!important}/* 발 그림자 */
+html.shop:not(.bright) body.embed{background:radial-gradient(ellipse 13vh 2.4vh at 50% 96%,#0004,#0000)!important}/* 발 그림자 */
 html.shop .ease{display:none!important}
 /* 아바타 위에서도 손가락으로 화면을 위아래로 넘길 수 있다. 옆으로 밀면 아바타가 돈다 */
 html.shop #stage{touch-action:pan-y!important}
@@ -89,7 +89,7 @@ html.guest.webcam #answer .fold{margin-top:8px;border-top:1px solid var(--line)}
 html.guest.webcam #answer a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:2px solid var(--ink);border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
 html.guest.webcam #info>strong{display:none}html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
 html.em.calm .ease{display:none!important}
-html.em.bright:not(.shop) body{background:#d3dedd!important}
+html.em.bright:not(.shop) body{background:transparent!important}
 html.guest.webcam nav{max-height:calc(100vh - 88px)}
 html.guest.webcam #panel{scrollbar-width:thin;width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
 html.guest.webcam #panelTop{display:flex;align-items:center;justify-content:space-between;font-size:18px}html.guest.webcam #panelTop button{border:0;padding:6px 4px;text-decoration:underline}
@@ -129,11 +129,11 @@ html.guest.compare:not(.deep) section,html.guest.webcam #answer{--tone:#e9e7e2;-
 html.guest.compare:not(.deep) section{grid-row:span 2;grid-template-rows:subgrid;padding:0 14px 14px;border:0;border-radius:0;box-shadow:none}
 html.guest.compare:not(.deep) section.best,html.guest.webcam #answer.best{--tone:#7092b7;--veil:30%;color:#fff;text-shadow:0 1px 3px #000c,0 1px 12px #000a}
 html.guest.compare:not(.deep) .text{order:-1;padding:20px 4px 16px;overflow:visible}
-html.guest.compare:not(.deep) .view{height:clamp(340px,42vw,540px);border-radius:4px;overflow:hidden;background:#d3dedd;color:var(--ink);text-shadow:none;box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
+html.guest.compare:not(.deep) .view{height:clamp(340px,42vw,540px);border-radius:4px;overflow:hidden;background:#f1efec;color:var(--ink);text-shadow:none;box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
 html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font:400 clamp(34px,4.4vw,52px)/1.15 "Song Myung","Noto Serif KR",serif}
 html.guest.compare .brief em{font-size:16px;font-style:normal;font-weight:700}html.guest.compare .brief :is(b,span){flex-basis:100%;font-size:17px}html.guest.compare .brief b{margin-top:6px}html.guest.compare .brief span{font-size:15px}html.guest.compare .brief :empty{display:none}
 /* 피팅룸 화면도 같은 모양: 단추는 글씨만, 사이즈는 가루 배경 위의 명조 글씨 */
-html.guest.webcam body{background:#d3dedd}
+html.guest.webcam body{background:#f1efec}
 html.guest.webcam #bar{gap:0 20px;padding:0;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 20px}
 html.guest.webcam :is(#bar,#quick) button{padding:0;border:0;border-radius:0;background:none;color:#3f4746;font-weight:500}
 html.guest.webcam :is(#bar,#quick) button[aria-pressed=true]{background:none;color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--ink)}
