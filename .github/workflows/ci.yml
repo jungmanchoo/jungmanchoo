@@ -40,6 +40,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - if: matrix.folder == 'web'
+        run: pnpm test:pages
 
   # 모델과 torch가 없어도 도는 테스트만 합니다. 진짜 사진으로 재는 것은 body-3d/README.md대로 직접 확인합니다.
   body-3d:

@@ -33,12 +33,16 @@ pnpm dev
 둘은 따로 켜고 끕니다. 껄룩이만 이을 때는 껄룩이 서버의 `EXAMPLE_SHOPPER`를 `guest`로 둡니다. 까닭은 [`clerk/README.md`](../clerk/README.md)에 있습니다.
 
 ## 확인
-PR을 올리기 전에 두 명령이 오류 없이 끝나는지 봅니다. 자동 테스트는 아직 없습니다.
+PR을 올리기 전에 아래 명령이 차례대로 오류 없이 끝나는지 봅니다.
 
 ```bash
 pnpm typecheck
+pnpm test
 pnpm build
+pnpm test:pages
 ```
+
+`pnpm test:pages`는 빌드한 화면을 켜고 `/screens`에 있는 모든 화면을 열어, 오류가 나거나 비어 있는 화면을 알려 줍니다. 컴퓨터에 Chrome이 설치되어 있어야 합니다. `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`을 비운 빌드에서 돌립니다.
 
 ## 폴더
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
