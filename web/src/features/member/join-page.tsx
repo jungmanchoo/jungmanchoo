@@ -1,7 +1,7 @@
 "use client";
 import { ShoppingBag, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { BodyPart } from "@/api/contract";
 import { useSaveBody, useSaveTaste, useSignup } from "@/api/queries";
 import { SERVER } from "@/api/server";
@@ -9,16 +9,20 @@ import { findProduct } from "@/features/catalog/products";
 import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
-import { bestChoice, Worn } from "@/features/shell/parts";
-import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
+import { useLife } from "@/features/shell/life-store";
+import { BoxLoading } from "@/features/shell/loading";
+import { useShop } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
-import { type Taste, tastes } from "@/features/today/taste-page";
+import { LookPicture } from "@/features/today/look-picture";
+import { type LookRule, makeLooks, type Taste, tastes } from "@/features/today/looks";
+import { useWardrobe } from "@/features/today/use-wardrobe";
 import { NoRealInfo } from "@/features/shell/no-real-info";
 import { AccountFields, checkAccount } from "./account-fields";
 import { BodyFields, bodyFrom, emptyDraft, infoOf } from "./body-fields";
 
 const steps = ["회원", "추구미", "체형", "내 마네킹"];
-const tasteOutfits: Record<Taste, string[]> = { neat: ["vneck", "tapered", "long-coat"], easy: ["knit", "wide-denim", "shirt-jacket"], bold: ["oxford", "wide-slacks", "crop-jacket"] };
+const tasteNames = Object.keys(tastes) as Taste[];
+const tasteRules = tasteNames.map((taste): LookRule => ({ taste, slots: ["bottom", "top", "outer"] }));
 const adjustable = [
   { key: "chestGirthCm", label: "가슴둘레" },
   { key: "waistGirthCm", label: "허리둘레" },
@@ -46,7 +50,10 @@ export function JoinPage() {
   const saveBody = useSaveBody();
   const saveTaste = useSaveTaste();
   const accountErrors = SERVER ? checkAccount(login) : {};
-  const [taste, setTaste] = useState<Taste | null>(null);
+  // 가입하기 전에 추구미를 찾아 둔 손님은 그대로 이어 간다.
+  const [taste, setTaste] = useState(useLife((state) => state.taste) as Taste | null);
+  const wardrobe = useWardrobe();
+  const tasteLooks = useMemo(() => makeLooks(wardrobe.pieces, tasteRules), [wardrobe.pieces]);
   const [draft, setDraft] = useState(emptyDraft);
   const [body, setBody] = useState<Body | null>(null);
   const [measuredParts, setMeasuredParts] = useState<BodyPart[]>([]);
@@ -111,11 +118,12 @@ export function JoinPage() {
       {step === 1 && (
         <section className="mt-10">
           <h1 className="title">어떤 스타일을 좋아하세요?</h1>
-          <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-5">
-            {(Object.keys(tastes) as Taste[]).map((value) => (
-              <button key={value} type="button" aria-pressed={taste === value} onClick={() => setTaste(value)} className="rounded-2xl border-2 border-stone-200 bg-[#f1efec] p-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun sm:p-4">
-                <Worn body={exampleGuest.body} outfit={Object.fromEntries(tasteOutfits[value].map((id) => [slotOf(findProduct(id)!.kind), bestChoice(exampleGuest, id)]))} label="" className="h-[clamp(190px,34vw,380px)] w-full" />
-                <b className="mt-2 block sm:text-xl">{tastes[value].name}</b>
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+            {tasteNames.map((value, index) => (
+              <button key={value} type="button" aria-pressed={taste === value} onClick={() => setTaste(value)} className="flex flex-col justify-between rounded-2xl border-2 border-stone-200 bg-[#f1efec] p-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun sm:p-4">
+                {/* 옷을 못 받아도 이름으로 고를 수 있다. */}
+                {tasteLooks[index] ? <LookPicture look={tasteLooks[index]} className="mx-auto max-w-72" /> : wardrobe.isPending && <BoxLoading />}
+                <b className="mt-2 block w-full sm:text-xl">{tastes[value].name}</b>
               </button>
             ))}
           </div>

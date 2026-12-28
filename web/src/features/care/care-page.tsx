@@ -9,9 +9,11 @@ import { Mannequin } from "@/features/fit/mannequin";
 import { mendText } from "@/features/fit/mending";
 import type { RepairShop } from "@/api/contract";
 import { daysText, repairShops } from "@/features/checkout/order-rules";
+import { useOwned } from "@/features/closet/use-owned";
 import { useLife } from "@/features/shell/life-store";
+import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { MemberOnly, Page, Stars } from "@/features/shell/parts";
-import { type Choice, type Member, useShop } from "@/features/shell/shop-store";
+import type { Choice, Member, Owned } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 
 const works: Record<string, [string, number][]> = {
@@ -36,10 +38,9 @@ export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; valu
   );
 }
 
-function Care({ member }: { member: Member }) {
+function Care({ member, owned }: { member: Member; owned: Owned[] }) {
   const router = useRouter();
   const { repairs, looks, put } = useLife();
-  const owned = useShop((state) => state.owned);
   // 비교 화면에서 고쳐 저장한 옷. 룩북에는 비워 둔 칸도 있다. 같은 옷을 여러 번 저장했으면 가장 나중 것을 쓴다
   const mended = looks.flatMap(({ outfit }) => Object.values(outfit)).filter((choice) => !!choice?.mend && !!findProduct(choice.productId)).filter((choice, at, all) => all.findIndex((one) => isSameCloth(one, choice)) === at);
   // 가진 옷에는 저장해 둔 고친 곳을 붙인다. 밑단은 주문할 때 이미 줄였으면 다시 고르지 않는다
@@ -99,4 +100,11 @@ function Care({ member }: { member: Member }) {
     </Page>
   );
 }
-export const CarePage = () => <MemberOnly path="/care">{(member) => <Care member={member} />}</MemberOnly>;
+/** 산 옷이 나중에 끼어들면 고른 옷의 자리가 밀려 다른 옷을 맡기게 되므로, 다 받은 뒤에 고르게 한다. */
+function CareWhenReady({ member }: { member: Member }) {
+  const { owned, isFetching, error, retry } = useOwned();
+  if (isFetching) return <Page title="수선 / 맞춤 제작"><BoxLoading /></Page>;
+  if (error) return <Page title="수선 / 맞춤 제작"><LoadFailed what="산 옷을" error={error} onRetry={retry} /></Page>;
+  return <Care member={member} owned={owned} />;
+}
+export const CarePage = () => <MemberOnly path="/care">{(member) => <CareWhenReady member={member} />}</MemberOnly>;

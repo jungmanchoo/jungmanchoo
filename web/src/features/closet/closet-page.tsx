@@ -19,6 +19,7 @@ import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { alertNames } from "@/features/shell/wish-alert";
 import { type Choice, type Slot, sameChoice, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
+import { LoadFailed } from "@/features/shell/loading";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { type Outfit, useLife, useMark } from "@/features/shell/life-store";
 import { NeedsBody, refit, Worn } from "@/features/shell/parts";
@@ -26,6 +27,7 @@ import { shows } from "@/features/shell/unready";
 import { showLooklog } from "@/features/community/looklog";
 import { ClosetAvatar } from "./closet-avatar";
 import { FriendPicker } from "./friend-picker";
+import { useOwned } from "./use-owned";
 
 const poses = { stand: "서기", walk: "걷기", sit: "앉기" };
 const lists = { wishes: "찜한 옷", owned: "가진 옷", recent: "최근 본 옷" };
@@ -50,7 +52,8 @@ const LookPictures = ({ outfit }: { outfit: Outfit }) => (
 export function ClosetPage() {
   const router = useRouter();
   const { alerts, stopAlert } = useShop();
-  const { member, owned, recent, wearing, wear, photoAsked, set } = useShop();
+  const { member, recent, wearing, wear, photoAsked, set } = useShop();
+  const { owned, error, retry } = useOwned();
   const wishes = useWishes().data;
   const add = useAddToCart();
   const [list, setList] = useState<ListName>("owned");
@@ -140,6 +143,7 @@ export function ClosetPage() {
                 className="-mb-px min-h-11 flex-1 whitespace-nowrap border-b-4 border-transparent text-[15px] font-bold text-stone-500 aria-selected:border-ink aria-selected:text-ink">{lists[name]}</button>
             ))}
           </div>
+          {list === "owned" && error && <div className="mt-3"><LoadFailed what="산 옷을" error={error} onRetry={retry} /></div>}
           <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:max-h-[620px] lg:grid-cols-1 lg:overflow-y-auto">
             {choices[list].map((item) => {
               const row = findProduct(item.productId)!;

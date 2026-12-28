@@ -18,7 +18,8 @@ import { useShop } from "@/features/shell/shop-store";
 import { KindList, KindShortcuts } from "@/features/shell/site-nav";
 import { Choices, Toggle } from "@/features/shell/ui";
 import { shows } from "@/features/shell/unready";
-import { type Taste, tastes } from "@/features/today/taste-page";
+import type { Taste } from "@/features/today/looks";
+import { suits } from "@/features/today/use-wardrobe";
 import { useAutoNext } from "./auto-next";
 import { Banner } from "./banner";
 import { ColorPanels } from "./color-panels";
@@ -137,8 +138,10 @@ export function HomePage() {
   // 몸에 안 맞는 옷은 닮았어도 권하지 않는다. 치수를 몰라 잴 수 없는 옷은 남긴다.
   const fitsMe = (product: Product) => { const fit = member && bestFit(member.body, product, member.preference); return !fit?.known || fit.wearable; };
   const alike = personalized ? found.filter(fitsMe).slice(0, 8) : [];
+  // 성별을 모르는 옷(null)은 서버의 목록처럼 남긴다.
+  const forMySex = ({ gender }: Product) => !member || !gender || gender === "unisex" || gender === member.info.sex;
   // 본 옷이 쌓이기 전에는 가입할 때 고른 추구미로 고른다.
-  const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter(({ detail }) => tastes[taste as Taste].details.includes(detail)).slice(0, 8);
+  const forTaste = alike.length > 0 || !taste || !personalized ? alike : (newest.data?.items ?? []).filter((product) => forMySex(product) && fitsMe(product) && suits(product, taste as Taste)).slice(0, 8);
 
   return (
     <>
