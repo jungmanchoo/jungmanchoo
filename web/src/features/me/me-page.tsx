@@ -22,6 +22,7 @@ import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { LinkRow, MemberOnly, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
+import { shows } from "@/features/shell/unready";
 
 const home = { href: "/me", label: "마이페이지" };
 export const shipSteps = ["결제했어요", "준비하고 있어요", "보냈어요", "도착했어요"];
@@ -45,8 +46,8 @@ function Hub({ member }: { member: Member }) {
         <Link href="/taste" className="press-card flex items-center gap-4 rounded-2xl bg-[#ffdce5] p-5"><Sparkles size={44} /><span><b className="block text-xl font-black">내 추구미</b>{taste ? tastes[taste as Taste].name : "다섯 번 골라 찾아보기"}</span></Link>
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
-        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
-        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), showLooklog && row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
+        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), shows.gift && row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
+        <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", `${reviews.filter(({ name }) => name === member.name).length}개`), showLooklog && row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), shows.askSeller && row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), shows.alerts && row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
       </div>
     </Page>
   );
