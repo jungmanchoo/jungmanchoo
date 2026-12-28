@@ -112,7 +112,7 @@ html.guest.webcam #after{top:126px}}
 html.guest.compare #back,html.guest.compare #alone{display:none}
 html.guest.compare header{gap:0 20px}
 html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
-html.guest.compare #reason{flex:1 1 60%;margin:0}html.guest.compare #reason strong{display:block;font:400 clamp(32px,4.6vw,52px)/1.25 "Song Myung","Noto Serif KR",serif}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
+html.guest.compare #reason{flex:1 1 calc(100% - 90px);margin:0}html.guest.compare #reason strong{display:block;font:400 clamp(32px,4.6vw,52px)/1.25 "Song Myung","Noto Serif KR",serif}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
 html.guest.compare #deep{align-self:flex-end;border:0;padding:6px 0;background:none;color:var(--soft)}html.guest.compare #deep:hover{text-decoration:underline}
 html.guest.compare :is(#acts,#restActs,#tight,#go){order:3;margin-top:14px}html.guest.compare #acts{flex:0 1 auto;gap:0 20px}html.guest.compare #tight{margin-left:auto}
 html.guest.compare :is(#acts button,#restActs,#go a){min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:16px;font-weight:500}
