@@ -10,6 +10,7 @@ import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, ClerkRequest } from "./agent-contract";
 import { answerQuestion } from "./answer-question";
 import type { Wish } from "./clerk-types";
+import { isListQuestion, kindOn, screenQuestions, toOffers } from "./screen-questions";
 import { colorOf, findClothes, namesClothes, readTaste, readWish, wishLabels } from "./find-clothes";
 
 /* 언어 모델을 붙이기 전까지 껄룩이 노릇을 하는 규칙. 서버의 에이전트가 생기면 이 파일을 지운다. */
@@ -112,13 +113,15 @@ export async function* practiceAgent({ conversationId, text, page }: ClerkReques
   }
 
   const looksForClothes = !product || wantsOtherClothes(text);
-  const nextWish = product ? wishAbout(text, product) : readWish(text, wish, shown);
+  const isQuestion = !product && isListQuestion(text);
+  const nextWish = product ? wishAbout(text, product) : isQuestion ? readWish(text, {}, []) : readWish(text, wish, shown);
   const labels = wishLabels(nextWish);
-  if (looksForClothes && labels.length > 0 && JSON.stringify(nextWish) !== "{}") {
+  // "저한테 맞는 옷 보여 줘"는 조건이 없어도 찾는다. 치수에 맞는 옷만 고르는 일은 findClothes가 한다.
+  if (looksForClothes && (labels.length > 0 || isQuestion)) {
     yield { type: "working", text: member ? `${member.name} 님께 맞는 옷만 고르고 있어요` : "옷을 고르고 있어요" };
     await pause(900);
     const found = findClothes(allProducts().filter(({ id }) => id !== product?.id), nextWish, member, memories);
-    const conditions = labels.map(({ label }) => label).join(", ");
+    const conditions = labels.map(({ label }) => label).join(", ") || "치수에 맞는 옷";
     if (found.length === 0) {
       wish = {};
       yield { type: "say", text: `${conditions} 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?` };
@@ -160,13 +163,7 @@ export async function* practiceAgent({ conversationId, text, page }: ClerkReques
     return;
   }
   yield { type: "say", text: "어디에 입고 가실지, 얼마까지 생각하시는지 알려 주시면 골라 드릴게요." };
-  yield { type: "offer", offers: starters(page.path) };
-}
-
-/** 말을 걸기 어려운 손님이 눌러서 시작하는 말 */
-export function starters(path: string): ClerkOffer[] {
-  const words = path.startsWith("/products/") ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 찾아 줘"] : ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"];
-  return words.map((label) => ({ kind: "say", label }));
+  yield { type: "offer", offers: toOffers(screenQuestions(page.path, kindOn(page.path, null), !!member && personalized)) };
 }
 
 /** 껄룩이가 먼저 하는 말. 한 화면에 한 번만 쓴다. */

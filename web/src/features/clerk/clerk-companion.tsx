@@ -1,7 +1,7 @@
 "use client";
 import { ArrowUp, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { useAddToCart, useRemember } from "@/api/queries";
@@ -20,7 +20,8 @@ import type { Drop } from "./clerk-types";
 import { askAgent, conversationId } from "./agent-client";
 import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
-import { betweenSizes, firstWords, starters } from "./practice-agent";
+import { betweenSizes, firstWords } from "./practice-agent";
+import { kindOn, screenQuestions, toOffers } from "./screen-questions";
 
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
 const deskSize = { wide: 360, tall: 300 };
@@ -164,7 +165,11 @@ export function ClerkCompanion() {
   const addToCart = useAddToCart();
   const remember = useRemember();
   const clerk = useClerk();
-  const { lines, open, resting, working, target, request, sizes, shooed, add, set } = clerk;
+  const { lines, open, resting, working, target, request, askedOn, sizes, shooed, add, set } = clerk;
+  const kind = kindOn(path, useSearchParams().get("kind"));
+  /** 지금 화면. 같은 주소라도 고른 종류가 바뀌면 다른 화면으로 본다. */
+  const screen = `${path} ${kind ?? ""}`;
+  const canFit = useShop(({ member, personalized }) => !!member && personalized);
   const isQuiet = quietPlaces.includes(path);
   const [isWide, setIsWide] = useState(true);
   const away = useAway();
@@ -174,6 +179,8 @@ export function ClerkCompanion() {
   const { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height } = useWalker(isWide, !resting && !open && !target, !resting && !open && !nudge && !target, away);
   const pathNow = useRef(path);
   pathNow.current = path;
+  const screenNow = useRef(screen);
+  screenNow.current = screen;
 
   useEffect(() => {
     const wide = matchMedia("(min-width: 1024px)");
@@ -212,7 +219,7 @@ export function ClerkCompanion() {
     listening.current = mine;
     setNudge(null);
     setDesk(true);
-    set({ open: true, target: null, working: "듣고 있어요" });
+    set({ open: true, target: null, working: "듣고 있어요", askedOn: screenNow.current });
     add({ from: "guest", text });
     let said = null as Omit<Line, "id"> | null;
     try {
@@ -314,6 +321,7 @@ export function ClerkCompanion() {
 
   const take = async (offer: ClerkOffer) => {
     setNudge(null);
+    set({ askedOn: screen });
     if (offer.kind === "say") return void ask(offer.label);
     if (offer.kind === "open") { if (offer.path === "/join" || offer.path === "/login") useShop.getState().set({ returnTo: path }); set({ open: false }); return router.push(offer.path); }
     if (offer.kind === "askSeller") { useWork.getState().askSeller(offer.productId, offer.topic, offer.title, offer.question); return add({ from: "clerk", text: "판매자님께 여쭤봤어요. 답이 오면 마이페이지의 내 질문에 넣어 둘게요." }); }
@@ -387,7 +395,7 @@ export function ClerkCompanion() {
       {(open || nudge) && !resting && !held && (
         <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk}>
           {open
-            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
+            ? <Talk lines={desk ? lines.slice(lines.findLastIndex((line) => line.from === "guest") + 1) : lines} working={working} path={path} questions={toOffers(screenQuestions(path, kind, canFit))} hasMoved={askedOn !== screen} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
                 // 누른 단추가 사라지므로, 키보드를 쓰는 손님은 다시 켜는 단추에서 이어 간다.
                 onOff={() => { turnOffClerk(); requestAnimationFrame(() => document.getElementById("clerk-on")?.focus()); }} />
             : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
@@ -426,7 +434,7 @@ function Bubble({ spot, width, height, isWide, desk, children }: { spot: { x: nu
   );
 }
 
-const Offers = ({ offers, onTake }: { offers: ClerkOffer[]; onTake: (offer: ClerkOffer) => void }) => (
+const Offers = ({ offers, onTake }: { offers: ClerkOffer[]; onTake: (offer: ClerkOffer) => void }) => offers.length > 0 && (
   <div className="mt-3 flex flex-wrap gap-2">{offers.map((offer) => <button key={offer.label} type="button" onClick={() => onTake(offer)} className={`min-h-11 rounded-full border-2 border-ink px-4 font-bold ${offer.kind === "say" ? "bg-white hover:bg-stone-100" : "bg-sun hover:bg-[#ffcb2e]"}`}>{offer.label}</button>)}</div>
 );
 
@@ -435,7 +443,7 @@ const Drops = ({ drops, onDrop }: { drops: Drop[]; onDrop: (drop: Drop) => void 
   <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${dropWords(drop.condition)} 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
 );
 
-function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRest, onOff }: { lines: Line[]; working: string; path: string; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void; onOff: () => void }) {
+function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, onDrop, onClose, onRest, onOff }: { lines: Line[]; working: string; path: string; /** 지금 화면에 맞는 질문 */ questions: ClerkOffer[]; /** 마지막으로 말한 뒤 다른 화면으로 옮겼는지 */ hasMoved: boolean; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void; onOff: () => void }) {
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -443,20 +451,27 @@ function Talk({ lines, working, path, desk, onAsk, onTake, onDrop, onClose, onRe
   useEffect(() => { if (matchMedia("(min-width: 1024px)").matches) field.current?.focus({ preventScroll: true }); }, []);
   // 업무 모드에서는 답의 첫 줄부터 읽게 둔다.
   useEffect(() => { if (end.current && !desk) end.current.scrollTop = end.current.scrollHeight; }, [lines.length, working, desk]);
+  // 답을 보던 중에 화면을 옮기면 새 화면의 질문이 보이게 내린다. 옮긴 뒤에 온 답은 첫 줄부터 읽게 둔다.
+  const showsNew = hasMoved && lines.length > 0 && !working;
+  const isReading = useRef(false);
+  useEffect(() => { if (showsNew && isReading.current && end.current) end.current.scrollTop = end.current.scrollHeight; }, [showsNew, path]);
+  useEffect(() => { isReading.current = !working; }, [working]);
   return (
     <>
       {desk ? <CloseButton label="말풍선 닫기" onClick={onClose} /> : <div className="flex shrink-0 items-center justify-between pl-4 pr-1 pt-1"><b>껄룩이</b><span className="flex items-center"><button type="button" onClick={onRest} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">쉬게 하기</button><button type="button" onClick={onOff} className="min-h-11 rounded-full px-3 text-[15px] text-stone-600 hover:bg-stone-100">끄기</button><button type="button" aria-label="말풍선 닫기" onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={20} /></button></span></div>}
       <div ref={end} aria-live="polite" className={`grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-1 ${desk ? "pr-12 pt-3" : ""}`}>
-        {lines.length === 0 && !working && <div><p className="text-[17px]">어서 오세요! 어떤 옷 찾으세요?</p><Offers offers={starters(path)} onTake={onTake} /></div>}
+        {lines.length === 0 && !working && <div><p className="text-[17px]">어서 오세요! 어떤 옷 찾으세요?</p><Offers offers={questions} onTake={onTake} /></div>}
         {lines.map((line, index) => line.from === "guest"
           ? <p key={line.id} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2 text-white">{line.text}</p>
           : <div key={line.id}>
               <p className="text-[17px]">{line.text}</p>
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
               {line.productIds && <Found ids={line.productIds} isSmall={desk} />}
-              {line.offers && index === lines.length - 1 && !working && <Offers offers={line.offers} onTake={onTake} />}
+              {/* "저한테 맞아요?" 같은 말은 화면을 옮기면 무엇을 묻는지 알 수 없어서 뺀다. */}
+              {line.offers && index === lines.length - 1 && !working && <Offers offers={hasMoved ? line.offers.filter((offer) => offer.kind !== "say") : line.offers} onTake={onTake} />}
               {!!line.drops?.length && index === lines.length - 1 && !working && <Drops drops={line.drops} onDrop={onDrop} />}
             </div>)}
+        {showsNew && <div><p className="text-[15px] text-stone-600">이 화면에서는 이렇게 물어보세요</p><Offers offers={questions} onTake={onTake} /></div>}
         {working && <p className="text-[17px] text-stone-600">{working}<span aria-hidden className="clerk-dots" /></p>}
       </div>
       <form className="flex shrink-0 gap-2 p-3" onSubmit={(event) => { event.preventDefault(); onAsk(text); setText(""); }}>

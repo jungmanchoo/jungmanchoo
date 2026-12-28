@@ -2,12 +2,12 @@ import type { Basis, ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Prepared } from "./fixed.js";
 import { bestOf, fitSizes, mainPart } from "./fit/room.js";
-import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
-import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
+import { findSize, object, quoted, sizeAnswer, subject, topic } from "./fit/words.js";
+import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, type SizePart, sizeParts, type SizeRow } from "./garment.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { arrangeBy, notReady, type SavedMemories } from "./memories.js";
-import { colors, conditionWords, kinds, kindsOf, readConditions, seasons, targets, types, won } from "./search/conditions.js";
+import { colors, conditionWords, kindNames, kinds, kindsOf, readConditions, seasons, targets, types, won } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
@@ -284,12 +284,25 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const words = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
+  // 조건이 둘 이상인 단추는 아래의 말과 조건을 빼는 단추로 답한다. 그보다 적으면 뺄 것이 없어 따로 말한다.
+  if (found.length === 0 && turn.prepared?.settles && (words.conditions?.length ?? 0) < 2) {
+    const kind = used.conditions.kinds?.[0];
+    const name = kind ? kindNames[kind] : "옷";
+    // 그런 옷이 하나도 없으면 치수 탓이 아니다.
+    const isUnfit = onlyFitting && profile !== null && (await store.find({ conditions: used.conditions, rest: "" }, { count: 1, signal, meaning: null })).length > 0;
+    const sorry = similarTo ? "비슷한 옷을 못 찾았어요." : isUnfit ? `치수에 맞는 ${object(name)} 못 찾았어요.` : `지금은 보여 드릴 ${subject(name)} 없어요.`;
+    send({ type: "say", text: `${unfitted}${sorry}` });
+    const next = similarTo || isUnfit ? name : "옷";
+    // 방금 누른 단추는 다시 권하지 않는다.
+    if (!(options.cheapestFirst && next === name)) send({ type: "offer", offers: [{ kind: "say", label: `싼 ${next}부터 보여 줘` }] });
+    return { content: { found: [] }, ends: true };
+  }
   if (found.length === 0) {
     turn.missed ??= words.conditions ?? [];
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
     // 조건이 둘 이상이면 화면이 하나씩 빼는 단추를 주므로 여기서 끝낸다. 그보다 적으면 누를 것이 없어 AI가 이어받는다.
     // 코드가 풀어 보지 않은 검색도 AI가 이어받는다. 여자 바지를 본 손님의 "회색으로"를 AI가 보여 준 옷에서만 찾았으면, 스스로 고칠 수 있어야 한다.
-    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends: (mayLoosen && turn.missed.length > 1) || undefined };
+    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends: turn.prepared?.settles || (mayLoosen && turn.missed.length > 1) || undefined };
   }
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",
@@ -423,6 +436,7 @@ function cartOffers(garment: Garment, picks: { size: string; hemCutCm: number }[
 async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const garment = await chosen(raw.productId, turn);
   if (!garment) return unclear;
+  if (turn.prepared?.sizePart) return readSizes(garment, turn.prepared.sizePart, turn);
   const field = readable.find((one) => one === raw.field) ?? "other";
   const about = typeof raw.about === "string" && raw.about.trim() ? raw.about.trim().slice(0, 20) : factNames.other;
   const value = field === "sizeChart" ? sizeChart(garment) : garment.facts[field];
@@ -450,7 +464,7 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   }
   turn.basis = basis;
   (turn.unsaid ??= []).push({ type: "say", text: `${start} 이렇게 적혀 있어요.`, basis });
-  return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" } };
+  return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" }, ends: turn.prepared?.settles };
 }
 /** 손님이 물은 이야기가 적힌 후기를 고치지 않고 옮긴다. */
 function quoteReviews(lines: string[], garment: Garment, turn: Turn): Result {
@@ -478,9 +492,25 @@ export function notStated(garment: Garment, field: (typeof readable)[number], ab
   return { content: text, ends: true };
 }
 
+/** 짐작하거나 어림잡은 값은 "약"을 붙인다. */
+const cm = (row: SizeRow, part: SizePart) => `${(part === "inseamCm" && row.inseamIsEstimate) || row.guessed?.includes(part) || row.estimated?.includes(part) ? "약 " : ""}${row[part]}cm`;
+
+/** 한 부위의 치수를 사이즈마다 말한다. 값이 없는 사이즈는 뺀다. */
+function readSizes(garment: Garment, part: SizePart, turn: Turn): Result {
+  const name = partNames[part];
+  const value = garment.sizes.filter((row) => row[part] !== null).map((row) => `${row.size} ${cm(row, part)}`).join(", ");
+  if (!value) return notStated(garment, "other", name, turn);
+  if (turn.page.productId === garment.id) turn.send({ type: "point", target: { kind: "sizeTable" } });
+  // 단면은 둘레가 아니라서 어떻게 잰 값인지 함께 말한다.
+  const text = `${ownerOf(garment, turn)}${topic(name)} ${value}예요.${part === "chestFlatCm" ? " 옷을 펴 놓고 잰 폭이에요." : ""}`;
+  learn(turn, text);
+  turn.send({ type: "say", text, basis: { label: "사이즈표", value } });
+  return { content: text, ends: true };
+}
+
 function sizeChart({ sizes }: Garment): string {
   return sizes.map((row) => {
-    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${(part === "inseamCm" && row.inseamIsEstimate) || row.guessed?.includes(part) || row.estimated?.includes(part) ? "약 " : ""}${row[part]}cm`);
+    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${cm(row, part)}`);
     return stated.length > 0 ? `${row.size}: ${stated.join(", ")}` : "";
   }).filter(Boolean).join(" / ");
 }

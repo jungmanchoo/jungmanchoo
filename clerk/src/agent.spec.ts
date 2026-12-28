@@ -27,11 +27,11 @@ test("맞춤 추천을 끈 손님: 묻지 않았으면 지어낸 사이즈만 �
   ]);
 });
 
-test("단추로 찾은 옷이 없으면 조건이 둘일 때는 AI 없이 못 찾았다고 말하고, 비슷한 옷은 AI가 이어받는다", async () => {
+test("단추로 찾은 옷이 없으면 AI 없이 못 찾았다고 말한다", async () => {
   const working = { type: "working", text: "옷을 찾아보고 있어요" };
   const notFound = { type: "notFound", conditions: ["검은색", "아우터"] };
   for (const words of ["남색도 괜찮으세요?", null]) expect(await heard("검정 아우터 추천해 줘", words, true)).toEqual([working, { type: "say", text: "검은색, 아우터 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?" }, notFound]);
-  expect(await heard("비슷한 옷 보여 줘", null, true)).toEqual([working, { type: "say", text: "비슷한 옷을 못 찾았어요." }]);
+  expect(await heard("비슷한 옷 보여 줘", "이건 어떠세요?", true)).toEqual([working, { type: "say", text: "비슷한 옷을 못 찾았어요." }, { type: "offer", offers: [{ kind: "say", label: "싼 바지부터 보여 줘" }] }]);
 });
 
 test("맞춤 추천을 끈 손님도 직접 물으면 재고, 켠 손님은 묻지 않아도 잰다", async () => {
