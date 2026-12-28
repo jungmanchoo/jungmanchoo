@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Product } from "@/features/catalog/catalog-types";
 
-
 function load(url: string) {
   return new Promise<HTMLImageElement>((done, fail) => {
     const image = new Image();
@@ -43,10 +42,10 @@ function findOutside(isBase: (at: number) => boolean, width: number, height: num
   return spread(flooded, 1, width).map((value, at) => value & base[at]);
 }
 
-/** 옷에서 떨어진 작은 표시(사진 구석의 상표)를 바탕으로 친다. 소매 끈처럼 옷 옆에 있는 조각은 남기고, 옷보다 위나 아래에 있는 조각만 지운다. */
-function dropMarks(outside: Uint8Array, width: number) {
-  const seen = outside.slice();
-  const parts = [];
+/** 값이 0인 점들을 서로 이어진 조각으로 나눈다. */
+function piecesOf(mask: Uint8Array, width: number) {
+  const seen = mask.slice();
+  const pieces: number[][] = [];
   for (let start = 0; start < seen.length; start++) {
     if (seen[start]) continue;
     const points: number[] = [];
@@ -59,15 +58,28 @@ function dropMarks(outside: Uint8Array, width: number) {
       visit(at - width);
       visit(at + width);
     }
-    parts.push({ points, top: Math.floor(start / width), bottom: 0 });
+    pieces.push(points);
   }
-  if (parts.length < 2) return;
-  for (const part of parts) part.bottom = Math.floor(part.points.reduce((big, at) => Math.max(big, at), 0) / width);
-  const garment = parts.reduce((big, part) => (part.points.length > big.points.length ? part : big));
-  for (const { points, top, bottom } of parts) {
-    const isApart = bottom < garment.top || top > garment.bottom;
-    if (isApart && points.length < garment.points.length * 0.03) for (const at of points) outside[at] = 1;
+  return pieces;
+}
+
+/** 사진 구석에 있는 작은 상표를 바탕으로 친다. 구석이 아닌 조각은 옷에서 떨어져 보이는 끈일 수 있어 남긴다. */
+function dropMarks(outside: Uint8Array, width: number, height: number) {
+  const pieces = piecesOf(outside, width);
+  const garment = Math.max(...pieces.map((points) => points.length));
+  const isEdge = (value: number, size: number) => value < size * 0.2 || value > size * 0.8;
+  for (const points of pieces) {
+    if (points.length < garment * 0.03 && points.every((at) => isEdge(at % width, width) && isEdge(at / width, height))) for (const at of points) outside[at] = 1;
   }
+}
+
+/** 그림자로 보이는 점(more에만 있는 점)을 바탕에 더한다. 옅은 밑단이나 회색 소매와 색이 같을 수 있으므로, 그림자처럼 얇은 조각만 더하고 두꺼운 조각은 천으로 보고 남긴다. */
+function addThinShadow(outside: Uint8Array, more: Uint8Array, width: number) {
+  const isRest = more.map((value, at) => (value && !outside[at] ? 0 : 1));
+  /** 이 점을 오른쪽 아래 모서리로 하는 가장 큰 정사각형의 한 변 */
+  const side = new Uint16Array(isRest.length);
+  for (let at = width; at < side.length; at++) if (!isRest[at] && at % width > 0) side[at] = 1 + Math.min(side[at - 1], side[at - width], side[at - width - 1]);
+  for (const points of piecesOf(isRest, width)) if (points.every((at) => side[at] < width / 26)) for (const at of points) outside[at] = 1;
 }
 
 /** 사진 가장자리에서 이어진 한 가지 색 바탕을 지우고 옷이 있는 자리를 찾는다. 바탕이 한 가지 색이 아니면 null이다. 이미 투명한 사진은 자리만 찾는다. */
@@ -85,17 +97,26 @@ export function cutOut({ data, width, height }: ImageData) {
     const middle = gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
     // 옷 색이 바탕과 많이 다르면 옷 둘레의 그림자까지 지운다. 흰 옷은 옷이 뜯기지 않게 테두리 4칸에 남은 바탕만 지운다.
     if (middle >= 60) {
-      // 그림자는 빨강, 초록, 파랑이 비슷하게 어둡다. 노란빛이 도는 그림자도 셋 다 바탕보다 어둡다. 어두운 옷에 붙은 아이보리 밑단이나 흰 줄은 그렇지 않아서 남는다.
-      const reach = Math.min(40, middle * 0.35);
-      outside = findOutside((at) => {
+      // 그림자는 빨강, 초록, 파랑이 비슷하게 어둡다. 어두운 옷에 붙은 아이보리 밑단이나 흰 줄은 그렇지 않아서 남는다.
+      /** tint는 세 색이 서로 달라도 되는 정도, from과 to는 바탕보다 어두운 정도의 범위 */
+      const isShadow = (at: number, tint: number, from = -8, to = 40) => {
         const red = base[0] - data[at * 4], green = base[1] - data[at * 4 + 1], blue = base[2] - data[at * 4 + 2];
         const least = Math.min(red, green, blue), most = Math.max(red, green, blue);
-        return most <= reach && least >= -8 && most - least <= (least >= 3 ? 14 : 8);
-      }, width, height);
+        return most >= from && most <= Math.min(to, middle * 0.35) && least >= -8 && most - least <= (least >= 3 ? tint : 8);
+      };
+      const loose = findOutside((at) => isShadow(at, 14), width, height);
+      // 노란빛이 도는 점이 거의 없는 사진은 한 번만 찾아서 시간을 아낀다.
+      if (loose.reduce((count, value, at) => count + (value && !isShadow(at, 8) ? 1 : 0), 0) < 200) outside = loose;
+      else {
+        outside = findOutside((at) => isShadow(at, 8), width, height);
+        addThinShadow(outside, loose, width);
+      }
+      // 옷 바로 옆의 더 어두운 그림자. 밝은 점으로는 번지지 않아, 그림자와 맞닿은 흰 줄이 뜯기지 않는다.
+      addThinShadow(outside, findOutside((at) => outside[at] === 1 || isShadow(at, 8, 25, 90), width, height), width);
     } else { const edge = spread(spread(outside, 1, width), 1, width); outside = outside.map((value, at) => value | (edge[at] && gap(at) <= 12 ? 1 : 0)); }
   }
 
-  dropMarks(outside, width);
+  if (!isClear) dropMarks(outside, width, height);
   let left = width, right = 0, top = height, bottom = 0;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const at = y * width + x;
