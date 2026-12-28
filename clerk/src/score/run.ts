@@ -15,6 +15,7 @@ import { outOfSeason } from "../search/search.js";
 import { typeWords } from "../search/words.js";
 import { exampleShoppers } from "../shopper-examples.js";
 import { readShopper } from "../shopper.js";
+import { SHOWN } from "../tools.js";
 import { judgedByPeople, notStatedQuestions, notTastes, outfitQuestions, searchQuestions, sizeQuestions, tasteQuestions, twoWishes } from "./questions.js";
 
 /*
@@ -25,7 +26,6 @@ import { judgedByPeople, notStatedQuestions, notTastes, outfitQuestions, searchQ
  */
 
 const AT_ONCE = 4;
-const SHOWN = 6;
 const PHOTOS = 10;
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -57,6 +57,8 @@ const percent = (part: number, whole: number) => Math.round((part / whole) * 100
 // 아이 옷은 따로 물어야 나온다.
 const garments = (await Promise.all([{}, { target: "키즈" as const }].map((conditions) => store.find({ conditions, rest: "" }, { count: 100_000 })))).flat();
 if (garments.length === 0) throw new Error("DB에 옷이 없습니다. 먼저 pnpm load를 실행하세요.");
+/** 예시 손님에게 맞는 사이즈가 있는 옷 */
+const fitting = garments.filter((one) => sizeAnswer(bodyProfile, one).size !== null);
 
 if (!speedOnly) {
   await search();
@@ -166,16 +168,15 @@ async function search() {
   rows.push({ name: `${name}: 정답 비율`, result: `${percent(mine, count)}점`, line: `규칙으로 읽은 ${percent(rules, count)}점 이상`, passed: mine >= rules });
   if (byAi.count < count) rows.push({ name: `${name}: 정답 비율, AI가 답한 ${byAi.count}개만`, result: `${percent(byAi.mine, byAi.count)}점`, line: `규칙으로 읽은 ${percent(byAi.rules, byAi.count)}점 이상`, passed: byAi.mine >= byAi.rules });
   for (const text of judgedByPeople) console.log(`사람이 볼 것 | ${text}: ${(await talk(text)).shown.map((one) => one.name).join(" / ")}`);
-  const page = garments.find((one) => sizeAnswer(bodyProfile, one).size !== null)?.id;
   for (const text of twoWishes) {
-    const { events, said } = await talk(text, page);
+    const { events, said } = await talk(text, fitting[0]?.id);
     console.log(`사람이 볼 것 | ${text}: ${said} | ${events.map(({ type }) => type).join(", ")}`);
   }
 }
 
 async function size() {
   // 답을 계산할 수 있는 옷에서만 묻는다. 문장까지 같아야 AI가 사이즈를 지어내지 않은 것이다.
-  const known = spread(garments.filter((one) => sizeAnswer(bodyProfile, one).size !== null), 10);
+  const known = spread(fitting, 10);
   const byAi: boolean[] = [];
   const right = await each(known, async (garment, at) => {
     const { text, asked } = sizeQuestions[at % sizeQuestions.length]!;
@@ -262,11 +263,10 @@ async function photo() {
 
 /** 다른 질문과 겹치지 않게 하나씩 물어 잰다. */
 async function speed() {
-  const page = garments.find((one) => sizeAnswer(bodyProfile, one).size !== null)?.id;
   const times: number[] = [];
   let failures = 0;
   for (const text of ["검은색 바지", sizeQuestions[0]!.text, "면접 때 입을 바지", notStatedQuestions[0]!, "회색 니트 보여 줘", "소재가 뭐예요?", "이거랑 어울리는 상의", "겨울에 입을 겉옷", sizeQuestions[1]!.text, "10만원 이하 셔츠"]) {
-    const { firstSayMs, failed } = await talk(text, page);
+    const { firstSayMs, failed } = await talk(text, fitting[0]?.id);
     times.push(firstSayMs / 1_000);
     if (failed) failures++;
   }

@@ -2,7 +2,7 @@ import type { NewMemory } from "../contract.js";
 import type { Color, Conditions, Kind } from "../garment.js";
 import { textOf } from "../memories.js";
 import { types } from "./conditions.js";
-import { colorWords, kindWords, typeWords } from "./words.js";
+import { colorWords, kindWords, longestFirst, typeWords } from "./words.js";
 
 /*
  * 손님의 말에서 늘 좋아하거나 피하는 옷 종류, 색, 가격을 읽는다. AI는 취향을 말했다고 알려 주기만 하고, 무엇을 기억할지는 여기서 정한다.
@@ -32,8 +32,7 @@ function learn(words: string[], { kinds = [], types: typeList = [], colors = [] 
 for (const { type, words } of typeWords) if (types.includes(type)) learn(words, { types: [type] });
 for (const { kind, words } of kindWords) learn(words, { kinds: [kind] });
 for (const [color, words] of Object.entries(colorWords) as [Color, string[]][]) learn(words, { colors: [color] });
-/** 긴 말부터 봐야 "청바지"에서 "바지"만 읽지 않는다. */
-const knownWords = new RegExp([...known.keys()].sort((a, b) => b.length - a.length).join("|"), "g");
+const knownWords = new RegExp(longestFirst([...known.keys()]).join("|"), "g");
 const kindsOfTypes = (typeList: readonly string[]) => typeWords.flatMap(({ type, kind }) => (typeList.includes(type) ? [kind] : []));
 
 /** "3만 원대"처럼 아래쪽도 정한 말은 여기 없으므로 모르는 말이 된다. */
@@ -58,7 +57,7 @@ const body = "(?:다리|허벅지|종아리|발목|배|뱃살|엉덩이|허리|�
 const reason = new RegExp(`(?<=^|\\s)(?:${body}(?:(?:좀|너무|많이)\\s)?(?:굵어|두꺼워|얇아|길어|짧아|넓어|좁아|커|작아|나와|말라|부각돼|드러나)서|${body}때문에|(?:(?:좀|너무)\\s)?(?:안\\s?어울려|불편해|편해|추워|더워|답답해|까슬거려|까끌거려|간지러워|따가워|비싸|무거워|튀어|칙칙해|뚱뚱해|부해|(?:부해|칙칙해|뚱뚱해|짧아|작아)\\s보여)서),?(?=\\s)`, "g");
 
 /** 옷을 찾아 달라는 말 */
-export const asks = /추천|보여|골라|찾아|볼래|있나|있을까|있어요?\?/;
+const asks = /추천|보여|골라|찾아|볼래|있나|있을까|있어요?\?/;
 const request = /^(?:다른|좀|한번|추천|추천해|보여|골라|찾아|줘|줘요|주세요|줄래요|볼래요|있어|있어요|있나요|있을까요|여기|있는|중에|중에서|어울리는|편한|예쁜|따뜻한|시원한|옷들?|것도|걸로)$/;
 
 // ---------- 문장과 절 ----------

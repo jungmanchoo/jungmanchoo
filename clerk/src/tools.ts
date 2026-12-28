@@ -7,10 +7,10 @@ import { type BodyProfile, type Conditions, type FactField, factNames, type Garm
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { arrangeBy, notReady, type SavedMemories } from "./memories.js";
-import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
+import { colors, conditionWords, kinds, readConditions, seasons, targets, types, won } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
-import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
+import { colorWords, garmentWords, longestFirst, targetWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
 
@@ -50,7 +50,7 @@ type Say = Extract<ClerkEvent, { type: "say" }>;
 /** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았으면 AI가 조건을 고쳐 다시 찾는다. */
 type Result = { content: unknown; ends?: true };
 
-const SHOWN = 6;
+export const SHOWN = 6;
 /** 한 대화에서 지키는 취향의 수 */
 const MAX_HEARD = 20;
 const COLOR_BUTTONS = 3;
@@ -115,7 +115,7 @@ export async function runTool(name: string, raw: Record<string, unknown>, turn: 
 
 /** AI에게 알려 주는 옷의 모양. 여기 적힌 값은 AI가 말해도 된다. */
 export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: families, material, description, sizes }: Garment) =>
-  ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: `${price.toLocaleString("ko-KR")}원`, colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
+  ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: won(price), colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
 
 /** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
 async function chosen(raw: unknown, { page, conversation, store }: Turn): Promise<Garment | null> {
@@ -140,8 +140,8 @@ const refusesKind = /싫|별로|제외|아닌|아니고|안\s?(?:입|좋아|어�
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 /** "4만원 넘는 건 빼고", "4만원 이상은 부담스러워요"는 규칙으로 읽으면 뜻이 뒤집힌다. */
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
-const oneOf = (words: string[]) => words.sort((a, b) => b.length - a.length).join("|");
-const clothesWords = oneOf(["옷", ...[...typeWords, ...kindWords].flatMap(({ words }) => words)]);
+const oneOf = (words: string[]) => longestFirst(words).join("|");
+const clothesWords = oneOf(["옷", ...garmentWords]);
 const lookWords = oneOf(["여름", "겨울", ...Object.values(colorWords).flat()]);
 /**
  * "이 중에 별로예요. 다른 검정 코트"는 보여 준 옷에 묶이지 않는 말이다. 코트가 싫다는 말은 아니어서 saysOther와 나눈다.
