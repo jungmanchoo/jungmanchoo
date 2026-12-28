@@ -1,10 +1,10 @@
 "use client";
 import { Check, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { ColorFamily, ProductQuery } from "@/api/contract";
 import { useBrands, useProductPages } from "@/api/queries";
-import { SERVER } from "@/api/server";
 import { replaceQuery } from "@/features/shell/address";
 import { useMark } from "@/features/shell/life-store";
 import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
@@ -12,6 +12,7 @@ import { useNear, usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { RangeBar } from "@/features/shell/range-bar";
 import { Button, Empty, Sheet, Toggle } from "@/features/shell/ui";
+import { guessesGirth } from "@/features/fit/body";
 import { ClerkPanic } from "@/features/clerk/clerk-face";
 import { NewShopStrip, useNewShop } from "@/features/home/new-shop";
 import type { GarmentKind } from "./catalog-types";
@@ -40,7 +41,7 @@ function List({ name, q }: { name: string; q: string }) {
   usePlace();
   const router = useRouter();
   const params = useSearchParams();
-  const { member, bodyFirst, set } = useShop();
+  const { account, member, bodyFirst, set } = useShop();
   const [worn, setWorn] = useMark("wornList");
   const newShop = useNewShop();
   const [filterOpen, setFilterOpen] = useState(false);
@@ -53,11 +54,10 @@ function List({ name, q }: { name: string; q: string }) {
   const [minPrice, maxPrice] = readPrice(params.get("price"));
   const hasPrice = minPrice > 0 || maxPrice < topPrice;
   const colors = params.getAll("color").filter((value): value is ColorFamily => value in colorFamilies);
-  const canPickFit = !!member && !SERVER;
-  const onlyFit = canPickFit && params.get("fit") === "only";
+  const onlyFit = !!member && params.get("fit") === "only";
   const query: ProductQuery = {
     q: q || undefined, kind: kind ?? undefined, brand: brands.length ? brands : undefined, minPrice: minPrice || undefined, maxPrice: maxPrice < topPrice ? maxPrice : undefined, color: colors.length ? colors : undefined,
-    onSale: list.onlySale, fit: onlyFit ? "only" : canPickFit && bodyFirst ? "first" : undefined, sort,
+    onSale: list.onlySale, fit: onlyFit ? "only" : member && bodyFirst ? "first" : undefined, sort,
   };
   const { data, error, isPending, isPlaceholderData, isFetchNextPageError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = useProductPages(query);
   const allBrands = useBrands().data ?? [];
@@ -75,6 +75,8 @@ function List({ name, q }: { name: string; q: string }) {
     if (hasKindPath) router.push(`/list/${next ?? "all"}${params.size > 0 ? `?${params}` : ""}`);
     else change("kind", next ? [next] : []);
   };
+  /** 체형을 넣고 돌아오면 맞는 옷만 보이게 한다. */
+  const comeBack = () => { const next = new URLSearchParams(params); next.set("fit", "only"); set({ returnTo: `${window.location.pathname}?${next}` }); };
   const clear = () => { const next = new URLSearchParams(); if (q) next.set("q", q); replaceQuery(next); };
   const filterCount = brands.length + Number(hasPrice) + colors.length + Number(onlyFit);
   const title = q ? `"${q}" 검색 결과` : list.title;
@@ -106,7 +108,8 @@ function List({ name, q }: { name: string; q: string }) {
           ); })}
         </div>
       </fieldset>
-      {canPickFit && <div className="flex flex-wrap items-end gap-x-8"><Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} /><Toggle label="내 몸에 맞는 옷 먼저" checked={bodyFirst} onChange={(value) => set({ bodyFirst: value })} /></div>}
+      {member ? <div className="flex flex-wrap items-end gap-x-8"><Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} /><Toggle label="내 몸에 맞는 옷 먼저" checked={bodyFirst} onChange={(value) => set({ bodyFirst: value })} /></div>
+        : <p>키와 몸무게를 적으면 내 몸에 맞는 옷만 볼 수 있어요. {(account ? [["/join", "체형 입력"]] : [["/join", "회원가입"], ["/login", "로그인"]]).map(([href, label]) => <Link key={href} href={href} onClick={comeBack} className="press mr-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{label}</Link>)}</p>}
     </div>
   );
 
@@ -136,10 +139,11 @@ function List({ name, q }: { name: string; q: string }) {
           <button type="button" onClick={() => setFilterOpen(true)} className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
         </div>
       </div>
+      {onlyFit && <p className="mb-6 text-stone-700">맞는 사이즈가 있는 옷만 모았어요. 치수를 모르는 옷과 원피스는 맞는지 알 수 없어서 뺐어요.{guessesGirth(member) && " 짐작한 치수로 골라서 실제와 다를 수 있어요."}</p>}
       <div className={isPlaceholderData ? "opacity-50 transition-opacity delay-100" : ""}>
         {isPending ? <ProductsLoading count={8} />
           : !data ? <LoadFailed what="옷을" error={error} onRetry={() => void refetch()} />
-          : products.length > 0 ? <ProductGrid products={products} families={colors} worn={worn === "yes"} ranked={list.isRanking && sort === "popular" && !bodyFirst} />
+          : products.length > 0 ? <ProductGrid products={products} families={colors} worn={worn === "yes"} ranked={list.isRanking && sort === "popular" && !bodyFirst && !onlyFit} />
           : <Empty picture={<ClerkPanic className="w-52 sm:w-60" />} title={q && filterCount === 0 && !kind ? `"${q}"에 맞는 옷이 없어요` : "조건에 맞는 옷이 없어요"}><Button onClick={() => (q && filterCount === 0 && !kind ? router.push("/list/all") : clear())}>{q && filterCount === 0 && !kind ? "전체보기" : "조건 모두 지우기"}</Button></Empty>}
       </div>
       {isFetchNextPageError ? <div className="mt-9"><LoadFailed what="다음 옷을" error={error} onRetry={() => void fetchNextPage()} /></div> : hasNextPage && <div key={products.length} ref={more} className="mt-9"><ProductsLoading /></div>}
