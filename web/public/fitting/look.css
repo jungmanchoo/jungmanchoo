@@ -132,7 +132,7 @@ html.guest #tight[aria-pressed=true]::before{background:radial-gradient(circle a
 html.guest.compare main{padding-top:14px}
 html.guest.compare :is(section,section.best){grid-template-rows:auto auto;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}
 html.guest.compare .view{height:clamp(340px,min(46vw,var(--screen,900px) - 522px),580px);border-radius:16px;overflow:hidden;background:var(--paper)}html.guest.compare section.best .view{background:var(--sunlight)}html.guest.compare .view:has(>iframe.on)>span{display:none}
-html.guest.compare :is(.text,.short .text){padding:12px 2px 0;overflow:visible}
+html.guest.compare :is(.text,.short .text){align-content:start;padding:12px 2px 0;overflow:visible}
 /* 사이즈마다 입은 느낌이 첫 화면에 보이게 아바타 위에 둔다. 글이 두 줄이 되는 칸이 있어도 아바타의 위쪽은 나란하다 */
 html.guest.compare:not(.deep) main{row-gap:12px}html.guest.compare:not(.deep) :is(section,section.best){grid-row:span 2;grid-template-rows:subgrid}html.guest.compare:not(.deep) :is(.text,.short .text){grid-row:1;padding:0 2px}html.guest.compare:not(.deep) .view{grid-row:2}
 html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font-size:22px;font-weight:900;line-height:1.4}
