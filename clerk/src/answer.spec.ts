@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { calling, samples, saying, startClerk } from "./app.spec-util.js";
+import { calling, garment, saidIn, saying, shownIn, startClerk, typesOf } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 
 /* AI가 부른 도구의 답을 모아 손님에게 말하는 차례 */
@@ -10,10 +10,6 @@ afterAll(() => clerk.stop());
 beforeEach(() => { clerk.state.script = []; clerk.state.heard = []; });
 
 const slacks = { path: "/products/slacks", productId: "slacks" };
-const typesOf = (events: ClerkEvent[]) => events.map(({ type }) => type);
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
-const garment = (id: string) => samples.find((one) => one.id === id)!;
 
 test("옷을 못 찾으면 AI가 조건을 바꿔 다시 찾고, 그렇다고 말한다", async () => {
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];

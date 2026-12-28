@@ -1,6 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, samples, saying, serve, startClerk } from "./app.spec-util.js";
+import { calling, garment, saidIn, saying, serve, shownIn, startClerk } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 import type { Answer } from "./llm.js";
 
@@ -15,9 +15,6 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 const down = () => new Error("401 sk-secret 검은색 바지");
 const slacks = { path: "/products/slacks", productId: "slacks" };
-const garment = (id: string) => samples.find((one) => one.id === id)!;
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
 const labelsIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers.map(({ label }) => label) : []));
 const sorry = "지금은 자세히 답하기 어려워요. 아래 단추는 바로 답해 드릴 수 있어요.";
 /** 분명한 첫 말은 AI를 부르지 않으므로(plain-first.spec.ts), 인사를 먼저 하고 이어서 말한다. */
