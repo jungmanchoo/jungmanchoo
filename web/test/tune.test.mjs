@@ -18,6 +18,10 @@ test("재지 못한 값이 있어도 나머지로 고른다", () => {
   assert.equal(gain({ ...solo, late_ms: 30 }, solo), "late_ms");
 });
 
+test("처음 설정에서는 쟀는데 바꾼 설정에서만 재지 못하면 고르지 않는다", () => {
+  for (const k of ["e2e_ms", "shake", "pierce", "err_cm"]) assert.equal(gain({ ...was, late_ms: 30, [k]: NaN }, was), null, k);
+});
+
 /** 설정마다 정해진 지연이 나오는 가짜 화면으로 끝까지 돌린다 */
 const run = (late) => {
   let set, now = 0;

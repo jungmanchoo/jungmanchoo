@@ -39,8 +39,9 @@ const at = (a, k) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length 
 const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN);
 
 const less = (a, b, k) => a < b * k; // 재지 못한 값(NaN)은 늘 거짓
+const ok = (a, most) => !Number.isFinite(most) || a <= most; // 처음 설정에서도 재지 못한 값만 건너뛴다. 바꾼 설정에서만 재지 못했으면 나쁜 것으로 본다
 /** 빨라도 화면이 끊기거나, 다른 시간이 늘거나, 옷이 더 떨리거나, 몸을 더 뚫으면 쓰지 않는다 */
-export const sound = (r, was) => r.fps >= was.fps * 0.95 && r.late_ms <= was.late_ms * 1.05 && !(r.e2e_ms > was.e2e_ms * 1.05) && !(r.shake > was.shake * 1.15) && !(r.pierce > was.pierce + 0.01) && !(r.err_cm > was.err_cm * 1.05);
+export const sound = (r, was) => r.fps >= was.fps * 0.95 && r.late_ms <= was.late_ms * 1.05 && ok(r.e2e_ms, was.e2e_ms * 1.05) && ok(r.shake, was.shake * 1.15) && ok(r.pierce, was.pierce + 0.01) && ok(r.err_cm, was.err_cm * 1.05);
 /** 무엇이 나아졌는지. 잴 때마다 조금씩 달라지므로 그보다 크게 나아졌을 때만 인정한다 */
 export const gain = (r, was) => !sound(r, was) ? null
   : less(r.late_ms, was.late_ms, 0.95) && was.late_ms - r.late_ms > 2 ? "late_ms"
