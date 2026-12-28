@@ -15,7 +15,7 @@ export type Member = {
   /** 사진으로 잰 치수. 옛 저장값에는 없다. */
   photoParts?: BodyPart[];
 };
-export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
+export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number; /** 비교 화면에서 수선해서 저장한 옷이면 고친 곳. 예: "허리 줄임 2.4cm" */ mend?: string };
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */
 export type Owned = Choice & { fromOrder?: boolean };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
@@ -83,7 +83,7 @@ const empty = {
 };
 
 export const sameChoice = (a: Choice, b: Choice) =>
-  a.productId === b.productId && a.size === b.size && a.colorName === b.colorName && a.hemCutCm === b.hemCutCm;
+  a.productId === b.productId && a.size === b.size && a.colorName === b.colorName && a.hemCutCm === b.hemCutCm && (a.mend ?? "") === (b.mend ?? "");
 /** 주문으로 들어온 옷은 주문이 취소되면 옷장에서도 뺀다. */
 const stillOwned = (owned: Owned[], orders: Order[]) => {
   const bought = boughtLines(orders.filter((order) => !order.isSample));

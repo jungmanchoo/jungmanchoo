@@ -74,7 +74,7 @@ export function basewear(body, limbs) {
       s.vertexShader = "attribute vec3 end;varying vec3 vEnd;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvEnd=end;")
         // 상의가 덮는 곳은 4cm 뒤에 있는 것으로 그려, 걸을 때 허벅지가 상의 밑단을 뚫고 보이지 않게 한다
         .replace("#include <project_vertex>", color === TOP ? "#include <project_vertex>" : `#include <project_vertex>\nvec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.04*smoothstep(${(hem - 0.02).toFixed(3)},${(hem + 0.01).toFixed(3)},position.y),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;`);
-      
+
       // 끝에서 1.2cm 안쪽에 박음선을 옅게 둔다
       s.fragmentShader = "varying vec3 vEnd;\n" + s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\nfloat e_=min(vEnd.x,min(vEnd.y,vEnd.z));if(e_<0.)discard;diffuseColor.rgb*=1.-.1*smoothstep(.0016,.0004,abs(e_-.012));");
     };
