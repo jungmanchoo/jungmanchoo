@@ -147,6 +147,14 @@ describe("서버에서", () => {
     expect(await asksAi(say)).toBe(true);
   });
 
+  test("인사는 대화에 남지 않아서, 앞의 검색이 인사 다음 말에도 이어진다", async () => {
+    const say = talk();
+    await say("검은색 바지");
+    await say("고마워요");
+    expect(saidIn(await say("흰색은?"))).toEqual(["흰색, 바지 조건으로 6벌 골라 왔어요."]);
+    expect(clerk.state.heard).toEqual([]);
+  });
+
   const slacks = { path: "/products/slacks", productId: "slacks" };
   const between: [string, string, Parameters<typeof calling> | string | Error | null, Options?][] = [
     ["사이즈 재기", "이거 저한테 맞아요?", null, { page: slacks, who: "body" }],
