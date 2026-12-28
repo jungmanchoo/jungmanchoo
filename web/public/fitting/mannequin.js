@@ -29,20 +29,21 @@ export function mould(body,limbs,{from=null,soft=false}){
     const reach=(j,c,s,z0)=>{let r=9;for(let a=0;a<A;a++){const d=dirs[a][0]*c+dirs[a][1]*s;if(d>.2)r=Math.min(r,(flat[j][a]-z0*dirs[a][1])/d)}return r},shell=(f,t)=>{f=Math.max(0,Math.min(N-1.001,f));const j=f|0,u=f-j,z0=zc[j]*(1-u)+zc[j+1]*u,c=Math.cos(t),s=Math.sin(t),q=reach(j,c,s,z0)*(1-u)+reach(j+1,c,s,z0)*u;return new T.Vector3(q*c,lo+f*DY,z0+q*s)};
     for(let i=0;i<n;i++){const y=at[3*i+1],k=smooth(y,from,from+(soft?.12:.05))*(1-smooth(y,shoulder-.045,shoulder+.03))*(1-smooth(near[id[i]],.18,.6));if(k<=0)continue;const f=row(y),z0=zc[f|0]*(1-f%1)+zc[(f|0)+1]*(f%1),t=Math.atan2(at[3*i+2]-z0,at[3*i]),q=shell(f,t);if(q.length()>8)continue;at[3*i]+=(q.x-at[3*i])*k;at[3*i+2]+=(q.z-at[3*i+2])*k;
       const up=shell(f+1.5,t).sub(shell(f-1.5,t)),round=shell(f,t+.12).sub(shell(f,t-.12)),o=up.cross(round).normalize();if(o.x*q.x+o.z*(q.z-z0)<0)o.negate();o.toArray(face,3*i);sure[i]=smooth(k,.94,1)}}
-  // 발: 발가락과 발등의 골을 없애고 앞이 둥근 한 덩어리로 옮긴다. 신발은 그리지 않으므로 바닥까지 신발 밑창만큼 늘린다
-  for(const side of[-1,1]){const own=[];let az=0,c=0,z1=-9;for(let i=0;i<n;i++){if(at[3*i]*side<=0||at[3*i+1]>.14||arm[i]>.05)continue;if(at[3*i+1]>.09){az+=at[3*i+2];c++}if(foot[i]>.02){own.push(i);z1=Math.max(z1,at[3*i+2])}}if(!c||!own.length)continue;az/=c;
-    const N=24,front=az+.015,len=z1-front,cut=Array.from({length:N+1},(_,j)=>{const z=front+len*j/N;let a=9,b=-9,h=0;for(const i of own)if(at[3*i+1]<.1&&Math.abs(at[3*i+2]-z)<.012){a=Math.min(a,at[3*i]);b=Math.max(b,at[3*i]);h=Math.max(h,at[3*i+1])}return[a,b,h]});
+  // 발: 발등까지는 몸의 겉면을 매끈한 모양에 맞추고, 발가락은 안으로 접어 둔 뒤 그 앞에 둥근 앞코(feet)를 이어 그린다. 신발은 그리지 않으므로 바닥까지 신발 밑창만큼 늘린다
+  body.userData.toes={};for(const side of[-1,1]){const own=[];let az=0,c=0,z1=-9;for(let i=0;i<n;i++){if(at[3*i]*side<=0||at[3*i+1]>.14||arm[i]>.05)continue;if(at[3*i+1]>.09){az+=at[3*i+2];c++}if(foot[i]>.02){own.push(i);z1=Math.max(z1,at[3*i+2])}}if(!c||!own.length)continue;az/=c;
+    const N=24,front=az+.015,seam=front+.055,len=z1-front,cut=Array.from({length:N+1},(_,j)=>{const z=front+len*j/N;let a=9,b=-9,h=0;for(const i of own)if(at[3*i+1]<.1&&Math.abs(at[3*i+2]-z)<.012){a=Math.min(a,at[3*i]);b=Math.max(b,at[3*i]);h=Math.max(h,at[3*i+1])}return[a,b,h]});
     let rows=cut.map((q,j)=>q[0]>8?cut[j-1]:q);for(let t=0;t<12;t++)rows=rows.map((q,j)=>q.map((_,e)=>(rows[Math.max(0,j-1)][e]+2*q[e]+rows[Math.min(N,j+1)][e])/4));
-    for(const i of own){const x=at[3*i],y=at[3*i+1],z=at[3*i+2],k=smooth(z,front+.01,front+.055)*(1-smooth(y,.075,.11)),f=Math.max(0,Math.min(N-.001,(z-front)/len*N)),j=f|0,g=e=>rows[j][e]*(1-f%1)+rows[j+1][e]*(f%1),toe=Math.max(0,(z-z1+.045)/.045),end=Math.sqrt(Math.max(.02,1-toe**2.4)),h=g(2)*(.4+.6*end),cx=(g(0)+g(1))/2,u=(x-cx)/((g(1)-g(0))/2*end),v=y/h*2-1,q=Math.pow(Math.abs(u)**2.6+Math.abs(v)**2.6,1/2.6)||1;
-      at[3*i]+=(cx+u/q*(g(1)-g(0))/2*end-x)*k;at[3*i+1]+=((v/q+1)/2*h-y)*k;at[3*i+1]-=.022*(1-smooth(at[3*i+1],0,.05));
-      const U=u/q,V=v/q,w=(g(1)-g(0))/2*end;face[3*i]=Math.sign(U)*Math.abs(U)**1.6/w;face[3*i+1]=Math.sign(V)*Math.abs(V)**1.6/(h/2);face[3*i+2]=1.2*toe**1.4/.045/end**2;sure[i]=smooth(k,.5,1)}}
+    /** 앞뒤 자리 z에서 자른 모양: 가운데, 폭의 절반, 아래, 위 */const slice=z=>{const f=Math.max(0,Math.min(N-.001,(z-front)/len*N)),j=f|0,g=e=>rows[j][e]*(1-f%1)+rows[j+1][e]*(f%1),toe=Math.max(0,(z-z1+.05)/.05),end=Math.sqrt(Math.max(0,1-toe**2.3)),h=g(2),c=.35*h;return[(g(0)+g(1))/2,(g(1)-g(0))/2*end,c*(1-end),c+(h-c)*end]};body.userData.toes[side]={slice,from:seam-.012,to:z1};
+    for(const i of own){const x=at[3*i],y=at[3*i+1],z=at[3*i+2],k=smooth(z,front,seam-.015)*(1-smooth(y,.075,.11)),[cx,w,lo,hi]=slice(Math.min(z,seam)),u=(x-cx)/w,v=(y-lo)/(hi-lo)*2-1,q=Math.pow(Math.abs(u)**ROUND+Math.abs(v)**ROUND,1/ROUND)||1,tuck=z>seam?.4:1/q;
+      at[3*i]+=(cx+u*tuck*w-x)*k;at[3*i+1]+=((v*tuck+1)/2*(hi-lo)+lo-y)*k;if(z>seam)at[3*i+2]=seam-.004;at[3*i+1]=sole(at[3*i+1]);
+      face[3*i]=Math.sign(u)*Math.abs(u/q)**(ROUND-1)/w;face[3*i+1]=Math.sign(v)*Math.abs(v/q)**(ROUND-1)*2/(hi-lo);face[3*i+2]=0;sure[i]=smooth(k,.5,1)}}
   let mid=0;{let c=0;for(let i=0;i<n;i++)if(near[id[i]]<.1&&at[3*i+1]>hip+.1&&at[3*i+1]<shoulder){mid+=at[3*i+2];c++}mid/=c||1}
   const p=new Float32Array(3*m),ease=new Float32Array(m);for(let i=0;i<n;i++){const y=at[3*i+1],k=id[i];for(let c=0;c<3;c++)p[3*k+c]=at[3*i+c];/* 골반은 여기서 줄이지 않는다. 엉덩이가 몸보다 가늘어져 허리에서 갑자기 벌어져 보인다 */const chest=from===null?0:smooth(y,from+(soft?.12:0),from+(soft?.16:.04))*(1-smooth(y,shoulder+.02,shoulder+.09)),neck=smooth(head[i],.02,.3)*(1-smooth(y,shoulder+.16,shoulder+.24));ease[k]=Math.max(chest*.7*(1-smooth(near[id[i]],.4,.8)),neck*.6)*(1-sure[i])}
   spread(p,ease,36,1);
   /* 어깨, 겨드랑이, 팔꿈치, 골반, 무릎의 각진 곳을 편다. 줄이고 되돌리기를 번갈아 해서 굵기는 그대로 둔다 */
   if(from!==null){const w=new Float32Array(m),back=new Float32Array(m);for(let i=0;i<n;i++){const y=at[3*i+1],limb=smooth(arm[i],.02,.3),k=(soft?1:Math.max(limb,smooth(y,from,from+.05)))*(1-smooth(head[i],.05,.4))*(1-smooth(hand[i],.02,.4))*(1-smooth(foot[i],.05,.4));w[id[i]]=.6*k;back[id[i]]=-.62*k}for(let t=0;t<30;t++){spread(p,w,1);spread(p,back,1)}
     const cap=new Float32Array(m);for(let i=0;i<n;i++){const j=limbs[at[3*i]*limbs[4].home.x>0?4:5].home,d=Math.hypot(at[3*i]-j.x,at[3*i+1]-j.y,at[3*i+2]-j.z);const e=limbs[at[3*i]*limbs[4].home.x>0?6:7].home,q=Math.hypot(at[3*i]-e.x,at[3*i+1]-e.y,at[3*i+2]-e.z);cap[id[i]]=.6*Math.max(1-smooth(d,.07,.15),arm[i]>.5?1-smooth(q,.05,.12):0)}spread(p,cap,9)}
-  {const w=new Float32Array(m);for(let i=0;i<n;i++)w[id[i]]=.6*smooth(foot[i],.02,.3);spread(p,w,14)}
+  {const w=new Float32Array(m);for(let i=0;i<n;i++)w[id[i]]=.6*smooth(foot[i],.02,.3)*(1-sure[i]);spread(p,w,8)}
   const nr=new Float32Array(3*m),u=new T.Vector3(),v=new T.Vector3();for(let e=0;e<ix.length;e+=3){const[a,b,c]=[id[ix[e]],id[ix[e+1]],id[ix[e+2]]];u.set(p[3*b]-p[3*a],p[3*b+1]-p[3*a+1],p[3*b+2]-p[3*a+2]);v.set(p[3*c]-p[3*a],p[3*c+1]-p[3*a+1],p[3*c+2]-p[3*a+2]);u.cross(v);for(const q of[a,b,c]){nr[3*q]+=u.x;nr[3*q+1]+=u.y;nr[3*q+2]+=u.z}}
   // 방향도 이웃과 고르게 이어, 겨드랑이 아래와 가슴 옆에 빛이 물결처럼 지지 않게 한다
   const N3=new Float32Array(3*m),calm=new Float32Array(m);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(nr[3*k],nr[3*k+1],nr[3*k+2])||1,h=Math.hypot(face[3*i],face[3*i+1],face[3*i+2])||1,y=at[3*i+1];for(let c=0;c<3;c++)N3[3*k+c]=nr[3*k+c]/l*(1-sure[i])+face[3*i+c]/h*sure[i];if(from!==null)calm[k]=.9*smooth(y,from,from+.05)*(1-smooth(y,shoulder+.02,shoulder+.12))*(1-smooth(near[k],.8,.97))}
@@ -51,6 +52,15 @@ export function mould(body,limbs,{from=null,soft=false}){
   if(soft){const w=new Float32Array(m);for(let k=0;k<m;k++){const y=p[3*k+1];w[k]=.9*smooth(y,hip-.34,hip-.12)*(1-smooth(y,hip+.05,hip+.13))*(1-smooth(near[k],.02,.2));if(w[k]&&N3[3*k+1]<0)N3[3*k+1]*=1-w[k]}spread(N3,w,30)}
   const dP=new Float32Array(3*n),dN=new Float32Array(3*n);for(let i=0;i<n;i++){const k=id[i],l=Math.hypot(N3[3*k],N3[3*k+1],N3[3*k+2])||1;for(let c=0;c<3;c++){dP[3*i+c]=p[3*k+c]-P.array[3*i+c];dN[3*i+c]=N3[3*k+c]/l}}
   g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3));}
+
+const ROUND=2.6,sole=y=>y-.022*(1-smooth(y,0,.05));
+/** 긴 바지의 밑단을 뚫고 나오지 않게, 발등은 조금 뒤에 있는 것으로 그린다 */
+export const BACK="{vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.075*smoothstep(.012,.04,position.y)*(1.-smoothstep(.06,.1,position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;}";
+/** 신발(putShoes) 자리에 마네킹의 앞코를 놓는다. 발목뼈에 붙어 함께 움직이는 것은 신발과 같다 */
+export function feet(shoes,body){for(const mesh of shoes){if(mesh.userData.toe)continue;mesh.geometry.computeBoundingSphere();const toe=body.userData.toes?.[mesh.geometry.boundingSphere.center.x>0?1:-1];if(!toe)continue;mesh.userData.toe=true;
+    const N=22,M=40,pos=[],ix=[];for(let i=0;i<=N;i++){const z=toe.from+(toe.to-toe.from)*Math.sin(Math.PI/2*i/N),[cx,w,lo,hi]=toe.slice(z);for(let k=0;k<M;k++){const a=2*Math.PI*k/M,c=Math.cos(a),s=Math.sin(a);pos.push(cx+w*Math.sign(c)*Math.abs(c)**(2/ROUND),sole((lo+hi)/2+(hi-lo)/2*Math.sign(s)*Math.abs(s)**(2/ROUND)),z);if(i<N){const b=i*M+(k+1)%M,d=i*M+k;ix.push(d,b,d+M,b,b+M,d+M)}}}
+    const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();const n=g.attributes.normal;for(let k=0;k<M;k++){n.setXYZ(k,n.getX(M+k),n.getY(M+k),n.getZ(M+k));n.setXYZ(N*M+k,0,0,1)}
+    mesh.geometry.dispose();mesh.geometry=g;mesh.material.dispose();mesh.material=new T.MeshStandardMaterial({color:COLOR,roughness:1,side:T.DoubleSide});mesh.material.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+BACK)}}}
 
 /** 손님이 고르지 않은 바지(상의만 볼 때 허리 아래를 가리는 것)는 옷처럼 보이지 않게 마네킹 색으로 둔다 */
 export function plainLow(mat){const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;mat.map=white;mat.normalMap=null;mat.color.copy(COLOR);mat.roughness=1;mat.needsUpdate=true}
