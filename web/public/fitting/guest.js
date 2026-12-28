@@ -245,7 +245,9 @@
       const text = all.match(/^가장 덜 조여요/m)?.[0] ?? all.match(/^움직여도 조이는 곳이 거의 없어요/m)?.[0]
         ?? (where ? `${where[1]} ${josa(where[2], "이", "가")} ${where[3] ? `${where[3].replace("가장 세게", "가장")} ` : ""}조여요` : "");
       if (!text || !slip) return text || slip || "";
-      return `${text.replace(/거의 없어요$/, "거의 없").replace(/조여요$/, "조이")}${isLight ? "지만" : "고"} ${slip}`;
+      // 흘러내린다는 말까지 붙으면 길어서, 다른 사이즈와 견준 줄에서는 언제 어디인지를 뺀다
+      const short = where?.[3]?.endsWith("보다 덜") ? `${where[3]} 조여요` : text;
+      return `${short.replace(/거의 없어요$/, "거의 없").replace(/조여요$/, "조이")}${isLight ? "지만" : "고"} ${slip}`;
     };
     // 카드마다 사이즈, 착용감 한 줄, 남는 cm만 먼저 보인다. 원래 글과 숫자는 "자세히"에서 보인다
     const shorten = () => {

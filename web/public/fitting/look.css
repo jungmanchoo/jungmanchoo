@@ -147,6 +147,6 @@ html.guest.webcam #answer .fold>:not(summary){text-shadow:none}html.guest.webcam
 @media(max-width:760px){html.guest.webcam #answer{padding:10px 14px 6px}html.guest.webcam #answer .sizes :is(button,strong){font-size:30px;min-height:40px}html.guest.webcam #bar{gap:0 16px;right:auto}html.guest.webcam #bar button{flex:none;font-size:15px}html.guest.webcam #quick{gap:0 16px}html.guest.webcam #quick button{padding:0;font-size:15px}}
 html.guest.compare:not(.answered) :is(#pick,#reason){visibility:hidden}
 @media(max-width:760px){html.guest.compare h1{font-size:15px}html.guest.compare #reason span{font-size:16px}
-html.guest.compare :is(#acts,#restActs,#tight,#go){margin-top:6px}html.guest.compare #tight{margin-left:0;flex:1}html.guest.compare :is(#acts){gap:0 16px}
-html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;overflow-x:auto;grid-template-rows:auto auto}
+html.guest.compare :is(#acts,#restActs,#tight,#go){margin-top:6px}html.guest.compare #acts{gap:0 16px}html.guest.compare #restActs{flex:1;text-align:left}html.guest.compare #tight{margin-left:0;margin-right:auto;white-space:nowrap}html.guest.compare :is(header,#go){column-gap:14px}html.guest.compare #go a{white-space:nowrap}
+html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;overflow-x:auto;scrollbar-width:none;grid-template-rows:auto auto}
 html.guest.compare:not(.deep) section{padding:0 6px 6px}html.guest.compare:not(.deep) .view{height:330px}html.guest.compare:not(.deep) .text{padding:14px 4px 12px}html.guest.compare .brief b{font-size:15px}html.guest.compare .brief span{font-size:14px}}
