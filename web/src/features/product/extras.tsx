@@ -36,7 +36,9 @@ export function LiveCount({ product, viewerCount, left, size }: { product: Produ
   );
 }
 
-export function MoreActions({ product, mirrorHref }: { product: Product; mirrorHref: string }) {
+/** mirrorHref가 null이면 3D 피팅룸을 여는 단추가 위에 이미 있는 옷이다. */
+export function MoreActions({ product, mirrorHref }: { product: Product; mirrorHref: string | null }) {
+  if (!shows.gift && mirrorHref === null) return null;
   const cell = "press flex min-h-13 items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold hover:bg-stone-200";
 
   return (
@@ -47,10 +49,12 @@ export function MoreActions({ product, mirrorHref }: { product: Product; mirrorH
           선물하기
         </Link>
       )}
-      <Link href={mirrorHref} className={cell}>
-        <ScanFace size={19} />
-        3D 피팅룸
-      </Link>
+      {mirrorHref !== null && (
+        <Link href={mirrorHref} className={cell}>
+          <ScanFace size={19} />
+          3D 피팅룸
+        </Link>
+      )}
     </div>
   );
 }

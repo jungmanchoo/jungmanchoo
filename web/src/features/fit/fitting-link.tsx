@@ -32,6 +32,9 @@ export function CameraButtons({ hrefOf }: { hrefOf: (start: CameraStart) => stri
 export const cameraHref = ({ product, fitting: { body, garment } }: Wearable, size: Size | null, start?: CameraStart) =>
   `/products/${product.id}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: (size && garment.sizes.get(size)) ?? [...garment.sizes.values()][0], camera: product.kind === "pants" || product.kind === "skirt" ? "bottom" : "top", ...(start && { start }) })}`;
 
+/** 아래의 단추들이 나오는 옷인지. 나오면 "웹캠으로 아바타 움직여 보기"가 3D 피팅룸을 열어서, 같은 곳으로 가는 단추를 또 두지 않는다. */
+export const hasFittingLink = (product: Product, fitting: Fitting | null | undefined) => Boolean(fitting?.garment && kindLabel[product.kind]);
+
 /** 사이즈 비교와 피팅룸으로 간다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
 export function FittingLink({ product, size, colorName, fitting }: { product: Product; size: Size; colorName: string; fitting: Fitting }) {
   const { body, garment } = fitting;
