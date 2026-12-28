@@ -14,7 +14,8 @@ const topics: { field: "washing" | "reviews" | "other"; about: string; words: Re
   { field: "other", about: "재고", words: /재고(?!\s*(?:나서|알려|말씀|답))|품절|입고/ },
   { field: "other", about: "교환과 환불", words: /교환|환불|반품/ },
 ];
-export type Topic = (typeof topics)[number];
+/** 뺀 문장에 있던 말. 여러 문장을 뺐으면 마지막 것 */
+type Dropped = (typeof topics)[number] | "size" | "price" | "memory";
 
 const size = String.raw`(?:^|[^A-Za-z0-9])(?:XXS|XS|S|M|L|XL|XXL|XXXL|[2-4]XL|F|FREE|\d{2,3})(?:\([^)]*\))?\s*`;
 /** "M이 맞는지 볼까요?"처럼 묻는 말은 사이즈를 정해 준 것이 아니다. */
@@ -57,11 +58,11 @@ function prices(words: string): { from: number; to: number }[] {
  * known은 도구가 알려 준 글, guest는 손님이 한 말. 손님이 말한 금액은 되풀이해도 되지만,
  * 손님이 세탁을 물었다고 세탁에 대해 아는 것은 아니라서 둘을 나눈다.
  */
-export function checkWords(words: string, known: string[], guest: string[]): { text: string; dropped: Topic | "size" | "price" | "memory" | null } {
+export function checkWords(words: string, known: string[], guest: string[]): { text: string; dropped: Dropped | null } {
   const facts = known.join("\n");
   const knownPrices = prices([facts, ...guest].join("\n"));
   const knownLengths = lengths(facts);
-  let dropped: Topic | "size" | "price" | "memory" | null = null;
+  let dropped: Dropped | null = null;
   const kept = words.slice(0, MAX_WORDS).split(/(?<=[.!?])\s+|\n+/).filter((sentence) => {
     if (!sentence.trim()) return false;
     const wrong = topics.find((one) => one.words.test(sentence) && !one.words.test(facts))

@@ -108,7 +108,8 @@ html.guest.webcam #answer{left:8px;right:8px;top:64px;width:auto;max-height:46vh
 html.guest.webcam #answer .sizes{margin-right:84px}html.guest.webcam #answer .sizes button{min-height:40px;font-size:16px}html.guest.webcam #answer>p{margin-top:6px}
 html.guest.webcam #answer>.fold{margin:0;border:0}html.guest.webcam #answer>.fold>summary{position:absolute;right:12px;top:6px;gap:8px}
 html.guest.webcam #quick{left:8px;bottom:8px;gap:4px;flex-wrap:nowrap}html.guest.webcam #quick button{padding:4px 10px;font-size:14px;white-space:nowrap}
-html.guest.webcam #after{top:126px}}
+html.guest.webcam #after{top:126px}
+/* 바지나 치마만 볼 때는 사이즈 칸 위로 어깨가 비치지 않게 한다 */html.guest.bright[data-range=lower] body:not(.ar) #gl{mask-image:linear-gradient(transparent 180px,#000 216px)}}
 
 /* 비교 화면: 상품 상세와 목록처럼. 큰 제목, 밑줄 탭, 테두리 없는 사진 칸과 그 아래 글. 추천한 사이즈의 칸만 햇빛색이다 */
 html.guest.compare #back,html.guest.compare #alone{display:none}

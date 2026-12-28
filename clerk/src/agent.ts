@@ -6,6 +6,7 @@ import { fixedCall, type Prepared, sureOffers } from "./fixed.js";
 import { checkWords } from "./guard.js";
 import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
+import { won } from "./search/conditions.js";
 import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
@@ -62,17 +63,17 @@ export class Clerk {
 
     const said: string[] = [];
     const turn: Turn = { store: this.store, shopApiUrl: this.shopApiUrl, memories, shopper, page, conversation, text: request.text || text, hasPhoto: request.imageUrls.length > 0, signal, send: (event) => { if (event.type === "say") said.push(event.text); if (event.type === "products") turn.missed = undefined; send(event); } };
-    const [looking, ...visible] = await this.seen(request);
+    const { looking, visible } = await this.seen(request);
     // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
     signal.throwIfAborted();
-    conversation.known.push(...[looking, ...visible].flatMap((one) => (one ? [JSON.stringify(brief(one))] : [])));
+    conversation.known.push(...[...(looking ? [looking] : []), ...visible].map((one) => JSON.stringify(brief(one))));
 
     const system: Message = { role: "system", content: `${instruction}\n\n${situation(shopper, looking, visible)}` };
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
-    // 글이 정해진 단추와 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
+    // 글이 정해진 단추와 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없고 줄 단추도 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     // 이어지는 말은 "치마"처럼 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper) ?? (conversation.turns.length === 0 ? plain : null) ?? undefined;
     let askedAgain = false;
@@ -98,14 +99,14 @@ export class Clerk {
       if (calls.length === 0) {
         // 모델이 도구 부름을 잘못 써서 빈 답이 오거나 "find_clothes{...}"가 글로 올 때가 있다. 다시 물으면 대개 제대로 온다.
         if ((!answer.content?.trim() || namesTool(answer.content)) && !askedAgain) { askedAgain = true; continue; }
-        await this.speak(answer.content ?? "", turn, looking ?? null, guest);
+        await this.speak(answer.content ?? "", turn, looking, guest);
         break;
       }
       // 모델에 따라 생각한 내용을 함께 돌려줘야 해서, 이번 답이 끝날 때까지는 받은 그대로 다시 보낸다.
       messages.push(answer, ...await this.runAll(calls, turn));
       turn.prepared = undefined;
     }
-    if (said.length === 0) await this.speak("", turn, looking ?? null, guest);
+    if (said.length === 0) await this.speak("", turn, looking, guest);
     if (turn.missed?.length) turn.send({ type: "notFound", conditions: turn.missed });
     return [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
   }
@@ -171,10 +172,10 @@ export class Clerk {
     return `${text || "이 사진과 비슷한 옷을 찾아 주세요."}\n[손님이 보낸 사진 속 옷: ${words}]`;
   }
 
-  /** 첫 칸은 지금 보고 있는 상품(없으면 undefined), 나머지는 화면에 보이는 옷 */
-  private async seen({ page }: ClerkRequest): Promise<(Garment | undefined)[]> {
+  /** 지금 보고 있는 상품과 화면에 보이는 다른 옷 */
+  private async seen({ page }: ClerkRequest): Promise<{ looking: Garment | undefined; visible: Garment[] }> {
     const garments = await this.store.byIds([...new Set([...(page.productId ? [page.productId] : []), ...page.visibleProductIds.slice(0, MAX_SEEN)])]);
-    return [garments.find(({ id }) => id === page.productId), ...garments.filter(({ id }) => id !== page.productId)];
+    return { looking: garments.find(({ id }) => id === page.productId), visible: garments.filter(({ id }) => id !== page.productId) };
   }
 
   private async run(name: string, given: string, turn: Turn): ReturnType<typeof runTool> {
@@ -185,7 +186,7 @@ export class Clerk {
   }
 
   /** AI의 말에서 지어낸 문장을 빼고 보낸다. 남는 말이 없어도 답 없이 끝내지 않는다. */
-  private async speak(words: string, turn: Turn, looking: Garment | null, guest: string[]) {
+  private async speak(words: string, turn: Turn, looking: Garment | undefined, guest: string[]) {
     const { text, dropped } = checkWords(namesTool(words) ? "" : words, turn.conversation.known, guest);
     if (dropped) this.logger.warn(`확인되지 않은 말을 뺌: ${dropped === "size" ? "사이즈와 치수" : dropped === "price" ? "가격" : dropped === "memory" ? "기억했다는 말" : dropped.about}`);
     // 짐작한 사이즈를 빼기만 하면 손님은 답을 못 듣는다. 보고 있는 옷이면 여기서 재서 답한다.
@@ -194,7 +195,7 @@ export class Clerk {
     const mayMeasure = turn.shopper.kind !== "member" || turn.shopper.personalized || asksFit.test(turn.text);
     if (dropped === "size" && looking && mayMeasure && !(turn.basis && text)) await measureSize({}, turn, true);
     else if (text) turn.send({ type: "say", text, ...(turn.basis ? { basis: turn.basis } : {}) });
-    else if (dropped === "price" && looking) turn.send({ type: "say", text: `지금 보시는 옷은 ${looking.price.toLocaleString("ko-KR")}원이에요.` });
+    else if (dropped === "price" && looking) turn.send({ type: "say", text: `지금 보시는 옷은 ${won(looking.price)}이에요.` });
     else if (dropped === "size" && looking) {
       turn.send({ type: "say", text: "사이즈가 궁금하시면 바로 재 드릴게요." });
       turn.send({ type: "offer", offers: [{ kind: "say", label: "저한테 맞아요?" }] });
@@ -206,14 +207,14 @@ export class Clerk {
 }
 
 /** 몸 치수는 AI 회사로 보내지 않는다. 성별과 취향도 맞춤 추천을 켠 손님만 알려 준다. */
-function situation(shopper: Shopper, looking: Garment | undefined, visible: (Garment | undefined)[]): string {
+function situation(shopper: Shopper, looking: Garment | undefined, visible: Garment[]): string {
   const wearer = wearerOf(shopper);
   const personal = shopper.kind === "member" && shopper.personalized
     ? [wearer && `손님 성별: ${wearer}. 누가 입을지 말하지 않으면 target에 넣는다.`, shopper.taste && `손님 취향: ${tasteWords[shopper.taste]}. 추천할 때 참고한다.`]
     : [];
   return [
     `지금 보고 있는 상품: ${looking ? JSON.stringify(brief(looking)) : "없음"}`,
-    `화면에 보이는 옷: ${visible.length > 0 ? JSON.stringify(visible.flatMap((one) => (one ? [{ id: one.id, name: one.name }] : []))) : "없음"}`,
+    `화면에 보이는 옷: ${visible.length > 0 ? JSON.stringify(visible.map(({ id, name }) => ({ id, name }))) : "없음"}`,
     ...personal.filter(Boolean),
   ].join("\n");
 }

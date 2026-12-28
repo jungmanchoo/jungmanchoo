@@ -232,7 +232,7 @@
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
       if (sizes.length > 1) return tell(heads.map((head, at) => `${head.firstChild.data} ${sizes[at]}`).join(", "), "어떻게 입고 싶은지에 따라 고르면 돼요");
-      tell(`추천 사이즈는 ${sizes[0]}`, bySize.includes("이것뿐") ? "입을 수 있는 사이즈는 이것뿐이에요"
+      tell(`추천 사이즈는 ${sizes[0]}`, why.dataset.only ? why.dataset.only
         : byFeel.includes("착용감으로 봐도") ? "몸에 맞는 사이즈 중 가장 덜 조여요"
         : other ? `${other[1]}보다 ${other[2]}cm 덜 흘러내려서 골랐어요`
         : byFeel.includes("거의 같아요") ? "조이는 정도가 비슷해서 작은 쪽을 골랐어요"

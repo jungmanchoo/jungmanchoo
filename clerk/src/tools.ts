@@ -7,10 +7,10 @@ import { type BodyProfile, type Conditions, type FactField, factNames, type Garm
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { arrangeBy, notReady, type SavedMemories } from "./memories.js";
-import { colors, conditionWords, kinds, readConditions, seasons, targets, types } from "./search/conditions.js";
+import { colors, conditionWords, kinds, kindsOf, readConditions, seasons, targets, types, won } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
-import { colorWords, kindWords, targetWords, typeWords } from "./search/words.js";
+import { colorWords, garmentWords, longestFirst, targetWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
 
@@ -37,7 +37,7 @@ export type Turn = {
   hasHeard?: true;
   /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
   basis?: Basis;
-  /** 못 찾았다는 말이나 긴 상품 정보처럼 AI가 이어서 답할 것. AI에게 다시 묻지 않게 되면 이대로 말한다. */
+  /** 못 찾았다는 말이나 긴 상품 정보처럼 아직 말하지 않은 것. AI에게 다시 묻지 않게 되면 이대로 말하고, 아니면 AI가 이어서 답한다. */
   unsaid?: Say[];
   /** 옷을 못 찾았을 때 알아들은 조건. AI가 조건을 바꿔 여러 번 찾아도 처음 것을 둔다. 뒤의 것은 손님이 말한 조건이 아닐 수 있다. 처음에 보낼 조건이 없었으면 빈 배열 */
   missed?: string[];
@@ -47,10 +47,10 @@ export type Turn = {
   prepared?: Prepared;
 };
 type Say = Extract<ClerkEvent, { type: "say" }>;
-/** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았으면 AI가 조건을 고쳐 다시 찾는다. */
+/** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았는데 손님에게 줄 단추가 없으면 AI가 조건을 고쳐 다시 찾는다. */
 type Result = { content: unknown; ends?: true };
 
-const SHOWN = 6;
+export const SHOWN = 6;
 /** 한 대화에서 지키는 취향의 수 */
 const MAX_HEARD = 20;
 const COLOR_BUTTONS = 3;
@@ -115,7 +115,7 @@ export async function runTool(name: string, raw: Record<string, unknown>, turn: 
 
 /** AI에게 알려 주는 옷의 모양. 여기 적힌 값은 AI가 말해도 된다. */
 export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: families, material, description, sizes }: Garment) =>
-  ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: `${price.toLocaleString("ko-KR")}원`, colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
+  ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: won(price), colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
 
 /** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
 async function chosen(raw: unknown, { page, conversation, store }: Turn): Promise<Garment | null> {
@@ -140,8 +140,8 @@ const refusesKind = /싫|별로|제외|아닌|아니고|안\s?(?:입|좋아|어�
 const saysLimit = /[만천]\s*원?\s*(대|이하|미만|안쪽|안으로|까지|밑|아래|이상|넘는|부터|정도|쯤|내외)/;
 /** "4만원 넘는 건 빼고", "4만원 이상은 부담스러워요"는 규칙으로 읽으면 뜻이 뒤집힌다. */
 const refusesPrice = /(?:이상|넘는)[^.!?]{0,15}(?:빼|말고|부담|싫)/;
-const oneOf = (words: string[]) => words.sort((a, b) => b.length - a.length).join("|");
-const clothesWords = oneOf(["옷", ...[...typeWords, ...kindWords].flatMap(({ words }) => words)]);
+const oneOf = (words: string[]) => longestFirst(words).join("|");
+const clothesWords = oneOf(["옷", ...garmentWords]);
 const lookWords = oneOf(["여름", "겨울", ...Object.values(colorWords).flat()]);
 /**
  * "이 중에 별로예요. 다른 검정 코트"는 보여 준 옷에 묶이지 않는 말이다. 코트가 싫다는 말은 아니어서 saysOther와 나눈다.
@@ -194,6 +194,19 @@ function fitNote(found: Garment[], fits: (garment: Garment) => boolean, { measur
   return ` ${start}${!isInFront ? "이 가운데 " : "앞의 "}${count}벌이 ${about}맞아요.`;
 }
 
+type Attempt = { conditions: Conditions; /** 손님에게 뺐다고 말할 조건 */ dropped?: Conditions };
+/** 하나도 없을 때 풀어 볼 조건. 계절, 색, 자세한 종류(넓은 종류로) 차례로 하나씩만 푼다. 값, 싫다고 한 색, 대상은 풀지 않는다. */
+function looser(conditions: Conditions): Attempt[] {
+  const { season, ...noSeason } = conditions;
+  const { colors, ...noColors } = conditions;
+  const { types, ...noTypes } = conditions;
+  return [
+    season && { conditions: noSeason, dropped: { season } },
+    colors && { conditions: noColors, dropped: { colors } },
+    types && { conditions: { ...noTypes, kinds: kindsOf(types) }, dropped: { types } },
+  ].filter((one) => one !== undefined);
+}
+
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
   const { similarTo, byRules } = turn.prepared ?? {};
@@ -244,28 +257,47 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     why = order?.why ?? (() => "");
     return store.find(asked, first || order ? { ...options, first, arrange: order?.arrange, reach } : options);
   };
-  let found = await find(query);
-  // 손님이 말하지 않은 대상(성별)은 모델이 짐작한 것이다. 그것 때문에 하나도 없으면 풀고 다시 찾는다.
-  const { target, ...rest } = query.conditions;
-  const isRelaxed = found.length === 0 && target !== undefined && target !== "키즈" && !said.target;
-  if (isRelaxed) found = await find({ ...query, conditions: rest });
-
+  // 손님이 말하지 않은 대상(성별)은 모델이나 규칙이 짐작해 넣은 것이라, 하나도 없으면 먼저 푼다.
+  const { target, ...unsexed } = query.conditions;
+  const isGuessedSex = target !== undefined && target !== "키즈" && !said.target;
   // 규칙으로 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
-  const words = soughtWords({ conditions: isRelaxed ? rest : query.conditions, rest: byRules ? "" : query.rest }, base, similarTo);
+  const wished = byRules ? "" : query.rest;
+  // "그중에", "여기 있는 거", "맞는 것만", "비슷한 옷"은 그 테두리 안에서 찾아 달라는 말이라 조건을 풀지 않는다.
+  const mayLoosen = !options.among && !onlyFitting && !similarTo;
+  // 조건도 남은 말도 없으면 번호순으로 아무 옷이나 나오므로 마지막 조건은 풀지 않는다. 짐작한 대상은 조건으로 세지 않는다.
+  const loosened = (from: Conditions) => (mayLoosen ? looser(from) : [])
+    .filter(({ conditions }) => wished || conditionWords(isGuessedSex ? { ...conditions, target: undefined } : conditions).length > 0);
+  // 대상만 풀어도 없으면 대상을 되돌려 놓고 푼다. 아니면 남성 손님의 "보라색 코트"에 여성 코트가 나온다.
+  const attempts: Attempt[] = isGuessedSex ? [{ conditions: unsexed }, ...loosened(query.conditions), ...loosened(unsexed)] : loosened(query.conditions);
+  let used: Attempt = { conditions: query.conditions };
+  let found = await find(query);
+  for (const attempt of attempts) {
+    if (found.length > 0) break;
+    used = attempt;
+    found = await find({ ...query, conditions: attempt.conditions });
+  }
+  // 하나도 없으면 풀어 본 조건이 아니라 손님이 말한 조건을 말한다.
+  if (found.length === 0) used = { conditions: isGuessedSex ? unsexed : query.conditions };
+
+  const words = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   if (found.length === 0) {
     turn.missed ??= words.conditions ?? [];
     (turn.unsaid ??= []).push({ type: "say", text: `${unfitted}${place}${words.missing}` });
-    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) } };
+    // 조건이 둘 이상이면 화면이 하나씩 빼는 단추를 주므로 여기서 끝낸다. 그보다 적으면 누를 것이 없어 AI가 이어받는다.
+    // 코드가 풀어 보지 않은 검색도 AI가 이어받는다. 여자 바지를 본 손님의 "회색으로"를 AI가 보여 준 옷에서만 찾았으면, 스스로 고칠 수 있어야 한다.
+    return { content: { found: [], ...(unfitted ? { note: "손님의 치수를 쓸 수 없어 몸에 맞는지는 거르지 못했음. 그렇다고 말할 것" } : {}) }, ends: (mayLoosen && turn.missed.length > 1) || undefined };
   }
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",
-    isRelaxed && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
+    isGuessedSex && !used.conditions.target && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
+    // 어울리는 옷의 색은 AI가 골랐을 수 있어 뺐다고 말하지 않는다.
+    used.dropped && !(base && used.dropped.colors) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
     onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
-    putsFirst(isRelaxed ? undefined : target) && fitNote(found, fits!, profile!, options.cheapestFirst),
+    putsFirst(used.conditions.target) && fitNote(found, fits!, profile!, options.cheapestFirst),
     why(),
     options.cheapestFirst && " 싼 것부터 보여 드릴게요.",
   ].filter(Boolean).join("");

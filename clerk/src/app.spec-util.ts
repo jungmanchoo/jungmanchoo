@@ -15,8 +15,9 @@ import { exampleShoppers } from "./shopper-examples.js";
 /* 가짜 AI, 가짜 쇼핑몰 서버, 메모리 속 PostgreSQL로 서버 전체를 켠다. */
 
 export const samples = JSON.parse(readFileSync(new URL("../data/samples.json", import.meta.url), "utf8")) as Garment[];
+export const garment = (id: string) => samples.find((one) => one.id === id)!;
 
-export async function sampleDb(): Promise<PGlite> {
+async function sampleDb(): Promise<PGlite> {
   const db = await PGlite.create({ extensions: { vector } });
   await load(db as Db, null, samples);
   return db;
@@ -97,3 +98,6 @@ export async function startClerk() {
 export const heardText = (heard: unknown) => JSON.stringify(heard).replace(/"(?:tool_call_)?id":"[0-9a-f-]{36}"/g, "");
 
 export const readEvents = (stream: string): ClerkEvent[] => stream.split("\n\n").filter(Boolean).map((part) => JSON.parse(part.replace(/^data: /, "")));
+export const typesOf = (events: ClerkEvent[]) => events.map(({ type }) => type);
+export const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
+export const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
