@@ -347,9 +347,9 @@
     const factsOf = (lines) => {
       const all = lines.join("\n"), where = all.match(/^(?:(.+) 때|(계단)에서) (\S+)[을를] (가장 세게|\S+보다 덜)? ?조여요/m), slip = all.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
       const facts = lines.flatMap((line) => {
-        if (/^\S+: .+로 고쳐 몸과 같아요$/.test(line)) return [[`${line.split(":")[0]} 여유`, "고치면 맞음"]];
+        if (/^\S+: .+로 고쳐 몸과 같아요$/.test(line)) return [[`${line.split(":")[0]}둘레 여유`, "고치면 맞음"]];
         const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/);
-        return found ? [[`${found[1]} 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : [];
+        return found ? [[`${found[1]}둘레 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : [];
       });
       const tightest = /^가장 덜 조여요/m.test(all) ? "가장 적음" : /거의 없어요/.test(all) ? "거의 없음" : where ? where[4]?.endsWith("보다 덜") ? "중간" : `${where[1] ?? where[2]} 때 ${where[3]}` : null;
       if (tightest) facts.push(["조임", tightest]);
@@ -377,7 +377,7 @@
       for (const card of document.querySelectorAll("main:not(.off) section")) {
         const view = card.querySelector(".view");
         if (!view || !card.dataset.size) continue;
-        if (!view.querySelector(".cut")) view.append(make("canvas", { className: "cut", hidden: true }));
+        if (!view.querySelector(".cut")) view.append(make("div", { className: "cut", hidden: true }, make("small", { textContent: "천과 몸 사이" }), make("canvas")));
         const { size, fit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : mode === "feel" ? feel : "";
         const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
@@ -409,9 +409,9 @@
         const isDrawn = $("trim").getAttribute("aria-pressed") !== "true" && document.querySelector("#kinds [data-k=space]")?.getAttribute("aria-pressed") === "true" && !!map && map.width % 180 === 0 && map.height === 168;
         if (cut.hidden === isDrawn) cut.hidden = !isDrawn;
         if (!isDrawn) continue;
-        if (cut.width !== map.width) { cut.width = map.width; cut.height = map.height; cut.style.width = `${map.width / 2.4}px`; }
-        const pen = cut.getContext("2d");
-        pen.clearRect(0, 0, cut.width, cut.height);
+        const canvas = cut.lastChild, pen = canvas.getContext("2d");
+        if (canvas.width !== map.width) { canvas.width = map.width; canvas.height = map.height; cut.style.width = `${map.width / 2.4}px`; }
+        pen.clearRect(0, 0, canvas.width, canvas.height);
         pen.drawImage(map, 0, 0);
       }
     }, 100);
