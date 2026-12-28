@@ -42,12 +42,12 @@ export function screenQuestions(path: string, kind: GarmentKind | null, canFit: 
   return [...fitting, `싼 ${name}부터 보여 줘`, ...situations[kind ?? "any"]].slice(0, 3);
 }
 
-/** 장바구니에서 먼저 건네는 말. 치수에 맞지 않는 옷이 있을 때만 말한다. problem은 "허리가 작아요"처럼 맞지 않는 까닭 */
-export function cartWords(misfits: { name: string; size: string; problem: string }[]): string | null {
+/** 장바구니에서 먼저 건네는 말. 치수에 맞지 않는 옷이 있을 때만 말한다. problem은 "허리가 작아요"처럼 맞지 않는 까닭, isGuessed는 그 부위를 재지 않고 짐작했는지 */
+export function cartWords(misfits: { name: string; size: string; problem: string; isGuessed: boolean }[]): string | null {
   if (misfits.length === 0) return null;
-  if (misfits.length > 1) return `담은 옷 가운데 ${misfits.length}벌이 치수에 안 맞아요. 어떤 옷인지 봐 드릴까요?`;
-  const [{ name, size, problem }] = misfits;
-  return `담으신 ${name} ${size} 사이즈는 ${problem}. 담은 옷을 모두 봐 드릴까요?`;
+  if (misfits.length > 1) return `${misfits.some(({ isGuessed }) => isGuessed) ? "짐작한 치수로 보면 " : ""}담은 옷 가운데 ${misfits.length}벌이 안 맞아요. 어떤 옷인지 봐 드릴까요?`;
+  const [{ name, size, problem, isGuessed }] = misfits;
+  return `${isGuessed ? "짐작한 치수로 보면 " : ""}담으신 ${name} ${size} 사이즈는 ${problem}. 담은 옷을 모두 봐 드릴까요?`;
 }
 
 /** 목록에서 보여 주는 질문인지. 이 질문은 앞에서 찾던 조건을 잇지 않고 새로 찾는다. */

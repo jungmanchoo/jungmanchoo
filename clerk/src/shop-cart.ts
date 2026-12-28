@@ -2,7 +2,7 @@ import { Logger } from "@nestjs/common";
 import { isRecord } from "./contract.js";
 import type { Env } from "./env.js";
 
-export type CartLine = { productId: string; name: string; size: string; colorName: string; checked: boolean; quantity: number; left: number | null };
+export type CartLine = { productId: string; name: string; size: string; colorName: string; /** 줄이기로 한 밑단. 줄이지 않으면 0 */ hemCutCm: number; checked: boolean; quantity: number; left: number | null };
 
 const WAIT_MS = 1_000;
 const logger = new Logger("ShopCart");
@@ -34,10 +34,10 @@ function readCart(body: unknown): CartLine[] | null {
   if (!isRecord(body) || !Array.isArray(body.items)) return null;
   const lines = body.items.map((item: unknown): CartLine | null => {
     if (!isRecord(item) || !isRecord(item.product)) return null;
-    const { size, colorName, checked, quantity, left } = item;
+    const { size, colorName, hemCutCm, checked, quantity, left } = item;
     const { id, name } = item.product;
-    if (!isName(id) || !isName(name) || !isName(size) || !isName(colorName) || typeof checked !== "boolean" || !isCount(quantity, 1) || !(left === null || isCount(left, 0))) return null;
-    return { productId: id, name, size, colorName, checked, quantity, left };
+    if (!isName(id) || !isName(name) || !isName(size) || !isName(colorName) || !isCount(hemCutCm, 0) || typeof checked !== "boolean" || !isCount(quantity, 1) || !(left === null || isCount(left, 0))) return null;
+    return { productId: id, name, size, colorName, hemCutCm, checked, quantity, left };
   });
   return lines.every((line) => line !== null) ? lines : null;
 }

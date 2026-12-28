@@ -34,10 +34,12 @@ test("장바구니에서는 담은 옷이 있을 때만 담은 옷에 대해 묻
 });
 
 test("장바구니에서는 맞지 않는 옷이 있을 때만 먼저 말한다", () => {
-  const slacks = { name: "와이드 슬랙스", size: "S", problem: "허리가 작아요" };
+  const slacks = { name: "와이드 슬랙스", size: "S", problem: "허리가 작아요", isGuessed: false };
   assert.equal(cartWords([]), null);
   assert.equal(cartWords([slacks]), "담으신 와이드 슬랙스 S 사이즈는 허리가 작아요. 담은 옷을 모두 봐 드릴까요?");
-  assert.equal(cartWords([slacks, { ...slacks, size: "M" }]), "담은 옷 가운데 2벌이 치수에 안 맞아요. 어떤 옷인지 봐 드릴까요?");
+  assert.equal(cartWords([slacks, { ...slacks, size: "M" }]), "담은 옷 가운데 2벌이 안 맞아요. 어떤 옷인지 봐 드릴까요?");
+  assert.match(cartWords([{ ...slacks, isGuessed: true }]), /^짐작한 치수로 보면 담으신/);
+  assert.match(cartWords([slacks, { ...slacks, isGuessed: true }]), /^짐작한 치수로 보면 담은 옷/);
 });
 
 test("피팅 화면에서도 보고 있는 상품의 번호만 읽는다", () => {

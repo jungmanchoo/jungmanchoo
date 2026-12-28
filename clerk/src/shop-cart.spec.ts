@@ -18,7 +18,7 @@ const find = (cookie: string | undefined = "guest=secret-cookie") => findCart({ 
 
 test("쿠키를 넘겨 장바구니의 줄을 읽는다", async () => {
   answer = answering(200, { items: [item, { ...item, left: 0 }], nextCursor: null, total: 2 });
-  const line = { productId: "slacks", name: "일자 슬랙스", size: "M", colorName: "블랙", checked: true, quantity: 2 };
+  const line = { productId: "slacks", name: "일자 슬랙스", size: "M", colorName: "블랙", hemCutCm: 0, checked: true, quantity: 2 };
   expect(await find()).toEqual([{ ...line, left: null }, { ...line, left: 0 }]);
   expect(asked.at(-1)).toBe("guest=secret-cookie");
 });
@@ -38,7 +38,7 @@ test("답이 없거나 틀리면 비었다고 하지 않고, 쿠키와 답은 �
     ["items가 없음", answering(200, { secret: "secret-body" })],
     ["다른 곳으로 넘김", (_, response) => { response.writeHead(302, { location: `${shop.origin}/elsewhere` }).end(); }],
     ["늦음", () => {}],
-    ...([["left", -1], ["left", "2"], ["left", undefined], ["quantity", 0], ["quantity", 1.5], ["size", ""], ["colorName", null], ["checked", "true"], ["product", { id: "slacks" }]] as const)
+    ...([["left", -1], ["left", "2"], ["left", undefined], ["hemCutCm", undefined], ["hemCutCm", -1], ["quantity", 0], ["quantity", 1.5], ["size", ""], ["colorName", null], ["checked", "true"], ["product", { id: "slacks" }]] as const)
       .map(([field, value]): [string, RequestListener] => [`${field} ${String(value)}`, answering(200, { items: [item, { ...item, name: "secret-body", [field]: value }] })]),
   ];
   for (const [name, listener] of bad) {

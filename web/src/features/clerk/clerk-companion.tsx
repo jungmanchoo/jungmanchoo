@@ -166,12 +166,14 @@ function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: 
 }
 
 /** 담은 옷 가운데 치수에 맞지 않는 옷. 수선이나 색만 다르게 담은 같은 사이즈는 한 번만 센다. */
-function misfitsIn(cart: CartItem[], { body, preference }: Member) {
-  const misfits = new Map<string, { name: string; size: string; problem: string }>();
+function misfitsIn(cart: CartItem[], { body, preference, measuredParts = [], photoParts = [] }: Member) {
+  const misfits = new Map<string, Parameters<typeof cartWords>[0][number]>();
+  const known: string[] = [...measuredParts, ...photoParts];
+  const girths: Record<string, string> = { 허리: "waistGirthCm", 엉덩이: "hipGirthCm", 가슴: "chestGirthCm" };
   for (const { product, size } of cart) {
     const garment = product.sizes.find((one) => one.size === size);
     const fit = garment && measureFit(body, garment, preference);
-    if (fit?.known && !fit.wearable) misfits.set(`${product.id} ${size}`, { name: product.name, size, problem: problemOf(fit) });
+    if (fit?.known && !fit.wearable) misfits.set(`${product.id} ${size}`, { name: product.name, size, problem: problemOf(fit), isGuessed: fit.lines.some(({ label, text }) => (text === "작음" || text === "큼") && !known.includes(girths[label])) });
   }
   return [...misfits.values()];
 }
@@ -328,6 +330,8 @@ export function ClerkCompanion() {
     return () => clearTimeout(timer);
   }, [canSpeak, productId, open, away]);
   // 장바구니에서는 맞지 않는 옷이 있을 때만, 한 번만 말한다. 그 옷을 빼면 말도 거둔다.
+  // 장바구니에서 껄룩이를 열었으면 같은 질문을 이미 보았으니 먼저 말하지 않는다.
+  useEffect(() => { if (open && path === "/cart") spoken.current.add("cart"); }, [open, path]);
   useEffect(() => {
     if (!canSpeak || !cartNudge || open || away || spoken.current.has("cart")) return;
     const timer = setTimeout(() => { spoken.current.add("cart"); setNudge({ text: cartNudge, offers: toOffers([cartQuestions[0]]) }); }, 6000);

@@ -1,5 +1,5 @@
-import { bestOf, fitSizes, mainPart, type RoomPart } from "./fit/room.js";
-import { findSize, guessNote, measureNote, partNames, problemOf, subject, topic } from "./fit/words.js";
+import { bestOf, fitSizes, mainPart, MAX_HEM_CUT_CM, type SizeFit } from "./fit/room.js";
+import { bandNote, findSize, guessNote, measureNote, partNames, problemOf, subject, topic } from "./fit/words.js";
 import type { BodyProfile, Color } from "./garment.js";
 import type { CartLine } from "./shop-cart.js";
 import { wearerOf } from "./shopper.js";
@@ -26,15 +26,26 @@ export async function answerCart(about: unknown, turn: Turn): Promise<Result> {
   return "profile" in able ? tell(turn, await fitWords(lines, able.profile, turn)) : tell(turn, able.text, able.offers);
 }
 
-/** 담은 사이즈마다 맞는지. 안 맞는 옷, 알 수 없는 옷, 맞는 옷 순서로 말한다. */
+/** 바지가 줄이기로 한 밑단보다 더 길면 할 말. 장바구니 화면도 긴 바지를 알려 준다. */
+function lengthProblem({ tooLongCm, hemCutCm: needed, lengthIsEstimate }: SizeFit, hemCutCm: number): string | null {
+  const about = lengthIsEstimate ? "약 " : "";
+  if (needed === 0) return null;
+  if (tooLongCm > MAX_HEM_CUT_CM) return `길이가 ${about}${tooLongCm}cm 길어서 ${MAX_HEM_CUT_CM}cm를 줄여도 조금 길어요`;
+  if (hemCutCm >= needed) return null;
+  return hemCutCm > 0 ? `${hemCutCm}cm를 줄여도 길이가 ${about}${tooLongCm - hemCutCm}cm 길어요` : `길이가 ${about}${tooLongCm}cm 길어서 줄이면 돼요`;
+}
+
+/** 담은 사이즈마다 맞는지. 안 맞는 옷, 긴 바지, 알 수 없는 옷, 맞는 옷 순서로 말한다. */
 async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn): Promise<string> {
   // 색만 다른 줄은 한 번만 잰다.
   const picks = [...new Map(lines.map((line) => [JSON.stringify([line.productId, line.size]), line])).values()];
   const garments = new Map((await store.byIds([...new Set(picks.map(({ productId }) => productId))])).map((garment) => [garment.id, garment]));
-  const misfits: string[] = [], unknown: string[] = [], fitting: string[] = [];
+  const misfits: string[] = [], long: string[] = [], unknown: string[] = [], fitting: string[] = [];
+  /** 옷의 치수가 짐작한 값이라는 말과 그 옷들 */
+  const guessed = new Map<string, string[]>();
   /** 적혀 있지 않아 견주지 못한 부위와 그 옷들 */
-  const unstated = new Map<RoomPart, string[]>();
-  const used = new Set<"waist" | "hip" | "chest">();
+  const unstated = new Map<SizeFit["missing"][number], string[]>();
+  const used = new Set<"waist" | "hip" | "chest" | "length">();
   for (const { productId, name, size } of picks) {
     const label = `${name} ${size}`;
     const garment = garments.get(productId);
@@ -48,19 +59,27 @@ async function fitWords(lines: CartLine[], profile: BodyProfile, { store }: Turn
     if (blocked) {
       used.add(blocked.part);
       const other = bestOf(fits.filter((one) => one.wearable));
-      misfits.push([`${topic(label)} ${blocked.problem}.`, ...measureNote(garment, blocked.part, [fit.size]), ...(other ? [`${topic(other.size)} 맞아요.`] : [])].join(" "));
+      misfits.push([`${topic(label)} ${blocked.problem}.`, ...bandNote(garment, blocked.part, [fit]), ...measureNote(garment, blocked.part, [fit.size]), ...(other ? [`${topic(other.size)} 맞아요.`] : [])].join(" "));
       continue;
     }
-    fitting.push(label);
-    for (const part of fit.missing) if (part !== "length") unstated.set(part, [...(unstated.get(part) ?? []), label]);
+    // 색이나 수선만 다른 줄이 있으면 가장 덜 줄이는 줄로 본다.
+    const tooLong = lengthProblem(fit, Math.min(...lines.filter((line) => line.productId === productId && line.size === size).map(({ hemCutCm }) => hemCutCm)));
+    if (tooLong) used.add("length");
+    if (tooLong) long.push(`${topic(label)} ${tooLong}.`);
+    else fitting.push(label);
+    for (const part of fit.missing) unstated.set(part, [...(unstated.get(part) ?? []), label]);
+    for (const note of measureNote(garment, mainPart(garment.kind), [fit.size])) guessed.set(note, [...(guessed.get(note) ?? []), label]);
   }
-  const isAllFitting = misfits.length === 0 && unknown.length === 0;
+  const isAllFitting = misfits.length === 0 && long.length === 0 && unknown.length === 0;
   return [
     ...misfits.slice(0, NAMED),
     misfits.length > NAMED && `이 밖에 ${misfits.length - NAMED}벌도 안 맞아요.`,
+    ...long.slice(0, NAMED),
+    long.length > NAMED && `이 밖에 ${long.length - NAMED}벌도 길이가 길어요.`,
     unknown.length > 0 && `${topic(named(unknown))} 치수를 견줄 수 없어 맞는지 모르겠어요.`,
     fitting.length > 0 && (isAllFitting ? `${topic(named(fitting))} ${fitting.length > 1 ? "모두 " : ""}맞아요.` : "나머지는 맞아요."),
-    ...[...unstated].map(([part, labels]) => `${topic(named(labels))} ${partNames[part]} 치수가 적혀 있지 않아 거기는 견주지 못했어요.`),
+    ...[...unstated].map(([part, labels]) => `${topic(named(labels))} ${part === "length" ? "길이" : partNames[part]} 치수가 적혀 있지 않아 거기는 견주지 못했어요.`),
+    ...[...guessed].map(([note, labels]) => `${named(labels)}의 ${note}`),
     ...guessNote(profile, [...used]),
   ].filter(Boolean).join(" ");
 }

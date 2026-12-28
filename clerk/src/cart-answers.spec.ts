@@ -12,12 +12,12 @@ let clerk: Awaited<ReturnType<typeof startClerk>>;
 beforeAll(async () => { clerk = await startClerk(); }, 30_000);
 afterAll(() => clerk.stop());
 
-type Line = { id: string; name?: string; size?: string; colorName?: string; checked?: boolean; quantity?: number; left?: number | null };
+type Line = { id: string; name?: string; size?: string; colorName?: string; hemCutCm?: number; checked?: boolean; quantity?: number; left?: number | null };
 const names: Record<string, string> = { slacks: "일자 슬랙스", knit: "라운드 니트", tapered: "테이퍼드 슬랙스", "wide-slacks": "와이드 슬랙스", "slacks-2": "데일리 일자 슬랙스" };
 const answering = (status: number, body: unknown): RequestListener => (_, response) => { response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body)); };
 const put = (...lines: Line[]) => {
   clerk.cart.answer = answering(200, {
-    items: lines.map(({ id, name = names[id] ?? id, size = "M", colorName = "블랙", checked = true, quantity = 1, left = null }) => ({ product: { id, name }, size, colorName, checked, quantity, left })),
+    items: lines.map(({ id, name = names[id] ?? id, size = "M", colorName = "블랙", hemCutCm = 0, checked = true, quantity = 1, left = null }) => ({ product: { id, name }, size, colorName, hemCutCm, checked, quantity, left })),
     nextCursor: null, total: lines.length,
   });
 };
@@ -49,10 +49,39 @@ test("안 맞는 옷, 알 수 없는 옷, 맞는 옷 순서로 말하고 맞는 
 });
 
 test("다 맞으면 이름을 셋까지 말하고, 짐작한 치수면 그렇다고 한다. 맞춤 추천을 꺼도 직접 물으면 잰다", async () => {
-  put({ id: "knit" }, { id: "slacks" }, { id: "slacks", size: "L" }, { id: "slacks-2" });
+  put({ id: "knit" }, { id: "slacks", hemCutCm: 4 }, { id: "slacks", size: "L", hemCutCm: 6 }, { id: "slacks-2", hemCutCm: 6 });
   const text = "라운드 니트 M, 일자 슬랙스 M, 일자 슬랙스 L 외 1벌은 모두 맞아요. 가슴둘레는 짐작한 치수라 조금 다를 수 있어요.";
   expect(await said(FIT)).toBe(text);
   expect(await said(FIT, "private")).toBe(text);
+});
+
+test("긴 바지는 맞는다고만 하지 않고, 줄이기로 한 만큼은 뺀다", async () => {
+  put({ id: "slacks" }, { id: "knit" });
+  expect(await said(FIT)).toContain("일자 슬랙스 M은 길이가 4cm 길어서 줄이면 돼요. 나머지는 맞아요.");
+  // 같은 옷을 한 줄만 줄이기로 했으면 다른 줄은 아직 길다.
+  put({ id: "slacks", hemCutCm: 4 }, { id: "slacks" });
+  expect(await said(FIT)).toContain("일자 슬랙스 M은 길이가 4cm 길어서 줄이면 돼요.");
+  put({ id: "slacks", hemCutCm: 1 });
+  expect(await said(FIT)).toContain("일자 슬랙스 M은 1cm를 줄여도 길이가 3cm 길어요.");
+});
+
+/** 견본 옷 하나의 사이즈표를 바꿔 묻고 되돌린다. */
+async function saidWith(change: (row: Record<string, unknown>) => object, facts: object, size = "M") {
+  const { rows: [before] } = await sql("select sizes, facts from search_products where id = 'slacks'");
+  const { sizes, facts: old } = before as { sizes: Record<string, unknown>[]; facts: object };
+  await sql("update search_products set sizes = $1, facts = $2 where id = 'slacks'", [JSON.stringify(sizes.map((row) => ({ ...row, ...change(row) }))), JSON.stringify({ ...old, ...facts })]);
+  put({ id: "slacks", size, hemCutCm: 6 });
+  const text = await said(FIT);
+  await sql("update search_products set sizes = $1, facts = $2 where id = 'slacks'", [JSON.stringify(sizes), JSON.stringify(old)]);
+  return text;
+}
+
+test("옷의 치수를 모르거나 짐작했으면 그렇다고 한다", async () => {
+  expect(await saidWith(() => ({ inseamCm: null }), {})).toContain("일자 슬랙스 M은 길이 치수가 적혀 있지 않아 거기는 견주지 못했어요.");
+  expect(await saidWith(() => ({ inseamCm: 95 }), {})).toContain("일자 슬랙스 M은 길이가 16cm 길어서 6cm를 줄여도 조금 길어요.");
+  expect(await saidWith(() => ({ guessed: ["waistFlatCm"] }), {})).toContain("일자 슬랙스 M의 허리 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.");
+  expect(await saidWith(() => ({ estimated: ["waistFlatCm"] }), {})).toContain("일자 슬랙스 M의 허리 치수는 판매자가 어림잡은 값이에요.");
+  expect(await saidWith(() => ({}), { waistBanding: "전체 밴딩" }, "S")).toContain("허리가 고무줄이라 늘어나지만");
 });
 
 test("잴 수 없는 손님에게는 사이즈를 잴 때와 같은 말을 한다", async () => {
@@ -77,6 +106,8 @@ test("재고는 같은 옷의 줄을 더해서 보고, 모르는 것은 품절�
 const near = (at: number) => `[${Array.from({ length: 1024 }, (_, index) => (index === at ? 1 : 0.001)).join(",")}]`;
 
 test("어울리는 옷은 체크한 옷을 기준으로 그 뜻에 가까운 것부터 찾고, 담은 옷은 빼며, AI를 부르지 않는다", async () => {
+  // 담은 니트가 뜻으로는 가장 가까워서, 빼지 않으면 첫 번째로 나온다.
+  await sql("update search_products set meaning = $1::vector where id = 'knit'", [near(0)]);
   for (const [id, at] of [["slacks", 0], ["wide-slacks", 1], ["knit-2", 0], ["knit-3", 1]] as const) await sql("update search_products set meaning = $2::vector where id = $1", [id, near(at)]);
   const lists: string[][] = [];
   for (const base of ["slacks", "wide-slacks"]) {
@@ -89,6 +120,22 @@ test("어울리는 옷은 체크한 옷을 기준으로 그 뜻에 가까운 것
   expect(lists[0]![0]).toBe("knit-2");
   expect(lists[1]![0]).toBe("knit-3");
   expect(clerk.state.heard).toEqual([]);
+});
+
+test("코드가 고른 어울리는 색이라도 손님이 피하는 색이면 뒤로 보낸다", async () => {
+  const { rows } = await sql("select id, colors from search_products where kind in ('top', 'outer')");
+  await sql("update search_products set colors = '{black}' where kind in ('top', 'outer')");
+  await sql("update search_products set colors = '{white}' where id = 'knit-3'");
+  for (const [id, at] of [["slacks", 0], ["knit-2", 0], ["knit-3", 0]] as const) await sql("update search_products set meaning = $2::vector where id = $1", [id, near(at)]);
+  put({ id: "slacks" });
+  const before = shownIn(await clerk.talk(MATCH))[0];
+  const color = before === "knit-3" ? "white" : "black";
+  const kept = clerk.memories.answer;
+  clerk.memories.answer = answering(200, { items: [{ id: "0", createdAt: "2026-12-27T00:00:00Z", text: "이 색은 안 입어요", likes: false, conditions: { colors: [color] } }], nextCursor: null, total: 1 });
+  const after = shownIn(await clerk.talk(MATCH))[0];
+  clerk.memories.answer = kept;
+  for (const { id, colors } of rows as { id: string; colors: string[] }[]) await sql("update search_products set colors = $2 where id = $1", [id, colors]);
+  expect([before, after].sort()).toEqual(["knit-2", "knit-3"]);
 });
 
 test("코드가 고른 색의 옷이 없으면 말없이 색을 뺀다", async () => {

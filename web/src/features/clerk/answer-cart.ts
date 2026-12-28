@@ -1,7 +1,7 @@
 import { api } from "@/api/client";
 import type { CartItem } from "@/api/contract";
 import { allProducts } from "@/features/catalog/products";
-import { measureFit } from "@/features/fit/fit-rules";
+import { guessesLength, measureFit, UNKNOWN_PART } from "@/features/fit/fit-rules";
 import { problemOf } from "@/features/fit/fit-words";
 import { type Member, slotOf } from "@/features/shell/shop-store";
 import type { ClerkEvent } from "./agent-contract";
@@ -20,11 +20,18 @@ function sizeAnswer(cart: CartItem[], member: Member): string {
   });
   const unknown = fits.filter(({ fit }) => !fit?.known);
   const misfits = fits.filter(({ fit }) => fit?.known && !fit.wearable);
-  const rest = fits.length - unknown.length - misfits.length;
+  const wearable = fits.filter(({ fit }) => fit?.known && fit.wearable);
+  // 같은 옷을 여러 줄 담았으면 가장 덜 줄이는 줄로 본다.
+  const hemOf = (line: CartItem) => Math.min(...cart.filter((other) => other.product.id === line.product.id && other.size === line.size).map(({ hemCutCm }) => hemCutCm));
+  const long = wearable.filter(({ line, fit }) => hemOf(line) < fit!.hemCutCm);
+  const unstated = wearable.filter(({ fit }) => fit!.lines.some(({ text }) => text === UNKNOWN_PART));
+  const rest = wearable.length - long.length;
   return [
     ...misfits.map(({ line, fit }) => `${nameOf(line)} 사이즈는 ${problemOf(fit!)}.`),
+    ...long.map(({ line, fit }) => `${nameOf(line)} 사이즈는 ${guessesLength(fit!) ? "약 " : ""}${fit!.tooLongCm - hemOf(line)}cm 길어요.`),
     ...unknown.map(({ line }) => `${nameOf(line)} 사이즈는 치수가 없어서 알 수 없어요.`),
     rest === fits.length ? `담은 옷 ${rest}벌 모두 맞아요.` : rest > 0 ? `나머지 ${rest}벌은 맞아요.` : "",
+    ...unstated.map(({ line, fit }) => `${nameOf(line)} 사이즈의 ${fit!.lines.filter(({ text }) => text === UNKNOWN_PART).map(({ label }) => label).join("와 ")}는 치수가 없어서 알 수 없어요.`),
   ].filter(Boolean).join(" ");
 }
 
