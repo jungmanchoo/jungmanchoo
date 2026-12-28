@@ -55,6 +55,8 @@ pnpm build
 
 상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다.
 
+"거울로 보기"(`/mirror`)는 이 목록에서 손님의 체형에 입혀 볼 수 있는 옷만 보여 줍니다. 옷을 고르면 `/products/상품번호/fitting?camera=`이 `webcam_tryon.html?wear`를 끼워 넣고 바로 카메라를 켭니다. `camera`의 값은 상의면 `top`, 하의면 `bottom`입니다. 카메라는 HTTPS 주소나 `localhost`에서만 켜집니다.
+
 - 체형은 성별이 같고 키가 가장 가까운 것을 고릅니다. 손님의 치수로 만든 몸은 아닙니다.
 - 목록에 없는 옷은 `bare`를 붙여 몸만 보여 주고, 아직 입혀 볼 수 없다고 적습니다.
 - 한 체형에 한 사이즈만 만들어 둔 옷은 버튼에 "비교" 대신 그 사이즈를 적습니다.
