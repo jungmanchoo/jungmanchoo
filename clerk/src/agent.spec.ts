@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { Clerk } from "./agent.js";
-import { samples, saying } from "./app.spec-util.js";
+import { noReviews, samples, saying } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 import type { Shopper } from "./shopper.js";
 import { exampleShoppers } from "./shopper-examples.js";
@@ -9,7 +9,7 @@ const slacks = samples.find(({ id }) => id === "slacks")!;
 
 /** 슬랙스를 보고 있는 손님에게 AI가 도구를 부르지 않고 words라고 답했을 때(null이면 AI가 멈췄을 때) 화면에 가는 것. 가게에 다른 옷은 없다. */
 async function heard(text: string, words: string | null, personalized: boolean) {
-  const clerk = new Clerk({ chat: async () => { if (words === null) throw new Error("멈춤"); return saying(words); }, see: async () => "" }, { find: async () => [], byIds: async () => [slacks], storedMeaning: async () => null }, []);
+  const clerk = new Clerk({ chat: async () => { if (words === null) throw new Error("멈춤"); return saying(words); }, see: async () => "" }, { find: async () => [], byIds: async () => [slacks], storedMeaning: async () => null, ...noReviews }, []);
   const shopper: Shopper = { kind: "member", id: "body", personalized, taste: null, sex: "male", bodyProfile: exampleShoppers.body.body.bodyProfile as Extract<Shopper, { kind: "member" }>["bodyProfile"] };
   const page = { path: "/products/slacks", productId: "slacks", visibleProductIds: [] };
   const events: ClerkEvent[] = [];

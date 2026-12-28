@@ -4,12 +4,15 @@ import type { Prepared } from "./fixed.js";
 import { bestOf, fitSizes, mainPart } from "./fit/room.js";
 import { findSize, quoted, sizeAnswer, topic } from "./fit/words.js";
 import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, sizeParts } from "./garment.js";
+import type { ReviewDigest } from "./garments/reviews.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
 import { arrangeBy, notReady, type SavedMemories } from "./memories.js";
 import { colors, conditionWords, kinds, kindsOf, readConditions, seasons, targets, types, won } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
+import { opinionsIn } from "./search/opinions.js";
+import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
@@ -20,7 +23,7 @@ import { type Shopper, wearerOf } from "./shopper.js";
  */
 
 export type Turn = {
-  store: Pick<GarmentStore, "find" | "byIds" | "storedMeaning">;
+  store: Pick<GarmentStore, "find" | "byIds" | "storedMeaning" | "reviewsOf" | "reviewed">;
   shopper: Shopper;
   page: PageView;
   conversation: Conversation;
@@ -64,6 +67,8 @@ const quotable: (typeof readable)[number][] = ["material", "thickness", "stretch
 const MAX_QUOTE = 120;
 /** 그대로 보여 주는 후기의 수 */
 const MAX_REVIEWS = 2;
+/** 통틀어 물었을 때 AI에게 넘기는 후기의 수. 최근 것부터 고른다. */
+const MAX_REVIEWS_FOR_AI = 30;
 const partNames = { waistFlatCm: "허리 단면", hipFlatCm: "엉덩이 단면", hemFlatCm: "밑단 단면", inseamCm: "다리 안쪽 길이", shoulderCm: "어깨", chestFlatCm: "가슴 단면", lengthCm: "총장", sleeveCm: "소매" };
 
 const list = (values: readonly string[], description: string) => ({ type: "array", items: { type: "string", enum: values }, description });
@@ -72,7 +77,7 @@ const define = (name: string, description: string, properties: Record<string, un
 const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품" };
 
 export const tools: Tool[] = [
-  define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 옷을 찾거나 추천해 달라는 말, 이어서 좁혀 달라는 말에 쓴다.", {
+  define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 옷을 찾거나 추천해 달라는 말, 이어서 좁혀 달라는 말에 쓴다. '후기 좋은 바지'처럼 후기로 찾을 때도 쓰고, 후기 이야기는 도구가 읽으므로 적지 않는다.", {
     kinds: list(kinds, "손님이 바지, 자켓처럼 넓은 말을 했을 때. 그런 말이 없으면 비운다"),
     types: list(types, "손님이 슬랙스, 코트처럼 분명한 종류를 말했을 때만. kinds 대신 쓴다. 소재나 느낌만 듣고 종류를 짐작하지 않는다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
     colors: list(colors, "손님이 원한 색"),
@@ -231,6 +236,13 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const meaning = similarTo ? await store.storedMeaning(similarTo.id) : byRules ? null : undefined;
   if (similarTo && !meaning) query.rest = similarTo.type;
 
+  // 후기로 찾아 달라는 말은 코드가 읽고 센다. 비슷한 옷은 단추로 찾으므로 보지 않는다.
+  const wish = similarTo ? undefined : readReviewWish(turn.text)?.wish;
+  if (wish) query.rest = withoutWish(query.rest, wish);
+  // 싼 것부터 볼 때는 별점과 후기 수의 순서를 함께 지킬 수 없다.
+  const reviews = wish && (wish.by === "opinion" || raw.cheapestFirst !== true) ? await store.reviewed() : null;
+  let ranked = wish && reviews ? rank(reviews, wish) : null;
+
   // 맞춤 추천을 끈 손님의 치수는 추천에 쓰지 않는다.
   const profile = shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
   const fits = profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined;
@@ -254,6 +266,16 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const tastes = [...(conversation.heard ?? []), ...saved].filter((memory) => !isAskedNow(memory, wanted, query.conditions));
   let why = () => "";
   const find = (asked: ReadQuery) => {
+    if (ranked) {
+      const [scores, isNear] = [ranked, byRules !== true && query.rest !== ""];
+      const byReviews = (a: Garment, b: Garment) => { const [x, y] = [scores.get(a.id)!, scores.get(b.id)!]; return y[0] - x[0] || y[1] - x[1] || a.id.localeCompare(b.id); };
+      why = () => "";
+      return store.find(asked, {
+        ...options, keep: (garment) => scores.has(garment.id) && options.keep?.(garment) !== false,
+        // "면접 때 입을 후기 좋은 바지"는 말에 가까운 옷 안에서만 순서를 바꾼다.
+        arrange: (all) => (isNear ? [...all.slice(0, SHOWN * 2).sort(byReviews), ...all.slice(SHOWN * 2)] : all.sort(byReviews)),
+      });
+    }
     const first = putsFirst(asked.conditions.target) ? fits : undefined;
     const order = tastes.length > 0 && !options.cheapestFirst && isForShopper(asked.conditions.target, shopper, turn.text) ? arrangeBy(tastes, SHOWN, first) : undefined;
     why = order?.why ?? (() => "");
@@ -273,11 +295,28 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const attempts: Attempt[] = isGuessedSex ? [{ conditions: unsexed }, ...loosened(query.conditions), ...loosened(unsexed)] : loosened(query.conditions);
   let used: Attempt = { conditions: query.conditions };
   let found = await find(query);
-  for (const attempt of attempts) {
-    if (found.length > 0) break;
-    used = attempt;
-    found = await find({ ...query, conditions: attempt.conditions });
+  const loosen = async () => {
+    for (const attempt of attempts) {
+      if (found.length > 0) break;
+      used = attempt;
+      found = await find({ ...query, conditions: attempt.conditions });
+    }
+  };
+  let withoutReviews = "";
+  if (found.length === 0 && ranked) {
+    const leaveOut = reviews!.size === 0 ? "지금은 후기를 불러오지 못해서 후기는 빼고 찾았어요. " : "그런 후기가 달린 옷은 없어서 후기는 빼고 찾았어요. ";
+    // 말한 조건의 옷이 있으면 후기를 빼고 그 옷을 보여 준다. 그런 옷이 아예 없을 때만 후기를 지킨 채 조건을 푼다.
+    const kept = ranked;
+    ranked = null;
+    found = await find(query);
+    if (found.length > 0) withoutReviews = leaveOut;
+    else {
+      ranked = kept;
+      await loosen();
+      if (found.length === 0) { ranked = null; withoutReviews = leaveOut; }
+    }
   }
+  await loosen();
   // 하나도 없으면 풀어 본 조건이 아니라 손님이 말한 조건을 말한다.
   if (found.length === 0) used = { conditions: isGuessedSex ? unsexed : query.conditions };
 
@@ -293,15 +332,17 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   }
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",
+    withoutReviews,
     isGuessedSex && !used.conditions.target && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
     // 어울리는 옷의 색은 손님이 말했을 때만 뺐다고 말한다. 아니면 AI가 고른 색이다.
     used.dropped && !(base && used.dropped.colors && !used.dropped.colors.some((color) => said.colors?.includes(color))) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
     onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
-    putsFirst(used.conditions.target) && fitNote(found, fits!, profile!, options.cheapestFirst),
+    putsFirst(used.conditions.target) && fitNote(found, fits!, profile!, options.cheapestFirst || ranked !== null),
     why(),
-    options.cheapestFirst && " 싼 것부터 보여 드릴게요.",
+    wish && ranked && !options.cheapestFirst && orderWords(wish, reviews!.get(found[0]!.id)!),
+    options.cheapestFirst && (!wish ? " 싼 것부터 보여 드릴게요." : ranked ? " 그런 후기가 달린 옷만 골라 싼 것부터 보여 드릴게요." : " 후기는 빼고 싼 것부터 보여 드릴게요."),
   ].filter(Boolean).join("");
   // 화면은 옷을 바로 앞의 말 아래에 붙인다.
   send({ type: "say", text });
@@ -425,19 +466,26 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (!garment) return unclear;
   const field = readable.find((one) => one === raw.field) ?? "other";
   const about = typeof raw.about === "string" && raw.about.trim() ? raw.about.trim().slice(0, 20) : factNames.other;
-  const value = field === "sizeChart" ? sizeChart(garment) : garment.facts[field];
-  if (!value) return notStated(garment, field, about, turn);
+  // 쇼핑몰에 달린 후기가 먼저다. 예시 옷은 옷에 적힌 후기를 쓴다.
+  const reviews = field === "reviews" ? await turn.store.reviewsOf(garment.id) : null;
+  const written = field === "sizeChart" ? sizeChart(garment) : reviews ? reviews.lines.join("\n") : garment.facts[field];
+  if (!written) return notStated(garment, field, about, turn);
   const asked = field === "reviews" ? reviewTopics.find((one) => one.about === about) : undefined;
   if (asked) {
-    const lines = value.split("\n").filter((line) => asked.written.test(line));
+    const lines = written.split("\n").filter((line) => asked.written.test(line));
     // "길다는 말"을 물었는데 앞에 적힌 "짧아요"만 보여 주면 길다는 말이 없는 것처럼 보인다.
     const side = asked.sides.find((one) => one.asked.test(turn.text));
-    const isAsked = (line: string) => side?.written.test(line) ?? true;
+    // "비친다는 말"에 "안 비쳐요"를 먼저 보여 주지 않게, 같은 의견으로 읽은 줄이 있으면 그 줄을 앞에 놓는다.
+    const wanted = opinionsIn(turn.text.replace(/(?:다는|단|다던|다고)(?![가-힣])/g, "다")).filter((opinion) => opinion.startsWith(`${about}:`));
+    const isSame = (line: string) => opinionsIn(line).some((opinion) => wanted.includes(opinion));
+    const hasSame = lines.some(isSame);
+    const isAsked = (line: string) => (hasSame ? isSame(line) : side?.written.test(line) ?? true);
     return quoteReviews([...lines.filter(isAsked), ...lines.filter((line) => !isAsked(line))].slice(0, MAX_REVIEWS), garment, turn);
   }
 
   if (field === "sizeChart" && turn.page.productId === garment.id) turn.send({ type: "point", target: { kind: "sizeTable" } });
   const label = field === "sizeChart" ? "사이즈표" : factNames[field];
+  const value = reviews ? summaryOf(reviews) : written;
   const isLong = value.length > MAX_QUOTE;
   const basis = { label, value: isLong ? `${value.slice(0, MAX_QUOTE)}…` : value };
   const start = `${ownerOf(garment, turn)}${topic(label)}`;
@@ -452,6 +500,12 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   (turn.unsaid ??= []).push({ type: "say", text: `${start} 이렇게 적혀 있어요.`, basis });
   return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" } };
 }
+/** AI가 간추릴 후기. 수와 평균은 코드가 센 것을 준다. */
+function summaryOf({ count, stars, fits, lines }: ReviewDigest): string {
+  const sizes = [["맞았다", fits.right], ["작았다", fits.small], ["컸다", fits.large]].filter(([, people]) => people !== 0).map(([word, people]) => `${word} ${people}명`).join(", ");
+  return [`후기 ${count}개, 별점 평균 ${stars.toFixed(1)}점, 사이즈가 ${sizes}`, ...lines.slice(0, MAX_REVIEWS_FOR_AI)].join("\n");
+}
+
 /** 손님이 물은 이야기가 적힌 후기를 고치지 않고 옮긴다. */
 function quoteReviews(lines: string[], garment: Garment, turn: Turn): Result {
   const value = lines.join(" / ");
