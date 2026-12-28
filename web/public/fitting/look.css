@@ -113,7 +113,7 @@ html.guest.webcam #after{top:126px}}
 html.guest.compare #back,html.guest.compare #alone{display:none}
 html.guest.compare header{gap:0 20px}
 html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
-html.guest.compare #reason{flex:1 1 auto;margin:0}html.guest.compare #reason strong{display:block;font:400 clamp(30px,4vw,46px)/1.25 "Song Myung","Noto Serif KR",serif}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
+html.guest.compare #reason{flex:1 1 60%;margin:0}html.guest.compare #reason strong{display:block;font:400 clamp(32px,4.6vw,52px)/1.25 "Song Myung","Noto Serif KR",serif}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
 html.guest.compare #deep{align-self:flex-end;border:0;padding:6px 0;background:none;color:var(--soft)}html.guest.compare #deep:hover{text-decoration:underline}
 html.guest.compare :is(#acts,#restActs,#tight,#go){order:3;margin-top:14px}html.guest.compare #acts{flex:0 1 auto;gap:0 20px}html.guest.compare #tight{margin-left:auto}
 html.guest.compare :is(#acts button,#restActs,#go a){min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:16px;font-weight:500}
@@ -126,13 +126,13 @@ html.guest #tight{min-height:44px;padding:0;border:0;background:none;color:var(-
 html.guest #tight::before{content:"";width:40px;height:24px;box-sizing:border-box;border:3px solid transparent;border-radius:999px;background:radial-gradient(circle at 9px 50%,#fff 8px,transparent 9px) border-box,#b9b6b1 border-box;transition:background-color .2s}
 html.guest #tight[aria-pressed=true]::before{background:radial-gradient(circle at 31px 50%,#fff 8px,transparent 9px) border-box,#d8505f border-box}
 html.guest.compare:not(.deep) main{gap:0;margin-top:12px;padding:0;border-radius:10px;overflow:hidden;grid-template-rows:auto auto}
-html.guest.compare:not(.deep) section,html.guest.webcam #answer{--tone:#e4e2dd;background:radial-gradient(18rem 9rem at 0 3.5rem,color-mix(in srgb,var(--tone) 75%,transparent),transparent),linear-gradient(transparent 6rem,var(--tone) 24rem),var(--powder,none) 20% 0/max(30rem,100%) auto no-repeat,var(--tone);background-blend-mode:normal,normal,hard-light,normal}
+html.guest.compare:not(.deep) section,html.guest.webcam #answer{--tone:#e9e7e2;--veil:82%;background:linear-gradient(color-mix(in srgb,var(--tone) var(--veil),transparent) 0 0),linear-gradient(transparent 6rem,var(--tone) 24rem),var(--powder,none) 20% 0/max(30rem,100%) auto no-repeat,var(--tone);background-blend-mode:normal,normal,hard-light,normal}
 html.guest.compare:not(.deep) section{grid-row:span 2;grid-template-rows:subgrid;padding:0 14px 14px;border:0;border-radius:0;box-shadow:none}
-html.guest.compare:not(.deep) section.best,html.guest.webcam #answer.best{--tone:#7092b7;color:#fff;text-shadow:0 1px 3px #000c,0 1px 12px #000a}
+html.guest.compare:not(.deep) section.best,html.guest.webcam #answer.best{--tone:#7092b7;--veil:30%;color:#fff;text-shadow:0 1px 3px #000c,0 1px 12px #000a}
 html.guest.compare:not(.deep) .text{order:-1;padding:20px 4px 16px;overflow:visible}
 html.guest.compare:not(.deep) .view{height:clamp(340px,42vw,540px);border-radius:4px;overflow:hidden;background:#d3dedd;color:var(--ink);text-shadow:none;box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
-html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font:400 clamp(30px,3.6vw,44px)/1.2 "Song Myung","Noto Serif KR",serif}
-html.guest.compare .brief em{margin:0;padding:0;background:none;color:inherit;font-size:15px}html.guest.compare .brief :is(b,span){flex-basis:100%;font-size:17px}html.guest.compare .brief b{margin-top:6px}html.guest.compare .brief span{font-size:15px}html.guest.compare .brief :empty{display:none}
+html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font:400 clamp(34px,4.4vw,52px)/1.15 "Song Myung","Noto Serif KR",serif}
+html.guest.compare .brief em{margin:0;padding:0;background:none;color:inherit;font-size:16px}html.guest.compare .brief :is(b,span){flex-basis:100%;font-size:17px}html.guest.compare .brief b{margin-top:6px}html.guest.compare .brief span{font-size:15px}html.guest.compare .brief :empty{display:none}
 /* 피팅룸 화면도 같은 모양: 단추는 글씨만, 사이즈는 가루 배경 위의 명조 글씨 */
 html.guest.webcam body{background:#d3dedd}
 html.guest.webcam #bar{gap:0 20px;padding:0;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 20px}

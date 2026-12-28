@@ -564,7 +564,7 @@ const hold1=()=>{const m=.5/zoom.z;zoom.x=T.MathUtils.clamp(zoom.x,m,1-m);zoom.y
   const up=e=>{pts.delete(e.pointerId);gap=0};addEventListener("pointerup",up);addEventListener("pointercancel",up);st.addEventListener("dblclick",()=>{if(arOn)zoom.z=1})}
 orbit.zoomToCursor=true;orbit.minDistance=.35;orbit.maxDistance=6;
 const BRIGHT=document.documentElement.classList.contains("bright")&&!SHOP;
-function aim(){const W=wide(),H=innerHeight,z=zoom.z,x0=T.MathUtils.clamp(zoom.x-.5/z,0,1-1/z)*W,y0=T.MathUtils.clamp(zoom.y-.5/z,0,1-1/z)*H,up=W<=760&&!arOn&&$("panel")&&!$("panel").hidden?H*.17:0;/* 손님 화면을 휴대폰에서 볼 때는 위아래 단추에 머리와 발이 가리지 않게 조금 멀리서 본다 */const k=W<=760&&!arOn&&document.documentElement.classList.contains("guest")?1.32:!arOn&&BRIGHT&&act!=="jump"&&!LOOKAT[act]?.92:1;if(z>1||up||k!==1)view.setViewOffset(W,H,x0-W*(k-1)/2/z,y0+up+H*(k>1?-.21:(1-k)*.75)/z,W*k/z,H*k/z);else if(view.view)view.clearViewOffset();$("bg").style.transform=z>1?`translate(${-x0*z}px,${-y0*z}px) scale(${z})`:""}
+function aim(){const W=wide(),H=innerHeight,z=zoom.z,x0=T.MathUtils.clamp(zoom.x-.5/z,0,1-1/z)*W,y0=T.MathUtils.clamp(zoom.y-.5/z,0,1-1/z)*H,up=W<=760&&!arOn&&$("panel")&&!$("panel").hidden?H*.17:0;/* 손님 화면을 휴대폰에서 볼 때는 위아래 단추에 머리와 발이 가리지 않게 조금 멀리서 본다 */const k=W<=760&&!arOn&&document.documentElement.classList.contains("guest")?1.32:!arOn&&BRIGHT&&act!=="jump"&&!LOOKAT[act]?.96:1;if(z>1||up||k!==1)view.setViewOffset(W,H,x0-W*(k-1)/2/z,y0+up+H*(k>1?-.21:k<1?.077/* 신발이 아래에서 잘리지 않게 */:0)/z,W*k/z,H*k/z);else if(view.view)view.clearViewOffset();$("bg").style.transform=z>1?`translate(${-x0*z}px,${-y0*z}px) scale(${z})`:""}
 
 // ---------- 지연 측정: 화면에 보이는 장면의 무릎·발목과 옷의 무릎·발목을 매 장면 비교한다 ----------
 UI.tuck.value=-9;let run=null,camLag=null,e2e=null;
