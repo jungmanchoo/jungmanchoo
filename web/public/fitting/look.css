@@ -72,7 +72,7 @@ html.guest .fold>summary{min-height:44px;display:flex;align-items:center;justify
 html.guest .fold>summary::-webkit-details-marker{display:none}
 html.guest .fold>summary::after{content:"";width:8px;height:8px;margin:0 4px 4px;border:solid var(--ink);border-width:0 2px 2px 0;rotate:45deg}html.guest .fold[open]>summary::after{rotate:225deg;margin-bottom:-4px}
 
-html.guest.webcam :is(#pickb,#moveb,#infoBox){display:none!important}
+html.guest.webcam :is(#pickb,#moveb,#infoBox,#table){display:none!important}
 html.guest.webcam #bar{gap:0;flex-wrap:nowrap;padding:4px;border-radius:14px;background:#fff;box-shadow:0 1px 6px #0002}
 html.guest.webcam #bar button{border:0;border-radius:10px;background:none;font-weight:500}
 html.guest.webcam #bar button[aria-pressed=true]{background:var(--ink);font-weight:700}
