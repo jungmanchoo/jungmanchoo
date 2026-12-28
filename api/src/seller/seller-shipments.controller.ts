@@ -18,7 +18,7 @@ const sendSchema = z.object({
   carrier: z.string("택배사를 적어 주세요.").trim().min(1, "택배사를 적어 주세요.").max(20, "택배사는 20자까지예요.").regex(/^\P{Cc}*$/u, "택배사에 쓸 수 없는 글자가 있어요."),
   trackingNumber: z.string("송장 번호를 적어 주세요.").transform((text) => text.replace(/[\s-]/g, "")).pipe(z.string().regex(/^[0-9A-Za-z]{8,20}$/, "송장 번호는 숫자와 영문 8자에서 20자예요.")),
 });
-const cancelSchema = z.object({ reason: wordsSchema("취소하는 까닭을 적어 주세요.") });
+const cancelSchema = z.object({ reason: wordsSchema("취소하는 이유를 적어 주세요.") });
 const refuse = (code: string, message: string) => new HttpException({ code, message }, 409);
 
 /** 우리 가게가 보낼 주문. 도착했는지는 택배사와 이어야 알 수 있어서 아직 바꾸지 않는다. */
