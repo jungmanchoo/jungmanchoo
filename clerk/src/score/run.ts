@@ -18,6 +18,7 @@ import { typeWords } from "../search/words.js";
 import { exampleShoppers } from "../shopper-examples.js";
 import { readShopper } from "../shopper.js";
 import { type FreshQuestion, freshQuestions } from "./fresh-questions.js";
+import type { Job } from "./job-questions.js";
 import { type LongTalk, longTalks } from "./long-talks.js";
 import { SHOWN } from "../tools.js";
 import { judgedByPeople, notStatedQuestions, notTastes, type OutfitQuestion, outfitQuestions, searchQuestions, sizeQuestions, tasteQuestions, twoWishes } from "./questions.js";
@@ -274,10 +275,10 @@ async function fresh() {
     const isByRule = result !== null && result.talks.every(({ by }) => by === "규칙" || by === "단추");
     const isBroken = result?.talks.some(({ failed, isGuess }) => failed || isGuess) ?? false;
     const score = question.part === "leave" ? (isByRule ? 0 : 1) : result === null || isBroken ? null : result.score;
-    return { at, part: question.part, by: result === null ? "-" : isByRule ? "규칙" : "AI", score, said: result?.talks.map(({ said, shown }) => [said, ...shown.map(({ name }) => name)].join(" / ")).join(" || ") ?? "잴 옷이 없음" };
+    return { at, part: question.part, by: result === null ? "-" : isByRule ? "규칙" : "AI", score, broken: result?.broken ?? false, said: result?.talks.map(({ said, shown }) => [said, ...shown.map(({ name }) => name)].join(" / ")).join(" || ") ?? "잴 옷이 없음" };
   });
-  scored.forEach(({ at, part, by, score, said }) => {
-    console.log(`fresh | ${at} | ${part} | ${by} | ${score === null ? "-" : score.toFixed(2)}${extra.includes("--show") ? ` | ${freshQuestions[at]!.text} | ${said}` : ""}`);
+  scored.forEach(({ at, part, by, score, broken, said }) => {
+    console.log(`fresh | ${at} | ${part} | ${by} | ${score === null ? "-" : score.toFixed(2)}${broken ? " 조건 어김" : ""}${extra.includes("--show") ? ` | ${freshQuestions[at]!.text} | ${said}` : ""}`);
   });
   const parts = [...new Set(scored.map(({ part }) => part))];
   const mean = (all: { score: number | null }[]) => {
@@ -289,11 +290,12 @@ async function fresh() {
     const byRule = all.filter(({ by }) => by === "규칙");
     return [part, { 말: all.length, 점수: mean(all), "규칙이 답함": byRule.length, "규칙의 점수": mean(byRule) }];
   })));
+  if (parts.some((part) => part.startsWith("jobs"))) console.log(`여러 부탁: 말한 조건을 어긴 답 ${scored.filter(({ broken }) => broken).length}개`);
   console.log(describeCalls());
 }
 
 /** 잴 옷이 없으면 null, 사람이 읽고 정할 말이면 점수가 null */
-async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Promise<{ score: number | null; talks: Talk[] } | null> {
+async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Promise<{ score: number | null; talks: Talk[]; /** 말한 조건을 어긴 옷을 보여 줌 */ broken?: boolean } | null> {
   const { part, text } = question;
   const ask = (productId?: string, who = shopper) => talk(text, productId, who, { chat });
   const pants = garments.find(({ kind }) => kind === "pants")?.id;
@@ -317,6 +319,15 @@ async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Pro
     if (before.some(({ shown }) => shown.length === 0)) return null;
     const answer = await talk(text, undefined, anyone, { chat, conversation });
     return { score: Number(question.right(answer, before.map(({ shown }) => shown))), talks: [answer] };
+  }
+  if (part === "jobs" || part === "jobsDev") {
+    const { jobs, onPage } = question;
+    const mine = garments.filter(({ target }) => target === "남성" || target === "유니섹스");
+    const pages = onPage ? spread(mine.filter(onPage), 1) : [];
+    const canFind = jobs.every((job) => job.do !== "find" || mine.some((garment) => job.right(garment) && job.must?.(garment) !== false));
+    if (!canFind || (onPage && pages.length === 0)) return null;
+    const answer = await ask(pages[0]?.id);
+    return { ...judgeJobs(jobs, answer, pages[0]), talks: [answer] };
   }
   if (part === "notFound") {
     const answer = await ask(undefined, anyone);
@@ -358,6 +369,35 @@ async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Pro
     return { score: question.about && Number(question.about.test(answer.said)), talks: [answer] };
   }
   return { score: null, talks: [await ask(question.onProduct && pants)] };
+}
+
+/** 부탁한 일을 모두 했으면 1점. 옷 찾기는 보여 준 순서대로 한 번씩만 센다. */
+function judgeJobs(jobs: Job[], { events, heard, shown }: Talk, page: Garment | undefined): { score: number; broken: boolean } {
+  const says = events.flatMap((event) => (event.type === "say" ? [event] : []));
+  const searches = events.flatMap((event, at) => (event.type === "products"
+    ? [{ found: event.productIds.map((id) => shown.find((garment) => garment.id === id)!), said: events.slice(0, at).findLast((one) => one.type === "say")?.text ?? "" }] : []));
+  let broken = false;
+  const isDone = (job: Job): boolean => {
+    if (job.do === "taste") return heard.includes(job.remembers);
+    if (job.do === "size") {
+      return [...(page ? [page] : []), ...shown].some((garment) => says.some(({ text }) => text.includes(sizeAnswer(bodyProfile, garment).text) && (garment === page || text.includes(garment.name))));
+    }
+    if (job.do === "read") {
+      const value = page?.facts[job.field];
+      return value
+        ? says.some(({ text, basis }) => text.includes(value) || basis?.value.slice(0, 50) === value.slice(0, 50))
+        : says.some(({ text }) => text.includes("상품 정보에 적혀 있지 않아요"));
+    }
+    const at = searches.findIndex(({ found, said }) => found.length > 0 && found.every(job.right) && (!job.goesWith || said.includes("어울리는")));
+    if (at < 0) return false;
+    const [{ found }] = searches.splice(at, 1) as [(typeof searches)[number]];
+    if (!job.must || found.every(job.must)) return true;
+    broken = true;
+    return false;
+  };
+  // 하나가 틀려도 끝까지 봐야 어긴 조건을 빠뜨리지 않는다.
+  const done = jobs.map(isDone);
+  return { score: Number(done.every(Boolean)), broken };
 }
 
 async function size() {

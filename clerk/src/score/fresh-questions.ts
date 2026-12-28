@@ -1,4 +1,5 @@
 import type { Color, Conditions, FactField, Garment } from "../garment.js";
+import { type JobQuestion, jobQuestions } from "./job-questions.js";
 import { both, colored, is, under, type Rule } from "./questions.js";
 
 /*
@@ -22,6 +23,8 @@ export type FreshQuestion =
   | { part: "outfit"; text: string; kinds: Garment["kind"][]; must: Pick<Conditions, "maxPrice" | "season"> }
   /** 후기, 상품 설명, 인사. about은 답에 있어야 할 말이고, null이면 사람이 읽고 정한다. onProduct면 상품 화면에서 묻는다. */
   | { part: "talk"; text: string; about: RegExp | null; onProduct?: true }
+  /** 여러 일을 한 번에 부탁하는 말 */
+  | JobQuestion
   /** 규칙이 답하면 안 되는 말 */
   | { part: "leave"; text: string; onProduct?: true };
 
@@ -191,7 +194,7 @@ const late: FreshQuestion[] = [
   { part: "late", before: ["10만원 이하 코트 보여 줘", "니트 보여 줘", "바지 보여 줘"], text: "처음 코트 찾을 때 예산으로 자켓도 찾아 주세요", right: ({ shown }) => allOf(shown, kind("outer"), ({ price }) => price <= 100_000) },
 ];
 
-export const freshQuestions: FreshQuestion[] = [...search, ...product, ...fit, ...followUp, ...notFound, ...outfit, ...talk, ...leave, ...late];
+export const freshQuestions: FreshQuestion[] = [...search, ...product, ...fit, ...followUp, ...notFound, ...outfit, ...talk, ...leave, ...late, ...jobQuestions];
 
 /*
  * 기대하는 답이 확실하지 않은 말
