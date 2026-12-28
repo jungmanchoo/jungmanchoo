@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 
-/** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이다. */
-const CAMERA_HEIGHT = "max(560px, calc(100dvh - 240px))";
+/** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
+const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
 
 /**
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
@@ -45,7 +45,7 @@ export function FittingPage({ productId, bodyId, garmentId, size }: { productId:
         ? <Empty title={canOpen ? "3D를 불러오지 못했어요" : "어느 옷을 볼지 알 수 없어요"}><ButtonLink href={`/products/${productId}`}>상품으로 돌아가기</ButtonLink></Empty>
         : <div className="relative">
           {state === "loading" && <BoxLoading className="absolute inset-0" />}
-          <iframe ref={frame} title="3D 사이즈 비교" allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? CAMERA_HEIGHT }} className={`relative block w-full ${height === null ? "rounded-2xl" : ""}`}
+          <iframe ref={frame} title="3D 사이즈 비교" allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? CAMERA_HEIGHT }} className={`relative -mx-[3px] block w-[calc(100%+6px)] max-w-none ${height === null ? "rounded-2xl" : ""}`}
             src={`/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId })}`} />
         </div>}
     </div>

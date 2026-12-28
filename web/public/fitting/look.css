@@ -16,6 +16,7 @@ html.site :is(button,a,summary):focus-visible{outline:3px solid #1d6fd8;outline-
 
 /* 높이는 내용만큼. 사이트 화면이 이 높이에 맞춰 창을 늘린다 */
 html.compare,html.compare body{height:auto;min-height:0}
+/* 가장자리 3px은 추천한 칸의 노란 테두리가 잘리지 않게 두는 자리 */
 html.compare body{display:block;position:relative;padding:3px 3px 6px;font-size:16px;line-height:1.55}
 html.compare header{padding:0;gap:12px 8px}
 html.compare h1{flex-basis:100%;margin:0;font-size:28px;font-weight:900;line-height:1.25;letter-spacing:-.02em}
