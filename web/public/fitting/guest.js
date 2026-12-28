@@ -208,16 +208,16 @@
     addEventListener("pagehide", () => top.removeEventListener("resize", setScreen));
     setScreen();
 
-    // 자주 쓰는 동작만 아바타 위에 두고, 나머지 동작과 장소, 조명은 접어 둔다. 사이트가 고른 동작은 앞줄에 넣고, 고른 장소에는 추천을 붙인다
+    // 자주 쓰는 동작만 아바타 위에 두고, 나머지 동작과 장소, 조명은 접어 둔다. 사이트가 이 손님과 옷에 고른 동작부터 보여 주고, 그 동작과 장소에 추천을 붙인다
     const acts = $("acts"), asked = new URLSearchParams(location.search), place = asked.get("place") ?? "", board = document.querySelector("main");
     const often = ["", "walk", "sit", "stairs"], groups = { 일상: ["walk", "sit", "stairs", "squat", "jump", "spin"], 운동: ["golf", "tennis", "hike", "climb", "swim", "run"], 상황: ["talk", "guest"] };
-    const places = { "": "배경 없음", fit: "피팅룸", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", climb: "암벽등반", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
+    const places = { fit: "피팅룸", "": "배경 없음", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", climb: "암벽등반", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
     const badge = () => make("em", { textContent: "추천" });
     const row = (name, ...inside) => make("div", { className: "group" }, make("i", { textContent: name }), ...inside);
-    let room = "", isGlowing = false;
+    let room = "fit", isGlowing = false;
     const setScene = (frames = [...document.querySelectorAll("main iframe")].map((frame) => frame.contentWindow)) => { for (const frame of frames) frame?.postMessage({ room, glow: isGlowing }, location.origin); };
     const chips = Object.entries(places).map(([key, name]) => {
-      const chip = make("button", { type: "button", onclick: () => { room = key; for (const one of chips) press(one, one === chip); setScene(); } }, name, ...(key && key === place ? [badge()] : []));
+      const chip = make("button", { type: "button", onclick: () => { room = key; root.classList.toggle("roomed", !!key); for (const one of chips) press(one, one === chip); setScene(); } }, name, ...(key && key === place ? [badge()] : []));
       press(chip, key === room);
       return chip;
     });
@@ -230,12 +230,15 @@
       if (!acts.children.length || acts.dataset.sorted) return;
       acts.dataset.sorted = "true";
       const own = (name) => acts.querySelector(`[data-a="${name}"]`);
-      const pick = asked.get("do"), first = !pick || often.includes(pick) ? often : [...often.slice(0, 3), pick];
+      const pick = asked.get("do");
+      if (pick) own(pick)?.append(badge());
+      const first = !pick || often.includes(pick) ? often : [...often.slice(0, 3), pick];
       acts.replaceChildren(
         make("div", { id: "quick" }, ...first.map(own).filter(Boolean)),
         make("details", { id: "scene", className: "fold" }, make("summary", { textContent: "다른 동작·장소·조명" }),
           ...Object.entries(groups).map(([name, list]) => row(name, ...list.filter((one) => !first.includes(one)).map(own).filter(Boolean))), row("장소", ...chips), row("조명", ...lights)));
     };
+    root.classList.add("roomed");
     board.before(acts);
     watch(acts, { childList: true }, setActs);
 
@@ -252,12 +255,12 @@
       root.classList.toggle("colored", isColored);
       root.classList.toggle("spaced", isOn(space));
     });
-    // 탭마다 처음 보이는 것이 다르다. 종합 추천은 옷이 잘 보이게 색을 끄고, 치수별은 여유 공간을, 착용감별은 색을 켠다
+    // 탭마다 처음 보이는 것이 다르다. 종합 추천과 착용감별은 색을 켜고, 치수별은 여유 공간을 켠다. 여유 공간은 옷이 비쳐 보여서 종합 추천에서는 끈다
     watch($("tabs"), { attributes: true, subtree: true, attributeFilter: ["aria-selected"] }, () => {
       const now = $("tabs").querySelector("[aria-selected=true]")?.dataset.m ?? "all";
       if (root.dataset.tab === now) return;
       root.dataset.tab = now;
-      setKinds(hues, now === "feel");
+      setKinds(hues, now !== "size");
       setKinds([space], now === "size");
     });
 
