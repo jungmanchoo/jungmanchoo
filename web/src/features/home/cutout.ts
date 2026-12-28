@@ -43,6 +43,33 @@ function findOutside(isBase: (at: number) => boolean, width: number, height: num
   return spread(flooded, 1, width).map((value, at) => value & base[at]);
 }
 
+/** 옷에서 떨어진 작은 표시(사진 구석의 상표)를 바탕으로 친다. 소매 끈처럼 옷 옆에 있는 조각은 남기고, 옷보다 위나 아래에 있는 조각만 지운다. */
+function dropMarks(outside: Uint8Array, width: number) {
+  const seen = outside.slice();
+  const parts = [];
+  for (let start = 0; start < seen.length; start++) {
+    if (seen[start]) continue;
+    const points: number[] = [];
+    const visit = (at: number) => { if (seen[at] === 0) { seen[at] = 1; points.push(at); } };
+    visit(start);
+    for (let next = 0; next < points.length; next++) {
+      const at = points[next], x = at % width;
+      if (x > 0) visit(at - 1);
+      if (x < width - 1) visit(at + 1);
+      visit(at - width);
+      visit(at + width);
+    }
+    parts.push({ points, top: Math.floor(start / width), bottom: 0 });
+  }
+  if (parts.length < 2) return;
+  for (const part of parts) part.bottom = Math.floor(part.points.reduce((big, at) => Math.max(big, at), 0) / width);
+  const garment = parts.reduce((big, part) => (part.points.length > big.points.length ? part : big));
+  for (const { points, top, bottom } of parts) {
+    const isApart = bottom < garment.top || top > garment.bottom;
+    if (isApart && points.length < garment.points.length * 0.03) for (const at of points) outside[at] = 1;
+  }
+}
+
 /** 사진 가장자리에서 이어진 한 가지 색 바탕을 지우고 옷이 있는 자리를 찾는다. 바탕이 한 가지 색이 아니면 null이다. 이미 투명한 사진은 자리만 찾는다. */
 export function cutOut({ data, width, height }: ImageData) {
   const corners = [0, width - 1, (height - 1) * width, height * width - 1];
@@ -58,16 +85,17 @@ export function cutOut({ data, width, height }: ImageData) {
     const middle = gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
     // 옷 색이 바탕과 많이 다르면 옷 둘레의 그림자까지 지운다. 흰 옷은 옷이 뜯기지 않게 테두리 4칸에 남은 바탕만 지운다.
     if (middle >= 60) {
-      // 그림자는 빨강, 초록, 파랑이 비슷하게 어둡다. 어두운 옷에 붙은 아이보리 밑단이나 흰 줄은 그렇지 않아서 남는다.
+      // 그림자는 빨강, 초록, 파랑이 비슷하게 어둡다. 노란빛이 도는 그림자도 셋 다 바탕보다 어둡다. 어두운 옷에 붙은 아이보리 밑단이나 흰 줄은 그렇지 않아서 남는다.
       const reach = Math.min(40, middle * 0.35);
       outside = findOutside((at) => {
         const red = base[0] - data[at * 4], green = base[1] - data[at * 4 + 1], blue = base[2] - data[at * 4 + 2];
         const least = Math.min(red, green, blue), most = Math.max(red, green, blue);
-        return most <= reach && least >= -8 && most - least <= 8;
+        return most <= reach && least >= -8 && most - least <= (least >= 3 ? 14 : 8);
       }, width, height);
     } else { const edge = spread(spread(outside, 1, width), 1, width); outside = outside.map((value, at) => value | (edge[at] && gap(at) <= 12 ? 1 : 0)); }
   }
 
+  dropMarks(outside, width);
   let left = width, right = 0, top = height, bottom = 0;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const at = y * width + x;
