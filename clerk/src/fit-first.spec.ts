@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { noReviews } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 import type { Db } from "./db.js";
 import { garment, row, shopper as profileOf } from "./fit/fixtures.spec-util.js";
@@ -94,7 +95,7 @@ test("느낌이나 쓸 곳을 말했으면 가까운 열두 벌 안에서만 앞
 
 test("비슷한 옷은 저장한 뜻으로 찾으므로 가까운 열두 벌 안에서만 앞으로 옮긴다", async () => {
   const similarTo = pants("base", false);
-  const meaningful = { find: store.find.bind(store), byIds: store.byIds.bind(store), storedMeaning: async () => new Array<number>(1024).fill(0.1) };
+  const meaningful = { find: store.find.bind(store), byIds: store.byIds.bind(store), storedMeaning: async () => new Array<number>(1024).fill(0.1), ...noReviews };
   const { shown } = await find(rack(14, ["p12", "p14"]), { kinds: ["pants"] }, { store: meaningful, prepared: { name: "find_clothes", args: {}, similarTo } });
   expect(shown).toEqual(["p12", "p01", "p02", "p03", "p04", "p05"]);
 });

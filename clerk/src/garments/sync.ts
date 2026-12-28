@@ -6,6 +6,7 @@ import { textOf } from "../search/tokens.js";
 import { findChanges, type ShopChange } from "../shop-changes.js";
 import { fillLengths, readGarment, readSale, Refused } from "./from-shop.js";
 import { BATCH, problemOf, put, sizeProblemOf } from "./load.js";
+import { createDigests, digest, findReviews, putDigest } from "./reviews.js";
 
 const POLL_MS = 60_000;
 /** 동시에 바뀐 옷을 놓치지 않게 겹쳐서 받는다. docs/api.md 10번 */
@@ -37,6 +38,8 @@ export class ShopSync {
   private table: string | null = null;
   private since: Date | undefined;
   private fullAt = 0;
+  /** 후기를 마지막으로 모두 받은 때 */
+  private reviewsAt = 0;
   /** 이미 로그에 남긴 까닭. 같은 말을 1분마다 되풀이하지 않는다. */
   private readonly told = new Map<string, string>();
 
@@ -60,6 +63,11 @@ export class ShopSync {
     } catch (error) {
       // AI 오류의 글에는 보낸 글이 들어 있을 수 있어서 이름만 남긴다.
       this.logger.error(`새 옷의 뜻을 읽지 못함: ${error instanceof Error ? error.name : "알 수 없는 오류"}`);
+    }
+    try {
+      await this.addReviews();
+    } catch (error) {
+      this.logger.error(`후기를 받지 못함: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
     }
   }
 
@@ -154,6 +162,20 @@ export class ShopSync {
       // 그사이 글이 바뀐 옷에 옛 글의 뜻을 넣지 않게, 읽은 뒤로 바뀌지 않은 줄에만 넣는다.
       for (const [index, { id, version }] of batch.entries()) await this.db.query("update search_products set meaning = $2::vector where id = $1 and xmin::text = $3", [id, `[${meanings[index]!.join(",")}]`, version]);
     }
+  }
+
+  /** 파는 옷의 후기를 1시간마다 모두 다시 받는다. 후기가 달려도 바뀐 옷으로 나오지 않는다. 도중에 실패하면 있던 후기로 답하고, 다음 번에 처음부터 다시 한다. */
+  private async addReviews(): Promise<void> {
+    // 옷을 한 번도 다 받지 못했으면 이 쇼핑몰의 옷인지 모른다.
+    if (this.fullAt === 0 || Date.now() - this.reviewsAt < FULL_MS) return;
+    const startedAt = Date.now();
+    await this.db.query(createDigests);
+    const { rows } = await this.db.query("select id from search_products where not sold_out order by id");
+    for (const { id } of rows) {
+      const reviews = await findReviews(this.shopApiUrl, id);
+      if (reviews) await putDigest(this.db, id, digest(reviews));
+    }
+    this.reviewsAt = startedAt;
   }
 
   private tell(about: string, words: string): void {

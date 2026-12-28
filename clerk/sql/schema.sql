@@ -24,3 +24,12 @@ create table search_products (
 );
 create index on search_products using gin (words);
 create index on search_products (kind, price);
+-- 쇼핑몰에 달린 후기를 옷마다 간추린 표(garments/reviews.ts). 옷을 다시 넣어도 지우지 않는다.
+create table if not exists review_digests (
+  product_id text primary key,
+  count      integer not null,
+  stars      real not null,             -- 별점 평균
+  fits       jsonb not null,            -- 작았다(small), 맞았다(right), 컸다(large)고 한 수
+  lines      text[] not null,           -- 후기 글. 최근 것부터
+  opinions   jsonb not null             -- 의견(search/opinions.ts)마다 그렇게 말한 후기의 수
+);

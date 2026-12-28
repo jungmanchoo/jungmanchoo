@@ -9,7 +9,7 @@ import type { Garment, ReadQuery } from "../garment.js";
 import type { Embed } from "../llm.js";
 import { readQuery } from "../search/read-query.js";
 import { load } from "./load.js";
-import { FakeShop, shopSize } from "./shop.spec-util.js";
+import { FakeShop, shopReview, shopSize } from "./shop.spec-util.js";
 import { GarmentStore } from "./store.js";
 import { ShopSync, startSync } from "./sync.js";
 
@@ -463,5 +463,51 @@ describe("껄룩이의 답", () => {
     const shown = events.flatMap((event) => (event.type === "say" && event.basis ? [event.basis.value] : [])).join();
     expect(shown).toContain("총장 약 98cm");
     expect(JSON.stringify(clerk.state.heard.at(-1))).toContain("총장 약 98cm");
+  });
+});
+
+describe("후기 받기", () => {
+  const HOUR_LATER = 61 * 60_000;
+  const reviewsOf = (id: string) => new GarmentStore(memory as Db, null).reviewsOf(id);
+  beforeEach(async () => { await memory.query("drop table if exists review_digests"); });
+
+  test("후기를 여러 쪽 모두 받아 별점과 의견을 센다. 표가 없으면 만든다", async () => {
+    shop.reviews.set("crawled", [
+      ...Array.from({ length: 58 }, () => shopReview("색이 예뻐요")),
+      shopReview("안 비쳐요\n얇아요", { stars: 3, fit: "small", heightCm: null }), shopReview("비쳐요", { stars: 1, fit: "large" }),
+    ]);
+    await syncWith().poll();
+    const found = await reviewsOf("crawled");
+    expect(found).toMatchObject({ count: 60, fits: { small: 1, right: 58, large: 1 }, opinions: { "비침:없다": 1, "비침:있다": 1, "두께:얇다": 1 } });
+    expect(found!.stars).toBeCloseTo((58 * 5 + 3 + 1) / 60, 4);
+    expect(found!.lines.slice(-2)).toEqual(["M: 안 비쳐요 얇아요", "M, 170cm: 비쳐요"]);
+    expect(logs.filter((words) => words.includes("후기"))).toEqual([]);
+  });
+
+  test("1시간이 지나면 다시 받고, 후기가 없어진 옷은 비운다. 그 전에는 받지 않는다", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    shop.reviews.set("crawled", [shopReview("좋아요")]);
+    const sync = syncWith();
+    await sync.poll();
+    shop.reviews.clear();
+    await sync.poll();
+    expect(await reviewsOf("crawled")).toMatchObject({ count: 1 });
+    vi.setSystemTime(Date.now() + HOUR_LATER);
+    await sync.poll();
+    expect(await reviewsOf("crawled")).toBeNull();
+  });
+
+  test.each([["500을 답하면", () => { shop.reviewsFailOn = "crawled"; }], ["별점이 이상하면", () => shop.reviews.set("crawled", [shopReview("좋아요", { stars: 9 })])]])("%s 있던 후기를 그대로 두고, 옷은 전처럼 반영한다", async (_, breakIt) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    shop.reviews.set("crawled", [shopReview("좋아요")]);
+    const sync = syncWith();
+    await sync.poll();
+    breakIt();
+    shop.sell("new");
+    vi.setSystemTime(Date.now() + HOUR_LATER);
+    await sync.poll();
+    expect(await reviewsOf("crawled")).toMatchObject({ count: 1, lines: ["M, 170cm: 좋아요"] });
+    expect(await find("파란색 바지")).toEqual(["new"]);
+    expect(logs.filter((words) => words.startsWith("후기를 받지 못함"))).toHaveLength(1);
   });
 });
