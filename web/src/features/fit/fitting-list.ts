@@ -29,8 +29,9 @@ const isList = (data: unknown): data is Pick<Lists, "bodies" | "products"> => is
   && Array.isArray(data.bodies) && data.bodies.every((body) => isRecord(body) && typeof body.id === "string" && typeof body.sex === "string" && typeof body.heightCm === "number")
   && isRecord(data.products) && Object.values(data.products).every((made) => isRecord(made) && typeof made.garment === "string" && areTexts(made.bodies));
 
+/** 옷을 더하면 세 파일이 함께 바뀐다. 브라우저가 하나만 예전 것을 쓰면 다른 체형이 나와서 매번 새것인지 묻는다. */
 const read = async (name: string): Promise<unknown> => {
-  const answer = await fetch(`/photos/3d/${name}`);
+  const answer = await fetch(`/photos/3d/${name}`, { cache: "no-cache" });
   return answer.ok ? answer.json().catch(() => null) : null;
 };
 

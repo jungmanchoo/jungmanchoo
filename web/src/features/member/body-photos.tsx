@@ -1,11 +1,12 @@
 "use client";
-import { Camera } from "lucide-react";
+import { Camera, ImagePlus } from "lucide-react";
 import { useState } from "react";
 import type { MeasureBody } from "@/api/queries";
 import { Button } from "@/features/shell/ui";
-import { PoseGuide } from "./pose-guide";
+import { BodyCamera } from "./body-camera";
+import { PoseGuide, type View } from "./pose-guide";
+import { shrink } from "./shrink";
 
-type View = "front" | "side";
 type Notice = { kind: "alert" | "status"; text: string };
 
 const views = [
@@ -13,31 +14,12 @@ const views = [
   { key: "side", name: "옆모습" },
 ] as const;
 
-const MAX_SIDE = 1600;
-async function shrink(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  try {
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("그림을 그릴 수 없어요.");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, width, height);
-    context.drawImage(bitmap, 0, 0, width, height);
-    return canvas.toDataURL("image/jpeg", 0.85);
-  } finally {
-    bitmap.close();
-  }
-}
-
 /** 사진 두 장을 줄여 서버에 보내고, 답이 오면 고른 사진을 비운다. 사진은 이 컴포넌트 안에만 둔다. */
 export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing: boolean }) {
   const [photos, setPhotos] = useState<Record<View, string | null>>({ front: null, side: null });
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [shooting, setShooting] = useState(false);
+  const [shot, setShot] = useState(false);
   const measuring = measure.isPending;
   const ready = !!photos.front && !!photos.side;
 
@@ -45,7 +27,7 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
     setNotice(null);
     measure.reset();
     try {
-      const url = await shrink(file);
+      const url = shrink(await createImageBitmap(file));
       setPhotos((old) => ({ ...old, [view]: url }));
     } catch {
       setNotice({ kind: "alert", text: "이 사진을 열지 못했어요. JPG나 PNG 사진을 골라 주세요." });
@@ -58,6 +40,7 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
     measure.mutate({ front: photos.front, side: photos.side }, {
       onSuccess: () => {
         setPhotos({ front: null, side: null });
+        setShot(false);
         setNotice({ kind: "status", text: "사진으로 잰 치수로 바꿨어요. 직접 잰 치수는 그대로 있어요." });
       },
       onError: (error) => setNotice({ kind: "alert", text: error.message }),
@@ -67,6 +50,13 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
   return (
     <div>
       <p className="mb-4 text-stone-700">전신이 보이게, 앞모습은 팔을 벌려 주세요.</p>
+      <Button tone="line" className="mb-4" disabled={measuring || shooting} onClick={() => { setNotice(null); measure.reset(); setShooting(true); }}><Camera size={22} aria-hidden />{shot ? "다시 찍기" : "카메라로 찍기"}</Button>
+      {shooting && (
+        <BodyCamera
+          onDone={(taken) => { setPhotos(taken); setShot(true); setShooting(false); }}
+          onClose={(problem) => { setShooting(false); if (problem) setNotice({ kind: "alert", text: problem }); }}
+        />
+      )}
       <div className="grid grid-cols-2 gap-4 sm:max-w-lg">
         {views.map(({ key, name }) => {
           const photo = photos[key];
@@ -84,7 +74,7 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
                 }}
               />
               {photo ? <img src={photo} alt={`${name} 사진`} className="h-48 w-full rounded-xl object-contain" /> : <PoseGuide view={key} />}
-              <span className="flex items-center gap-2 text-lg font-bold"><Camera size={24} aria-hidden />{name}</span>
+              <span className="flex items-center gap-2 text-lg font-bold"><ImagePlus size={24} aria-hidden />{name}</span>
             </label>
           );
         })}

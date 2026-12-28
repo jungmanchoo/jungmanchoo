@@ -3,8 +3,9 @@ import { mock, test } from "node:test";
 
 // 아바타 창이 쓰는 바깥 화면을 흉내 낸다.
 const sent = [];
+let asked;
 let answer = () => new Response("ok");
-const page = { Map, location: { origin: "http://shop" }, fetch: async (url) => { sent.push(url); return answer(); } };
+const page = { Map, location: { origin: "http://shop" }, fetch: async (url, how) => { sent.push(url); asked = how; return answer(); } };
 Object.assign(globalThis, { parent: page, window: page, location: { origin: "http://shop", href: "http://shop/fitting/" } });
 // 30초짜리 타이머가 테스트를 붙잡지 않게 한다. 여기서는 부를 때 비우는 것을 본다.
 globalThis.setTimeout = () => 0;
@@ -32,4 +33,9 @@ test("받은 지 30초가 지난 파일은 다음에 부를 때 비운다", asyn
   await text("/d");
   assert.deepEqual([...page.__fittingFiles.keys()], ["http://shop/d"]);
   mock.restoreAll();
+});
+
+test("옷 목록은 새것인지 묻는 설정을 붙여 받는다", async () => {
+  await once("/list", { cache: "no-cache" });
+  assert.deepEqual(asked, { cache: "no-cache" });
 });
