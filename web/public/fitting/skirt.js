@@ -76,7 +76,7 @@ export function makeTank(body,limbs,d){const n=d.x.length/3,rest=Float32Array.fr
 
 // 치마도 바지처럼 사이즈와 핏을 추천한다. 치수표에 있는 값만 쓰고, 표에 없는 엉덩이는 비워 둔다. band는 뒤 고무줄이 늘어나는 허리(cm), 끝값이 표에 없으면 null
 /** 서버에 둔 설정: 치마 치수(skirts), 정장(formal), 등산(hike), 겉옷(outer), 체형마다 처음 입는 옷(look), 휴대폰 5대 화면의 옷(phones) */
-export const SET=await fetch("/photos/3d/fitting.json").then(r=>{if(!r.ok)throw new Error("fitting.json");return r.json()});
+export const SET=await fetch("/photos/3d/fitting.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("fitting.json");return r.json()});
 export const SKIRTS=(SET.skirts??[]).map(p=>({...p,kind:"skirt"}));
 // 몸 둘레는 그 체형이 입은 바지들에서 잰 값의 가운데 값을 쓴다
 export function fitSkirts(D){const mid=(g,k)=>{const v=Object.entries(D.items).filter(([n,q])=>n.startsWith(g+"/")&&q.fit?.[k]).map(([,q])=>q.fit[k].body).sort((a,b)=>a-b);return v[v.length>>1]},r=v=>Math.round(v*10)/10;
