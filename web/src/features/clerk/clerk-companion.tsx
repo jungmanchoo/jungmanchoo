@@ -53,6 +53,11 @@ function readPage(path: string): PageView {
 const freeSpot = (wanted: number, y: number, width: number, height: number) => pickSpot(wanted, width, viewWidth(), readObstacles(y + height * 0.1, y + height));
 
 type Side = "left" | "right";
+/** 말풍선이 뜨는 높이에 사이즈를 견주는 그림이 보이는지 */
+function comparedAt(top: number) {
+  const rect = document.querySelector("[data-clerk-avoid]")?.getBoundingClientRect();
+  return !!rect && rect.bottom > top && rect.top < innerHeight;
+}
 /** 업무 모드의 말풍선과 껄룩이가 그 구석에서 가리는 단추와 글 칸의 수 */
 function hiddenButtons(side: Side, top: number) {
   const wide = deskSize.wide + 16;
@@ -197,7 +202,8 @@ export function ClerkCompanion() {
   // 보통은 오른쪽 구석. 왼쪽이 단추를 뚜렷이 덜 가리면 왼쪽으로 간다.
   const goToCorner = useCallback((only?: Side) => {
     const top = floor() - deskSize.tall;
-    const side = only ?? (isWide && hiddenButtons("left", top) + 1 < hiddenButtons("right", top) ? "left" : "right");
+    // 사이즈를 물어볼 때 견주던 그림을 덮지 않는다. 오른쪽 단추는 가려도 답에 담기와 입어 보기가 함께 나온다.
+    const side = only ?? (isWide && !comparedAt(top) && hiddenButtons("left", top) + 1 < hiddenButtons("right", top) ? "left" : "right");
     motion.aim = side === "right" ? 1 : -1;
     move(side === "right" ? viewWidth() - width * 1.14 : width * 0.16, floor(), true);
   }, [motion, move, floor, width, isWide]);
@@ -278,7 +284,7 @@ export function ClerkCompanion() {
       const top = 84;
       const wide = isWide ? deskSize.wide + 24 : viewWidth();
       const clear = floor() - deskSize.tall - 20;
-      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide);
+      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide || comparedAt(clear));
       const before = element.getBoundingClientRect();
       const isSeen = before.top >= top && before.bottom <= innerHeight - 8 && (!isHidden(before, "right") || !isHidden(before, "left"));
       // 다 들어갈 자리가 없으면 윗부분부터 보여 준다.
@@ -296,19 +302,22 @@ export function ClerkCompanion() {
     return () => { clearTimeout(timer); clearTimeout(settled); window.removeEventListener("scroll", goBack); element?.classList.remove("clerk-aim"); };
   }, [target, goToCorner, floor, set, goal, width, isWide, motion]);
 
-  // 먼저 말 걸기: 상품을 6초 넘게 보고 있거나 두 사이즈를 번갈아 눌러 볼 때. 손님이 두 번 닫으면 그만한다.
+  // 먼저 말 걸기: 상품을 6초 넘게 보고 있거나(사이즈를 견주는 그림이 보일 때는 빼고) 두 사이즈를 번갈아 눌러 볼 때. 손님이 두 번 닫으면 그만한다.
   const spoken = useRef(new Set<string>());
   const productId = path.match(/^\/products\/(.+)/)?.[1];
   const canSpeak = !resting && !isQuiet && shooed < 2;
   useEffect(() => {
     if (!canSpeak || !productId || open || away || spoken.current.has(productId)) return;
-    const timer = setTimeout(() => {
+    const timer = setInterval(() => {
+      // 견주는 그림을 덮으면서까지 먼저 말하지 않는다. 화면을 넘기면 다시 본다.
+      if (comparedAt(floor() - deskSize.tall)) return;
+      clearInterval(timer);
       const words = firstWords(findProduct(productId), readPage(path).colorName);
       spoken.current.add(productId);
       if (words) setNudge(words);
     }, 6000);
-    return () => clearTimeout(timer);
-  }, [canSpeak, productId, open, away]);
+    return () => clearInterval(timer);
+  }, [canSpeak, productId, open, away, floor]);
   useEffect(() => {
     if (!canSpeak || !sizes || sizes.productId !== productId || open) return;
     const [a, b, c] = sizes.picked.slice(-3);
