@@ -480,7 +480,7 @@ export function notStated(garment: Garment, field: (typeof readable)[number], ab
 
 function sizeChart({ sizes }: Garment): string {
   return sizes.map((row) => {
-    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${(part === "inseamCm" && row.inseamIsEstimate) || row.guessed?.includes(part) ? "약 " : ""}${row[part]}cm`);
+    const stated = sizeParts.filter((part) => row[part] !== null).map((part) => `${partNames[part]} ${(part === "inseamCm" && row.inseamIsEstimate) || row.guessed?.includes(part) || row.estimated?.includes(part) ? "약 " : ""}${row[part]}cm`);
     return stated.length > 0 ? `${row.size}: ${stated.join(", ")}` : "";
   }).filter(Boolean).join(" / ");
 }
