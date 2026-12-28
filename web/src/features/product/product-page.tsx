@@ -29,6 +29,7 @@ import { useMark } from "@/features/shell/life-store";
 import { BottomBar } from "@/features/shell/bottom-bar";
 import { exampleGuest, type Member, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
+import { shows } from "@/features/shell/unready";
 import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
 import { ProductPhotos } from "./product-photos";
 
@@ -272,6 +273,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
     <>
       {inCart
         ? <ButtonLink href="/cart" tone="yellow" className="pop flex-1 whitespace-nowrap !px-3">장바구니 보기</ButtonLink>
+        : isSoldOut && !shows.alerts ? <Button disabled className="flex-1 whitespace-nowrap !px-3">품절</Button>
         : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
         : <Button tone="line" disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
       {member
@@ -366,7 +368,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <section id="questions" className="scroll-mt-16 pt-14">
             <h2 className="text-2xl font-black">질문</h2>
             <AskClerk />
-            <AnsweredQuestions product={product} />
+            {shows.askSeller && <AnsweredQuestions product={product} />}
           </section>
         </div>
       </div>

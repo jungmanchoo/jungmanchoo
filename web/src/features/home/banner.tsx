@@ -13,6 +13,7 @@ import { bestFit, fitLabel, type SizeFit } from "@/features/fit/fit-rules";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { useKept } from "@/features/shell/place";
 import { type Member, useMyName } from "@/features/shell/shop-store";
+import { shows } from "@/features/shell/unready";
 import { useAutoNext } from "./auto-next";
 import { useCutOut } from "./cutout";
 import { useNewShop } from "./new-shop";
@@ -196,10 +197,10 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     ...(newest.length > 0 || !isReal ? [{ key: "new", label: "신상품", go: "/list/new", title: <>옷장에 새로<br />걸어 둘 옷</>, note: "새로 들어온 옷을 먼저 만나 보세요",
       ...(isReal ? { color: "bg-linear-to-b from-[#f5d3ba] from-82% to-[#dba985] to-82% text-[#4a2413]", backdrop: <Glow />, children: <Garments products={newest} /> } : onPhoto(lightRack.src, "object-[82%_50%] sm:object-[50%_72%]")) }] : []),
     { key: "outer", color: "bg-[#2b6470] text-white", label: "아우터", go: "/list/outer", title: <>바람 부는 날엔<br />단단히 여며 입어요</>, note: "아우터만 모아 보기", backdrop: <Photo src={snowField.src} className="object-[68%_50%] sm:object-[50%_62%]" />, children: <Snow /> },
-    { key: "today", color: "bg-[#2f4a5a] text-white", label: "오늘 뭐 입지", go: "/today", title: <>나가기 전에<br />옷부터 골라 드려요</>, note: "날씨와 가는 곳만 고르세요", backdrop: <Photo src={snowyCrossing.src} className="object-[84%_50%] sm:object-[50%_52%]" /> },
+    ...(shows.today ? [{ key: "today", color: "bg-[#2f4a5a] text-white", label: "오늘 뭐 입지", go: "/today", title: <>나가기 전에<br />옷부터 골라 드려요</>, note: "날씨와 가는 곳만 고르세요", backdrop: <Photo src={snowyCrossing.src} className="object-[84%_50%] sm:object-[50%_52%]" /> }] : []),
     { key: "ranking", label: "랭킹", go: "/list/ranking", title: <>지금 많이<br />찾는 옷이에요</>, note: "인기 순서대로 모았어요",
       ...(isReal ? { color: "bg-linear-to-b from-[#bfe3cb] from-82% to-[#8fc4a2] to-82% text-[#173d27]", backdrop: <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_45%,#fffc_0_16%,#fff6_16%_27%,transparent_27%)] max-sm:bg-[radial-gradient(circle_at_50%_66%,#fffc_0_22%,#fff6_22%_36%,transparent_36%)]" />, children: <PopularGarments /> } : onPhoto(fullRack.src, "object-[50%_40%]")) },
-    { key: "photo", color: "bg-[#5c6b4c] text-white", label: "사진으로 찾기", go: "/photo", title: <>마음에 든 옷차림<br />사진으로 찾아요</>, note: "찍어 둔 사진을 넣어 보세요", backdrop: <Photo src={phonePhoto.src} className="object-[54%_50%] sm:origin-left sm:scale-125 sm:object-[50%_40%]" /> },
+    ...(shows.photoSearch ? [{ key: "photo", color: "bg-[#5c6b4c] text-white", label: "사진으로 찾기", go: "/photo", title: <>마음에 든 옷차림<br />사진으로 찾아요</>, note: "찍어 둔 사진을 넣어 보세요", backdrop: <Photo src={phonePhoto.src} className="object-[54%_50%] sm:origin-left sm:scale-125 sm:object-[50%_40%]" /> }] : []),
     { key: "top", color: "bg-[#5a3a2c] text-white", label: "상의", go: "/list/top", title: <>포근하게<br />겹쳐 입는 계절</>, note: "상의만 모아 보기", backdrop: <Photo src={knitStack.src} className="object-[82%_50%] sm:object-[50%_40%]" /> },
     { key: "mirror", color: "bg-linear-to-b from-sun from-78% to-[#e9b52a] to-78%", label: "거울로 보기", go: "/mirror", title: <>거울 앞에 선 것처럼<br />입어 보세요</>, note: "옷을 바꿔 가며 볼 수 있어요", children: <ArchMirror product={upper} /> },
     { key: "beige", color: "bg-[#6f6c67] text-white", label: "색으로 고르기", go: "/list/all?color=beige", title: <>톤을 맞춰 입는<br />베이지</>, note: "베이지색 옷만 모아 보기", backdrop: <Photo src={beigeCoats.src} className="object-[88%_50%] sm:object-[50%_60%]" /> },

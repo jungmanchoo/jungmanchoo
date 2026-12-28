@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { usePopularSearches, useSuggestions } from "@/api/queries";
 import { useLife } from "@/features/shell/life-store";
+import { shows } from "@/features/shell/unready";
 
 /* 임시: 서버가 추천 키워드를 줄 때까지 정해 둔 값이다. 검색은 상품 이름에 그대로 적힌 말만 찾으므로, 바꿀 때는 찾는 옷이 있는지 먼저 검색해 본다. */
 const suggested = ["재킷", "데님", "니트", "셔츠", "스커트"];
@@ -65,7 +66,7 @@ export function SearchBox() {
       <div className="flex h-12 items-center rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun">
         <label htmlFor="site-search" className="sr-only">상품 검색</label>
         <input id="site-search" autoComplete="off" value={text} onChange={(event) => { setText(event.target.value); setIsOpen(true); }} placeholder="니트, 데님, 브랜드 이름" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-500" />
-        <Link href="/photo" aria-label="사진으로 찾기" className="press grid size-10 place-items-center rounded-full hover:bg-stone-100"><Camera size={22} /></Link>
+        {shows.photoSearch && <Link href="/photo" aria-label="사진으로 찾기" className="press grid size-10 place-items-center rounded-full hover:bg-stone-100"><Camera size={22} /></Link>}
         <button type="submit" aria-label="검색" className="grid size-10 place-items-center rounded-full hover:bg-stone-100"><Search size={21} strokeWidth={2.4} /></button>
       </div>
       {isOpen && (!typed || brands.length + names.length > 0) && (

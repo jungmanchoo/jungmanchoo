@@ -60,7 +60,7 @@ export type ProductModel = {
   /** ready가 아니면 null */
   files: ModelFiles | null;
 };
-/** GET /me/body/model. 손님과 비슷한 체형의 몸만 든 3D. */
+/** GET /me/body/model. 손님과 비슷한 체형의 몸과 기본옷이 든 3D. */
 export type BodyModel = {
   presetId: string;
   presetBody: Body;
