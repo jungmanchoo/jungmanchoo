@@ -169,6 +169,11 @@ test("낱말은 뜻이 같은 말로도 찾고, 영어는 낱말 전체만, 종�
   for (const q of ["재킷", "자켓", "jacket", "Jacket"]) expect(await find(q), q).toBe("트랙 자켓,Harrington Jacket,울 재킷");
   for (const q of ["검정 바지", "검은색 바지", "검정색 팬츠", "black pants"]) expect(await find(q), q).toBe("Tailored Pants");
   for (const q of ["블랙", "black", "BLACK", "검정"]) expect(await find(q), q).toBe("Wool Coat,Tailored Pants");
+  // 붙여 쓴 말은 표에 있는 두 낱말로 나눌 수 있을 때만 나눈다.
+  for (const q of ["검정바지", "검은색바지", "블랙팬츠"]) expect(await find(q), q).toBe("Tailored Pants");
+  expect(await find("검정코트")).toBe("Wool Coat");
+  expect(await find("빨간치마")).toBe("체크 스커트");
+  for (const q of ["흰색바지", "검정모자"]) expect(await find(q), q).toBe("");
   expect(await find("청바지")).toBe("Wide Denim");
   expect(await find("패딩")).toBe("Light Down Jumper");
   expect(await find("맨투맨")).toBe("Basic Sweatshirt");

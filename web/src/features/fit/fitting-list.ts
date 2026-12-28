@@ -1,7 +1,7 @@
 "use client";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
-import type { Product, Size } from "@/features/catalog/catalog-types";
+import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
 import { exampleGuest, type Member } from "@/features/shell/shop-store";
 import type { Sex } from "./body";
 
@@ -64,10 +64,24 @@ const sizesFor = (lists: Lists, product: Product, bodyId: string) => {
   return new Map(product.sizes.flatMap(({ size }) => { const file = fileSize(size, files); return file ? [[size, file] as const] : []; }));
 };
 
+/** 이 몸보다 작아서 입히지 못하는 부위. 5mm까지는 맞는 것으로 본다. 작지 않은데 3D가 없으면 null */
+const smallPart = (lists: Lists, garment: Garment, bodyId: string, file: string): { label: string; cm: number } | null => {
+  // 허리를 재는 높이는 옷마다 달라서, 같은 옷의 다른 사이즈에 적힌 몸 둘레를 쓴다.
+  const fit = Object.entries(lists.items).find(([name, item]) => name.startsWith(`${bodyId}/${file}_`) && item?.fit)?.[1]?.fit;
+  const parts: [string, number | null, Part][] = garment.kind === "pants" || garment.kind === "skirt"
+    ? [["허리", garment.waistFlatCm, "waist"], ["엉덩이", garment.hipFlatCm, "hip"]]
+    : garment.kind === "dress" ? [] : [["가슴", garment.chestFlatCm, "chest"]];
+  for (const [label, flatCm, part] of parts) {
+    const bodyCm = fit?.[part]?.body;
+    if (flatCm !== null && typeof bodyCm === "number" && bodyCm - flatCm * 2 > 0.5) return { label, cm: Math.max(1, Math.round(bodyCm - flatCm * 2)) };
+  }
+  return null;
+};
+
 export type Fitting = {
   body: PresetBody;
   /** 3D로 만들어 둔 옷. null이면 아직 없어서 몸만 보여 준다. sizes는 사이트의 사이즈를 3D 파일의 사이즈로 잇는다. */
-  garment: { id: string; sizes: Map<Size, string> } | null;
+  garment: { id: string; sizes: Map<Size, string>; /** 이 몸에는 작아서 입히지 못한 사이즈와 그 부위 */ tooSmall: Map<Size, { label: string; cm: number }> } | null;
   /** 체형을 넣지 않은 손님에게 보여 줄 몸. 화면에 선 아바타의 치수다. 체형을 넣었으면 null */
   guest: Member | null;
   /** 이 몸의 둘레를 아는 부위의 이름. guest의 나머지 부위는 예시 손님의 치수라서 핏을 말하지 않는다. */
@@ -87,7 +101,10 @@ function choose(lists: Lists, product: Product, member: Member | null): Fitting 
   const [waist, hip, chest] = (["waist", "hip", "chest"] as const).map((part) => girthOf(lists, body.id, part));
   return {
     body,
-    garment: wearing ? { id: made.garment, sizes: sizesFor(lists, product, body.id) } : null,
+    garment: wearing ? {
+      id: made.garment, sizes: sizesFor(lists, product, body.id),
+      tooSmall: new Map(product.sizes.flatMap((garment) => { const small = smallPart(lists, garment, body.id, made.garment); return small ? [[garment.size, small] as const] : []; })),
+    } : null,
     guest: member ? null : {
       ...exampleGuest, info: { ...exampleGuest.info, sex: body.sex, heightCm: body.heightCm },
       body: { ...exampleGuest.body, heightCm: body.heightCm, waistGirthCm: waist ?? exampleGuest.body.waistGirthCm, hipGirthCm: hip ?? exampleGuest.body.hipGirthCm, chestGirthCm: chest ?? exampleGuest.body.chestGirthCm },

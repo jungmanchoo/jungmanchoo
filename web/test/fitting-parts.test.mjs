@@ -7,7 +7,7 @@ let asked;
 let answer = () => new Response("ok");
 const page = { Map, location: { origin: "http://shop" }, fetch: async (url, how) => { sent.push(url); asked = how; return answer(); } };
 Object.assign(globalThis, { parent: page, window: page, location: { origin: "http://shop", href: "http://shop/fitting/" } });
-// 1분짜리 타이머가 테스트를 붙잡지 않게 한다. 여기서는 부를 때 비우는 것을 본다.
+// 30초짜리 타이머가 테스트를 붙잡지 않게 한다. 여기서는 부를 때 비우는 것을 본다.
 globalThis.setTimeout = () => 0;
 const { once } = await import("../public/fitting/parts.js");
 const text = async (url) => (await once(url)).text();
@@ -26,9 +26,9 @@ test("받다가 끊긴 파일은 다시 부르면 새로 받는다", async () =>
   assert.equal(sent.length, 2);
 });
 
-test("받은 지 1분이 지난 파일은 다음에 부를 때 비운다", async () => {
+test("받은 지 30초가 지난 파일은 다음에 부를 때 비운다", async () => {
   await text("/c");
-  const later = Date.now() + 61_000;
+  const later = Date.now() + 31_000;
   mock.method(Date, "now", () => later);
   await text("/d");
   assert.deepEqual([...page.__fittingFiles.keys()], ["http://shop/d"]);
