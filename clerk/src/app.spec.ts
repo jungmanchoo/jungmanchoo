@@ -1,7 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, heardText, readEvents, samples, saying, serve, startClerk } from "./app.spec-util.js";
-import type { ClerkEvent } from "./contract.js";
+import { calling, garment, heardText, readEvents, saidIn, samples, saying, serve, shownIn, startClerk, typesOf } from "./app.spec-util.js";
 
 let clerk: Awaited<ReturnType<typeof startClerk>>;
 beforeAll(async () => { clerk = await startClerk(); }, 30_000);
@@ -10,10 +9,6 @@ beforeEach(() => { clerk.state.script = []; clerk.state.heard = []; clerk.state.
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const slacks = { path: "/products/slacks", productId: "slacks" };
-const typesOf = (events: ClerkEvent[]) => events.map(({ type }) => type);
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
-const garment = (id: string) => samples.find((one) => one.id === id)!;
 
 test("이거 저한테 맞아요?: 재고, 가리키고, 말하고, 단추를 준 뒤 끝낸다", async () => {
   const item = { productId: "slacks", size: "M", hemCutCm: 0 };

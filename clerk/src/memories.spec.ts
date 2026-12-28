@@ -1,7 +1,7 @@
 import type { RequestListener } from "node:http";
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, heardText, saying, serve, startClerk } from "./app.spec-util.js";
+import { calling, heardText, saying, serve, shownIn, startClerk } from "./app.spec-util.js";
 import type { ClerkEvent, NewMemory } from "./contract.js";
 import { garment, row, shopper as profileOf } from "./fit/fixtures.spec-util.js";
 import type { Garment } from "./garment.js";
@@ -332,7 +332,6 @@ afterEach(() => { vi.restoreAllMocks(); });
 const status = (code: number, body: unknown = {}): RequestListener => (_, response) => { response.writeHead(code, { "content-type": "application/json" }).end(typeof body === "string" ? body : JSON.stringify(body)); };
 const listing = (items: unknown[]) => status(200, { items, nextCursor: null, total: items.length });
 const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : [])).join(" ");
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
 const offersIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers : []));
 const page = { visibleProductIds: ["long-coat", "pleats-skirt", "slacks"] };
 const picking = () => calling(["find_clothes", { among: "visible" }]);
