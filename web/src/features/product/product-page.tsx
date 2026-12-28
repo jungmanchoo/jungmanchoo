@@ -283,6 +283,9 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const tryOn = () => { wear(slotOf(kind), chosen); router.push("/closet"); };
   const startJoin = () => { set({ returnTo: `/products/${product.id}` }); router.push("/join"); };
 
+  // 살 수 있고 몸에 맞으면 담기를 진하게, 품절이거나 안 맞으면 입어 보기를 진하게 보여 준다.
+  const canBuy = !isSoldOut && !misfit;
+  const wearTone = canBuy ? "line" : "dark";
   // 넓은 화면에서는 오른쪽 칸에, 휴대폰에서는 화면 아래에 같은 단추를 둔다.
   const actions = (
     <>
@@ -290,10 +293,10 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         ? <ButtonLink href="/cart" tone="yellow" className="pop flex-1 whitespace-nowrap !px-3">장바구니 보기</ButtonLink>
         : isSoldOut && !shows.alerts ? <Button disabled className="flex-1 whitespace-nowrap !px-3">품절</Button>
         : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
-        : <Button tone="line" disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
+        : <Button tone={canBuy ? "dark" : "line"} disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
       {member
-        ? <Button onClick={tryOn} className="flex-1 whitespace-nowrap !px-3">내 옷장으로 가기</Button>
-        : <Button onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
+        ? <Button tone={wearTone} onClick={tryOn} className="flex-1 whitespace-nowrap !px-3">내 옷장으로 가기</Button>
+        : <Button tone={wearTone} onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
     </>
   );
 
