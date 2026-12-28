@@ -6,11 +6,26 @@ import type { Product } from "@/features/catalog/catalog-types";
 import { colorFamilies, familyOfColor } from "@/features/catalog/color-family";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { mixed, showsItself } from "./photo-wall";
+import powder from "./scenes/powder.webp"; // 으깬 섀도우. Pexels 7256133(Pexels 라이선스)을 회색으로 바꿨다.
 
 /** 보여 줄 차례. 비슷한 색이 나란히 오지 않게 하고, 어느 옷에나 많은 무채색은 뒤에 둔다. */
 const order: ColorFamily[] = ["blue", "khaki", "brown", "red", "pink", "green", "beige", "purple", "yellow", "navy", "black", "gray", "white"];
 const PANELS = 4;
-const PICTURES = 4;
+const PICTURES = 3;
+
+/** 섀도우처럼 부르는 색 이름. 어떤 색인지 알 수 있게 원래 이름도 아래에 작게 보여 준다. */
+const shades: Record<ColorFamily, string> = {
+  blue: "맑은 새벽", khaki: "젖은 이끼", brown: "구운 밤", red: "익은 석류", pink: "복숭아 볼", green: "솔잎", beige: "마른 모래",
+  purple: "포도 껍질", yellow: "유자", navy: "한밤 바다", black: "먹", gray: "안개", white: "첫눈",
+};
+/** 흰 글씨가 안 읽히는 밝은 색 */
+const isPale = (family: ColorFamily) => ["beige", "yellow", "white"].includes(family);
+/** 회색 가루 사진에 색을 입힌다. 사진의 어두운 곳은 색을 어둡게, 밝은 곳은 밝게 만든다. 아래로 갈수록 색만 남고, 글씨가 놓이는 왼쪽 위는 조금 고르게 한다. */
+const powderOf = (family: ColorFamily) => {
+  const { hex } = colorFamilies[family];
+  const tone = isPale(family) ? hex : `color-mix(in srgb, ${hex} 88%, black)`;
+  return { background: `radial-gradient(18rem 9rem at 0 3.5rem, color-mix(in srgb, ${tone} 75%, transparent), transparent), linear-gradient(transparent 16rem, ${tone} 30rem), url(${powder.src}) 20% 0 / auto 30rem no-repeat, ${tone}`, backgroundBlendMode: "normal, normal, hard-light, normal" };
+};
 
 /** worn이면 입은 사진을 보여 준다. 입은 사진이 없거나 열리지 않으면 옷 사진을 보여 준다. */
 function Picture({ product, worn }: { product: Product; worn: boolean }) {
@@ -34,24 +49,22 @@ export function ColorPanels({ products }: { products: Product[] }) {
   return (
     <section className="mt-16">
       <h2 className="mb-5 text-2xl font-black sm:text-[28px]">색으로 고르기</h2>
-      <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {panels.map(({ family, shown }) => {
-          const { label, hex } = colorFamilies[family];
-          return (
-            <li key={family}>
-              <Link href={`/list/all?color=${family}`} className="press-card block overflow-hidden rounded-xl" style={{ background: `color-mix(in srgb, ${hex} 18%, white)` }}>
-                <b className="block px-4 py-3 text-lg">{label}</b>
-                <span className="grid grid-cols-2 gap-0.5">
-                  {shown.map((product, index) => (
-                    <span key={product.id} aria-hidden className="relative block aspect-[3/4] overflow-hidden bg-[#f1efec]">
-                      <Picture product={product} worn={index === 0 && showsItself(product)} />
-                    </span>
-                  ))}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+      <ul className="-mx-4 grid grid-cols-2 md:-mx-7 lg:grid-cols-4">
+        {panels.map(({ family, shown }) => (
+          <li key={family}>
+            <Link href={`/list/all?color=${family}`} className={`press-card block h-full px-2 pb-3 pt-4 lg:px-3.5 lg:pb-4 lg:pt-6 ${isPale(family) ? "text-ink [text-shadow:0_0_10px_#fff]" : "text-white [text-shadow:0_1px_12px_#000a]"}`} style={powderOf(family)}>
+              <b className="font-serif-kr block px-1 text-[clamp(1.625rem,3.4vw,2.75rem)] font-normal leading-tight">{shades[family]}</b>
+              <span className="mb-6 mt-1 block px-1 text-sm font-bold lg:mb-10">{colorFamilies[family].label}</span>
+              <span className="grid grid-cols-2 gap-1.5 lg:gap-2">
+                {shown.map((product, index) => (
+                  <span key={product.id} aria-hidden className="relative block aspect-[3/4] overflow-hidden rounded bg-[#f1efec] shadow-lg first:col-span-2">
+                    <Picture product={product} worn={index === 0 && showsItself(product)} />
+                  </span>
+                ))}
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );

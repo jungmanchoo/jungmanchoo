@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
 import { useCart, useLogout, useMe } from "@/api/queries";
 import { SERVER } from "@/api/server";
-import { ClerkCompanion } from "@/features/clerk/clerk-companion";
+import { Clerk } from "@/features/clerk/clerk";
 import { SearchBox } from "@/features/find/search-box";
 import { useWork } from "@/features/seller/work-store";
 import { useMyName, useShop } from "./shop-store";
@@ -106,7 +106,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       {isProduct ? <ViewTransition key={path} enter={{ "from-card": "after-photo", default: "none" }} default="none">{page}</ViewTransition> : page}
       {ready && hasMenuBar && <BottomNav path={path} />}
       {ready && current === "/" && <WishAlert />}
-      {ready && current === "/" && <ClerkCompanion />}
+      {ready && current === "/" && <Clerk />}
       <footer className="mt-20 bg-ink py-10 text-stone-300">
         <div className="wrap text-[15px]">
           {current === "/" && <nav aria-label="고객 안내" className="mb-7 grid grid-cols-2 gap-x-6 gap-y-7 border-b border-stone-600 pb-7 sm:grid-cols-3">

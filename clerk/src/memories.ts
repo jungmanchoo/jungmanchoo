@@ -24,7 +24,7 @@ export async function findMemories(source: Env["shopper"], cookie: string | unde
   try {
     const response = await fetch(`${source.shopApiUrl}/me/memories`, { headers: cookie ? { cookie } : {}, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(WAIT_MS)]) });
     if (response.status === 401) return { ready: true, saved: [] };
-    // 쇼핑몰 서버에 이 주소가 생기기 전(#306)에는 늘 404라서 오류로 남기지 않는다.
+    // 이 주소가 없는 예전 쇼핑몰 서버는 늘 404를 답하므로 오류로 남기지 않는다.
     if (response.status === 404) return notReady;
     if (response.ok) return { ready: true, saved: readSaved(await response.json()) };
     logger.error(`기억한 취향을 읽지 못함: GET /me/memories가 ${response.status}를 답함`);
