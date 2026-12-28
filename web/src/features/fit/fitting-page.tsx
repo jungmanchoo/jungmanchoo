@@ -10,7 +10,7 @@ const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
 
 /**
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
- * camera가 있으면 비교를 건너뛰고 바로 카메라를 켜서 내 몸에 입힌다. 값은 옷이 상의인지 하의인지다.
+ * camera가 있으면 비교를 건너뛰고 피팅룸을 연다. 아바타가 먼저 나오고, 위의 단추를 누르면 카메라를 켠다. 값은 옷이 상의인지 하의인지다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
  */
 export function FittingPage({ productId, bodyId, garmentId, size, camera }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null }) {
@@ -20,7 +20,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera }: { pr
   const watch = useRef<ResizeObserver>(null);
   // 카메라 화면은 상의의 사이즈를 top과 ts로, 하의의 사이즈를 product와 size로 받는다. from이 있어야 하의의 사이즈를 따른다.
   const src = camera
-    ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: garmentId, ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror", wear: "" })}`
+    ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: garmentId, ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror" })}`
     : `/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId })}`;
   const canOpen = !!bodyId && !!garmentId;
   useEffect(() => {
@@ -53,7 +53,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera }: { pr
         ? <Empty title={canOpen ? "3D를 불러오지 못했어요" : "어느 옷을 볼지 알 수 없어요"}><ButtonLink href={`/products/${productId}`}>상품으로 돌아가기</ButtonLink></Empty>
         : <div className="relative">
           {state === "loading" && <BoxLoading className="absolute inset-0" />}
-          <iframe ref={frame} title={camera ? "카메라로 입어 보기" : "3D 사이즈 비교"} allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? CAMERA_HEIGHT }} className={`relative -mx-[3px] block w-[calc(100%+6px)] max-w-none ${height === null ? "rounded-2xl" : ""}`} src={src} />
+          <iframe ref={frame} title={camera ? "피팅룸" : "3D 사이즈 비교"} allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? CAMERA_HEIGHT }} className={`relative -mx-[3px] block w-[calc(100%+6px)] max-w-none ${height === null ? "rounded-2xl" : ""}`} src={src} />
         </div>}
     </div>
   );
