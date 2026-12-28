@@ -13,6 +13,7 @@ failures=0
 #   offline: 저장소 끊김, offline-digest: 번호로 받을 때만 끊김, bad-config: 설정 파일이 잘못됨
 #   pending: 바꿀 표를 확인한 결과(pending.mjs의 끝 번호), bad-table: 표 바꾸기 실패, bad-backup: 백업 실패
 #   steps: 표와 백업과 api를 켠 순서
+#   published: 올라가 있는 이미지의 정보, pushed: 올린 이미지, bad-push: 올리기 실패
 cat > "$work/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash
 service_of() { sed -E 's/.*-(web|api|clerk)[:@-].*/\1/' <<< "$1"; }
@@ -42,6 +43,8 @@ case "$1 ${2:-}" in
     echo "$image" > "$FAKE/running-$s"
     if grep -qxF "$image" "$FAKE/broken" 2>/dev/null; then echo unhealthy > "$FAKE/health-$s"; exit 1; fi ;;
   "compose stop") rm -f "$FAKE/running-$3" ;;
+  "buildx imagetools") [[ ! -e $FAKE/offline ]] && cat "$FAKE/published" 2>/dev/null ;;
+  "push --all-tags") echo "$3" >> "$FAKE/pushed"; [[ ! -e $FAKE/bad-push ]] ;;
   *) echo "fake docker: $*" >&2; exit 99 ;;
 esac
 FAKE_DOCKER
@@ -197,6 +200,31 @@ begin "clerk.env가 없어도 되지만 잘못 적히면 거절함"
 touch "$work/api.env"; echo 'LLM_API_KEY = x' > "$work/clerk.env"
 config() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE=$1 docker compose -f "$here/compose.yml" config -q > "$work/out" 2>&1; echo $?; }
 expect missing "$(config "$work/none.env")" 0; expect malformed "$(config "$work/clerk.env")" 1
+
+push() { PATH="$work/bin:$PATH" bash "$here/push.sh" test/app-api "$1" > "$work/out" 2>&1; code=$?; }
+pushed() { cat "$FAKE/pushed" 2>/dev/null; }
+label() { printf '{"config":{"Labels":{"org.opencontainers.image.source":"x"%s}}}' "${1:+,\"jungmanchoo.tree\":\"$1\"}"; }
+
+begin "폴더의 내용이 올라가 있는 이미지와 같으면 올리지 않음"
+label aaa > "$FAKE/published"; push aaa; expect code "$code" 0; expect pushed "$(pushed)" ""; expect message "$(says '그대로라 올리지 않습니다')" 1
+printf '{"linux/amd64":%s}' "$(label aaa)" > "$FAKE/published"; push aaa; expect platforms "$(pushed)" ""
+
+begin "폴더의 내용이 다르면 올림"
+label aaa > "$FAKE/published"; push bbb; expect code "$code" 0; expect pushed "$(pushed)" test/app-api
+
+begin "올라가 있는 이미지에 표시가 없으면 올림"
+label > "$FAKE/published"; push aaa; expect code "$code" 0; expect pushed "$(pushed)" test/app-api
+
+begin "올라가 있는 이미지가 없거나 읽지 못하면 올림"
+push aaa; expect code "$code" 0; expect none "$(pushed)" test/app-api
+label aaa > "$FAKE/published"; touch "$FAKE/offline"; push aaa; expect offline "$(pushed | wc -l)" 2
+rm "$FAKE/offline"; echo '<html>' > "$FAKE/published"; push aaa; expect not-json "$(pushed | wc -l)" 3
+
+begin "올리지 못하면 실패로 끝남"
+touch "$FAKE/bad-push"; push aaa; expect code "$code" 1
+
+begin "폴더의 번호를 모르면 건너뛰지 않고 실패로 끝남"
+label > "$FAKE/published"; push ""; expect code "$code" 1; expect pushed "$(pushed)" ""; expect message "$(says '번호')" 1
 
 # alert.sh는 가짜 journalctl과 curl로 시험한다.
 #   journal: 이번 배포(this-run)의 기록, offline: 받는 쪽이 꺼짐, answer: 받는 쪽의 응답(없으면 204), posts: 보낸 결과, args: curl에 붙인 값, config: 주소와 비밀 값
