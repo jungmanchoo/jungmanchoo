@@ -33,7 +33,8 @@ export const FUR_BODY=`{float w=max(length(dFdx(vHair)),length(dFdy(vHair)));
   if(a<.02)discard;diffuseColor.a=a*mix(1.,.55,layer);diffuseColor.rgb*=mix(.62,1.22,layer);}`;
 
 // ---------- 장면: 배경과 조명 ----------
-const BRIGHT_LIGHT={sky:"#ffffff",ground:"#d6d6d6",sun:"#ffffff",sunI:2.2,amb:2.1};
+// 옷 네 벌을 상품 사진과 견주어, 원래 조명보다 사진의 색에 가까운 값으로 골랐다
+const BRIGHT_LIGHT={sky:"#fffdf8",ground:"#d2cdc6",sun:"#fffcf6",sunI:2.15,amb:1.95};
 export const ROOMS={
   fit:   {ko:"피팅룸",  wall:"#d9d2c6",floor:"#9b7a58",sky:"#fff6ea",ground:"#a08a74",sun:"#fff1dd",sunI:2.1,amb:1.5,at:[1.2,3.4,2.6],curtain:"#b9ab97"},
   office:{ko:"사무실",  wall:"#c9d0d6",floor:"#7c838a",sky:"#f1f6ff",ground:"#8b9298",sun:"#f2f7ff",sunI:1.7,amb:1.9,at:[0,4,1.5]},
