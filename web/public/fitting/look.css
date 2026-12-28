@@ -116,13 +116,12 @@ html.guest.webcam #after{top:126px}}
 html.guest.compare #back,html.guest.compare #alone{display:none}
 html.guest.compare header{gap:0 24px}
 html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
-html.guest.compare #reason{flex:1 1 calc(100% - 380px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
+html.guest.compare #reason{flex:1 1 calc(100% - 380px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}html.guest.compare #reason{margin-bottom:12px!important}html.guest.compare #reason .by{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin-top:6px}html.guest.compare #reason .by i{min-width:88px;font-style:normal;color:var(--soft)}html.guest.compare #reason .by b{min-width:34px;font-size:20px;font-weight:900}
 html.guest.compare #go{order:0;align-self:flex-end;gap:8px}
 html.guest.compare #go a{min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#f5f5f4;font-size:16px;font-weight:500}html.guest.compare #go a:hover{background:#e7e5e4}
-html.guest.compare :is(#acts,#restActs,#feeling,#roomy,#deep){order:3;margin-top:20px}html.guest.compare #acts{flex:0 1 auto;gap:0 24px}html.guest.compare #feeling{order:4;margin-left:auto}html.guest.compare #roomy{order:4}html.guest.compare #deep{order:4}html.guest.compare header:has(#feeling[hidden]) #deep{margin-left:auto}
-html.guest.compare :is(#acts button,#restActs){min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:17px;font-weight:500}
-html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}html.guest.compare :is(#acts button,#restActs):hover{color:var(--ink)}
-html.guest.compare #acts:not(.all) button:not(.first){display:none}
+html.guest.compare :is(#acts,#feeling,#roomy,#deep){order:3;margin-top:20px}html.guest.compare #acts{flex:0 1 auto;gap:0 24px}html.guest.compare #feeling{order:4;margin-left:auto}html.guest.compare #roomy{order:4}html.guest.compare #deep{order:4}html.guest.compare header:has(#feeling[hidden]) #deep{margin-left:auto}
+html.guest.compare #acts button{min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:17px;font-weight:500}
+html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}html.guest.compare #acts button:hover{color:var(--ink)}
 html.guest.compare #deep{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:16px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 html.guest.compare :is(#tabs:not(.none),#pick){order:6}
 html.guest.compare:not(.deep) :is(#tabs,#pick,.unit,.bar,footer,.now,.text h2,.text ul,.text dl){display:none!important}
@@ -154,7 +153,7 @@ html.guest.webcam #answer .fold{margin-top:4px;border:0}html.guest.webcam #answe
 @media(max-width:760px){html.guest.webcam #answer{width:auto;padding:8px 14px 6px}html.guest.webcam #answer .sizes :is(button,strong){font-size:19px;min-height:40px;line-height:40px}html.guest.webcam #bar{gap:0 16px;right:auto}html.guest.webcam #bar button{flex:none;font-size:15px}html.guest.webcam #quick{gap:0 16px}html.guest.webcam #quick button{padding:0;font-size:15px}}
 html.guest.compare:not(.answered) :is(#pick,#reason){visibility:hidden}
 @media(max-width:760px){html.guest.compare h1{font-size:15px}html.guest.compare #reason{flex-basis:100%}html.guest.compare #reason span{font-size:16px}
-html.guest.compare #go{margin-top:12px}html.guest.compare :is(#acts,#restActs,#feeling,#roomy,#deep){margin-top:8px}html.guest.compare #acts{gap:0 18px}html.guest.compare #restActs{flex:1 0 auto;white-space:nowrap;text-align:left}html.guest.compare :is(#feeling,#roomy){flex:1 0 40%;margin-left:0;white-space:nowrap}html.guest.compare :is(#feeling,#roomy,#deep){margin-top:0}html.guest.compare :is(header,#go){column-gap:12px}html.guest.compare #go a{white-space:nowrap}
+html.guest.compare #go{margin-top:12px}html.guest.compare :is(#acts,#feeling,#roomy,#deep){margin-top:8px}html.guest.compare #acts{gap:0 18px}html.guest.compare :is(#feeling,#roomy){flex:1 0 40%;margin-left:0;white-space:nowrap}html.guest.compare :is(#feeling,#roomy,#deep){margin-top:0}html.guest.compare :is(header,#go){column-gap:12px}html.guest.compare #go a{white-space:nowrap}
 html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;gap:8px 12px;overflow-x:auto;scrollbar-width:none}
 html.guest.compare:not(.deep) .view{height:320px}html.guest.compare .brief b{font-size:15px}html.guest.compare .brief span{font-size:14px}}
 /* 착용감 색마다 무슨 뜻인지 */
@@ -162,3 +161,6 @@ html.guest #hues{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;mar
 html.guest #hues i{box-sizing:border-box;width:12px;height:12px;margin-right:-4px;border-radius:50%}html.guest #hues .dot{border:2px solid var(--ink);background:#fff}
 html.guest.compare #hues{order:5;flex-basis:100%;justify-content:flex-end}html.guest.compare.deep #hues{display:none}
 html.guest.webcam #answer>#hues{margin:4px 0 0;font-size:14px;font-weight:400}
+/* 웹캠을 켜는 단추 둘은 이 화면의 핵심이라 크게 보여 준다 */
+html.guest.compare #go a{min-height:56px;padding:8px 20px;border:2px solid var(--ink);background:var(--sun);font-size:17px;font-weight:700}html.guest.compare #go a:hover{background:var(--sun)}
+html.guest.compare #acts{flex:1 1 100%;gap:0 22px}

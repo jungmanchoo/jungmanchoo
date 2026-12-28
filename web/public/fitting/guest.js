@@ -173,8 +173,8 @@
     tab("size").textContent = "치수";
     tab("feel").textContent = "착용감";
     $("tabs").prepend(tab("all"));
-    label(document.querySelector("#go [data-go=wear]"), "camera", "직접 입어 보기", "카메라로 내 몸에 입어 보기");
-    label(document.querySelector("#go [data-go=follow]"), "follow", "직접 움직여 보기", "카메라로 내 동작 따라 하기");
+    label(document.querySelector("#go [data-go=wear]"), "camera", "웹캠으로 직접 입어 보기", "카메라에 비친 내 몸에 입어 보기");
+    label(document.querySelector("#go [data-go=follow]"), "camera", "웹캠으로 아바타 움직여 보기", "아바타가 카메라에 비친 내 동작 따라 하기");
 
     // 이 창은 내용만큼 길어서 손님 화면의 높이를 모른다. 아바타가 첫 화면에 들어오게 look.css에 알려 준다
     const setScreen = () => root.style.setProperty("--screen", `${top.innerHeight}px`);
@@ -182,14 +182,12 @@
     addEventListener("pagehide", () => top.removeEventListener("resize", setScreen));
     setScreen();
 
-    // 동작은 셋만 먼저 보인다
+    // 동작은 모두 보인다. 자주 쓰는 셋을 앞에 둔다
     const first = ["", "walk", "sit"], acts = $("acts");
-    const rest = make("button", { type: "button", textContent: "더 보기", id: "restActs", onclick: () => { acts.classList.toggle("all"); rest.textContent = acts.classList.contains("all") ? "접기" : "더 보기"; } });
     const setActs = () => {
-      if (!acts.children.length || rest.isConnected) return;
-      for (const name of first) { const button = acts.querySelector(`[data-a="${name}"]`); button.classList.add("first"); acts.append(button); }
-      for (const button of acts.querySelectorAll("button:not(.first)")) acts.append(button);
-      acts.after(rest);
+      if (!acts.children.length || acts.dataset.sorted) return;
+      acts.dataset.sorted = "true";
+      acts.prepend(...first.map((name) => acts.querySelector(`[data-a="${name}"]`)));
     };
     watch(acts, { childList: true }, setActs);
 
@@ -240,7 +238,6 @@
     const wrap = () => {
       for (const line of document.querySelectorAll(".text li, #why .r, #why .h")) for (const node of [...line.childNodes]) {
         if (node.nodeType !== Node.TEXT_NODE) continue;
-        if (node.data === "종합 추천") node.data = "추천 사이즈";
         const parts = node.data.split(units);
         if (parts.length > 1) node.replaceWith(...parts.map((part, at) => at % 2 ? make("span", { className: "unit", textContent: part }) : part));
       }
@@ -248,10 +245,13 @@
     // 추천한 까닭을 한 문장으로 줄인다. 긴 글(#why)의 뜻을 바꾸지 않고 고른 기준만 남긴다
     const reason = make("p", { id: "reason" });
     $("name").after(reason);
-    const tell = (title, text) => {
-      if (reason.dataset.said === title + text) return;
-      reason.dataset.said = title + text;
-      reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []));
+    // picks는 [고른 방법, 사이즈, 까닭]. 방법마다 답을 하나씩만 적는다
+    const tell = (title, text, picks = []) => {
+      const said = JSON.stringify([title, text, picks]);
+      if (reason.dataset.said === said) return;
+      reason.dataset.said = said;
+      reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []),
+        ...picks.map(([how, size, note]) => make("span", { className: "by" }, make("i", { textContent: how }), make("b", { textContent: size }), note)));
     };
     const explain = () => {
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
@@ -259,12 +259,13 @@
       const [bySize = "", byFeel = ""] = [...why.querySelectorAll(".r")].map((row) => row.textContent), other = byFeel.match(/착용감으로 보면 (\S+) .*?([\d.]+)cm 더 흘러내려요/);
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
-      if (sizes.length > 1) return tell(heads.map((head, at) => `${head.firstChild.data} ${sizes[at]}`).join(", "), "어떻게 입고 싶은지에 따라 고르면 돼요");
-      tell(`추천 사이즈는 ${sizes[0]}`, why.dataset.only ? why.dataset.only
-        : byFeel.includes("착용감으로 봐도") ? "몸에 맞는 사이즈 중 가장 덜 조여요"
-        : other ? `착용감만 보면 ${josa(other[1], "이", "가")} 덜 조이지만, ${other[2]}cm 더 흘러내려서 ${josa(sizes[0], "을", "를")} 골랐어요`
-        : byFeel.includes("거의 같아요") ? "조이는 정도가 비슷해서 작은 쪽을 골랐어요"
-        : "입을 수 있는 사이즈 중 가장 작아요");
+      const [size] = sizes, isAlone = !!why.dataset.only, isSame = byFeel.includes("거의 같아요"), looser = byFeel.match(/착용감으로 보면 (\S+) 가장 덜/)?.[1];
+      tell(`종합 추천 ${size}`, isAlone ? why.dataset.only
+        : other ? `${josa(looser, "이", "가")} 덜 조이지만, ${other[2]}cm 더 흘러내려서 ${josa(size, "을", "를")} 골랐어요`
+        : looser ? `덜 조이는 옷이 좋으면 ${josa(looser, "을", "를")} 고르세요`
+        : byFeel.includes("착용감으로 봐도") ? "치수로 봐도 착용감으로 봐도 같은 사이즈예요"
+        : "", [["치수 추천", size, isAlone ? "몸에 맞는 사이즈가 하나예요" : "몸에 맞는 사이즈 중 가장 작아요"],
+        ...(isAlone || !/착용감으로/.test(byFeel) ? [] : [["착용감 추천", isSame ? size : looser ?? size, isSame ? "조이는 정도가 비슷해서 치수를 따랐어요" : "몸에 맞는 사이즈 중 가장 덜 조여요"]])]);
     };
     /** 카드의 착용감 한 줄. 계산한 글에서 숫자를 덜어 낸다. 예: "앉을 때 허리가 가장 조여요", "가장 덜 조이지만 3.6cm 더 흘러내려요" */
     const feeling = (lines) => {
