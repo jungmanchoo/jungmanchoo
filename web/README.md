@@ -62,7 +62,7 @@ pnpm test:pages
 - `/fitting/webcam_tryon.html`: 내가 직접 움직여 보기, 내가 직접 입어 보기
 - `/fitting/phones.html`: 휴대폰 5대로 보는 발표용 화면
 
-3D 옷과 체형, 몸을 읽는 모델은 레포에 올리지 않고 서버의 `/photos/3d/`에 둡니다. 없으면 상품 화면의 "입은 모습"에 그림 마네킹이 나오고, 비교 버튼은 나오지 않습니다.
+3D 옷과 체형, 몸을 읽는 모델은 레포에 올리지 않고 서버의 `/photos/3d/`에 둡니다. 없으면 상품 화면의 "입은 모습"과 옷장에 그림 마네킹이 나오고, 비교 버튼은 나오지 않습니다.
 
 상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다.
 
@@ -84,6 +84,14 @@ pnpm test:pages
   "products": { "00000000-0000-7000-8000-000000000021": { "garment": "bluedenim", "bodies": ["p"] } }
 }
 ```
+
+옷장(`/closet`)도 같은 창으로 상의와 하의를 함께 입은 아바타를 보여 줍니다(`src/features/closet/closet-avatar.tsx`). 상의는 `product`와 `size`, 하의는 `other`와 `os`로 넘기고, 같은 체형에서 옷만 바꿀 때는 창을 새로 열지 않고 `item`을 보냅니다.
+
+- 성별이 같은 체형 가운데 고른 옷을 가장 많이 입을 수 있는 몸을, 같으면 키가 가까운 몸을 고릅니다(`src/features/fit/dress-up.ts`).
+- 3D가 없거나, 그 사이즈가 없거나, 함께 입힐 수 없는 옷은 빼고 까닭을 적습니다. 윗옷은 한 벌만 입을 수 있어서 상의와 아우터를 같이 고르면 아우터를 입습니다.
+- 밑단을 줄인 길이는 아바타에 나타나지 않습니다.
+
+그 밖에 지킬 것입니다.
 
 - 추천 기준은 상품 화면과 같습니다. `src/features/fit/fit-rules.ts`의 숫자를 바꾸면 `public/fitting/fit-rule.js`도 같이 바꿉니다. 다르면 `pnpm test`가 실패합니다.
 - 녹화한 영상은 서버로 보내지 않고 보는 사람의 컴퓨터에만 내려받습니다. 지연 측정은 주소에 `lag`를 붙였을 때만 나오고, 잰 숫자를 쇼핑몰 서버의 `/lag`로 보냅니다. 서버의 주소는 `public/fitting/lag.js`에 있습니다. 지연 측정 창의 "지연 개선"은 방금 읽은 관절 숫자나 정해진 동작을 설정만 바꿔 가며 다시 틀고, 가장 빠른 설정을 그 브라우저에 저장합니다(`public/fitting/tune.js`). 관절 숫자는 서버로 보내지 않습니다.
