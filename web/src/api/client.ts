@@ -96,6 +96,7 @@ export const api = {
   logout: () => request<void>("POST", "/auth/logout"),
   products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
   product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
+  suggestions: (q: string) => request<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`),
   productModel: (id: string, size: Size, colorName: string) => request<ProductModel>("GET", `/products/${encodeURIComponent(id)}/model${queryOf({ size, colorName })}`),
   bodyModel: () => request<BodyModel>("GET", "/me/body/model"),
   wishes: () => keeping(everyItem<Product>("/me/wishes"), (products) => products),
@@ -156,7 +157,6 @@ export const api = {
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
   received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
-  suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
   /** 서버에 연결하지 않으면 모은 검색어가 없어서 순위도 없다. */
   popularSearches: () => (SERVER ? request<Page<string>>("GET", "/searches/popular") : Promise.resolve({ items: [], nextCursor: null, total: 0 })),
   countSearch: (q: string) => (SERVER ? request<void>("POST", "/searches", { q }) : Promise.resolve()),
