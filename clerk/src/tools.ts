@@ -10,7 +10,7 @@ import { arrangeBy, notReady, type SavedMemories } from "./memories.js";
 import { colors, conditionWords, kinds, kindsOf, readConditions, seasons, targets, types, won } from "./search/conditions.js";
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
-import { colorWords, garmentWords, longestFirst, targetWords } from "./search/words.js";
+import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
 
@@ -59,9 +59,11 @@ const COLOR_BUTTONS_FOR_TWO = 2;
 /** 이 옷에 받쳐 입는 옷의 종류 */
 const partners: Record<Kind, Kind[]> = { pants: ["top", "outer"], skirt: ["top", "outer"], top: ["pants", "skirt", "outer"], outer: ["top", "pants", "skirt", "dress"], dress: ["outer"] };
 const readable = [...(Object.keys(factNames) as FactField[]), "sizeChart"] as const;
-/** 짧게 적혀 있어 그대로 옮기면 답이 되는 칸. 후기와 설명은 AI가 간추린다. */
+/** 짧게 적혀 있어 그대로 옮기면 답이 되는 칸. 설명과, 무엇을 묻는지 모르는 후기는 AI가 간추린다. */
 const quotable: (typeof readable)[number][] = ["material", "thickness", "stretch", "lining", "waistBanding", "washing"];
 const MAX_QUOTE = 120;
+/** 그대로 보여 주는 후기의 수 */
+const MAX_REVIEWS = 2;
 const partNames = { waistFlatCm: "허리 단면", hipFlatCm: "엉덩이 단면", hemFlatCm: "밑단 단면", inseamCm: "다리 안쪽 길이", shoulderCm: "어깨", chestFlatCm: "가슴 단면", lengthCm: "총장", sleeveCm: "소매" };
 
 const list = (values: readonly string[], description: string) => ({ type: "array", items: { type: "string", enum: values }, description });
@@ -425,6 +427,8 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const about = typeof raw.about === "string" && raw.about.trim() ? raw.about.trim().slice(0, 20) : factNames.other;
   const value = field === "sizeChart" ? sizeChart(garment) : garment.facts[field];
   if (!value) return notStated(garment, field, about, turn);
+  const asked = field === "reviews" ? reviewTopics.find((one) => one.about === about) : undefined;
+  if (asked) return quoteReviews(value.split("\n").filter((line) => asked.written.test(line)).slice(0, MAX_REVIEWS), garment, turn);
 
   if (field === "sizeChart" && turn.page.productId === garment.id) turn.send({ type: "point", target: { kind: "sizeTable" } });
   const label = field === "sizeChart" ? "사이즈표" : factNames[field];
@@ -441,6 +445,14 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   turn.basis = basis;
   (turn.unsaid ??= []).push({ type: "say", text: `${start} 이렇게 적혀 있어요.`, basis });
   return { content: { product: garment.name, field: label, value, rule: "여기 적힌 것만 말하고 짐작은 더하지 말 것" } };
+}
+/** 손님이 물은 이야기가 적힌 후기를 고치지 않고 옮긴다. */
+function quoteReviews(lines: string[], garment: Garment, turn: Turn): Result {
+  const value = lines.join(" / ");
+  const text = `${ownerOf(garment, turn)}${value ? "후기는 이렇게 적혀 있어요." : "후기에 그 이야기는 없어요."}`;
+  if (value) learn(turn, `후기: ${value}`);
+  turn.send({ type: "say", text, ...(value ? { basis: { label: "후기", value } } : {}) });
+  return { content: value ? `후기: ${value}` : text, ends: true };
 }
 /** 보고 있는 상품이 아니면 어떤 옷의 이야기인지 밝힌다. */
 const ownerOf = ({ id, name }: Garment, { page }: Turn) => (page.productId === id ? "" : `${name}의 `);
