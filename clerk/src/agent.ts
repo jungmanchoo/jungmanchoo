@@ -17,7 +17,7 @@ import { isForOther, brief, measureSize, namesOther, notStated, type Result, run
 
 /** 한 답에 AI를 부르는 횟수. 사진을 읽는 것과 빈 답 뒤에 다시 묻는 것도 센다. OpenAI SDK가 연결 오류로 한 번 다시 보내는 것은 세지 않는다. */
 const MAX_CALLS = 3;
-/** AI가 이번에 함께 찾는 옷을 가리킬 때 상품 번호 대신 적는 말 */
+/** AI가 이번에 함께 찾는 옷을 가리킬 때 상품 번호 대신 적는 말. 도구 설명에도 적으면 보고 있는 상품까지 이렇게 적어 어울리는 옷의 점수가 떨어지므로, 지시문의 10번에만 적는다. */
 const FOUND = "found";
 /** 이보다 단추가 적을 때만 좁히는 단추를 더한다. */
 const FEW_OFFERS = 4;

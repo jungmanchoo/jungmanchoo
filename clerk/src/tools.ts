@@ -92,7 +92,7 @@ const list = (values: readonly string[], description: string) => ({ type: "array
 const sameAs = (field: string, description: string, tool = "find_clothes의 ") => ({ type: "array", items: { type: "string" }, description: `${description}. ${tool}${field}에 있는 값` });
 const define = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): Tool =>
   ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
-const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품. 이번에 함께 찾는 옷이면 found" };
+const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품." };
 
 export const tools: Tool[] = [
   define("find_clothes", "조건에 맞는 옷을 찾아 화면에 보여 준다. 찾기, 추천, 이어서 좁히기에 쓴다. '후기 좋은 바지'처럼 후기로 찾을 때도 쓰고, 후기 이야기는 적지 않는다.", {
@@ -106,7 +106,7 @@ export const tools: Tool[] = [
     season: { type: "string", enum: seasons, description: "손님이 계절을 말했을 때" },
     rest: { type: "string", description: "조건으로 나타낼 수 없는 말. 손님이 쓴 낱말을 맨 앞에 그대로 적고, 상품 이름에 쓰일 다른 이름이 있으면 나란히 적는다. 예: 야상이면 '야상, 필드 자켓, field jacket'. 느낌과 상황은 상품 설명에 나올 말로 푼다. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'. 손님이 말하지 않은 계절이나 종류는 덧붙이지 않는다" },
     among: { type: "string", enum: ["all", "previous", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
-    goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다. 이번에 함께 찾는 옷이면 found" },
+    goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다." },
     cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
     fitsMe: { type: "boolean", description: "손님이 자기 몸에 맞는 것만 보여 달라고 할 때" },
   }),
