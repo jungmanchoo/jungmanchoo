@@ -44,10 +44,19 @@ export function LiveCount({ product, viewerCount, left, size }: { product: Produ
 
 export function MoreActions({ product, mirrorHref }: { product: Product; mirrorHref: string }) {
   const cell = "press flex min-h-13 items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold hover:bg-stone-200";
+
   return (
     <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">
-      {shows.gift && <Link href={`/gift/${product.id}`} className={cell}><Gift size={19} />선물하기</Link>}
-      <Link href={mirrorHref} className={cell}><ScanFace size={19} />3D 피팅룸</Link>
+      {shows.gift && (
+        <Link href={`/gift/${product.id}`} className={cell}>
+          <Gift size={19} />
+          선물하기
+        </Link>
+      )}
+      <Link href={mirrorHref} className={cell}>
+        <ScanFace size={19} />
+        3D 피팅룸
+      </Link>
     </div>
   );
 }
