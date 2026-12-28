@@ -24,7 +24,7 @@ const isPale = (family: ColorFamily) => ["beige", "yellow", "white"].includes(fa
 const powderOf = (family: ColorFamily) => {
   const { hex } = colorFamilies[family];
   const tone = isPale(family) ? hex : `color-mix(in srgb, ${hex} 88%, black)`;
-  return { background: `radial-gradient(18rem 9rem at 0 3.5rem, color-mix(in srgb, ${tone} 75%, transparent), transparent), linear-gradient(transparent 16rem, ${tone} 30rem), url(${powder.src}) 20% 0 / auto 30rem no-repeat, ${tone}`, backgroundBlendMode: "normal, normal, hard-light, normal" };
+  return { background: `radial-gradient(18rem 9rem at 0 3.5rem, color-mix(in srgb, ${tone} 75%, transparent), transparent), linear-gradient(transparent 16rem, ${tone} 30rem), url(${powder.src}) 20% 0 / max(30rem, 100%) auto no-repeat, ${tone}`, backgroundBlendMode: "normal, normal, hard-light, normal" };
 };
 
 /** worn이면 입은 사진을 보여 준다. 입은 사진이 없거나 열리지 않으면 옷 사진을 보여 준다. */
@@ -52,7 +52,7 @@ export function ColorPanels({ products }: { products: Product[] }) {
       <ul className="-mx-4 grid grid-cols-2 md:-mx-7 lg:grid-cols-4">
         {panels.map(({ family, shown }) => (
           <li key={family}>
-            <Link href={`/list/all?color=${family}`} className={`press-card block h-full px-2 pb-3 pt-4 lg:px-3.5 lg:pb-4 lg:pt-6 ${isPale(family) ? "text-ink [text-shadow:0_0_10px_#fff]" : "text-white [text-shadow:0_1px_12px_#000a]"}`} style={powderOf(family)}>
+            <Link href={`/list/all?color=${family}`} className={`press-card block h-full px-2 pb-3 pt-4 focus-visible:-outline-offset-5 lg:px-3.5 lg:pb-4 lg:pt-6 ${isPale(family) ? "text-ink [text-shadow:0_0_10px_#fff] focus-visible:outline-ink" : "text-white [text-shadow:0_1px_3px_#000c,0_1px_12px_#000a] focus-visible:outline-white"}`} style={powderOf(family)}>
               <b className="font-serif-kr block px-1 text-[clamp(1.625rem,3.4vw,2.75rem)] font-normal leading-tight">{shades[family]}</b>
               <span className="mb-6 mt-1 block px-1 text-sm font-bold lg:mb-10">{colorFamilies[family].label}</span>
               <span className="grid grid-cols-2 gap-1.5 lg:gap-2">

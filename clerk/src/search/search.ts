@@ -33,11 +33,10 @@ function where(filter: Filter, values: unknown[]): string {
 
 /** 옷을 찾는 말에 흔히 붙지만 무엇을 찾는지는 알려 주지 않는 말. 그냥 두면 "면접 때"가 "운동할 때"와 겹친다. */
 const fillers = /(^|\s)(때|할|갈|옷|거|것|걸로|좀|너무|그냥|입을|입고|입기|입는|좋은|가서|하는|다닐|추천|추천해줘|찾아줘|보여줘)(?=\s|$)/g;
-const withoutFillers = (text: string) => text.replace(fillers, " ").replace(fillers, " ");
 
 /** 낱말이 겹치는 순서 */
 export async function byWords(db: Db, text: string, filter: Filter, limit: number): Promise<Hit[]> {
-  const words = [...new Set(tokens(withoutFillers(text)))];
+  const words = [...new Set(tokens(text.replace(fillers, " ")))];
   if (words.length === 0) return [];
   const values: unknown[] = [words.map((word) => `'${word}'`).join(" | ")];
   const { rows } = await db.query(

@@ -1,7 +1,7 @@
 import type { RequestListener } from "node:http";
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, startClerk } from "./app.spec-util.js";
+import { calling, saidIn, startClerk } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 
 /* 색 이름이 없는 옷(크롤링한 옷)은 담을 색과 재고를 쇼핑몰 서버의 GET /products/:id에 묻는다. */
@@ -36,7 +36,6 @@ async function ask(id: string, text = "이거 저한테 맞아요?", { who, page
 }
 const offersIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "offer" ? event.offers : []));
 const labelsIn = (events: ClerkEvent[]) => offersIn(events).map(({ label }) => label);
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
 const sentence = "M이 맞아요. 허리가 딱 맞고, L은 6cm 남아요. 길이는 4cm 줄이면 돼요. 다리 길이는 짐작한 치수라 조금 다를 수 있어요.";
 const similar = ["비슷한 옷 보여 줘"];
 

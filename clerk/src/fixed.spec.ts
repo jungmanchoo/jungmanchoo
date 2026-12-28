@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { calling, samples, startClerk } from "./app.spec-util.js";
-import type { ClerkEvent } from "./contract.js";
+import { calling, garment, saidIn, shownIn, startClerk } from "./app.spec-util.js";
 import { fixedCall } from "./fixed.js";
 import { readShopper } from "./shopper.js";
 import { exampleShoppers } from "./shopper-examples.js";
@@ -14,9 +13,6 @@ afterAll(() => clerk.stop());
 beforeEach(() => { clerk.state.script = []; clerk.state.heard = []; });
 
 const slacks = { path: "/products/slacks", productId: "slacks" };
-const garment = (id: string) => samples.find((one) => one.id === id)!;
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
 const member = readShopper(exampleShoppers.body);
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");

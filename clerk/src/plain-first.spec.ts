@@ -1,7 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, samples, saying, startClerk } from "./app.spec-util.js";
-import type { ClerkEvent } from "./contract.js";
+import { calling, garment, saidIn, saying, shownIn, startClerk } from "./app.spec-util.js";
 
 /* 대화의 첫 말이 규칙만으로도 분명하면 AI를 부르지 않는다. 가짜 AI는 할 답(script)이 없으면 오류를 낸다. */
 
@@ -11,9 +10,6 @@ afterAll(() => clerk.stop());
 beforeEach(() => { clerk.state.script = []; clerk.state.heard = []; });
 afterEach(() => { vi.restoreAllMocks(); });
 
-const garment = (id: string) => samples.find((one) => one.id === id)!;
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
 
 test("분명한 첫 말은 AI 없이 답하고, AI가 멈췄다고 하지 않는다", async () => {
   const found = await clerk.talk("검은색 바지", { who: "guest" });
