@@ -66,7 +66,7 @@ export function ClosetPage() {
   // 서버에 3D 목록이 없으면 그림 마네킹을 보여 준다.
   const { data: fittings, isPending: isFittingsPending } = useLists();
   const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
-  const friend = friends.find(({ id, shares }) => id === togetherId && shares);
+  const friend = shows.friends ? friends.find(({ id, shares }) => id === togetherId && shares) : undefined;
   // 3D 아바타 뒤에는 입은 옷과 본 옷에 어울리는 장소를 세운다. 장소와 동작을 바꾸는 일은 3D 피팅룸에서 한다.
   const room = pickScene(Object.values(wearing).map((choice) => choice && findProduct(choice.productId)), [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id))).room;
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
@@ -197,7 +197,7 @@ export function ClosetPage() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.filter(({ id }) => id !== "look1").length + 1}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
             {showLooklog && <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>}
-            <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
+            {shows.friends && <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />}
           </div>
         </section>
 
