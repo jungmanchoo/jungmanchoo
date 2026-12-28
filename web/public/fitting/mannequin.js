@@ -56,8 +56,8 @@ export function mould(body,limbs,{from=null,soft=false}){
   g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3));}
 
 const ROUND=2.3,sole=y=>y-.022*(1-smooth(y,0,.05));
-/** 긴 바지의 밑단을 뚫고 나오지 않게, 발등은 조금 뒤에 있는 것으로 그린다 */
-export const BACK="{vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.075*smoothstep(.012,.04,position.y)*(1.-smoothstep(.06,.1,position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;}";
+/** 긴 바지의 밑단을 뚫고 나오지 않게, 발은 조금 뒤에 있는 것으로 그린다 */
+export const BACK="{vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.075*(1.-smoothstep(.06,.1,position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;}";
 /** 신발(putShoes) 자리에 마네킹의 앞코를 놓는다. 발목뼈에 붙어 함께 움직이는 것은 신발과 같다 */
 export function feet(shoes,body){for(const mesh of shoes){if(mesh.userData.toe)continue;mesh.geometry.computeBoundingSphere();const toe=body.userData.toes?.[mesh.geometry.boundingSphere.center.x>0?1:-1];if(!toe)continue;mesh.userData.toe=true;
     const N=22,M=40,pos=[],ix=[];for(let i=0;i<=N;i++){const z=toe.from+(toe.to-toe.from)*Math.sin(Math.PI/2*i/N),[cx,w,lo,hi]=toe.slice(z);for(let k=0;k<M;k++){const a=2*Math.PI*k/M,c=Math.cos(a),s=Math.sin(a);pos.push(cx+w*Math.sign(c)*Math.abs(c)**(2/ROUND),sole((lo+hi)/2+(hi-lo)/2*Math.sign(s)*Math.abs(s)**(2/ROUND)),z);if(i<N){const b=i*M+(k+1)%M,d=i*M+k;ix.push(d,b,d+M,b,b+M,d+M)}}}
