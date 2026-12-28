@@ -79,7 +79,7 @@ const partNames = { waistFlatCm: "허리 단면", hipFlatCm: "엉덩이 단면",
 
 const list = (values: readonly string[], description: string) => ({ type: "array", items: { type: "string", enum: values }, description });
 /** 값의 목록은 find_clothes에 한 번만 적는다. 도구 설명은 AI를 부를 때마다 보내서 길이가 곧 비용이다. */
-const sameAs = (field: string, description: string) => ({ type: "array", items: { type: "string" }, description: `${description}. find_clothes의 ${field}에 있는 값` });
+const sameAs = (field: string, description: string, tool = "find_clothes의 ") => ({ type: "array", items: { type: "string" }, description: `${description}. ${tool}${field}에 있는 값` });
 const define = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []): Tool =>
   ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
 const productId = { type: "string", description: "상품 번호. 빼면 손님이 지금 보고 있는 상품" };
@@ -89,7 +89,7 @@ export const tools: Tool[] = [
     kinds: list(kinds, "바지, 자켓처럼 넓은 말을 했을 때만"),
     types: list(types, "슬랙스, 코트처럼 분명한 종류를 말했을 때만 kinds 대신 쓴다. 소재나 느낌으로 짐작하지 않는다. 플리츠, 크롭처럼 여기 없는 말은 rest에 적는다"),
     colors: list(colors, "손님이 원한 색"),
-    notColors: list(colors, "손님이 싫다고 한 색"),
+    notColors: sameAs("colors", "손님이 싫다고 한 색", ""),
     minPrice: { type: "integer", description: "원" },
     maxPrice: { type: "integer", description: "원" },
     target: { type: "string", enum: targets },

@@ -37,7 +37,7 @@ const instruction = `너는 옷 가게 '떼껄룩'의 점원 껄룩이다. 손�
 4. 소재, 세탁, 후기, 배송, 재입고, 환불, 모델 키처럼 상품에 대한 질문은 모두 read_product로 확인하고, 짐작해서 말하지 않는다.
 5. 손님이 말하지 않은 가격, 색, 대상을 조건에 넣지 않는다. "A 말고 B"에서 찾는 것은 B다. "검은 재킷에 어울리는 바지"에서 검정은 바지의 색이 아니다.
 6. "이거"는 지금 보고 있는 상품, "여기 있는 거"는 화면에 보이는 옷, "그중에"는 바로 앞에 보여 준 옷이다. 이어지는 말이면 앞에서 찾던 종류와 조건도 다시 넣는다.
-7. 함께 입을 옷은 goesWith로 찾는다.
+7. 함께 입을 옷을 찾을 때는 goesWith를 쓰고, 어울리는 색과 느낌을 직접 골라 넣는다.
 8. 찾은 옷이 없으면 없다고 말하고, 어떤 조건을 풀면 좋을지 하나만 묻는다.
 9. 결제와 주문은 하지 않는다. 담기는 손님이 단추를 눌러야 한다.
 10. 손님이 한 번에 여러 가지를 부탁하면 필요한 도구를 한꺼번에 모두 부른다.
@@ -81,7 +81,7 @@ export class Clerk {
 
     // AI 회사는 앞 호출과 똑같이 시작하는 글을 싸게 다시 쓴다. 말할 때마다 바뀌는 화면 정보는 맨 뒤에 붙이고, 대화에는 남기지 않는다.
     const system: Message = { role: "system", content: instruction };
-    const now: Message = { role: "user", content: `${text}\n\n[손님이 한 말이 아니라 가게가 알려 주는 자료]\n${situation(shopper, looking, visible)}` };
+    const now: Message = { role: "user", content: [text, ...situation(shopper, looking, visible)].join("\n") };
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
@@ -226,16 +226,18 @@ export class Clerk {
 }
 
 /** 몸 치수는 AI 회사로 보내지 않는다. 성별과 취향도 맞춤 추천을 켠 손님만 알려 준다. */
-function situation(shopper: Shopper, looking: Garment | undefined, visible: Garment[]): string {
+function situation(shopper: Shopper, looking: Garment | undefined, visible: Garment[]): string[] {
   const wearer = wearerOf(shopper);
   const personal = shopper.kind === "member" && shopper.personalized
     ? [wearer && `손님 성별: ${wearer}. 누가 입을지 말하지 않으면 target에 넣는다.`, shopper.taste && `손님 취향: ${tasteWords[shopper.taste]}. 추천할 때 참고한다.`]
     : [];
-  return [
-    `지금 보고 있는 상품: ${looking ? JSON.stringify(brief(looking)) : "없음"}`,
-    `화면에 보이는 옷: ${visible.length > 0 ? JSON.stringify(visible.map(({ id, name }) => ({ id, name }))) : "없음"}`,
-    ...personal.filter(Boolean),
-  ].join("\n");
+  // 손님의 말 바로 뒤에 "보이는 옷: 없음"이 오면, AI가 앞에서 보여 준 옷도 사라진 줄 알고 답하지 못한다. 없으면 적지 않는다.
+  const facts = [
+    looking && `지금 보고 있는 상품: ${JSON.stringify(brief(looking))}`,
+    visible.length > 0 && `화면에 보이는 옷: ${JSON.stringify(visible.map(({ id, name }) => ({ id, name })))}`,
+    ...personal,
+  ].filter((fact) => typeof fact === "string");
+  return facts.length > 0 ? ["\n[손님이 한 말이 아니라 가게가 알려 주는 자료]", ...facts] : [];
 }
 
 /** 오류의 글에는 손님의 말이 들어 있을 수 있어서 이름과 번호만 로그에 남긴다. */
