@@ -315,7 +315,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
           <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} fitting={avatar} /></div>
-          {avatar && <FittingLink productId={product.id} kind={kind} size={shownSize} fitting={avatar} />}
+          {avatar && <FittingLink product={product} size={shownSize} fitting={avatar} />}
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, sizes.length)}, minmax(0, 1fr))` }}>
