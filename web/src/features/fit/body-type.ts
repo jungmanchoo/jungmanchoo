@@ -21,20 +21,27 @@ export type BodyTypeFit = {
   position: number;
 };
 
-/** 가슴과 허리를 엉덩이로 나눈 두 비율의 직선거리로 가까운 두 체형을 찾는다. */
-export function bodyTypeOf(sex: Sex, body: Pick<Body, "chestGirthCm" | "waistGirthCm" | "hipGirthCm">): BodyTypeFit {
+/**
+ * 가슴과 허리를 엉덩이로 나눈 두 비율의 직선거리로 가까운 두 체형을 찾는다.
+ * `shown`이 있으면 그 체형을 가까운 체형으로 두고, 반대쪽은 나머지 가운데 가장 가까운 체형을 고른다.
+ * 마커는 `shown` 쪽에 머물게 잘라서 옆의 3D 몸과 막대가 어긋나지 않게 한다.
+ */
+export function bodyTypeOf(sex: Sex, body: Pick<Body, "chestGirthCm" | "waistGirthCm" | "hipGirthCm">, shown?: BodyType): BodyTypeFit {
   const targetChest = body.chestGirthCm / body.hipGirthCm;
   const targetWaist = body.waistGirthCm / body.hipGirthCm;
-  const near = bodyTypes.map((type) => {
+  const distances = bodyTypes.map((type) => {
     const [chest, waist, hip] = representatives[sex][type];
     return { type, distance: Math.hypot(targetChest - chest / hip, targetWaist - waist / hip) };
-  }).sort((a, b) => a.distance - b.distance).slice(0, 2);
-  const [first, second] = near;
+  });
+  const sorted = [...distances].sort((a, b) => a.distance - b.distance);
+  const first = shown ? distances.find(({ type }) => type === shown)! : sorted[0];
+  const second = shown ? sorted.find(({ type }) => type !== shown)! : sorted[1];
   const [left, right] = bodyTypes.indexOf(first.type) < bodyTypes.indexOf(second.type) ? [first, second] : [second, first];
+  const position = left.distance / (left.distance + right.distance);
   return {
     left: left.type,
     right: right.type,
     nearest: first.type,
-    position: left.distance / (left.distance + right.distance),
+    position: shown ? (shown === left.type ? Math.min(position, 0.4) : Math.max(position, 0.6)) : position,
   };
 }

@@ -27,8 +27,8 @@ function Silhouette({ type }: { type: BodyType }) {
 }
 
 /** 몸의 비율을 가까운 두 체형 사이의 막대로 보여 준다. */
-export function BodyTypeBar({ sex, body, guessed }: { sex: Sex; body: Body; guessed: boolean }) {
-  const fit = bodyTypeOf(sex, body);
+export function BodyTypeBar({ sex, body, guessed, shown }: { sex: Sex; body: Body; guessed: boolean; shown?: BodyType }) {
+  const fit = bodyTypeOf(sex, body, shown);
   const between = fit.position >= 0.45 && fit.position <= 0.55;
   const pair = `${fit.left}형과 ${fit.right}형`;
   const headline = between ? `${pair} 사이예요` : `${fit.nearest}형에 가까워요`;

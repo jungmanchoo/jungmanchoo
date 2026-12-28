@@ -9,6 +9,7 @@ import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
 import { useProducts } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
+import { bodyTypeOf } from "@/features/fit/body-type";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { WornView } from "@/features/fit/worn-view";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
@@ -79,17 +80,18 @@ function Report({ member: saved }: { member: Member }) {
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
   // 몸만 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
   const body3d = bodyModel.data && { status: "ready" as const, reason: null, presetId: bodyModel.data.presetId, presetBody: bodyModel.data.presetBody, files: { bodyUrl: null, garmentUrl: bodyModel.data.bodyUrl, pressureUrl: null } };
+  const shownType = bodyModel.data ? bodyTypeOf(saved.info.sex, bodyModel.data.presetBody).nearest : undefined;
   return (
     <Page title={`${member.name} 님의 체형 리포트`} back={{ href: "/me", label: "마이페이지" }}>
       <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="flex flex-col md:max-h-[860px]">
+        <div className="flex min-w-0 flex-col md:max-h-[860px]">
           <WornView model={body3d} label="나와 비슷한 체형의 3D 몸" angle={angle} onTurn={(by) => setAngle((now) => now + by)} spins
             className={avatarBox}
             caption={(heightCm) => `비슷한 체형(키 ${heightCm}cm)의 3D 몸`}
             instead={<Worn body={body} outfit={{ top: bestChoice(member, "knit"), bottom: bestChoice(member, "slacks") }} label="내 아바타" className={avatarBox} />} />
         </div>
         <div>
-          {info.age >= 18 && <div className="mb-6"><BodyTypeBar sex={info.sex} body={body} guessed={guessed} /></div>}
+          <div className="mb-6"><BodyTypeBar sex={info.sex} body={body} guessed={guessed} shown={shownType} /></div>
           <ul className="grid gap-2 text-lg">{strengths(body).map((text) => <li key={text} className="flex items-start gap-3"><Check size={22} className="mt-1 shrink-0" />{text}</li>)}</ul>
           <dl className="mt-6 grid grid-cols-4 gap-2 text-center">{kinds.map((kind) => <div key={kind} className="rounded-xl bg-stone-100 py-3"><dt>{kindNames[kind]}</dt><dd className="text-2xl font-black">{sizeOf(kind)}</dd></div>)}</dl>
           <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={(value) => savePreference.mutate({ preference: value })} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} />{savePreference.error && <p role="alert" className="error">바꾸지 못했어요. {savePreference.error.message}</p>}</div>

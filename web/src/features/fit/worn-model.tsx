@@ -1,6 +1,6 @@
 "use client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box3, DoubleSide, Group, type Material, type Mesh, type Object3D, type PerspectiveCamera, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -78,19 +78,27 @@ export default function WornModel({ files, angle, onTurn, label, className = "",
   onTurn: (by: number) => void;
   label: string;
   className?: string;
-  /** 참이면 손님이 만지지 않을 때 몸이 저절로 돈다. */
+  /** 참이면 손님이 만지지 않고 끌지 않았을 때 몸이 저절로 돈다. */
   spins?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canMove = useAutoMove(box);
+  const [turned, setTurned] = useState(false);
+  const downX = useRef<number | null>(null);
   const lastX = useRef<number | null>(null);
-  const grab = (event: PointerEvent<HTMLDivElement>) => { event.currentTarget.setPointerCapture(event.pointerId); lastX.current = event.clientX; };
+  const grab = (event: PointerEvent<HTMLDivElement>) => { event.currentTarget.setPointerCapture(event.pointerId); downX.current = event.clientX; lastX.current = event.clientX; };
   const drag = (event: PointerEvent) => {
     if (lastX.current === null) return;
     onTurn((event.clientX - lastX.current) * RADIANS_PER_PX);
     lastX.current = event.clientX;
   };
-  const drop = () => { lastX.current = null; };
+  const drop = (event: PointerEvent) => {
+    if (downX.current !== null && event.clientX !== downX.current) setTurned(true);
+    downX.current = null;
+    lastX.current = null;
+  };
+  // 휴대폰에서 위아래로 넘기다 취소된 것은 돌린 것이 아니다.
+  const cancel = () => { downX.current = null; lastX.current = null; };
   const turnByKey = (event: KeyboardEvent) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
@@ -99,12 +107,12 @@ export default function WornModel({ files, angle, onTurn, label, className = "",
   return (
     // 휴대폰에서 위아래로 밀면 화면이 그대로 움직인다.
     <div ref={box} role="img" aria-label={`${label}. 왼쪽, 오른쪽 방향키로 돌려 볼 수 있어요.`} tabIndex={0} onKeyDown={turnByKey}
-      onPointerDown={grab} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop} className={`cursor-grab touch-pan-y select-none active:cursor-grabbing ${className}`}>
+      onPointerDown={grab} onPointerMove={drag} onPointerUp={drop} onPointerCancel={cancel} className={`cursor-grab touch-pan-y select-none active:cursor-grabbing ${className}`}>
       {/* 움직일 때만 다시 그려서 배터리를 아낀다. */}
       <Canvas frameloop="demand" dpr={[1, 2]} camera={{ fov: 26, near: 0.1, far: 30 }}>
         <hemisphereLight args={[0xffffff, 0x8a8f99, 2.2]} />
         <directionalLight position={[2, 4, 4]} intensity={2} />
-        <Dressed files={files} angle={angle} spinning={spins && canMove} />
+        <Dressed files={files} angle={angle} spinning={spins && canMove && !turned} />
       </Canvas>
     </div>
   );
