@@ -52,7 +52,8 @@ export function BodyTypeBar({ sex, body, guessed, shown, waiting = false }: { se
           <div className={`flex items-center gap-1 ${nearLeft ? far : near}`}><span className="whitespace-nowrap">{fit.right}형</span><Silhouette type={fit.right} /></div>
         </div>
       </div>
-      {(waiting || described) && <p className="mt-2">{described ? descriptions[fit.nearest] : "\u00a0"}</p>}
+      {/* 줄을 빼면 치수를 고치는 동안 아래 단추가 밀려 다른 치수를 누르게 되므로, 할 말이 없어도 자리는 둔다. */}
+      <p className="mt-2">{described ? descriptions[fit.nearest] : "\u00a0"}</p>
       {guessed && <p className="mt-1 text-sm text-stone-600">짐작한 치수가 있어서 실제와 다를 수 있어요.</p>}
     </section>
   );
