@@ -68,6 +68,8 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   const best = member && product ? bestFit(member.body, product, member.preference) : null;
   const canPick = !camera && !!avatar && !!best?.known;
   const mySize = canPick && best.wearable ? avatar.sizes.get(best.garment.size) ?? best.garment.size : null;
+  // 허리가 커서 못 입는 옷은 줄이면 입을 수 있다.
+  const isLoose = canPick && !best.wearable && best.lines.some(({ label, text }) => label === "허리" && text === "큼");
   const basis = canPick ? avatar.basis : null;
   const press = useEffectEvent(() => { if (!buy.isOff) buy.run(); });
   const canOpen = !!bodyId && !!garmentId;
@@ -101,7 +103,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   useEffect(() => () => watch.current?.disconnect(), []);
   useEffect(() => { frame.current?.contentWindow?.postMessage({ buy: { text: buy.text, isOff: buy.isOff } }, window.location.origin); }, [pick, buy.text, buy.isOff]);
 
-  useEffect(() => { if (basis) frame.current?.contentWindow?.postMessage({ mine: { size: mySize, basis } }, window.location.origin); }, [pick, mySize, basis]);
+  useEffect(() => { if (basis) frame.current?.contentWindow?.postMessage({ mine: { size: mySize, basis, isLoose } }, window.location.origin); }, [pick, mySize, basis, isLoose]);
 
   // 안에서 비교 화면과 웹캠 화면을 오갈 때마다 불린다.
   const fitHeight = () => {

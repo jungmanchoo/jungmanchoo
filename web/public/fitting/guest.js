@@ -397,7 +397,9 @@
         const { size, fit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : mode === "feel" ? feel : "";
         const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel : "", isBest = mode === "all" && mine ? mine.size === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        const badge = isMended ? (isOut(mend) ? ask : isBest ? "추천" : "수선 후 모습") : isBest ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
+        // 그대로는 맞는 사이즈가 없고 줄이면 입을 수 있으면, 수선 후에는 그 사이즈를 권한다(fit_compare.html의 fixed). 손님에게 작은 옷은 줄여도 못 입으니 권하지 않는다
+        const isFixed = isMended && !$("why").dataset.bySize && (!mine || !mine.size && mine.isLoose) && card.classList.contains("best");
+        const badge = isMended ? (isOut(mend) ? ask : isFixed ? "수선하면 추천" : isBest ? "추천" : "수선 후 모습") : isBest ? "추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn);
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
