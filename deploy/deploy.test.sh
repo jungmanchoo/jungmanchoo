@@ -318,6 +318,17 @@ run; expect code "$code" 1; expect web "$(running web)" "$(image web 1)"
 rmdir "$STATE_DIR/front/web.conf.tmp"
 run; expect later "$code" 0; expect web-2 "$(running web)" "$(image web 2)"; expect never-failed "$(state web.failed)" ""; expect one "$(copies web)" 1
 
+begin "다음 실행 때도 디스크가 차 있으면 둘 다 켜 두고, 자리가 나면 다시 시도함"
+new_web; mkdir "$STATE_DIR/front/web.conf.tmp"; run; mkdir "$STATE_DIR/web.current.tmp"
+run; expect code "$code" 1; expect both "$(copies web)" 2; expect message "$(says '^web: .*쓸 수 없')" 1
+rmdir "$STATE_DIR/front/web.conf.tmp" "$STATE_DIR/web.current.tmp"
+run; expect later "$code" 0; expect web "$(running web)" "$(image web 2)"; expect never-failed "$(state web.failed)" ""
+
+begin "앞단이 고장 난 동안의 rollback은 다시 실행하라고 알림"
+new_web; run; echo 3 > "$FAKE/latest-web"; touch "$FAKE/no-reload"; run
+run rollback web; expect code "$code" 1; expect message "$(says '다시 실행하세요')" 1
+rm "$FAKE/no-reload"; run rollback web; expect again "$code" 0; expect web "$(running web)" "$(image web 2)"
+
 begin "둘 다 켜지는 중이면 어느 쪽이 답하는지 보고 정리함"
 new_web; echo stop > "$FAKE/kill"; run; rm "$FAKE/kill"; expect copies "$(copies web)" 2
 for box in web-a web-b; do echo 3 > "$FAKE/booting/jungmanchoo-$box-1"; done; touch "$FAKE/sick/jungmanchoo-web-b-1"

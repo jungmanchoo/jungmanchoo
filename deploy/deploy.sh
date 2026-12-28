@@ -135,7 +135,11 @@ settle() {
     fi
     reload_front "$s" || { echo "$s: 요청이 넘어갔는지 확인하지 못해 둘 다 켜 둡니다. 다음 실행에서 다시 확인합니다."; return 2; }
     for container in $(others "$s"); do
-      if [[ $(health "$container") == healthy && $(image_of "$container") == "$current" ]]; then started=1; fi
+      if [[ $(health "$container") == healthy && $(image_of "$container") == "$current" ]]; then
+        # 지운 뒤에는 정상으로 켜졌던 것을 알 수 없으므로 기록부터 고친다.
+        started=1
+        forget_current "$s" || { echo "$s: $STATE_DIR 에 쓸 수 없어 둘 다 켜 둡니다."; return 2; }
+      fi
       discard "$container" || { echo "$s: 옛 컨테이너를 지우지 못했습니다: $container"; return 2; }
     done
   fi
@@ -269,7 +273,7 @@ rollback() {
   local s=$1 previous healthy container code=0 unwanted=
   healthy=$(value "$s.healthy")
   for container in $(others "$s"); do unwanted=$(image_of "$container"); done
-  settle "$s" || return 1
+  settle "$s" || { echo "$s: 아직 돌아가지 못했습니다. $0 rollback $s 를 다시 실행하세요."; return 1; }
   previous=$(value "$s.previous")
   # 새 버전을 넘기다 만 채였으면 그 버전에서 돌아가려는 것이다. 답하던 버전까지 버리지 않는다.
   if [[ -n $unwanted && $unwanted != "$healthy" && $unwanted != "$previous" && $(value "$s.healthy") == "$healthy" ]]; then
