@@ -16,8 +16,8 @@ describe("AI에게 보내는 글", () => {
     clerk.state.script = [saying("네, 말씀하세요.")];
     await clerk.talk("음 고민되네요", options);
     const found = clerk.state.heard[0]!.find(({ role }) => role === "tool")!.content;
-    const { id, name, brand, material, price, sizes, description } = garment(first!);
-    for (const kept of [id, name, brand, material, `${price.toLocaleString("ko-KR")}원`, ...sizes.map(({ size }) => size)]) expect(found).toContain(kept);
+    const { id, name, brand, material, price, description } = garment(first!);
+    for (const kept of [id, name, brand, material.split(" / ")[0]!, `${price.toLocaleString("ko-KR")}원`]) expect(found).toContain(kept);
     expect(found).not.toContain(description.slice(0, 20));
   });
 
