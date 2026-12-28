@@ -43,3 +43,22 @@ export function ownWords(text: string, mine: Wanted, all: Wanted[]): string {
     return named.kinds.length === 0 ? aboutAll.test(part) : overlaps(named, mine) && !others.some((one) => overlaps(one, named));
   }).join(" ");
 }
+
+/** 찾아 달라고 한 옷이 아닌 말. "니트 보여 줘요. 바지는 많아요" */
+const notWanted = /말고|빼고|싫|별로|제외|아니|많|있(?:어서|으니|는데)/;
+const asksToFind = /보여|찾|추천|골라|부탁|볼래|보고 ?싶|주세요|줘|줄래/;
+const isMatching = /어울리|받쳐|같이|함께|매치|맞춰/;
+/**
+ * AI가 빠뜨린 옷 찾기. AI가 찾은 옷보다 뒤에서 말한 다른 옷만 본다. 앞의 것은 "셔츠랑 입을 바지"처럼 이미 가진 옷일 수 있다.
+ * 잘못 고르면 AI를 한 번 더 부르게 되므로, 찾아 달라는 말이 함께 있을 때만 고른다.
+ */
+export function missedIn(text: string, searches: Wanted[]): { kinds: Kind[]; part: string; isMatch: boolean } | null {
+  const parts = partsOf(text).map((part) => ({ part, wanted: namedIn(part) }));
+  const isSearched = (wanted: Wanted) => searches.some((one) => overlaps(one, wanted));
+  const from = parts.findIndex(({ wanted }) => isSearched(wanted));
+  const missed = from < 0 ? undefined : parts.slice(from + 1).find(({ part, wanted }) => wanted.kinds.length > 0 && !isSearched(wanted) && !notWanted.test(part) && asksToFind.test(part));
+  return missed ? { kinds: missed.wanted.kinds, part: missed.part, isMatch: isMatching.test(missed.part) } : null;
+}
+
+/** 찾은 옷의 사이즈도 알려 달라는 말. "사이즈 맞는 바지"는 옷을 고르는 조건이라 뺀다. */
+export const asksSize = (text: string) => /사이즈(?:도|까지|는|를|랑)?\s?(?:좀\s?)?(?:봐|재|알려|추천|골라|말해|확인)/.test(text);

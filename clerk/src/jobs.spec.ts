@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { calling, garment, saidIn, saying, shownIn, startClerk, typesOf } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
+import { freshQuestions } from "./score/fresh-questions.js";
+import { judgedByPeople, outfitQuestions, searchQuestions, sizeQuestions } from "./score/questions.js";
+import { asksSize, missedIn, wantedOf } from "./search/own-words.js";
+import { readQuery } from "./search/read-query.js";
 
 /* 한 번에 여러 일을 부탁한 말. 명세는 docs/specs/clerk-agent.md */
 
@@ -157,6 +161,31 @@ describe("못 한 일", () => {
   test("아무것도 하기 전에 AI가 되물으면 그 말만 한다", async () => {
     clerk.state.script = [calling(["measure_size", { productId: "없는 번호" }]), saying("어떤 옷을 말씀하세요?")];
     expect(saidIn(await clerk.talk("그거 맞을까"))).toEqual(["어떤 옷을 말씀하세요?"]);
+  });
+});
+
+describe("AI가 빠뜨린 일", () => {
+  test("뒤에 말한 옷을 찾지 않았으면 무엇이 남았는지 알려 주고 한 번 더 부른다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }]), calling(["find_clothes", { kinds: ["pants"], colors: ["black"] }])];
+    const events = await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    expect(resultsOf(1)[0]).toContain("그거에 어울리는 바지 찾아 줘");
+    expect(saidIn(events)[1]).toContain(`${garment(shownIn(events)[0]!).name}에 어울리는 옷으로`);
+    expect(clerk.state.heard).toHaveLength(2);
+  });
+
+  test("찾은 옷의 사이즈를 재지 않았으면 AI를 더 부르지 않고 코드가 잰다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }])];
+    const events = await clerk.talk("니트 찾고 사이즈도 봐 줘");
+    expect(clerk.state.heard).toHaveLength(1);
+    expect(saidIn(events)[1]).toContain(`${garment(shownIn(events)[0]!).name} 치수로 재 봤어요.`);
+  });
+
+  test("한 가지만 부탁한 말에서는 빠뜨린 일을 찾지 않는다", () => {
+    const single = [...searchQuestions.map(({ text }) => text), ...outfitQuestions.map(({ text }) => text), ...sizeQuestions.map(({ text }) => text), ...judgedByPeople,
+      ...freshQuestions.flatMap((question) => (question.part === "jobs" || question.part === "jobsDev" || question.part === "leave" ? [] : [question.text])),
+      "셔츠랑 입을 바지 보여 줘", "니트 보여 줘요. 바지는 많아요", "청바지 말고 면바지 보여 줘", "사이즈 맞는 바지 보여 줘"];
+    const wrong = single.filter((text) => missedIn(text, [wantedOf(readQuery(text).conditions)]) || (asksSize(text) && !sizeQuestions.some((one) => one.text === text)));
+    expect(wrong).toEqual([]);
   });
 });
 

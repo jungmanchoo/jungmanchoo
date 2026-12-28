@@ -28,7 +28,8 @@ const read = (field: FactField): Job => ({ do: "read", field });
 const isPants = kind("pants");
 const isTop = kind("top");
 const isTee = type("반팔티", "긴팔티");
-const isJacket = type("재킷");
+/** 껄룩이에게 "재킷"은 겉옷을 모두 가리키는 넓은 말이다. (tools.ts의 kinds) */
+const isJacket = kind("outer");
 const has = (...fields: FactField[]): Rule => ({ facts }) => fields.every((field) => facts[field]);
 
 const test: Asked[] = [

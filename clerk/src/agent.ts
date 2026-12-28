@@ -10,7 +10,7 @@ import { loadPhoto } from "./photo.js";
 import { kindNames, readConditions, won } from "./search/conditions.js";
 import { fitCall, followUp, hintedSearch, questionCall, reviewCall, reviewedSearch } from "./search/known.js";
 import { narrowCall, narrowOffers } from "./search/narrow.js";
-import { wantedOf } from "./search/own-words.js";
+import { asksSize, missedIn, wantedOf } from "./search/own-words.js";
 import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, namesOther, notStated, type Result, runTool, saidBefore, tools, type Turn, workingWords } from "./tools.js";
@@ -217,16 +217,35 @@ export class Clerk {
           firsts.set(at, waiting && unfinished ? "waiting" : garment ?? null);
           if (garment) jobs.first = garment;
         }
+        jobs.hasMeasured ||= name === "measure_size";
         if (unfinished) jobs.wait({ name, ...(waiting && name === "find_clothes" ? { match: true, kinds: wantedOf(readConditions(raw!).conditions).kinds, base: jobs.baseOf.get(at) } : {}) });
         else if (ends || turn.unsaid.length > queued) jobs.finish(name, raw);
         results[at] = { role: "tool", tool_call_id: call.id, content: typeof content === "string" ? content : JSON.stringify(content) };
         if (events.some(({ type }) => type === "products")) flush();
       }
+      if (jobs.hasShown() && jobs.left.length === 0 && !turn.prepared) await this.catchUp(results, turn, jobs);
       flush();
     } finally {
       turn.send = send;
     }
     return results;
+  }
+
+  /** AI가 옷 하나만 찾고 나머지 부탁을 빠뜨렸으면 여기서 챙긴다. 옷 찾기는 무엇이 남았는지 AI에게 알려 다시 부르게 하고, 사이즈는 코드가 바로 잰다. */
+  private async catchUp(results: Message[], turn: Turn, jobs: Jobs) {
+    const missed = jobs.hasCaughtUp ? null : missedIn(turn.text, turn.searches ?? []);
+    const last = results.findLast(({ role }) => role === "tool");
+    if (missed && last) {
+      jobs.hasCaughtUp = true;
+      const base = missed.isMatch ? jobs.first : undefined;
+      jobs.wait({ name: "find_clothes", kinds: missed.kinds, ...(base ? { match: true, base } : {}) });
+      last.content = JSON.stringify({ ...readObject(String(last.content)), left: `손님의 말에서 "${missed.part}"를 아직 하지 않았음. find_clothes를 이어서 부를 것${base ? `. goesWith는 ${base.id}` : ""}` });
+      return;
+    }
+    if (!jobs.hasMeasured && jobs.first && asksSize(turn.text)) {
+      jobs.hasMeasured = true;
+      await measureSize({ productId: jobs.first.id }, turn);
+    }
   }
 
   /**
@@ -319,6 +338,9 @@ class Jobs {
   readonly baseOf = new Map<number, Garment>();
   /** AI가 멈춰 규칙으로 답한다고 이미 말했음 */
   noted = false;
+  hasMeasured = false;
+  /** AI가 빠뜨린 옷 찾기를 이미 한 번 알려 줬음 */
+  hasCaughtUp = false;
   private readonly shown = new Set<string>();
 
   show(ids: string[]) { ids.forEach((id) => this.shown.add(id)); return [...this.shown]; }
@@ -347,8 +369,9 @@ class Jobs {
 }
 
 /** AI가 적은 인자. JSON이 아니면 null */
-function readArguments({ function: { arguments: given } }: ToolCall): Record<string, unknown> | null {
-  try { const raw: unknown = JSON.parse(given || "{}"); return isRecord(raw) ? raw : null; } catch { return null; }
+const readArguments = (call: ToolCall) => readObject(call.function.arguments || "{}");
+function readObject(text: string): Record<string, unknown> | null {
+  try { const raw: unknown = JSON.parse(text); return isRecord(raw) ? raw : null; } catch { return null; }
 }
 
 /** 몸 치수는 AI 회사로 보내지 않는다. 성별과 취향도 맞춤 추천을 켠 손님만 알려 준다. */
@@ -377,9 +400,8 @@ const namesTool = (words: string) => tools.some((tool) => tool.type === "functio
 
 /** 찾은 옷은 대화가 끝날 때까지 다시 보내므로, 남길 때 한 번만 줄이고 그 뒤로는 고치지 않는다. 말할 때마다 다르게 줄이면 AI 회사가 앞의 글을 다시 쓰지 못한다. */
 function inShort(content: string): string {
-  let read: unknown;
-  try { read = JSON.parse(content); } catch { return content; }
-  if (!isRecord(read) || !Array.isArray(read.found) || read.found.length === 0) return content;
+  const read = readObject(content);
+  if (!read || !Array.isArray(read.found) || read.found.length === 0) return content;
   // 사이즈는 도구가 다시 재고, 안감과 배색의 소재는 도구가 다시 읽는다.
   return JSON.stringify({ found: read.found.filter(isRecord).map(({ id, name, brand, type, price, colors, material }) => ({ id, info: [name, brand, type, price, colors, String(material).split(" / ")[0]].join(" | ") })) });
 }
