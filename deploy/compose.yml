@@ -28,6 +28,8 @@ services:
     # 200MB에서는 로그인 20개가 겹치면 메모리가 모자라 꺼졌다.
     mem_limit: 300m
     tmpfs: [/tmp]
+    # 체형 리포트의 3D 몸 목록(models.json). 몸 파일(GLB)과 같은 폴더에 둔다.
+    volumes: ["/srv/jungmanchoo/photos/3d/bodies:/models:ro"]
     env_file:
       # raw: 비밀번호에 $나 따옴표가 있어도 적힌 그대로 읽는다.
       - { path: "${API_ENV_FILE:-/etc/jungmanchoo/api.env}", format: raw }

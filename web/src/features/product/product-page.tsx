@@ -14,7 +14,7 @@ import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
-import { bestFit, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
+import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { cameraHref, FittingLink } from "@/features/fit/fitting-link";
@@ -340,7 +340,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <dl className="mt-4 border-t border-stone-300 pt-2">
             {product.note && <Fact label="설명">{product.note}</Fact>}
             {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
-            {kind === "pants" && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
+            {kind === "pants" && !product.sizes.some(isShorts) && <Fact label="밑단">옷장에서 입어 보며 6cm까지 줄일 수 있어요.</Fact>}
           </dl>
         </div>
 

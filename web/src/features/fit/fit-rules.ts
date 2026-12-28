@@ -17,6 +17,9 @@ export type SizeFit = {
 };
 
 export const MAX_HEM_CUT_CM = 6;
+/** 반바지로 보는 총장(cm). 이보다 짧으면 밑단 줄이기를 권하지 않는다. 임시 값. 팀 서버의 바지는 50cm보다 짧거나 90cm보다 길어서 그 사이로 정했다. */
+const SHORTS_LENGTH_CM = 70;
+export const isShorts = (garment: Garment) => garment.kind === "pants" && garment.lengthCm !== null && garment.lengthCm < SHORTS_LENGTH_CM;
 
 export const preferenceNames: Record<FitPreference, string> = {
   snug: "딱 맞게",

@@ -8,7 +8,7 @@ import { ProductPicture } from "@/features/catalog/product-card";
 import type { Size } from "@/features/catalog/catalog-types";
 import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
-import { bestFit, guessesLength, hemToSuggest, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
+import { bestFit, guessesLength, hemToSuggest, isShorts, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
@@ -184,7 +184,7 @@ export function ClosetPage() {
                 return <div key={line.label} className="flex justify-between border-t border-stone-200 py-2 text-lg"><dt>{line.label}</dt><dd className={`font-bold ${text === "딱 맞음" || !(cutDone || line.warn) ? "" : "text-alert"}`}>{text}{line.guessed && <GuessMark />}</dd></div>;
               })}
             </dl>
-            {garment.kind === "pants" && (
+            {garment.kind === "pants" && !isShorts(garment) && (
               <div className="mt-5">
                 <label htmlFor="hem-cut" className="flex items-baseline justify-between font-bold">밑단 줄이기 <output className="text-2xl font-black">{choice.hemCutCm}cm</output></label>
                 <input id="hem-cut" type="range" min={0} max={MAX_HEM_CUT_CM} step={1} value={choice.hemCutCm} onChange={(event) => change({ hemCutCm: Number(event.target.value) })} className="mt-1 h-11 w-full accent-ink" />
