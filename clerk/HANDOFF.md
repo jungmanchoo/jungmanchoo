@@ -20,7 +20,7 @@
 - 한 번에 부탁한 여러 일("니트 찾고 거기에 어울리는 바지도")을 끝까지 하고, 막연한 부탁에는 좁히는 단추를 줍니다(#503). 팀 서버에서는 확인하지 않았습니다. [V] (`src/jobs.spec.ts`, `docs/specs/clerk-agent.md`)
 
 ### 답의 품질
-`pnpm score`의 결과입니다. 2026-12-29에 #502와 #503을 넣고 옷 149벌(크롤링한 옷)과 `DeepSeek-V4.1-Flash-1017`(flex, 생각하기 끔)로 두 번 쟀습니다. [V] (`docs/progress/2026-12-29-clerk-many-jobs.md`)
+`pnpm score`의 결과입니다. 2026-12-29에 #502와 #503을 넣고 크롤링한 옷 131벌과 `DeepSeek-V4.1-Flash-1017`(flex, 생각하기 끔)로 두 번 쟀습니다. [V] (`docs/progress/2026-12-29-clerk-many-jobs.md`)
 
 | 항목 | 결과 | 기준 | |
 |---|---|---|---|

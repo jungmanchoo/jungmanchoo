@@ -327,7 +327,8 @@ async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Pro
     const canFind = jobs.every((job) => job.do !== "find" || mine.some((garment) => job.right(garment) && job.must?.(garment) !== false));
     if (!canFind || (onPage && pages.length === 0)) return null;
     const answer = await ask(pages[0]?.id);
-    return { ...judgeJobs(jobs, answer, pages[0]), talks: [answer] };
+    // 실패한 답은 보여 준 옷을 남기지 않아 견줄 것이 없다.
+    return { ...(answer.failed ? { score: 0, broken: false } : judgeJobs(jobs, answer, pages[0])), talks: [answer] };
   }
   if (part === "notFound") {
     const answer = await ask(undefined, anyone);
