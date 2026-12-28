@@ -176,7 +176,10 @@ function Check({ draft, request, isFix, isSending = false, failure, onChange, on
       {request && <p className="mt-2 text-lg">운영자가 고쳐 달라고 했어요. <b>{request.replace(/[.]$/, "")}.</b></p>}
       <button type="button" onClick={onBack} className="mt-1 min-h-11 font-bold underline underline-offset-4">{isFix ? "판매자 홈으로" : "자료 다시 고르기"}</button>
       <div className="mt-4 grid items-start gap-6 grid-cols-[minmax(0,1fr)] md:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="aspect-[2/1] rounded-2xl bg-[#f1efec] p-5 md:aspect-[4/5]"><ProductPicture product={{ ...toProduct(draft, ""), sizes: toProduct(draft, "").sizes.slice(0, 1) }} className="size-full" /></div>
+        <div>
+          <div className="aspect-[2/1] rounded-2xl bg-[#f1efec] p-5 md:aspect-[4/5]"><ProductPicture product={{ ...toProduct(draft, ""), sizes: toProduct(draft, "").sizes.slice(0, 1) }} className="size-full" /></div>
+          {SERVER && !draft.imageUrls?.length && <p className="mt-2 text-stone-700">사진은 아직 올릴 수 없어서 손님에게는 이 그림으로 보여요.</p>}
+        </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           {answers.length > 0 && (
             <ul aria-label="답한 내용">
