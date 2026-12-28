@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deploy.sh를 가짜 docker로, compose.yml을 진짜 docker로 시험합니다. 사용법: bash deploy/deploy.test.sh
+# deploy.sh를 가짜 docker로, compose.yml을 진짜 docker로, alert.sh를 가짜 curl로 시험합니다. 사용법: bash deploy/deploy.test.sh
 set -uo pipefail
 
 here=$(dirname "$(readlink -f "$0")")
@@ -87,7 +87,7 @@ expect removed "$(cat "$FAKE/removed")" "$(image web 0)"
 begin "안 켜지면 되돌리고 다시 시도하지 않음"
 run; echo 2 > "$FAKE/latest-web"; image web 2 > "$FAKE/broken"
 run; expect code "$code" 1; expect web "$(running web)" "$(image web 1)"
-run; expect code-again "$code" 0; expect starts "$(starts web)" 3
+run; expect code-again "$code" 0; expect starts "$(starts web)" 3; expect says-skipped "$(says '^web: 실패한 새 버전을 건너뜁니다')" 1; expect others "$(wc -l < "$work/out")" 1
 
 begin "첫 배포가 실패하면 멈춤"
 image web 1 > "$FAKE/broken"
@@ -198,8 +198,68 @@ touch "$work/api.env"; echo 'LLM_API_KEY = x' > "$work/clerk.env"
 config() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE=$1 docker compose -f "$here/compose.yml" config -q > "$work/out" 2>&1; echo $?; }
 expect missing "$(config "$work/none.env")" 0; expect malformed "$(config "$work/clerk.env")" 1
 
+# alert.sh는 가짜 journalctl과 curl로 시험한다.
+#   journal: 이번 배포(this-run)의 기록, offline: 받는 쪽이 꺼짐, answer: 받는 쪽의 응답(없으면 204), posts: 보낸 결과, args: curl에 붙인 값, config: 주소와 비밀 값
+cat > "$work/bin/journalctl" <<'FAKE_JOURNALCTL'
+#!/usr/bin/env bash
+[[ "$*" != *"-t jungmanchoo-deploy _SYSTEMD_INVOCATION_ID=this-run" ]] || cat "$FAKE/journal"
+FAKE_JOURNALCTL
+cat > "$work/bin/curl" <<'FAKE_CURL'
+#!/usr/bin/env bash
+[[ ! -e $FAKE/offline ]] || { printf 000; exit 7; }
+echo "$*" >> "$FAKE/args"
+cat "${*: -1}" > "$FAKE/config"
+jq -c . >> "$FAKE/posts"
+cat "$FAKE/answer" 2>/dev/null || printf 204
+FAKE_CURL
+chmod +x "$work/bin/journalctl" "$work/bin/curl"
+url=https://team.example:8443/hooks/deploys token=0123456789abcdef0123456789abcdef
+begin_alert() {
+  begin "$1"
+  printf 'ALERT_URL=%s\nALERT_TOKEN=%s\n' "$url" "$token" > "$FAKE/alert.env"
+  echo "web: 새 버전이 켜지지 않았습니다" > "$FAKE/journal"
+}
+alert() { PATH="$work/bin:$PATH" ALERT_ENV="$FAKE/alert.env" SERVICE_RESULT=$2 INVOCATION_ID=this-run bash "$here/alert.sh" "$1" > "$work/out" 2>&1; code=$?; }
+posts() { cat "$FAKE/posts" 2>/dev/null; }
+
+begin_alert "배포가 실패하면 deploy.sh가 쓴 줄만 보냄"
+printf '%s\n' "Error: postgresql://api:secret@db/x" "api: 이미지를 받지 못했습니다" >> "$FAKE/journal"
+alert deploy exit-code; expect code "$code" 0
+expect post "$(posts)" '{"kind":"deploy","result":"exit-code","text":"web: 새 버전이 켜지지 않았습니다\napi: 이미지를 받지 못했습니다"}'
+
+begin_alert "성공도 매번 보냄"
+: > "$FAKE/journal"; alert deploy success; alert deploy success; expect code "$code" 0
+expect count "$(posts | wc -l)" 2; expect post "$(posts | tail -1)" '{"kind":"deploy","result":"success","text":""}'
+
+begin_alert "백업은 결과만 보냄"
+alert backup timeout; expect post "$(posts)" '{"kind":"backup","result":"timeout","text":""}'
+
+begin_alert "비밀 값은 --config로만 넘김"
+alert deploy exit-code; expect config "$(cat "$FAKE/config")" "url = \"$url\""$'\n'"header = \"Authorization: Bearer $token\""
+expect hidden "$(grep -c -e "$token" -e team.example "$FAKE/args" "$work/out" | cut -d: -f2 | paste -sd+)" 0+0
+
+begin_alert "긴 기록은 잘라서 보냄"
+printf 'web: %03000d\n' 0 > "$FAKE/journal"; alert deploy exit-code; expect length "$(posts | jq '.text | length')" 2000
+
+begin_alert "받는 쪽이 꺼졌으면 로그에 남김"
+touch "$FAKE/offline"; alert deploy exit-code; expect code "$code" 1; expect message "$(says '보내지 못했습니다')" 1
+
+begin_alert "204가 아닌 응답은 받지 못한 것으로 봄"
+for answer in 200 401 503; do
+  printf %s "$answer" > "$FAKE/answer"; alert deploy exit-code; expect "code $answer" "$code" 1; expect "message $answer" "$(says "응답 $answer")" 1
+done
+
+begin_alert "주소나 비밀 값이 없거나 잘못되면 보내지 않음"
+for bad in "ALERT_URL=http://team.example/x ALERT_TOKEN=$token" "ALERT_URL=$url ALERT_TOKEN=short" "ALERT_URL=$url ALERT_TOKEN=$token\"x" "ALERT_URL=$url" "ALERT_TOKEN=$token"; do
+  tr ' ' '\n' <<< "$bad" > "$FAKE/alert.env"; alert deploy exit-code; expect "$bad" "$code" 1; expect "message $bad" "$(says ALERT_URL)" 1
+done
+rm "$FAKE/alert.env"; alert deploy exit-code; expect missing "$code" 1; expect posts "$(posts)" ""
+
+begin "배포와 백업이 끝나면 alert.sh를 부름"
+for s in deploy backup; do expect "$s" "$(grep -cxF "ExecStopPost=-/srv/jungmanchoo/alert.sh $s" "$here/systemd/jungmanchoo-$s.service")" 1; done
+
 begin "잘못된 명령을 거절함"
 run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2
 
 if [[ $failures -gt 0 ]]; then echo "FAIL ${failures}개"; exit 1; fi
-echo "PASS deploy.sh"
+echo "PASS deploy.sh, alert.sh"

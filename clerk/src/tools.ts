@@ -175,7 +175,7 @@ function amongOf(raw: unknown, { text, page, conversation }: Turn): string[] | u
 }
 
 /** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
-const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|며느리|사위(?!원)|장모|장인어른|이모(?!티)|고모|삼촌|손녀|손자|애인|동료|룸메|우리\s?애|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+export const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|며느리|사위(?!원)|장모|장인어른|이모(?!티)|고모|삼촌|손녀|손자|애인|동료|룸메|우리\s?애|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
 const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
   const wearer = wearerOf(shopper);
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
@@ -225,7 +225,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   keepPrice(query.conditions, said, turn.text);
 
   // 넣을 때 저장한 뜻끼리 견주므로 AI를 부르지 않는다. 저장한 뜻이 없으면 같은 종류를 낱말로 찾는다.
-  // 규칙으로 다 읽은 말에는 뜻을 물을 것이 없다.
+  // 코드가 읽은 말은 뜻을 묻지 않는다. 다 읽었으면 물을 것이 없고, 다른 이름을 바꿨으면 상품에 쓰는 낱말이 이미 있다.
   const meaning = similarTo ? await store.storedMeaning(similarTo.id) : byRules ? null : undefined;
   if (similarTo && !meaning) query.rest = similarTo.type;
 
@@ -245,7 +245,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     meaning,
   };
   // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
-  const reach = similarTo || (query.rest && !byRules) ? SHOWN * 2 : undefined;
+  const reach = similarTo || (query.rest && byRules !== true) ? SHOWN * 2 : undefined;
   const saved = shopper.kind === "member" && shopper.personalized && !options.cheapestFirst ? (await turn.memories?.() ?? notReady).saved : [];
   // "치마는 안 입으니까 다른 거", "치마 말고 다른 거"의 치마는 찾는 옷이 아니다. "치마 보여 줘. 붙는 건 싫어요"의 치마는 찾는 옷이다.
   const wanted = clausesOf(turn.text).filter((clause) => !refusesKind.test(clause) && !saysOther.test(clause));
@@ -260,8 +260,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // 손님이 말하지 않은 대상(성별)은 모델이나 규칙이 짐작해 넣은 것이라, 하나도 없으면 먼저 푼다.
   const { target, ...unsexed } = query.conditions;
   const isGuessedSex = target !== undefined && target !== "키즈" && !said.target;
-  // 규칙으로 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
-  const wished = byRules ? "" : query.rest;
+  // 규칙으로 다 읽은 말은 모두 조건이 되었고, 남은 말은 옷 종류뿐이다.
+  const wished = byRules === true ? "" : query.rest;
   // "그중에", "여기 있는 거", "맞는 것만", "비슷한 옷"은 그 테두리 안에서 찾아 달라는 말이라 조건을 풀지 않는다.
   const mayLoosen = !options.among && !onlyFitting && !similarTo;
   // 조건도 남은 말도 없으면 번호순으로 아무 옷이나 나오므로 마지막 조건은 풀지 않는다. 짐작한 대상은 조건으로 세지 않는다.
@@ -292,8 +292,8 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const text = [
     turn.isRetry && "말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. ",
     isGuessedSex && !used.conditions.target && `${target} 옷 가운데는 없어서 모든 옷에서 찾았어요. `,
-    // 어울리는 옷의 색은 AI가 골랐을 수 있어 뺐다고 말하지 않는다.
-    used.dropped && !(base && used.dropped.colors) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
+    // 어울리는 옷의 색은 손님이 말했을 때만 뺐다고 말한다. 아니면 AI가 고른 색이다.
+    used.dropped && !(base && used.dropped.colors && !used.dropped.colors.some((color) => said.colors?.includes(color))) && `${conditionWords(used.dropped).join(", ")} 조건에 맞는 옷이 없어서 그 조건은 뺐어요. `,
     unfitted,
     `${place}${words.found} ${found.length}벌 골라 왔어요.`,
     onlyFitting && profile && " 치수를 보고 몸에 맞는 옷만 골랐어요.",
@@ -309,12 +309,14 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   return { content, ends: true };
 }
 
+/** 손님이 바로 앞에서 한 말. 남의 옷 이야기였는지 볼 때 쓴다. */
+export const saidBefore = ({ turns }: Conversation) => turns.slice(-3).flat().flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
+
 /** 이번 대화에서 바로 지키고, 저장할 곳이 있으면 "기억해 줘" 단추를 준다. 저장은 손님이 눌러야 하고, 화면이 한다. */
 async function rememberTaste(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   const { conversation, shopper, signal, send } = turn;
   // 남이 입을 옷 이야기는 손님의 취향이 아니다. "엄마 선물 찾아요" 다음에 온 "치마는 안 입어요"도 누구 이야기인지 알 수 없다.
-  const before = conversation.turns.slice(-3).flat().flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
-  const tastes = [...before, turn.text].some((text) => namesOther.test(text)) ? [] : readTastes(raw, turn.text);
+  const tastes = [...saidBefore(conversation), turn.text].some((text) => namesOther.test(text)) ? [] : readTastes(raw, turn.text);
   if (tastes.length === 0) return { content: "기억하지 않았음. 손님이 늘 좋아하거나 피한다고 분명히 말한 옷 종류, 색, 가격만 기억할 수 있음. 기억했다고 말하지 말고 손님의 말에 답할 것" };
   // 맞춤 추천을 끈 손님에게는 저장해도 쓰지 않으므로 기억하겠다고 하지 않는다.
   const canSave = shopper.kind === "guest" || (shopper.kind === "member" && shopper.personalized);

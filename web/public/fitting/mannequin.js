@@ -12,9 +12,11 @@ export function mould(body,limbs,{from=null,soft=false}){
   // 같은 자리의 점을 묶는다. 팔과 몸통의 경계도 이웃과 고르게 이어 겨드랑이에 주름이 남지 않게 한다
   const key=new Map(),id=new Uint32Array(n);let m=0;for(let i=0;i<n;i++){const k=Math.round(P.getX(i)*2e4)+","+Math.round(P.getY(i)*2e4)+","+Math.round(P.getZ(i)*2e4);if(!key.has(k))key.set(k,m++);id[i]=key.get(k)}
   const ix=(body.userData.full??g.index).array,ends=(()=>{const seen=new Set(),o=[];for(let e=0;e<ix.length;e+=3)for(let q=0;q<3;q++){const a=id[ix[e+q]],b=id[ix[e+(q+1)%3]],k=a<b?a*m+b:b*m+a;if(a!==b&&!seen.has(k)){seen.add(k);o.push(a,b)}}return Uint32Array.from(o)})();
+  // 점마다 이웃을 한 줄로 모아 둔다. 옮길 점만 돌아 계산이 짧다
+  const start=new Uint32Array(m+1);for(const a of ends)start[a+1]++;for(let a=0;a<m;a++)start[a+1]+=start[a];const next=new Uint32Array(ends.length),fill=start.slice();for(let i=0;i<ends.length;i++)next[fill[ends[i]]++]=ends[i^1];
   /** 이웃의 평균 쪽으로 옮기기를 되풀이한다. w: 점마다 옮기는 비율(없으면 k) */
-  const spread=(v,w,rounds,k)=>{const z=v.length/m,own=w?ends.filter((_,i)=>w[ends[i]]||w[ends[i^1]]):ends,sum=new Float32Array(v.length),cnt=new Float32Array(m);for(let i=0;i<own.length;i+=2){cnt[own[i]]++;cnt[own[i+1]]++}
-    for(let t=0;t<rounds;t++){sum.fill(0);for(let i=0;i<own.length;i+=2){const a=z*own[i],b=z*own[i+1];for(let c=0;c<z;c++){sum[a+c]+=v[b+c];sum[b+c]+=v[a+c]}}for(let a=0;a<m;a++){const r=w?w[a]:k;if(cnt[a]&&r)for(let c=0;c<z;c++)v[z*a+c]+=(sum[z*a+c]/cnt[a]-v[z*a+c])*r}}};
+  const spread=(v,w,rounds,k)=>{const z=v.length/m,own=[];for(let a=0;a<m;a++)if(start[a+1]>start[a]&&(w?w[a]:k))own.push(a);const to=new Float32Array(z*own.length);
+    for(let t=0;t<rounds;t++){for(let i=0;i<own.length;i++){const a=own[i],s=start[a],e=start[a+1],r=w?w[a]:k;for(let c=0;c<z;c++){let q=0;for(let j=s;j<e;j++)q+=v[z*next[j]+c];to[z*i+c]=v[z*a+c]+(q/(e-s)-v[z*a+c])*r}}for(let i=0;i<own.length;i++)for(let c=0;c<z;c++)v[z*own[i]+c]=to[z*i+c]}};
   const near=new Float32Array(m);for(let i=0;i<n;i++)near[id[i]]=arm[i];spread(near,null,25,.6);
   // 머리: 이목구비 없이 달걀 모양
   {let y0=9,y1=-9,z0=9,z1=-9,x1=0;const own=[];for(let i=0;i<n;i++)if(head[i]>=.5){own.push(i);y0=Math.min(y0,at[3*i+1]);y1=Math.max(y1,at[3*i+1]);z0=Math.min(z0,at[3*i+2]);z1=Math.max(z1,at[3*i+2])}

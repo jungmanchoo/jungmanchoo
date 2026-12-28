@@ -37,14 +37,14 @@ test("분명한 말은 규칙으로 찾거나 재고, 그렇다고 알린다", a
 
   clerk.state.script = [down()];
   const measured = await talkLater("이거 저한테 맞아요?", { page: slacks });
-  expect(saidIn(measured)).toEqual([expect.stringMatching(/^지금은 간단한 말만 알아들을 수 있어요\. M이 맞아요\./)]);
+  expect(saidIn(measured)).toEqual([expect.stringMatching(/^M이 맞아요\./)]);
   expect(labelsIn(measured)).toContain("차콜 M 담기");
 
   clerk.state.script = [down()];
   const missed = await talkLater("1천원 이하 바지", { who: "guest" });
   expect(saidIn(missed)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 1,000원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?"]);
   expect(missed.slice(-2)).toEqual([{ type: "notFound", conditions: ["1,000원 이하", "바지"] }, { type: "done" }]);
-  expect(clerk.state.heard).toHaveLength(3);
+  expect(clerk.state.heard).toHaveLength(2);
 });
 
 test("분명하지 않은 말에는 답하기 어렵다고 하고, 준 단추는 AI 없이 모두 답한다", async () => {

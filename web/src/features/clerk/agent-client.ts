@@ -19,7 +19,7 @@ export const askAgent = (request: ClerkRequest, signal: AbortSignal): AsyncGener
 async function* withoutAskSeller(events: AsyncGenerator<ClerkEvent>): AsyncGenerator<ClerkEvent> {
   for await (const event of events) {
     if (shows.askSeller) yield event;
-    else if (event.type === "say") yield { ...event, text: event.text.replace(/\s*[^.?!]*판매자[^.?!]*[까어]요\?/g, "") || "상품 정보에 적혀 있지 않아요." };
+    else if (event.type === "say") yield { ...event, text: event.text.replace(/\s*[^.?!]*판매자(님)?(에게|께|한테)[^.?!]*(묻|물|여쭤|여쭐|여쭈|문의|질문|확인|전해|전달)[^.?!]*[.?!]?/g, "") || "상품 정보에 적혀 있지 않아요." };
     else if (event.type === "offer") {
       const offers = event.offers.filter(({ kind }) => kind !== "askSeller");
       if (offers.length > 0) yield { ...event, offers };

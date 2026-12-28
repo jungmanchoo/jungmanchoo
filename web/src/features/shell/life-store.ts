@@ -91,7 +91,7 @@ const empty = () => ({
   looks: [{ id: "look1", name: "출근하는 날", outfit: { top: pick("oxford", "화이트"), bottom: pick("slacks", "차콜", "M", 4) } }] as Look[],
   photoClothes: [], posts: samplePosts,
   comments: { p1: [{ name: "수아", text: "코트 색 뭐예요?" }, { name: "하린", text: "차콜이에요." }], p3: [{ name: "유나", text: "올리브 잘 어울려요. 사세요!" }], p9: [{ name: "수아", text: "사세요. 두 번 사세요." }, { name: "민재", text: "검정 바지랑 딱이에요." }], p7: [{ name: "하린", text: "몇 cm 줄이셨어요?" }, { name: "서연", text: "6cm요!" }] },
-  reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], searches: ["슬랙스", "니트"], counted: { day: "", words: [] }, taste: null, togetherId: null, marks: {},
+  reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], searches: [], counted: { day: "", words: [] }, taste: null, togetherId: null, marks: {},
 });
 
 export const useLife = create<LifeState>()(
