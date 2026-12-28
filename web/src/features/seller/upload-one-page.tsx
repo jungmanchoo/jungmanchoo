@@ -8,6 +8,7 @@ import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
+import { topic } from "@/features/fit/fit-words";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 import { changedStock, countLeft, explainRefusal, extraMeasures, findBlankRows, findOddValues, findUnreadable, genderNames, isUnknown, measures, priceOf, toCheck, toInput, toProduct } from "./draft-rules";
 import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
@@ -121,7 +122,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
     const save = (row: Draft["rows"][number]) => ({
       ...row, values: { ...row.values, ...Object.fromEntries(measures[draft.kind].map(({ key }) => [key, value(key, row.values[key] ?? "")])) }, stock: row.stock.map((old, index) => value(`stock${index}`, old)),
     });
-    return box(asksSize ? `${blank.size} 치수와 재고를 알려 주세요` : `${blank.size} 재고를 알려 주세요`, "", <>
+    return box(asksSize ? `${blank.size} 치수와 재고를 알려 주세요` : `${blank.size} 재고를 알려 주세요`, asksSize ? "단면은 옷을 펴 놓고 잰 폭이에요. 둘레를 쟀으면 반으로 나눠 적어 주세요." : "", <>
       <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-5">
         {fields.map(({ id, label, old }) => <label key={id} htmlFor={`answer-${id}`} className="font-bold">{label}<input id={`answer-${id}`} inputMode="decimal" value={value(id, old)} onChange={(event) => setCells({ ...cells, [id]: id.startsWith("stock") ? event.target.value.replace(/\D/g, "") : event.target.value })} className="field mt-1 !h-12" /></label>)}
       </div>
@@ -205,6 +206,9 @@ function summaryOf(draft: Draft): string {
   return [`사이즈 ${draft.rows.length}개`, `치수 ${values}칸`, `재고 ${stocks}칸`, draft.fabric && "옷감", draft.note && "설명"].filter(Boolean).join(", ");
 }
 
+/** 좁은 표에서 "엉덩이단면"이 두 줄로 나뉠 자리를 준다. */
+const inTwoLines = (label: string) => label.replace(/단면$/, " 단면");
+
 /** 채워진 값을 모두 펼쳐 보고 고치는 곳 */
 function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
   const odd = findOddValues(draft);
@@ -227,7 +231,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
         <div className="flex items-center justify-between"><h3 className="text-lg font-black">사이즈와 재고</h3>{nextSize && <Button tone="line" onClick={() => onChange({ ...draft, rows: [...draft.rows, { size: nextSize, values: {}, stock: draft.colors.map(() => "") }].sort((a, b) => sizeOrder.indexOf(a.size) - sizeOrder.indexOf(b.size)) })}>{nextSize} 추가</Button>}</div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[430px]">
-            <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{needed.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{label}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}{extra.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1 text-stone-600">{label}(cm)</th>)}</tr></thead>
+            <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{needed.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{inTwoLines(label)}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}{extra.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1 text-stone-600">{inTwoLines(label)}(cm)</th>)}</tr></thead>
             <tbody>
               {draft.rows.map((row) => (
                 <tr key={row.size}><th scope="row" className="pr-2 text-left font-black">{row.size}</th>
@@ -239,7 +243,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
             </tbody>
           </table>
         </div>
-        {extra.length > 0 && <p className="mt-2 text-stone-700">{extra.map(({ label }) => label).join(", ")}은 몰라도 돼요.{draft.kind === "pants" && " 안쪽 기장을 적으면 손님이 줄일 길이까지 알 수 있어요."}</p>}
+        {extra.length > 0 && <p className="mt-2 text-stone-700">{topic(extra.map(({ label }) => label).join(", "))} 몰라도 돼요.{draft.kind === "pants" && " 안쪽 기장을 적으면 손님이 줄일 길이까지 알 수 있어요."}</p>}
       </div>
       <Choices legend="누가 입나요?" options={(["female", "male", "unisex"] as const).map((value) => ({ value, label: genderNames[value] }))} value={draft.gender ?? null} onChange={(gender) => onChange({ ...draft, gender })} />
       <label htmlFor="draft-note" className="font-bold">상품 설명<textarea id="draft-note" value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} className="field mt-1 !h-28 py-3" /></label>
