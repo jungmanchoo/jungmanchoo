@@ -9,6 +9,8 @@ export type FindOptions = { count: number; among?: string[]; except?: string[]; 
 
 export class GarmentStore {
   private readonly logger = new Logger(GarmentStore.name);
+  /** 답마다 마지막으로 읽은 뜻. 조건을 풀어 다시 찾을 때 같은 말을 또 묻지 않고, 멈춘 AI를 다시 기다리지도 않는다. */
+  private readonly meanings = new WeakMap<AbortSignal, { rest: string; meaning: number[] | null }>();
   constructor(private readonly db: Db, private readonly embed: Embed | null) {}
 
   /** 조건으로 거르고, 낱말과 뜻의 순위를 합친다. (12/24 소망 결정) 모자라면 조건만 맞는 옷으로 채운다. */
@@ -58,13 +60,16 @@ export class GarmentStore {
   /** 뜻을 읽는 AI가 늦거나 멈춰도 검색은 되어야 하므로, 그때는 낱말 순위만 쓴다. */
   private async meaningOf(rest: string, signal?: AbortSignal): Promise<number[] | null> {
     if (!rest || !this.embed) return null;
+    const kept = signal && this.meanings.get(signal);
+    if (kept?.rest === rest) return kept.meaning;
+    let meaning: number[] | null = null;
     try {
-      const [meaning] = await this.embed([rest], signal, true);
-      return meaning ?? null;
+      meaning = (await this.embed([rest], signal, true))[0] ?? null;
     } catch (error) {
       signal?.throwIfAborted();
       this.logger.error(`뜻 검색을 건너뜀: ${error instanceof Error ? error.message : error}`);
-      return null;
     }
+    if (signal) this.meanings.set(signal, { rest, meaning });
+    return meaning;
   }
 }
