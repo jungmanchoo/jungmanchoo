@@ -43,19 +43,20 @@ export async function compareClothes(raw: Record<string, unknown>, turn: Turn): 
   const seen = await Promise.all(garments.map(async (garment): Promise<Seen> => ({ garment, size: sizeOf(garment), reviews: await store.reviewsOf(garment.id) })));
   const shown = seen.sort((a, b) => fitRank(b) - fitRank(a) || (starsOf(b) ?? 0) - (starsOf(a) ?? 0) || a.garment.price - b.garment.price || a.garment.id.localeCompare(b.garment.id)).slice(0, MOST);
 
+  const isGuessed = profile !== null && isGuessedFor(garments, profile);
   const row = (label: string, value: (one: Seen) => string | null) => ({ label, values: shown.map(value) });
   const rows = [
     row("가격", ({ garment }) => won(garment.price)),
-    ...(profile ? [row(isGuessedFor(garments, profile) ? "사이즈(짐작한 치수로)" : "사이즈", ({ size }) => (size === false ? "맞는 사이즈 없음" : size))] : []),
+    ...(profile ? [row(isGuessed ? "사이즈(짐작한 치수로)" : "사이즈", ({ size }) => (size === false ? "맞는 사이즈 없음" : size))] : []),
     row("소재", ({ garment }) => garment.material.split(" / ")[0]!.trim() || null),
     row("후기", ({ reviews }) => reviews && `별점 ${reviews.stars.toFixed(1)} (${reviews.count}개)`),
   ].filter(({ values }) => values.some((value) => value !== null));
 
-  const reason = reasonFor(shown);
+  const reason = reasonFor(shown, isGuessed);
   const [first] = shown;
   const count = shown.length === 2 ? "두 벌" : "세 벌";
   const text = reason ? `${count} 가운데 ${object(first!.garment.name)} 권해 드려요. ${reason}`
-    : first!.size === false ? `${count} 모두 맞는 사이즈가 없어서 하나를 권하지는 않을게요.` : `${count}이 비슷해서 하나를 고르기 어려워요. 값을 보고 골라 보세요.`;
+    : first!.size === false ? `${isGuessed ? "짐작한 치수로 보면 " : ""}${count} 모두 맞는 사이즈가 없어서 하나를 권하지는 않을게요.` : `${count}이 비슷해서 하나를 고르기 어려워요. 값을 보고 골라 보세요.`;
   const card: ClerkEvent = { type: "compare", productIds: shown.map(({ garment }) => garment.id), rows, pick: reason ? first!.garment.id : null };
   send({ type: "say", text });
   send(card);
@@ -69,10 +70,10 @@ export async function compareClothes(raw: Record<string, unknown>, turn: Turn): 
 }
 
 /** 맨 앞의 옷을 권하는 까닭. 다른 옷보다 나은 것만 말하고, 나은 것이 없으면 null */
-function reasonFor([first, ...others]: Seen[]): string | null {
+function reasonFor([first, ...others]: Seen[], isGuessed: boolean): string | null {
   if (!first || others.length === 0 || first.size === false) return null;
   const reasons = [];
-  if (first.size && others.every(({ size }) => size === false)) reasons.push("맞는 사이즈가 있는 옷은 이것뿐이에요.");
+  if (first.size && others.every(({ size }) => size === false)) reasons.push(`${isGuessed ? "짐작한 치수로 보면 " : ""}맞는 사이즈가 있는 옷은 이것뿐이에요.`);
   const [mine, rest] = [starsOf(first), others.map(starsOf).filter((stars) => stars !== null)];
   // 화면에는 소수 첫째 자리까지 보이므로, 보이는 값이 같으면 더 높다고 하지 않는다.
   if (mine !== null && rest.length > 0 && rest.every((stars) => stars.toFixed(1) < mine.toFixed(1))) reasons.push(`후기가 ${MIN_REVIEWS}개 이상인 옷 가운데 별점이 가장 높아요.`);

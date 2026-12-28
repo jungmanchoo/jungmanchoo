@@ -87,6 +87,8 @@ describe("고르기와 값", () => {
     const labels = async (shopper: Shopper) => (await compare([{}, {}], { shopper })).card.rows.map(({ label }) => label);
     expect(await labels(guessed)).toContain("사이즈(짐작한 치수로)");
     expect(await labels(me)).toContain("사이즈");
+    expect((await compare([{ sizes: tooSmall }, {}], { shopper: guessed })).said).toContain("짐작한 치수로 보면 맞는 사이즈가 있는 옷은 이것뿐이에요.");
+    expect((await compare([{ sizes: tooSmall }, { sizes: tooSmall }], { shopper: guessed })).said).toMatch(/^짐작한 치수로 보면 두 벌 모두/);
   });
 
   test("섞여 있으면 많은 종류만 견준다", async () => {
