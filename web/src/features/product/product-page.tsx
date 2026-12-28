@@ -1,5 +1,5 @@
 "use client";
-import { Check, ChevronRight, Star } from "lucide-react";
+import { Check, ChevronRight, Rotate3d, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "react";
@@ -16,7 +16,9 @@ import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
+import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { FittingLink } from "@/features/fit/fitting-link";
+import { type Fitting, isSimilar, useFitting } from "@/features/fit/fitting-list";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
@@ -60,6 +62,8 @@ const NoFit = () => <p className="grid h-[clamp(270px,38vw,500px)] place-items-c
 
 const wornHeight = "h-[clamp(270px,38vw,500px)] w-full";
 
+const SizeName = ({ name, picked }: { name: Size; picked: boolean }) => <p className="text-center"><b className={`inline-block rounded-full px-4 text-lg ${picked ? "bg-ink text-white" : "text-stone-600"}`}>{name}</b></p>;
+
 function Compare({ product, wearer, color, pair, size }: { product: Product; wearer: Member; color: ProductColor; pair: Size[]; size: Size | null }) {
   const models = useProductModels(product.id, pair, color.name);
   const [angle, setAngle] = useState(0);
@@ -76,7 +80,7 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
           const label = `${product.name} ${shownSize} 사이즈를 입은 모습`;
           return (
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
-              <p className="text-center"><b className={`inline-block rounded-full px-4 text-lg ${shownSize === size ? "bg-ink text-white" : "text-stone-600"}`}>{shownSize}</b></p>
+              <SizeName name={shownSize} picked={shownSize === size} />
               <WornView model={models[index]} label={label} className={wornHeight} angle={angle} onTurn={(by) => setAngle((now) => now + by)}
                 instead={!fit.known ? <NoFit /> : <Mannequin body={wearer.body} label={label} className={wornHeight}
                   items={[
@@ -94,6 +98,44 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
   return models.some((model) => model?.files) ? shown : <Magnifier>{shown}</Magnifier>;
 }
 
+/** 준비해 둔 3D 체형이 이 옷을 입은 모습. 3D로 만든 옷이 없으면 몸만 보여 주고, 그렇다고 적는다. */
+function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture }: { product: Product; member: Member | null; wearer: Member; fitting: Fitting; pair: Size[]; size: Size | null; onPicture: () => void }) {
+  const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
+  const { body, garment } = fitting;
+  // 손님의 몸이 아니라 준비해 둔 몸이므로 누구인지 적는다.
+  const who = <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isSimilar(fitting, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>;
+  const lines = (shownSize: Size) => {
+    const fit = measureFit(wearer.body, product.sizes.find((item) => item.size === shownSize)!, wearer.preference);
+    if (!fit.known) return <p className="mt-2 text-center">{UNKNOWN_FIT}</p>;
+    // 준비해 둔 몸은 둘레만 적혀 있어서, 비회원에게는 어깨와 바지 길이를 말하지 않는다.
+    return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => label !== "어깨" && !(label === "길이" && product.kind === "pants")) }} />;
+  };
+  return (
+    <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
+      {!garment && <>
+        <AvatarView bodyId={body.id} wearing={null} label="3D 아바타" group={group} className={wornHeight} />
+        {who}
+        <div className="my-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-white px-4 py-3"><p className="font-bold">이 옷은 아직 3D로 입혀 볼 수 없어요</p><Button tone="line" onClick={onPicture}>상품 사진 보기</Button></div>
+      </>}
+      <div className={pair.length > 1 ? "grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400" : ""}>
+        {pair.map((shownSize, index) => {
+          const file = garment?.sizes.get(shownSize);
+          return (
+            <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
+              <SizeName name={shownSize} picked={shownSize === size} />
+              {garment && (file
+                ? <><AvatarView bodyId={body.id} wearing={{ garment: garment.id, size: file }} label={`${product.name} ${shownSize} 사이즈를 입은 3D 아바타`} group={group} className={wornHeight} />{who}</>
+                : <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">이 사이즈는 아직 3D로 입혀 볼 수 없어요.</p>)}
+              {lines(shownSize)}
+            </div>
+          );
+        })}
+      </div>
+      {member && <p className="mt-2 text-center text-sm text-stone-600">핏은 아바타가 아니라 내 치수로 계산했어요.</p>}
+    </div>
+  );
+}
+
 export function ProductPage({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useProduct(id);
   if (isPending) return <div className="wrap grid gap-12 pt-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><BoxLoading className="h-[clamp(420px,56vw,720px)]" /><div className="grid content-start gap-4"><BoxLoading className="h-10 w-2/3" /><BoxLoading className="h-10 w-1/3" /><BoxLoading className="h-28" /><BoxLoading className="h-16" /></div></div>;
@@ -101,17 +143,20 @@ export function ProductPage({ id }: { id: string }) {
   return <ProductDetail key={id} {...data} />;
 }
 
-function Answer({ member, best, product, hasFitting, shown }: { shown: ProductView; member: Member | null; best: SizeFit; product: Product; /** 비슷한 옷 가운데 이 손님에게 맞는 옷이 있는지 */ hasFitting: boolean }) {
+function Answer({ member, best, product, hasFitting, shown, fitting }: { fitting: Fitting | null | undefined; shown: ProductView; member: Member | null; best: SizeFit; product: Product; /** 비슷한 옷 가운데 이 손님에게 맞는 옷이 있는지 */ hasFitting: boolean }) {
   const setShop = useShop((state) => state.set);
   if (!member) {
     const { heightCm, weightKg } = exampleGuest.info;
     return (
       <div className="rounded-xl bg-sunlight px-5 py-4">
-        {shown === "fit" ? <>
+        {shown === "fit" && fitting ? <>
+          <p className="text-xl font-black">키 {fitting.body.heightCm}cm 아바타예요</p>
+          <p className="mt-1">내 키와 몸무게를 적으면 나와 비슷한 체형으로 바뀌고, 맞는 사이즈를 알려 드려요.</p>
+        </> : shown === "fit" && fitting === null ? <>
           <p className="text-xl font-black">마네킹이 입은 모습이에요</p>
           <p className="mt-1">키 {heightCm}cm, 몸무게 {weightKg}kg이에요. 내 키와 몸무게를 적으면 내 몸으로 바뀌어요.</p>
         </> : <p className="text-xl font-black">내 키와 몸무게를 적으면 맞는 사이즈를 알려 드려요</p>}
-        <Link href="/join" onClick={() => setShop({ returnTo: `/products/${product.id}` })} className="press mt-1 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{shown === "fit" ? "내 몸으로 바꿔 보기" : "내 몸에 입혀 보기"}</Link>
+        <Link href="/join" onClick={() => setShop({ returnTo: `/products/${product.id}` })} className="press mt-1 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{shown === "fit" ? fitting ? "내 체형으로 바꿔 보기" : "내 몸으로 바꿔 보기" : "내 몸에 입혀 보기"}</Link>
       </div>
     );
   }
@@ -154,7 +199,8 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const cart = useCart().data;
   const add = useAddToCart();
   const leftOf = (of: Size | null) => stock.find((item) => item.size === of && item.colorName === colorName)?.left ?? null;
-  const wearer = member ?? exampleGuest;
+  const avatar = useFitting(product, member);
+  const wearer = member ?? avatar?.guest ?? exampleGuest;
   const best = bestFit(wearer.body, product, wearer.preference);
   const sizes = product.sizes.map((item) => item.size);
   // 맞는다고 확인한 사이즈만 미리 골라 둔다. 체형을 모르거나 맞는 사이즈가 없으면 손님이 직접 고른다.
@@ -163,11 +209,15 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const [askedSize, setAskedSize] = useState(false);
   const sizeBox = useRef<HTMLFieldSetElement>(null);
   // 고르기 전에는 가장 가까운 사이즈를 입은 모습을 보여 준다.
-  const shownSize = size ?? best.garment.size;
+  // 비회원에게는 3D로 만들어 둔 사이즈 가운데 화면의 아바타에게 가장 가까운 것을 보여 준다.
+  const isMade = (of: Size) => !avatar?.garment || avatar.garment.sizes.has(of);
+  const shownSize = size ?? (member ? best : bestFit(wearer.body, { ...product, sizes: product.sizes.filter((item) => isMade(item.size)) }, wearer.preference)).garment.size;
   // 새로 고른 사이즈와 바로 전에 고른 사이즈를 나란히 둔다. 그래서 고르는 단추가 한 줄이어도 아무 두 사이즈나 견줄 수 있다.
   const [lastSize, setLastSize] = useState<Size | null>(null);
   const shownAt = sizes.indexOf(shownSize);
-  const other = lastSize ?? sizes[shownAt + 1] ?? sizes[shownAt - 1];
+  // 옆에는 3D로 볼 수 있는 사이즈만 둔다.
+  const other = [lastSize, sizes[shownAt + 1], sizes[shownAt - 1], ...sizes].find((item) => item && item !== shownSize && isMade(item));
+  const pair = sizes.filter((item) => item === shownSize || item === other);
   const [colorName, setColorName] = useState(product.colors[0].name);
   // 카드를 눌러 왔으면 카드에 보이던 그림을 그대로 보여 주고, 다른 길로 왔으면 입은 모습을 먼저 보여 준다.
   const [shown, setShown] = useKept<ProductView>(place, "shown", openedProduct(product.id)?.view ?? "fit");
@@ -242,7 +292,9 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             </div>
             {shown === "picture"
               ? <ProductPhotos product={product} color={color} onWear={() => setShown("fit")} />
-              : <Compare product={product} wearer={wearer} color={color} size={size} pair={sizes.filter((item) => item === shownSize || item === other)} />}
+              : avatar === undefined ? <BoxLoading className="h-[clamp(420px,56vw,720px)]" />
+              : avatar ? <AvatarCompare product={product} member={member} wearer={wearer} fitting={avatar} size={size} pair={pair} onPicture={() => setShown("picture")} />
+              : <Compare product={product} wearer={wearer} color={color} size={size} pair={pair} />}
           </div>
         </ViewTransition>
 
@@ -258,8 +310,8 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             </button>
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
-          <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} /></div>
-          <FittingLink productId={product.id} kind={kind} size={shownSize} info={wearer.info} mine={!!member} />
+          <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} fitting={avatar} /></div>
+          {avatar && <FittingLink productId={product.id} kind={kind} size={shownSize} fitting={avatar} similar={isSimilar(avatar, member)} />}
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, sizes.length)}, minmax(0, 1fr))` }}>

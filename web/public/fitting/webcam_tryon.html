@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>3D 쇼핑 - Take a Look</title>
-<script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add("em")</script>
+<script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add("em");if(/[?&]shop\b/.test(location.search))document.documentElement.classList.add("shop")</script>
 <style>
 html.em body{background:#e4ded4!important}
 html,body{margin:0;height:100%;background:#1b1d21;color:#f2f2f0;font:15px system-ui,"Apple SD Gothic Neo",sans-serif;overflow:hidden}
@@ -52,7 +52,7 @@ nav a{color:#f2f2f0;padding:9px 2px}nav summary{cursor:pointer;padding:9px 4px;c
 #spaceBox canvas{display:block;width:100%}#after{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:#fff;color:#1b1d21;font-weight:700;font-size:clamp(17px,1.7vw,26px);padding:12px 22px;border-radius:999px;box-shadow:0 6px 24px #0004;max-width:88vw;text-align:center;word-break:keep-all;z-index:2;pointer-events:none}body.mirror:not(.ar) #after{left:25%}#spaceBox{border-left:3px solid #f2f2f0;padding-left:10px;margin-top:6px!important}#feelBox #spaceAt button{padding:3px 9px;font-size:13px;border-radius:999px}#feelMany{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:13px}#feelMany i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 /* 아바타와 내 영상을 나란히: 왼쪽 반은 아바타, 오른쪽 반은 내 영상 */
 @media(min-width:761px){body.mirror:not(.ar) #stage{right:50%}body.mirror:not(.ar) #pip{left:50%;right:0;top:0;bottom:0;width:50%;height:100%;aspect-ratio:auto;border-radius:0;object-fit:cover}body.mirror:not(.ar) #feelBox{right:auto;left:16px;bottom:16px;width:204px}body.mirror:not(.ar) #infoBox{right:calc(50% + 16px)}body.mirror:not(.ar) #back{left:75%;top:auto;bottom:20px;max-width:46vw;font-size:clamp(20px,2.2vw,36px)}body.mirror:not(.ar) #say{left:25%;max-width:44vw}body.mirror:not(.ar) nav{max-width:calc(50vw - 32px)}}
-#mended{position:fixed;left:264px;bottom:16px;z-index:6;background:#fffe;color:#22242a;border-radius:6px;padding:8px 12px;font-size:15px;font-weight:600}#mended[hidden]{display:none}</style>
+#mended{position:fixed;left:264px;bottom:16px;z-index:6;background:#fffe;color:#22242a;border-radius:6px;padding:8px 12px;font-size:15px;font-weight:600}#mended[hidden]{display:none}</style><link rel="stylesheet" href="./look.css?v=1">
 <script src="./guard.js?v=1"></script><script type="importmap">{"imports":{"three":"/photos/3d/vendor/three/three.module.js","three/addons/":"/photos/3d/vendor/three/addons/"}}</script></head>
 <body>
 <div id="after" hidden aria-live="polite"></div><div id="stage"><video id="cam" playsinline muted></video><canvas id="bg"></canvas><canvas id="gl"></canvas><canvas id="hands"></canvas></div>
@@ -85,11 +85,11 @@ const amb=new T.HemisphereLight(0xffffff,0x777788,2.2);scene.add(amb);const sun=
 const duo=()=>innerWidth>760&&document.body.classList.contains("mirror")&&!document.body.classList.contains("ar"),wide=()=>duo()?innerWidth/2:innerWidth;
 const resize=()=>{R.setSize(wide(),innerHeight,false);view.aspect=wide()/innerHeight;view.updateProjectionMatrix()};addEventListener("resize",resize);resize();
 
-const PULL={value:0},PULLT={get value(){return PULL.value===1?1:A?.feelT?(A.feelT.mode==="touch"?3:2):0}},EMBED=new URLSearchParams(location.search).has("embed"),PLAIN=EMBED&&new URLSearchParams(location.search).has("plain");let room=null,roomName="fit",feelKind="press";
+const PULL={value:0},PULLT={get value(){return PULL.value===1?1:A?.feelT?(A.feelT.mode==="touch"?3:2):0}},EMBED=new URLSearchParams(location.search).has("embed"),PLAIN=EMBED&&new URLSearchParams(location.search).has("plain"),/* 상품 화면의 "입은 모습"에 들어간 창: 방을 그리지 않고, 옆으로만 돌고, 화면을 내리는 것을 막지 않는다 */SHOP=EMBED&&new URLSearchParams(location.search).has("shop");if(SHOP){/* 키 185cm 체형까지 머리와 발이 다 보이는 자리 */view.position.set(0,.895,3.2);orbit.target.set(0,.845,0);orbit.update();orbit.enableZoom=orbit.enablePan=false;orbit.minPolarAngle=orbit.maxPolarAngle=orbit.getPolarAngle()}let room=null,roomName="fit",feelKind="press";
 // 동작마다 어울리는 장소와, 그 장면이 잘 보이는 자리(보는 곳, 바라보는 점)
 const PLACE={golf:"golf",tennis:"tennis",climb:"climb",hike:"mountain",swim:"under",squat:"gym",guest:"wedding",talk:"interview"},LOOKAT={hike:[[-.35,1.25,3.9],[.05,.98,0]],swim:[[.35,.95,3.7],[.12,1.12,-.1]],climb:[[1.9,1.75,3.0],[0,1.35,-.2]],guest:[[-1.0,1.5,3.7],[-.95,.95,-.6]],tennis:[[.75,1.6,3.9],[-.55,.95,-.5]],talk:[[3.7,1.5,1.0],[0,.8,.72]]};
 const made={},roomOf=n=>made[n]??=SCENES[n]?makeScene(n):makeRoom(n);
-function setRoom(n){roomName=n;if(room)scene.remove(room);room=roomOf(n);room.position.y=-SOLE;room.visible=!arOn;scene.add(room);light();const b=document.getElementById("rooms");if(b)for(const c of b.children)if(c.dataset.r)c.setAttribute("aria-pressed",c.dataset.r===n)}
+function setRoom(n){roomName=n;if(room)scene.remove(room);room=roomOf(n);room.position.y=-SOLE;room.visible=!arOn&&!SHOP;scene.add(room);light();const b=document.getElementById("rooms");if(b)for(const c of b.children)if(c.dataset.r)c.setAttribute("aria-pressed",c.dataset.r===n)}
 function light(){if(arOn)return;const q=ROOMS[roomName];amb.color.set(q.sky);amb.groundColor.set(q.ground);amb.intensity=q.amb;sun.color.set(q.sun);sun.intensity=q.sunI;sun.position.set(...q.at)}
 // 내 몸에 입힐 때: 카메라에 찍힌 방의 밝기와 색을 옷에도 입힌다
 const lx=document.createElement("canvas").getContext("2d",{willReadFrequently:true});lx.canvas.width=lx.canvas.height=8;let seenLight=null;
@@ -953,7 +953,7 @@ let PRESS={};const D=JSON.parse((await(await fetch("/photos/3d/out/items.json"))
 const isTop=p=>p.kind==="top",mid=(p,n)=>p.sizes[Math.min(n,p.sizes.length-1)],by=i=>D.products.find(p=>p.id===i)??SKIRTS.find(p=>p.id===i);function skirtNow(){const p=SKIRTS.find(p=>p.on===skirtOn);if(p&&!p.sizes.includes(sel.k))sel.k=p.sizes.at(-1);return p}const putSkirt=(p,z)=>{skirtOn=p.on;sel.k=z??undefined;dressOn=bareLegs=false};
 fitSkirts(D);if(!D.products.some(p=>!isTop(p)))throw new Error("바지 상품이 없습니다. 바지를 먼저 등록해 주세요");
 {const w=by(want),wb=new URLSearchParams(location.search).get("body");sel.g=wb&&D.bodies?.some(b=>b[0]===wb)&&(!w||w.g.includes(wb))?wb:w&&!w.g.includes("f")?w.g.at(-1):"f";if(!w&&D.products.some(p=>p.id===SET.first))sel.t=SET.first;if(w?.kind==="skirt")putSkirt(w,new URLSearchParams(location.search).get("size"));else if(w)sel[isTop(w)?"t":"p"]=w.id}
-{const q=new URLSearchParams(location.search);if(q.has("embed")){document.body.classList.add("embed");document.body.classList.toggle("plain",PLAIN);const w=by(want),low=by(q.get("other"));if(w&&isTop(w)){if(low&&!isTop(low)){/* 상의를 비교할 때 하의는 옷장에서 고른 것을 그대로 입힌다 */if(low.kind==="skirt")putSkirt(low,q.get("os"));else{sel.p=low.id;sel.s=q.get("os")||undefined;skirtOn=false}}sel.t=w.id;sel.ts=q.get("size")??undefined}else{sel.t="";if(w?.kind!=="skirt")sel.s=q.get("size")??undefined}}}
+{const q=new URLSearchParams(location.search);if(q.has("embed")){document.body.classList.add("embed");document.body.classList.toggle("plain",PLAIN);const w=by(want),low=by(q.get("other"));if(w&&isTop(w)){if(low&&!isTop(low)){/* 상의를 비교할 때 하의는 옷장에서 고른 것을 그대로 입힌다 */if(low.kind==="skirt")putSkirt(low,q.get("os"));else{sel.p=low.id;sel.s=q.get("os")||undefined;skirtOn=false}}sel.t=w.id;sel.ts=q.get("size")??undefined}else{sel.t="";if(w?.kind!=="skirt")sel.s=q.get("size")??undefined}if(q.has("bare")){/* 3D로 만든 옷이 없는 상품: 다른 옷을 입히지 않고 몸만 보여 준다 */sel.t="";bareLegs=true}}}
 // 휴대폰 5대 화면(phones.html)에서 올 때: 상의와 하의를 사이즈까지 정해서 입힌다
 {const q=new URLSearchParams(location.search),t=by(q.get("top"));if(t){sel.t=t.id;sel.ts=q.get("ts")??undefined;sel.s=q.get("size")??undefined}if(q.has("from")&&!t){const w=by(want);if(w&&!isTop(w)&&w.kind!=="skirt")sel.s=q.get("size")??undefined}if(q.has("phones")){$("home").href="./phones.html";$("home").textContent="다섯 명 보기"}}
 // 처음 들어오면 체형부터 고르고 옷장으로 넘어간다. 주소에 body가 있으면 건너뛴다

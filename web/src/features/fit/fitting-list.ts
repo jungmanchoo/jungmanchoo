@@ -1,0 +1,100 @@
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import type { Product, Size } from "@/features/catalog/catalog-types";
+import { exampleGuest, type Member } from "@/features/shell/shop-store";
+import type { Sex } from "./body";
+
+/*
+ * 서버의 3D 폴더(/photos/3d/)에 있는 목록을 읽어, 이 상품을 누구에게 어느 사이즈로 입혀 두었는지 알려 준다.
+ * 목록에 옷이나 체형이 늘면 코드를 고치지 않아도 따라간다. 파일의 모양은 web/README.md에 있다.
+ */
+type PresetBody = { id: string; sex: Sex; heightCm: number };
+type Part = "waist" | "hip" | "chest";
+type Lists = {
+  bodies: PresetBody[];
+  products: Record<string, { garment: string; bodies: string[] }>;
+  /** 입혀 둔 옷. 이름은 "체형/옷_사이즈" */
+  items: Record<string, { fit?: Partial<Record<Part, { body?: unknown }>> }>;
+  skirts: { id: string; g: string[]; sizes: string[] }[];
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const areTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+
+/** 손으로 적는 파일이라 모양을 확인한다. 다르면 3D만 나오지 않고 상품 화면은 그대로 열린다. */
+const isList = (data: unknown): data is Pick<Lists, "bodies" | "products"> => isRecord(data)
+  && Array.isArray(data.bodies) && data.bodies.every((body) => isRecord(body) && typeof body.id === "string" && typeof body.sex === "string" && typeof body.heightCm === "number")
+  && isRecord(data.products) && Object.values(data.products).every((made) => isRecord(made) && typeof made.garment === "string" && areTexts(made.bodies));
+
+const read = async (name: string): Promise<unknown> => {
+  const answer = await fetch(`/photos/3d/${name}`);
+  return answer.ok ? answer.json().catch(() => null) : null;
+};
+
+const load = async (): Promise<Lists | null> => {
+  const [list, made, setting] = await Promise.all([read("products.json"), read("out/items.json"), read("fitting.json")]);
+  if (!isList(list) || !isRecord(made) || !isRecord(made.items)) return null;
+  const skirts = isRecord(setting) && Array.isArray(setting.skirts) ? setting.skirts.filter((skirt) => isRecord(skirt) && typeof skirt.id === "string" && areTexts(skirt.g) && areTexts(skirt.sizes)) : [];
+  return { ...list, items: made.items as Lists["items"], skirts };
+};
+
+/** 사이트의 사이즈 "M(30)"은 3D 목록에 "M"으로 적혀 있다. */
+const fileSize = (size: Size, made: string[]) => [size, size.replace(/\(.*\)$/, "")].find((name) => made.includes(name));
+
+/** 준비한 체형의 몸 둘레. 그 체형에 입혀 둔 옷에 함께 적혀 있다. 없으면 모르는 값이다. */
+const girthOf = ({ items }: Lists, bodyId: string, part: Part) => {
+  for (const [name, item] of Object.entries(items)) {
+    const cm = item?.fit?.[part]?.body;
+    if (name.startsWith(`${bodyId}/`) && typeof cm === "number") return cm;
+  }
+  return null;
+};
+
+export type Fitting = {
+  body: PresetBody;
+  /** 3D로 만들어 둔 옷. null이면 아직 없어서 몸만 보여 준다. sizes는 사이트의 사이즈를 3D 파일의 사이즈로 잇는다. */
+  garment: { id: string; sizes: Map<Size, string> } | null;
+  /** 체형을 넣지 않은 손님에게 보여 줄 몸. 화면에 선 아바타의 치수다. 체형을 넣었으면 null */
+  guest: Member | null;
+};
+
+function choose(lists: Lists, product: Product, member: Member | null): Fitting | null {
+  const made = lists.products[product.id];
+  const sizesFor = (bodyId: string) => {
+    if (!made) return new Map<Size, string>();
+    const start = `${bodyId}/${made.garment}_`;
+    const files = [
+      ...Object.keys(lists.items).filter((name) => name.startsWith(start)).map((name) => name.slice(start.length)),
+      ...lists.skirts.filter(({ id, g }) => id === made.garment && g.includes(bodyId)).flatMap(({ sizes }) => sizes),
+    ];
+    return new Map(product.sizes.flatMap(({ size }) => { const file = fileSize(size, files); return file ? [[size, file] as const] : []; }));
+  };
+  const { sex, heightCm } = (member ?? exampleGuest).info;
+  // 성별이 같은 체형을 먼저, 그 안에서 키가 가까운 체형을 먼저 둔다.
+  const near = lists.bodies.toSorted((a, b) => Number(b.sex === sex) - Number(a.sex === sex) || Math.abs(a.heightCm - heightCm) - Math.abs(b.heightCm - heightCm));
+  // 체형을 넣은 손님에게 다른 성별의 몸을 보여 주지 않는다. 체형을 모르는 손님에게는 이 옷을 입혀 둔 몸이면 누구든 보여 준다.
+  const usable = member ? near.filter((body) => body.sex === sex) : near;
+  const wearing = usable.find(({ id }) => made?.bodies.includes(id) && sizesFor(id).size > 0);
+  const body = wearing ?? usable[0];
+  if (!body) return null;
+  const [waist, hip, chest] = (["waist", "hip", "chest"] as const).map((part) => girthOf(lists, body.id, part));
+  return {
+    body,
+    garment: wearing ? { id: made.garment, sizes: sizesFor(body.id) } : null,
+    guest: member ? null : {
+      ...exampleGuest, info: { ...exampleGuest.info, sex: body.sex, heightCm: body.heightCm },
+      body: { ...exampleGuest.body, heightCm: body.heightCm, waistGirthCm: waist ?? exampleGuest.body.waistGirthCm, hipGirthCm: hip ?? exampleGuest.body.hipGirthCm, chestGirthCm: chest ?? exampleGuest.body.chestGirthCm },
+    },
+  };
+}
+
+/** 이 손님에게 보여 줄 3D. 목록을 읽는 동안은 undefined, 서버에 3D가 없으면 null */
+export function useFitting(product: Product, member: Member | null): Fitting | null | undefined {
+  const { data, isPending } = useQuery({ queryKey: ["fitting-list"], queryFn: load, staleTime: Infinity, retry: false });
+  if (isPending) return undefined;
+  return data ? choose(data, product, member) : null;
+}
+
+/** 키 차이가 이보다 크면 "비슷한 체형"이라고 하지 않는다. 임시 값 (cm) */
+const SIMILAR_CM = 5;
+export const isSimilar = ({ body }: Fitting, member: Member | null) => !!member && Math.abs(body.heightCm - member.info.heightCm) <= SIMILAR_CM;
