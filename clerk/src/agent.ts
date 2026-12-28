@@ -2,12 +2,12 @@ import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkRequest, isRecord } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Garment } from "./garment.js";
-import { fixedCall, type Prepared, sureOffers } from "./fixed.js";
+import { fixedCall, type Prepared, smallTalk, sureOffers } from "./fixed.js";
 import { checkWords } from "./guard.js";
 import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
 import { won } from "./search/conditions.js";
-import { fitCall, hintedSearch, questionCall } from "./search/known.js";
+import { fitCall, hintedSearch, questionCall, reviewCall } from "./search/known.js";
 import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
@@ -55,6 +55,13 @@ export class Clerk {
   /** 답을 이벤트로 보내고, 다음 말을 알아듣는 데 쓸 대화 한 묶음을 돌려준다. 남길 것이 없으면 null. done과 error는 부르는 쪽이 보낸다. */
   async answer(request: ClerkRequest, shopper: Shopper, conversation: Conversation, signal: AbortSignal, send: (event: ClerkEvent) => void, trace: Trace = { by: "AI", calls: 0 }, memories?: Turn["memories"]): Promise<Message[] | null> {
     const { page } = request;
+    const reply = request.imageUrls.length > 0 ? null : smallTalk(request.text);
+    if (reply) {
+      trace.by = "규칙";
+      send({ type: "say", text: reply });
+      // 대화에 남기지 않아야 인사 다음의 말도 첫 말로 알아듣고, 앞에서 하던 이야기도 끊기지 않는다.
+      return null;
+    }
     const text = await this.withPhotos(request, signal, send, trace);
     if (typeof text !== "string") {
       const { sorry } = text;
@@ -77,7 +84,7 @@ export class Clerk {
     // 글이 정해진 단추, 어느 옷인지 분명한 상품 질문과 사이즈 질문, 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없고 줄 단추도 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     // 이어지는 말은 "치마"처럼 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper)
-      ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) : null)
+      ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) ?? reviewCall(text, looking, conversation) : null)
       ?? (!page.productId && conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) : null) ?? undefined;
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {

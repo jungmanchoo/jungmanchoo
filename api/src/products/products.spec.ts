@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { Db } from "../db.js";
 import { startApp, type TestApp } from "../testing.js";
+import { searchGroups } from "./search-words.js";
 
 let app: TestApp;
 let db: Db;
@@ -143,6 +144,51 @@ test("조건으로 거른다", async () => {
   expect(await find({ q: "_" })).toBe("");
   expect(await find({ q: "코트".normalize("NFD") })).toBe("울 코트");
   expect(await find({ q: "'; DROP TABLE products; --" })).toBe("");
+});
+
+test("낱말은 뜻이 같은 말로도 찾고, 영어는 낱말 전체만, 종류를 가리키는 말은 그 종류만 찾는다", async () => {
+  const color = (name: string, family: "black" | "red") => ({ create: [{ name, hex: "#000000", family }] });
+  await shop("동의어가게", [
+    { name: "Wool Coat", kind: "outer", price: 190000, colors: color("블랙", "black") },
+    { name: "트랙 자켓", kind: "outer", price: 180000 },
+    { name: "Harrington Jacket", kind: "outer", price: 170000 },
+    { name: "울 재킷", kind: "outer", price: 160000 },
+    { name: "Wide Denim", kind: "pants", price: 150000 },
+    { name: "데님 셔츠", kind: "top", price: 140000 },
+    { name: "Light Down Jumper", kind: "outer", price: 130000 },
+    { name: "Button-Down Coach Blouson", kind: "outer", price: 120000, note: "버튼 다운 여밈" },
+    { name: "Basic Sweatshirt", kind: "top", price: 110000 },
+    { name: "Wool Sweater", kind: "top", price: 100000, note: "코트 안에 입기 좋아요" },
+    { name: "Tailored Pants", kind: "pants", price: 90000, colors: color("블랙", "black") },
+    { name: "체크 스커트", kind: "skirt", price: 80000, colors: color("Red", "red") },
+  ]);
+  const find = async (q: string) => (await names({ brand: "동의어가게", sort: "expensive", q })).join();
+  expect(await find("코트")).toBe("Wool Coat,Wool Sweater");
+  // 뜻이 같은 말은 종류가 맞는 옷만 더한다. 니트 설명의 "코트"는 coat로는 안 나온다.
+  expect(await find("COAT")).toBe("Wool Coat");
+  for (const q of ["재킷", "자켓", "jacket", "Jacket"]) expect(await find(q), q).toBe("트랙 자켓,Harrington Jacket,울 재킷");
+  for (const q of ["검정 바지", "검은색 바지", "검정색 팬츠", "black pants"]) expect(await find(q), q).toBe("Tailored Pants");
+  for (const q of ["블랙", "black", "BLACK", "검정"]) expect(await find(q), q).toBe("Wool Coat,Tailored Pants");
+  expect(await find("청바지")).toBe("Wide Denim");
+  expect(await find("패딩")).toBe("Light Down Jumper");
+  expect(await find("맨투맨")).toBe("Basic Sweatshirt");
+  expect(await find("레드")).toBe("체크 스커트");
+  // 손님이 적은 말은 지금처럼 글자 일부도 찾는다.
+  expect(await find("tailor")).toBe("Tailored Pants");
+  expect(await find("Wool")).toBe("Wool Coat,Wool Sweater");
+});
+
+// 서버는 PostgreSQL에서, 연습 서버는 JavaScript에서 같은 정규식을 돌린다.
+test("검색어 표의 정규식은 PostgreSQL과 JavaScript에서 똑같이 맞는다", async () => {
+  const samples = [
+    "button-down shirt", "버튼 다운 자켓", "버튼다운 점퍼", "light down", "덕다운점퍼", "다운 자켓", "t-shirt", "t shirt", "sweat shirt", "check shirt", "dress shirt", "드레스 셔츠",
+    "티셔츠", "티 셔츠", "스웨트 셔츠", "체크셔츠", "tailored", "red", "스레드", "레드색", "다크 레드", "해보라", "연보라", "시카고", "카고", "아이스크림", "크림", "블루종", "블루",
+    "그레이프", "그레이", "와인딩", "knit hoody", "knit pullover", "플리티드 진", "sweater", "sweatshirt", "raincoat", "long sleeve",
+  ];
+  for (const { find } of searchGroups) {
+    const [{ hits }] = await db.$queryRaw<[{ hits: boolean[] }]>`SELECT array_agg(s ~ ${find} ORDER BY n) AS hits FROM unnest(${samples}::text[]) WITH ORDINALITY AS t(s, n)`;
+    expect(hits, find).toEqual(samples.map((sample) => new RegExp(find).test(sample)));
+  }
 });
 
 test("cursor로 끝까지 넘기면 값이 같은 옷도 빠지거나 겹치지 않는다", async () => {

@@ -10,6 +10,7 @@
 ## 바꾼 것
 - `products.json`, `items.json`, `comfort.json`, `fitting.json`, 원피스 목록을 받을 때 매번 새것인지 서버에 묻습니다(`cache: "no-cache"`). 그대로면 서버가 내용을 다시 보내지 않습니다.
 - 3D 옷 파일은 그대로 브라우저가 기억합니다.
+- #392에서 들어온 함께 받기(`parts.js`의 `once`)는 그대로 쓰고, 목록을 받을 때만 이 설정을 넘깁니다. 설정이 넘어가는지 보는 테스트를 더했습니다.
 
 ## 확인
 - `web/`에서 `pnpm typecheck`, `pnpm test`, `pnpm build`가 통과했습니다.
