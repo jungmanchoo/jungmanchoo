@@ -55,6 +55,6 @@ test("DB에 묻지 못하면 바꿀 것이 없다고 하지 않는다", () => {
 
 test("표를 바꿀 때 다른 접속이 잡고 있으면 10초만 기다린다", () => {
   const input = "DO $$ BEGIN ASSERT current_setting('lock_timeout') = '10s'; END $$;";
-  const { status, stderr } = spawnSync("node_modules/.bin/prisma", ["db", "execute", "--stdin"], { input, encoding: "utf8", shell: process.platform === "win32" });
+  const { status, stderr } = spawnSync("pnpm", ["exec", "prisma", "db", "execute", "--stdin"], { input, encoding: "utf8", shell: process.platform === "win32" });
   expect(status, stderr).toBe(0);
 });
