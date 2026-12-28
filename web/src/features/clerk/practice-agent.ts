@@ -8,9 +8,10 @@ import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
 import { useWork } from "@/features/seller/work-store";
 import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, ClerkRequest } from "./agent-contract";
+import { answerCart } from "./answer-cart";
 import { answerQuestion } from "./answer-question";
 import type { Wish } from "./clerk-types";
-import { isListQuestion, kindOn, screenQuestions, toOffers } from "./screen-questions";
+import { cartQuestions, isListQuestion, kindOn, screenQuestions, toOffers } from "./screen-questions";
 import { colorOf, findClothes, namesClothes, readTaste, readWish, wishLabels } from "./find-clothes";
 
 /* 언어 모델을 붙이기 전까지 껄룩이 노릇을 하는 규칙. 서버의 에이전트가 생기면 이 파일을 지운다. */
@@ -74,6 +75,9 @@ export async function* practiceAgent({ conversationId, text, page }: ClerkReques
   const { member, account, personalized } = useShop.getState();
   const product = page.productId ? findProduct(page.productId) : undefined;
   await pause(350);
+
+  const aboutCart = cartQuestions.find((question) => question === text);
+  if (aboutCart) return yield* answerCart(aboutCart, member);
 
   const place = places.find(({ words }) => words.test(text));
   const wantsPlace = place && /가 ?줘|가자|갈래|보여|열어|어디/.test(text) && !(product && /담아|넣어/.test(text));

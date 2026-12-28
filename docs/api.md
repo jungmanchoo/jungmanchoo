@@ -975,11 +975,12 @@ data: {"type":"done"}
 
 ### 껄룩이 서버가 쇼핑몰 서버에서 받는 것
 
-껄룩이 서버는 손님, 취향, 재고를 쇼핑몰 서버에서 받습니다. 손님에 대한 것은 받은 쿠키를 그대로 넘겨서 부릅니다.
+껄룩이 서버는 손님, 취향, 재고, 장바구니를 쇼핑몰 서버에서 받습니다. 손님에 대한 것은 받은 쿠키를 그대로 넘겨서 부릅니다.
 
 ```
 GET  /me                       손님과 치수
 GET  /me/memories              기억하는 취향            맞춤 추천을 켠 회원이 옷을 찾을 때와 `remember` 버튼을 보내기 전에 부름
+GET  /cart                     Page<CartItem>           담은 옷에 대한 질문을 눌렀을 때만 부름. 읽기만 하고 로그와 대화에 남기지 않음
 GET  /products/:id             ProductDetail            색 이름이 없는 옷의 색과 재고. 쿠키 없이 부름
 POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
 GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고

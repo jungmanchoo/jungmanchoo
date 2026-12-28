@@ -1,3 +1,4 @@
+import { answerCart } from "./cart-answers.js";
 import type { Basis, ClerkEvent, ClerkOffer, PageView } from "./contract.js";
 import type { Conversation } from "./conversations.js";
 import type { Prepared } from "./fixed.js";
@@ -14,6 +15,7 @@ import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { opinionsIn } from "./search/opinions.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
+import type { CartLine } from "./shop-cart.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
 
@@ -36,6 +38,8 @@ export type Turn = {
   shopApiUrl?: string;
   /** 쇼핑몰 서버에 저장한 취향을 읽는다. 답 하나에 한 번만 묻는다. */
   memories?: () => Promise<SavedMemories>;
+  /** 쇼핑몰 서버의 장바구니를 읽는다. 답 하나에 한 번만 묻는다. 못 읽으면 null */
+  cart?: () => Promise<CartLine[] | null>;
   /** 이번 답에서 취향을 들었다고 이미 말했음. 취향을 둘 말해도 한 번만 말한다. */
   hasHeard?: true;
   /** 방금 읽은 상품 정보. 다음에 하는 말의 근거로 붙인다. */
@@ -51,7 +55,7 @@ export type Turn = {
 };
 type Say = Extract<ClerkEvent, { type: "say" }>;
 /** ends가 true면 도구가 이미 답했으니 AI에게 다시 묻지 않는다. 옷을 못 찾았는데 손님에게 줄 단추가 없으면 AI가 조건을 고쳐 다시 찾는다. */
-type Result = { content: unknown; ends?: true };
+export type Result = { content: unknown; ends?: true };
 
 export const SHOWN = 6;
 /** 한 대화에서 지키는 취향의 수 */
@@ -110,13 +114,15 @@ export const tools: Tool[] = [
   }, ["field", "about"]),
 ];
 
-export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요" };
+export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요", answer_cart: "장바구니를 보고 있어요" };
 
 export async function runTool(name: string, raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   if (name === "find_clothes") return findClothes(raw, turn);
   if (name === "remember_taste") return rememberTaste(raw, turn);
   if (name === "measure_size") return measureSize(raw, turn);
   if (name === "read_product") return readProduct(raw, turn);
+  // 장바구니는 화면의 단추로만 읽는다. AI의 도구 목록에 없고, AI가 지어 부르면 없는 도구다.
+  if (name === "answer_cart" && turn.prepared?.name === name) return answerCart(raw.about, turn);
   return { content: `${name}이라는 도구는 없음` };
 }
 
@@ -216,11 +222,12 @@ function looser(conditions: Conditions): Attempt[] {
   ].filter((one) => one !== undefined);
 }
 
-async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
+/** outfit은 코드가 장바구니의 옷에 어울리는 옷을 찾을 때만 준다. 화면에 없는 옷이라 goesWith로는 받지 않는다. */
+export async function findClothes(raw: Record<string, unknown>, turn: Turn, outfit?: { base: Garment; except: string[] }): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
   const { similarTo, byRules } = turn.prepared ?? {};
   const query = readConditions(raw);
-  const base = raw.goesWith ? await chosen(raw.goesWith, turn) : null;
+  const base = outfit?.base ?? (raw.goesWith ? await chosen(raw.goesWith, turn) : null);
   if (raw.goesWith && !base) return unclear;
   const said = readQuery(turn.text).conditions;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
@@ -235,8 +242,10 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
 
   // 넣을 때 저장한 뜻끼리 견주므로 AI를 부르지 않는다. 저장한 뜻이 없으면 같은 종류를 낱말로 찾는다.
   // 코드가 읽은 말은 뜻을 묻지 않는다. 다 읽었으면 물을 것이 없고, 다른 이름을 바꿨으면 상품에 쓰는 낱말이 이미 있다.
-  const meaning = similarTo ? await store.storedMeaning(similarTo.id) : byRules ? null : undefined;
-  if (similarTo && !meaning) query.rest = similarTo.type;
+  // 장바구니의 옷에 어울리는 옷은 그 옷의 뜻과 가까운 순서로 놓는다. 아니면 어느 옷을 담았든 같은 옷이 나온다.
+  const like = similarTo ?? outfit?.base;
+  const meaning = like ? await store.storedMeaning(like.id) : byRules ? null : undefined;
+  if (like && !meaning) query.rest = like.type;
 
   // 후기로 찾아 달라는 말은 코드가 읽고 센다. 비슷한 옷은 단추로 찾으므로 보지 않는다.
   const wish = similarTo ? undefined : readReviewWish(turn.text)?.wish;
@@ -254,18 +263,20 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const options = {
     count: SHOWN,
     among: amongOf(raw.among, turn),
-    except: base ? [base.id] : similarTo ? [similarTo.id] : undefined,
+    except: outfit ? outfit.except : base ? [base.id] : similarTo ? [similarTo.id] : undefined,
     keep: onlyFitting ? fits : undefined,
     cheapestFirst: raw.cheapestFirst === true,
     signal,
     meaning,
   };
   // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
-  const reach = similarTo || (query.rest && byRules !== true) ? SHOWN * 2 : undefined;
+  const reach = like || (query.rest && byRules !== true) ? SHOWN * 2 : undefined;
   const saved = shopper.kind === "member" && shopper.personalized && !options.cheapestFirst ? (await turn.memories?.() ?? notReady).saved : [];
   // "치마는 안 입으니까 다른 거", "치마 말고 다른 거"의 치마는 찾는 옷이 아니다. "치마 보여 줘. 붙는 건 싫어요"의 치마는 찾는 옷이다.
   const wanted = clausesOf(turn.text).filter((clause) => !refusesKind.test(clause) && !saysOther.test(clause));
-  const tastes = [...(conversation.heard ?? []), ...saved].filter((memory) => !isAskedNow(memory, wanted, query.conditions));
+  // 코드가 고른 어울리는 색은 손님이 찾은 색이 아니라서, 그 색을 피하는 취향은 그대로 지킨다.
+  const sought = outfit ? { ...query.conditions, colors: undefined } : query.conditions;
+  const tastes = [...(conversation.heard ?? []), ...saved].filter((memory) => !isAskedNow(memory, wanted, sought));
   let why = () => "";
   const find = (asked: ReadQuery) => {
     if (ranked) {
@@ -283,6 +294,12 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     why = order?.why ?? (() => "");
     return store.find(asked, first || order ? { ...options, first, arrange: order?.arrange, reach } : options);
   };
+  let found = await find(query);
+  // 코드가 고른 어울리는 색은 손님 말이 아니라, 하나도 없으면 다른 조건보다 먼저 말없이 뺀다.
+  if (found.length === 0 && outfit) {
+    delete query.conditions.colors;
+    found = await find(query);
+  }
   // 손님이 말하지 않은 대상(성별)은 모델이나 규칙이 짐작해 넣은 것이라, 하나도 없으면 먼저 푼다.
   const { target, ...unsexed } = query.conditions;
   const isGuessedSex = target !== undefined && target !== "키즈" && !said.target;
@@ -296,7 +313,6 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // 대상만 풀어도 없으면 대상을 되돌려 놓고 푼다. 아니면 남성 손님의 "보라색 코트"에 여성 코트가 나온다.
   const attempts: Attempt[] = isGuessedSex ? [{ conditions: unsexed }, ...loosened(query.conditions), ...loosened(unsexed)] : loosened(query.conditions);
   let used: Attempt = { conditions: query.conditions };
-  let found = await find(query);
   const loosen = async () => {
     for (const attempt of attempts) {
       if (found.length > 0) break;
@@ -331,7 +347,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
     const name = kind ? kindNames[kind] : "옷";
     // 그런 옷이 하나도 없으면 치수 탓이 아니다.
     const isUnfit = onlyFitting && profile !== null && (await store.find({ conditions: used.conditions, rest: "" }, { count: 1, signal, meaning: null })).length > 0;
-    const sorry = similarTo ? "비슷한 옷을 못 찾았어요." : isUnfit ? `치수에 맞는 ${object(name)} 못 찾았어요.` : `지금은 보여 드릴 ${subject(name)} 없어요.`;
+    const sorry = base ? `${base.name}에 어울리는 옷을 못 찾았어요.` : similarTo ? "비슷한 옷을 못 찾았어요." : isUnfit ? `치수에 맞는 ${object(name)} 못 찾았어요.` : `지금은 보여 드릴 ${subject(name)} 없어요.`;
     send({ type: "say", text: `${unfitted}${sorry}` });
     const next = similarTo || isUnfit ? name : "옷";
     // 방금 누른 단추는 다시 권하지 않는다.
@@ -413,21 +429,30 @@ function askedSize(raw: unknown, garment: Garment, { text, page }: Turn): string
   return said ?? (page.productId === garment.id ? page.size : undefined);
 }
 
+/** 말하고, 누를 것이 있으면 주고, 답을 끝낸다. */
+export function tell(turn: Turn, text: string, offers: ClerkOffer[] = []): Result {
+  turn.send({ type: "say", text });
+  if (offers.length > 0) turn.send({ type: "offer", offers });
+  return { content: text, ends: true };
+}
+
+/** 사이즈를 잴 치수. 잴 수 없는 손님이면 대신 할 말 */
+export function profileOrReply(shopper: Shopper): { profile: BodyProfile } | { text: string; offers: ClerkOffer[] } {
+  if (shopper.kind === "unknown") return { text: "지금은 손님 치수를 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.", offers: [] };
+  if (shopper.kind === "guest") return { text: "맞는 사이즈를 재려면 손님 치수가 필요해요. 로그인해 주시면 바로 재 드릴게요.", offers: [{ kind: "open", label: "로그인", path: "/login" }] };
+  if (!shopper.bodyProfile) return { text: "맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", offers: [{ kind: "open", label: "체형 입력", path: "/join" }] };
+  return { profile: shopper.bodyProfile };
+}
+
 /** isNamed면 보고 있는 옷이라도 어떤 옷을 쟀는지 말한다. 손님이 다른 옷을 물었을 수도 있을 때 쓴다. */
 export async function measureSize(raw: Record<string, unknown>, turn: Turn, isNamed = false): Promise<Result> {
   const { shopper, page, send } = turn;
   const garment = await chosen(raw.productId, turn);
   if (!garment) return unclear;
-  const stop = (text: string, offers: ClerkOffer[] = []): Result => {
-    send({ type: "say", text });
-    if (offers.length > 0) send({ type: "offer", offers });
-    return { content: text, ends: true };
-  };
-  if (shopper.kind === "unknown") return stop("지금은 손님 치수를 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.");
-  if (shopper.kind === "guest") return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 로그인해 주시면 바로 재 드릴게요.", [{ kind: "open", label: "로그인", path: "/login" }]);
-  if (!shopper.bodyProfile) return stop("맞는 사이즈를 재려면 손님 치수가 필요해요. 키와 몸무게만 적어도 돼요.", [{ kind: "open", label: "체형 입력", path: "/join" }]);
+  const able = profileOrReply(shopper);
+  if (!("profile" in able)) return tell(turn, able.text, able.offers);
 
-  const { text: measured, basis, size, hemCutCm, second } = sizeAnswer(shopper.bodyProfile, garment, askedSize(raw.size, garment, turn));
+  const { text: measured, basis, size, hemCutCm, second } = sizeAnswer(able.profile, garment, askedSize(raw.size, garment, turn));
   const text = `${page.productId === garment.id && !isNamed ? "" : `${garment.name} 치수로 재 봤어요. `}${measured}${garment.soldOut ? " 지금은 품절이라 담을 수 없어요." : ""}`;
   if (size && page.productId === garment.id) send({ type: "point", target: { kind: "size", size } });
   send({ type: "say", text, ...(basis ? { basis } : {}) });

@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
-import { useAddToCart, useRemember } from "@/api/queries";
+import type { CartItem } from "@/api/contract";
+import { useAddToCart, useCart, useRemember } from "@/api/queries";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { findProduct, useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
-import { fitLabel, bestFit } from "@/features/fit/fit-rules";
+import { fitLabel, bestFit, measureFit } from "@/features/fit/fit-rules";
+import { problemOf } from "@/features/fit/fit-words";
 import { useWork } from "@/features/seller/work-store";
 import { useAway } from "@/features/shell/away";
-import { slotOf, useShop } from "@/features/shell/shop-store";
+import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, PageView, PointTarget } from "./agent-contract";
 import { ClerkBody, paint } from "./clerk-body";
 import { ClerkMotion } from "./clerk-motion";
@@ -22,7 +24,7 @@ import { askAgent, conversationId } from "./agent-client";
 import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
 import { betweenSizes, firstWords } from "./practice-agent";
-import { keptOffers, kindOn, productOn, screenQuestions, toOffers } from "./screen-questions";
+import { cartQuestions, cartWords, keptOffers, kindOn, productOn, screenQuestions, toOffers } from "./screen-questions";
 
 /** 업무 모드에서 말풍선이 차지하는 가장 큰 크기. 가리킬 것을 이 밖으로 옮길 때도 쓴다. */
 const deskSize = { wide: 360, tall: 300 };
@@ -156,6 +158,19 @@ function useWalker(isWide: boolean, canStep: boolean, canWander: boolean, away: 
   return { spot, goal, motion, button, picture, held, setHeld, move, floor, width, height };
 }
 
+/** 담은 옷 가운데 치수에 맞지 않는 옷. 수선이나 색만 다르게 담은 같은 사이즈는 한 번만 센다. */
+function misfitsIn(cart: CartItem[], { body, preference, measuredParts = [], photoParts = [] }: Member) {
+  const misfits = new Map<string, Parameters<typeof cartWords>[0][number]>();
+  const known: string[] = [...measuredParts, ...photoParts];
+  const girths: Record<string, string> = { 허리: "waistGirthCm", 엉덩이: "hipGirthCm", 가슴: "chestGirthCm" };
+  for (const { product, size } of cart) {
+    const garment = product.sizes.find((one) => one.size === size);
+    const fit = garment && measureFit(body, garment, preference);
+    if (fit?.known && !fit.wearable) misfits.set(`${product.id} ${size}`, { name: product.name, size, problem: problemOf(fit), isGuessed: fit.lines.some(({ label, text }) => (text === "작음" || text === "큼") && !known.includes(girths[label])) });
+  }
+  return [...misfits.values()];
+}
+
 export function ClerkCompanion() {
   const path = usePathname();
   const router = useRouter();
@@ -166,7 +181,9 @@ export function ClerkCompanion() {
   const kind = kindOn(path, useSearchParams().get("kind"));
   /** 지금 화면. 같은 주소라도 고른 종류가 바뀌면 다른 화면으로 본다. */
   const screen = `${path} ${kind ?? ""}`;
-  const canFit = useShop(({ member, personalized }) => !!member && personalized);
+  const fitted = useShop(({ member, personalized }) => (personalized ? member : null));
+  const cart = useCart().data;
+  const cartNudge = path === "/cart" && cart && fitted ? cartWords(misfitsIn(cart, fitted)) : null;
   const isQuiet = quietPlaces.includes(path);
   const [isWide, setIsWide] = useState(true);
   const away = useAway();
@@ -296,7 +313,7 @@ export function ClerkCompanion() {
     return () => { clearTimeout(timer); clearTimeout(settled); window.removeEventListener("scroll", goBack); element?.classList.remove("clerk-aim"); };
   }, [target, goToCorner, floor, set, goal, width, isWide, motion]);
 
-  // 먼저 말 걸기: 상품을 6초 넘게 보고 있거나 두 사이즈를 번갈아 눌러 볼 때. 손님이 두 번 닫으면 그만한다.
+  // 먼저 말 걸기: 상품을 6초 넘게 보고 있거나, 두 사이즈를 번갈아 눌러 보거나, 장바구니에 맞지 않는 옷이 있을 때. 손님이 두 번 닫으면 그만한다.
   const spoken = useRef(new Set<string>());
   const productId = path.match(/^\/products\/(.+)/)?.[1];
   const canSpeak = !resting && !isQuiet && shooed < 2;
@@ -309,6 +326,15 @@ export function ClerkCompanion() {
     }, 6000);
     return () => clearTimeout(timer);
   }, [canSpeak, productId, open, away]);
+  // 장바구니에서는 맞지 않는 옷이 있을 때만, 한 번만 말한다. 그 옷을 빼면 말도 거둔다.
+  // 장바구니에서 껄룩이를 열었으면 같은 질문을 이미 보았으니 먼저 말하지 않는다.
+  useEffect(() => { if (open && path === "/cart") spoken.current.add("cart"); }, [open, path]);
+  useEffect(() => {
+    if (!canSpeak || !cartNudge || open || away || spoken.current.has("cart")) return;
+    const timer = setTimeout(() => { spoken.current.add("cart"); setNudge({ text: cartNudge, offers: toOffers([cartQuestions[0]]) }); }, 6000);
+    return () => clearTimeout(timer);
+  }, [canSpeak, cartNudge, open, away]);
+  useEffect(() => () => { if (cartNudge) setNudge(null); }, [cartNudge]);
   useEffect(() => {
     if (!canSpeak || !sizes || sizes.productId !== productId || open) return;
     const [a, b, c] = sizes.picked.slice(-3);
@@ -396,7 +422,7 @@ export function ClerkCompanion() {
       {(open || nudge) && !resting && !held && (
         <Bubble key={open ? "talk" : "nudge"} spot={spot} width={width} height={height} isWide={isWide} desk={desk} hasList={shown.some(({ productIds }) => productIds)}>
           {open
-            ? <Talk lines={shown} working={working} path={path} questions={toOffers(screenQuestions(path, kind, canFit))} hasMoved={askedOn !== screen} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
+            ? <Talk lines={shown} working={working} path={path} questions={toOffers(screenQuestions(path, kind, !!fitted, !!cart?.length))} hasMoved={askedOn !== screen} desk={desk} onAsk={ask} onTake={take} onDrop={dropCondition} onClose={() => set({ open: false, target: null })} onRest={() => set({ open: false, target: null, resting: true })}
                 // 누른 단추가 사라지므로, 키보드를 쓰는 손님은 다시 켜는 단추에서 이어 간다.
                 onOff={() => { turnOffClerk(); requestAnimationFrame(() => document.getElementById("clerk-on")?.focus()); }} />
             : nudge && <div aria-live="polite" className="p-4 pr-12"><p className="text-[17px]">{nudge.text}</p><Offers offers={nudge.offers} onTake={take} /><CloseButton label="닫기" onClick={() => { setNudge(null); set({ shooed: shooed + 1 }); }} /></div>}
