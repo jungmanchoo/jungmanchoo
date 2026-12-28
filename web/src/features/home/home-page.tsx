@@ -10,6 +10,7 @@ import { sampleProducts, won } from "@/features/catalog/sample-products";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit } from "@/features/fit/fit-rules";
 import { PostCard } from "@/features/community/community-page";
+import { showLooklog } from "@/features/community/looklog";
 import { useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { Later, usePlace } from "@/features/shell/place";
@@ -151,7 +152,7 @@ export function HomePage() {
         {forTaste.length > 0 && <Section title="취향 맞춤 추천"><ProductRow products={forTaste} /></Section>}
         <Later place={place} name="ranking" height={430}><Section title="베스트 랭킹" more="/list/ranking"><Ranking /></Section></Later>
         {newShop?.place === "홈 신규 입점" && <Section title="신규 입점"><NewShopStrip /></Section>}
-        <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>
+        {showLooklog && <Later place={place} name="posts" height={560}><Section title="룩로그" more="/community"><ul className="diary no-bar -mx-4 flex items-start gap-6 overflow-x-auto px-5 py-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:rounded-2xl lg:px-7">{posts.slice(0, 4).map((post) => <li key={post.id} className="w-[62%] shrink-0 sm:w-[34%] lg:w-auto"><PostCard post={post} /></li>)}</ul></Section></Later>}
         {!SERVER && <Later place={place} name="brands" height={560}><Section title="인기 브랜드"><Brands /></Section></Later>}
         <Later place={place} name="sale" height={1060}><Sale /></Later>
         {seen.length > 0 && <Later place={place} name="seen" height={460}><Section title="최근 본 상품"><ProductRow products={seen} /></Section></Later>}

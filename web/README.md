@@ -44,6 +44,9 @@ pnpm build
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
 - `src/app/globals.css`: 색, 글꼴처럼 모든 화면이 함께 쓰는 모양입니다.
 
+## 숨긴 화면
+룩로그는 12월 30일 발표에서 보여 주지 않아 숨겨 두었습니다. 코드는 그대로 있고, `src/features/community/looklog.ts`의 `showLooklog`를 `true`로 바꾸면 메뉴, 홈, 상품 화면, 마이페이지, 옷장, 거울에 다시 나옵니다. 숨긴 동안 `/community` 주소를 직접 열면 홈으로 갑니다.
+
 ## 3D 피팅 화면
 `public/fitting/`은 Next.js를 거치지 않고 그대로 열리는 화면입니다. 계산은 모두 보는 사람의 브라우저에서 합니다.
 
