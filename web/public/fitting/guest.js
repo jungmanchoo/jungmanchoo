@@ -253,7 +253,6 @@
       press(feeling, isColored);
       press(roomy, isOn(space));
       root.classList.toggle("colored", isColored);
-      root.classList.toggle("spaced", isOn(space));
     });
     // 탭마다 처음 보이는 것이 다르다. 종합 추천과 착용감별은 색을 켜고, 치수별은 여유 공간을 켠다. 여유 공간은 옷이 비쳐 보여서 종합 추천에서는 끈다
     watch($("tabs"), { attributes: true, subtree: true, attributeFilter: ["aria-selected"] }, () => {
@@ -290,7 +289,9 @@
     // 종합 추천과 한 줄 이유, 사이즈끼리 견준 표, 담기. 숫자가 든 이유는 원래 글(#why)이 말하고, 눌러야 나온다
     const reason = make("p", { id: "reason" }), chart = make("table", { id: "chart" });
     const because = make("button", { type: "button", id: "because", textContent: "추천 이유", onclick: () => { because.setAttribute("aria-expanded", root.classList.toggle("because")); } });
-    because.setAttribute("aria-expanded", false);
+    // 추천 이유와 수선 추천은 펼친 채로 시작하고, 손님이 접을 수 있다
+    root.classList.add("because");
+    because.setAttribute("aria-expanded", true);
     // 담기는 바깥의 상품 화면이 한다(fitting-page.tsx). 여기서는 추천한 사이즈를 알리고, 받은 글을 단추에 적는다
     const buy = make("button", { type: "button", id: "buy", hidden: true, onclick: () => parent.postMessage({ buy: true }, location.origin) });
     let told;
@@ -332,7 +333,7 @@
     });
     /** 옷을 늘려야 하는 수선은 시접이 남아 있어야 할 수 있어서 맞는다고 하지 않는다 */
     const isOut = (mend = "") => mend.includes("늘림"), ask = "늘릴 수 있는지 수선집에 확인";
-    const mending = make("details", { id: "mending", className: "fold", hidden: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
+    const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
     $("name").after(reason);
     $("tabs").after(basis, chart, because, $("pick"), mending, buy, $("go"));
@@ -436,7 +437,7 @@
       for (const card of document.querySelectorAll("main:not(.off) section")) {
         const cut = card.querySelector(".cut"), map = card.querySelector("iframe.on")?.contentDocument?.getElementById("spaceMap");
         if (!cut) continue;
-        const isDrawn = $("trim").getAttribute("aria-pressed") !== "true" && document.querySelector("#kinds [data-k=space]")?.getAttribute("aria-pressed") === "true" && !!map && map.width % 180 === 0 && map.height === 168;
+        const isDrawn = $("trim").getAttribute("aria-pressed") !== "true" && !!map && map.width % 180 === 0 && map.height === 168;
         if (cut.hidden === isDrawn) cut.hidden = !isDrawn;
         if (!isDrawn) continue;
         const canvas = cut.lastChild, pen = canvas.getContext("2d");
