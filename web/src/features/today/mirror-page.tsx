@@ -9,7 +9,7 @@ import { MemberOnly } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 
-/** 상품 목록의 카드와 같은 모양이고, 누르면 카메라가 켜진다. */
+/** 상품 목록의 카드와 같은 모양이고, 누르면 피팅룸이 열린다. */
 function WearCard({ item, member }: { item: Wearable; member: Member }) {
   const { product, fitting: { garment } } = item;
   const best = bestFit(member.body, product, member.preference);
@@ -34,7 +34,7 @@ function Mirror({ member, productId }: { member: Member; productId: string | nul
   return (
     <div className="wrap pt-6 lg:pt-10">
       <h1 className="title">거울로 보기</h1>
-      <p className="mb-7 mt-2 text-lg text-stone-600">옷을 고르면 카메라에 비친 내 몸에 입혀 드려요. 카메라 영상은 서버로 보내지 않아요.</p>
+      <p className="mb-7 mt-2 text-lg text-stone-600">옷을 고르면 피팅룸이 열려요. 아바타로 먼저 보고, 카메라를 켜서 직접 입어 볼 수 있어요. 카메라 영상은 서버로 보내지 않아요.</p>
       {isPending ? <ProductsLoading count={8} />
         : shown.length > 0 ? <>
           {productId && !asked && !error && <p role="status" className="mb-6 rounded-xl bg-stone-100 px-4 py-3 font-bold">보던 옷은 아직 입혀 볼 수 없어요. 아래 옷은 지금 입어 볼 수 있어요.</p>}
