@@ -12,7 +12,7 @@ const send = (body: object) => app.ask("POST", "/lag", { body: { run: "1-a", mod
 const summary = async () => (await app.ask("GET", "/lag")).body;
 
 test("잰 것이 없으면 빈 값을 준다", async () => {
-  expect(await summary()).toEqual({ avg: [], last: { avatar: [], webcam: [] } });
+  expect(await summary()).toEqual({ avg: [], last: { avatar: [], webcam: [], compare: [] } });
 });
 
 test("버전과 동작마다 평균을 내고, 재지 못한 값은 null로 둔다", async () => {
@@ -35,6 +35,14 @@ test("방식마다 마지막에 잰 것을 동작 순서대로 준다", async ()
   expect(last.webcam).toMatchObject([{ version: "v1", motion: "입기 (자동)", e2e_ms: 110, fps: null }]);
 });
 
+test("비교 화면의 기록은 아바타의 마지막 기록과 섞이지 않는다", async () => {
+  await send({ run: "1-a" });
+  await send({ run: "2-c", mode: "compare", version: "비교", rows: [{ motion: "상의·하의 바꾸기", late_ms: -5 }] });
+  const { last } = await summary();
+  expect(last.avatar).toMatchObject([{ version: "v1", motion: "걷기" }]);
+  expect(last.compare).toMatchObject([{ version: "비교", late_ms: -5 }]);
+});
+
 test("같은 기록을 다시 보내도 한 번만 남는다", async () => {
   await send({});
   expect((await send({})).status).toBe(204);
@@ -49,6 +57,6 @@ test("입지 않은 옷은 null로 적고, 모르는 칸은 버린다", async ()
 });
 
 test("모양이 다르면 400이고 적지 않는다", async () => {
-  for (const body of [{ mode: "video" }, { rows: [] }, { rows: Array(31).fill({ motion: "걷기" }) }, { run: "" }, { run: "가".repeat(41) }, { rows: [{ motion: "걷기", late_ms: "40" }] }]) expect((await send(body)).status).toBe(400);
+  for (const body of [{ mode: "video" }, { rows: [] }, { rows: Array(31).fill({ motion: "걷기" }) }, { run: "" }, { run: "가".repeat(41) }, { rows: [{ motion: "걷기", late_ms: "40" }] }, { rows: [{ motion: "걷기", late_ms: 1e308 }] }, { rows: [{ motion: "걷기", late_ms: -1e308 }] }]) expect((await send(body)).status).toBe(400);
   expect(await app.db.lagRecord.count()).toBe(0);
 });

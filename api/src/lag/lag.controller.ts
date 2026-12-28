@@ -11,11 +11,13 @@ const NUMBERS = [
 ] as const;
 type Numbers = Record<(typeof NUMBERS)[number], number | null>;
 
-const MODES = ["avatar", "webcam"] as const;
+const MODES = ["avatar", "webcam", "compare"] as const;
+/** 아주 큰 수가 하나라도 남으면 평균을 낼 때 넘쳐서 GET이 계속 실패한다. late_ms는 음수일 수 있다. */
+const measured = z.number().min(-1e6).max(1e6).nullish();
 const name = () => textSchema().trim().min(1).max(40);
 /** 입지 않은 옷은 화면이 빈 글자로 보낸다. */
 const garment = textSchema().trim().max(40).optional().transform((text) => text || null);
-const rowSchema = z.object({ motion: name(), ...Object.fromEntries(NUMBERS.map((key) => [key, z.number().nullish()])) });
+const rowSchema = z.object({ motion: name(), ...Object.fromEntries(NUMBERS.map((key) => [key, measured])) });
 const lagSchema = z.object({ run: name(), mode: z.enum(MODES), version: name(), top: garment, pants: garment, rows: z.array(rowSchema).min(1).max(30) });
 
 type Average = Numbers & { mode: string; version: string; motion: string; n: number };
@@ -49,6 +51,6 @@ export class LagController {
       const rows = await this.db.lagRecord.findMany({ where: { mode, run: latest.run }, orderBy: { id: "asc" } });
       return rows.map(({ version, motion, numbers }) => ({ version, motion, ...(numbers as Numbers) }));
     };
-    return { avg, last: { avatar: await last("avatar"), webcam: await last("webcam") } };
+    return { avg, last: { avatar: await last("avatar"), webcam: await last("webcam"), compare: await last("compare") } };
   }
 }
