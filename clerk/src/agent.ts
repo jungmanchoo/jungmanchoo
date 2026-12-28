@@ -32,7 +32,7 @@ export const GUESS_NOTE = "지금은 간단한 말만 알아들을 수 있어요
 /** AI에게 미리 알려 줄, 화면에 보이는 옷의 수 */
 const MAX_SEEN = 12;
 /** 선물할 옷을 찾으면서 사이즈도 물었을 때. 손님의 치수로 재면 틀린 사이즈를 권한다. */
-const NOT_THEIR_SIZE = "다른 분이 입을 옷이면 그분의 치수를 몰라서 사이즈는 재지 못했어요.";
+const NOT_THEIR_SIZE = "다른 분이 입을 옷이면 그분의 치수를 몰라서 사이즈는 재지 못했어요. 손님이 입으실 옷이면 옷을 열고 물어봐 주세요.";
 const NO_GARMENT = "옷 없음";
 /** 도구를 돌리는 차례. 취향을 먼저 들어야 함께 찾는 옷에 쓴다. 사이즈를 잰 답의 단추(담기)가 마지막 말에 붙어야 화면에 보인다. */
 const order = ["remember_taste", "read_product", "find_clothes", "measure_size"];
@@ -190,6 +190,8 @@ export class Clerk {
     const firsts = new Map<number, Garment | null | "waiting">();
     let ended = false;
     turn.isRetry = !jobs.hasShown() && turn.unsaid?.some(({ basis }) => !basis);
+    // 이미 보여 준 것이 있으면 앞의 못 찾았다는 말은 다른 부탁의 답이다. 버리지 않고 먼저 한다.
+    if (jobs.hasShown()) turn.unsaid?.splice(0).forEach(send);
     turn.unsaid = [];
     turn.send = (event) => { events.push(event); };
     const flush = () => {
@@ -272,6 +274,8 @@ export class Clerk {
     const first = before === undefined ? jobs.first : firsts.get(before);
     // 함께 찾는 옷이 없는데 found라고 적었으면 보고 있는 상품이나 앞의 답에서 보여 준 옷이다.
     if (first === undefined) { raw[field] = turn.page.productId ?? turn.earlier?.[0] ?? ""; return raw[field] === "" ? { content: "함께 찾는 옷이 없음. 상품 번호를 넣거나 먼저 옷을 찾을 것", unfinished: true } : undefined; }
+    // 기다리는 옷을 가리키면 그 옷이 기다리는 옷에 함께 맞춘다. "니트랑 거기 어울리는 바지랑 치마"
+    if (first === "waiting" && name === "find_clothes" && jobs.baseOf.has(before!)) jobs.baseOf.set(at, jobs.baseOf.get(before!)!);
     if (first === "waiting") return { content: "앞의 옷을 찾은 다음에 다시 부를 것", unfinished: true };
     if (first === null) {
       // 조건을 바꿔 다시 찾을 수 있으면 AI가 이어서 한다.
@@ -282,7 +286,8 @@ export class Clerk {
     }
     raw[field] = first.id;
     if (name === "measure_size" && isForOther(turn)) {
-      (turn.unsaid ??= []).push({ type: "say", text: NOT_THEIR_SIZE });
+      if (!jobs.hasRefusedSize) (turn.unsaid ??= []).push({ type: "say", text: NOT_THEIR_SIZE });
+      jobs.hasRefusedSize = true;
       return { content: NOT_THEIR_SIZE, ends: true };
     }
     if (name !== "find_clothes") return undefined;
@@ -354,6 +359,7 @@ class Jobs {
   /** AI가 멈춰 규칙으로 답한다고 이미 말했음 */
   noted = false;
   hasMeasured = false;
+  hasRefusedSize = false;
   /** AI가 빠뜨린 옷 찾기를 이미 한 번 알려 줬음 */
   hasCaughtUp = false;
   private readonly shown = new Set<string>();
@@ -364,10 +370,14 @@ class Jobs {
   matching(kinds: Kind[]) { return this.left.find(({ match, kinds: wanted = [] }) => match && (wanted.length === 0 || wanted.some((kind) => kinds.includes(kind))))?.base; }
   /** 어울리는 옷을 기다리는 일만 남긴다. 나머지는 AI가 다시 부르거나 다르게 답한다. */
   restart() { this.left = this.left.filter(({ match }) => match); }
-  wait(job: Left) { this.left = [...this.left.filter(({ name, base, kinds }) => name !== job.name || base?.id !== job.base?.id || !shares(kinds, job.kinds)), job]; }
+  wait(job: Left) { this.left = [...this.left.filter(({ name, base, kinds }) => name !== job.name || (base && base.id !== job.base?.id) || !shares(kinds, job.kinds)), job]; }
   finish(name: string, raw: Record<string, unknown> | null) {
     const kinds = name === "find_clothes" && raw ? wantedOf(readConditions(raw).conditions).kinds : [];
-    this.left = this.left.filter((one) => one.name !== name || !shares(one.kinds, kinds) || (one.match && one.base ? raw?.goesWith !== one.base.id : one.match && !raw?.goesWith));
+    const same = this.left.filter((one) => one.name === name && !(one.match && one.base ? raw?.goesWith !== one.base.id : one.match && !raw?.goesWith));
+    const met = same.filter((one) => shares(one.kinds, kinds));
+    // AI가 종류를 바꿔 찾았어도, 그 옷에 어울리게 찾을 일이 하나뿐이었으면 그 일을 한 것이다.
+    const over = met.length === 0 && raw?.goesWith && same.length === 1 ? same : met;
+    this.left = this.left.filter((one) => !over.includes(one));
   }
   /** 끝내 못 한 일은 무엇인지 말한다. */
   sorry(): ClerkEvent[] {

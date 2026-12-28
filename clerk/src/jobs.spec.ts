@@ -274,9 +274,50 @@ describe("놓치기 쉬운 자리", () => {
     expect(labelsIn(events)).toContain("바지 찾아 줘");
   });
 
+  test.each(["친구 결혼식에 입고 갈 니트 찾고 사이즈도 봐 줘", "여자친구랑 데이트할 때 제가 입을 니트 찾고 사이즈도 봐 줘"])("%s: 손님이 입을 옷이면 잰다", async (text) => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["measure_size", { productId: "found" }])];
+    expect(saidIn(await clerk.talk(text))[1]).toContain("치수로 재 봤어요");
+  });
+
+  test.each(["엄마가 결혼식에 입고 갈 니트 찾고 사이즈도 봐 줘", "엄마 선물로 니트 찾고 사이즈도 봐 줘"])("%s: 남이 입을 옷이면 재지 않는다", async (text) => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["measure_size", { productId: "found" }])];
+    expect(saidIn(await clerk.talk(text))[1]).toContain("그분의 치수를 몰라서");
+  });
+
+  test("남이 입을 옷을 둘 찾아도 사이즈를 못 쟀다는 말은 한 번만 한다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["measure_size", { productId: "found" }], ["find_clothes", { kinds: ["pants"] }], ["measure_size", { productId: "found", size: "M" }])];
+    const events = await clerk.talk("엄마 선물로 니트랑 바지 찾고 사이즈도 봐 줘");
+    expect(saidIn(events).filter((text) => text.includes("그분의 치수를 몰라서"))).toHaveLength(1);
+  });
+
+  test("AI가 종류를 바꿔 어울리는 옷을 찾았으면 못 했다고 하지 않는다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }]),
+      async (messages) => calling(["find_clothes", { kinds: ["outer"], goesWith: (JSON.parse(String(messages.findLast(({ role }) => role === "tool")!.content)) as { goesWith: string }).goesWith }])];
+    const events = await clerk.talk("니트 찾고 거기에 어울리는 옷도 찾아 줘");
+    expect(clerk.state.heard).toHaveLength(2);
+    expect(saidIn(events).join()).not.toContain("고르지 못했어요");
+  });
+
+  test("못 한 일 하나를 두 번 말하지 않는다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }]), calling(["find_clothes", { kinds: ["pants"], goesWith: "found" }]), new Error("멈춤")];
+    const events = await clerk.talk("니트 보여 주고 바지도 찾아 줘");
+    expect(saidIn(events).filter((text) => text.includes("바지를 아직"))).toHaveLength(1);
+  });
+
+  const three = () => calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }], ["find_clothes", { kinds: ["skirt"], goesWith: "found" }]);
+  test("세 가지를 이어서 부탁해도, 못 찾은 것을 말하고 찾은 것은 못 했다고 하지 않는다", async () => {
+    clerk.state.script = [three(), calling(["find_clothes", { kinds: ["pants"], maxPrice: 1_000 }]), calling(["find_clothes", { kinds: ["skirt"] }])];
+    const missing = saidIn(await clerk.talk("니트랑 거기 어울리는 1천원 이하 바지랑 치마 찾아 줘"));
+    expect(missing.some((text) => text.includes("1,000원 이하 옷을 못 찾았어요")), missing.join(" / ")).toBe(true);
+    clerk.state.script = [three(), calling(["find_clothes", { kinds: ["pants"] }], ["find_clothes", { kinds: ["skirt"] }])];
+    const events = await clerk.talk("니트랑 거기 어울리는 바지랑 치마 찾아 줘");
+    expect(searchesIn(events)).toHaveLength(3);
+    expect(saidIn(events).join()).not.toContain("고르지 못했어요");
+  });
+
   test("사이즈는 재지 말라고 하면 재지 않는다", () => {
     for (const text of ["니트 보여 줘요. 사이즈는 재지 말고요", "니트 찾아 줘. 사이즈는 안 봐도 돼요"]) expect(asksSize(text), text).toBe(false);
-    for (const text of ["니트 찾고 사이즈도 봐 줘", "사이즈 알려 줘"]) expect(asksSize(text), text).toBe(true);
+    for (const text of ["니트 찾고 사이즈도 봐 줘", "사이즈 알려 줘", "니트 찾고 사이즈까지 말해 줘"]) expect(asksSize(text), text).toBe(true);
   });
 });
 

@@ -203,8 +203,11 @@ function amongOf(raw: unknown, text: string, { page, conversation, earlier = con
 
 /** 손님 말에 남이나 선물이 나오면 손님 몸에 견주지 않는다. "아이보리", "알아내", "체형"처럼 글자만 겹치는 말은 뺀다. */
 export const namesOther = /남친|여친|친구|남편|신랑|와이프|(?<![가-힣])아내|(?<!학)부모|아빠|아버지|엄마|어머니|할머니|오빠|(?<![가-힣])(?:우리|친|큰|작은|사촌)?형(?!광|태|식|상|편)|누나|언니|동생|(?<![알받])아들|딸(?!기)|조카|며느리|사위(?!원)|장모|장인어른|이모(?!티)|고모|삼촌|손녀|손자|애인|동료|룸메|우리\s?애|(?:(?<![가-힣])|남자|여자)아이(?!보리|템|스|돌|비|리|언|폰|패드|유)|선물/;
+const othersWear = new RegExp(`(?:${namesOther.source})(?:이|가|께서)`);
+/** "친구 결혼식에 입고 갈 셔츠", "여자친구랑 데이트할 때 제가 입을 니트"는 남이 나와도 손님이 입을 옷이다. */
+const wearsSelf = (text: string) => /(?:제|내)가\s*입(?:을|고|으려)/.test(text) || (/입고\s?(?:갈|나갈|가려|가야)/.test(text) && !othersWear.test(text));
 /** 이번 말이나 앞의 세 마디에서 남이 입을 옷이라고 했는지 */
-export const isForOther = ({ conversation, text }: Turn) => [...saidBefore(conversation), text].some((one) => namesOther.test(one));
+export const isForOther = ({ conversation, text }: Turn) => !wearsSelf(text) && [...saidBefore(conversation), text].some((one) => namesOther.test(one));
 const isForShopper = (target: Conditions["target"], shopper: Shopper, text: string) => {
   const wearer = wearerOf(shopper);
   return target !== "키즈" && !(wearer && target && target !== "유니섹스" && target !== wearer) && !namesOther.test(text);
@@ -261,7 +264,9 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const missed = mine.kinds.length > 0 ? missedIn(turn.text, searches)?.wanted : undefined;
   const words = searches.length > 1 || missed ? ownWords(turn.text, mine, missed ? [...searches, missed] : searches) : turn.text;
   const said = readQuery(words).conditions;
-  said.target ??= readQuery(turn.text).conditions.target;
+  // 여기 없는 성별을 말했으면 다른 옷의 이야기일 수 있어, AI가 이 옷에 건 것과 같을 때만 손님의 말로 본다.
+  const spoken = readQuery(turn.text).conditions.target;
+  if (spoken === query.conditions.target) said.target ??= spoken;
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
   // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
   if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;
