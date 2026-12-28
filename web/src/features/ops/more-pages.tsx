@@ -104,7 +104,7 @@ function StopSheet({ name, onStop, onClose }: { name: string; onStop: (why: stri
   return (
     <Sheet title={`${name} 님의 이용을 멈출까요?`} open onClose={onClose} action={<Button className="w-full" disabled={!why.trim()} onClick={() => onStop(why.trim())}>이용 멈추기</Button>}>
       <p>다시 열 때까지 주문하거나 팔 수 없어요.</p>
-      <label htmlFor="stop-why" className="mt-4 block font-bold">멈추는 까닭<textarea id="stop-why" maxLength={100} value={why} onChange={(event) => setWhy(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
+      <label htmlFor="stop-why" className="mt-4 block font-bold">멈추는 이유<textarea id="stop-why" maxLength={100} value={why} onChange={(event) => setWhy(event.target.value)} className="field mt-2 !h-24 py-3" /></label>
     </Sheet>
   );
 }
@@ -120,7 +120,7 @@ export function MembersPage() {
   return (
     <Page title="회원">
       <div className="flex flex-wrap items-center gap-3"><input id="member-search" type="search" aria-label="이름으로 찾기" placeholder="이름으로 찾기" value={text} onChange={(event) => setText(event.target.value)} className="field !h-12 sm:!w-64" /><Choices hideLegend legend="역할" value={role} onChange={setRole} options={["모두", "손님", "판매자"].map((value) => ({ value, label: value }))} /></div>
-      <ul className="mt-5 border-t-2 border-ink">{rows.map((guest) => { const stopped = marks[`stop:${guest.id}`]; return <li key={guest.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-stone-200 py-3"><b className="w-24 text-lg">{guest.name}</b><Tag tone={guest.role === "판매자" ? "sun" : "line"}>{guest.role}</Tag><span className="flex-1 whitespace-nowrap">{guest.since} 가입, {guest.role === "판매자" ? "판" : "산"} 옷 {guest.orders}벌</span>{guest.role === "손님" && <span className="text-stone-600 max-sm:hidden">몸 치수는 볼 수 없음</span>}<button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={() => (stopped ? mark(`stop:${guest.id}`) : setStopping(guest))}>{stopped ? "멈춘 계정, 다시 열기" : "이용 멈추기"}</button>{stopped && stopped !== "yes" && <p className="w-full whitespace-pre-line wrap-anywhere text-stone-600">멈춘 까닭: {stopped}</p>}</li>; })}</ul>
+      <ul className="mt-5 border-t-2 border-ink">{rows.map((guest) => { const stopped = marks[`stop:${guest.id}`]; return <li key={guest.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-stone-200 py-3"><b className="w-24 text-lg">{guest.name}</b><Tag tone={guest.role === "판매자" ? "sun" : "line"}>{guest.role}</Tag><span className="flex-1 whitespace-nowrap">{guest.since} 가입, {guest.role === "판매자" ? "판" : "산"} 옷 {guest.orders}벌</span>{guest.role === "손님" && <span className="text-stone-600 max-sm:hidden">몸 치수는 볼 수 없음</span>}<button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={() => (stopped ? mark(`stop:${guest.id}`) : setStopping(guest))}>{stopped ? "멈춘 계정, 다시 열기" : "이용 멈추기"}</button>{stopped && stopped !== "yes" && <p className="w-full whitespace-pre-line wrap-anywhere text-stone-600">멈춘 이유: {stopped}</p>}</li>; })}</ul>
       {stopping && <StopSheet name={stopping.name} onClose={() => setStopping(null)} onStop={(why) => { mark(`stop:${stopping.id}`, why); setStopping(null); }} />}
       {rows.length === 0 && <Empty title="찾는 회원이 없어요"><Button onClick={() => { setText(""); setRole("모두"); }}>모두 보기</Button></Empty>}
     </Page>
