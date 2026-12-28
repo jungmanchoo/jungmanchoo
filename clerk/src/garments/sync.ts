@@ -4,8 +4,8 @@ import type { Env } from "../env.js";
 import type { Embed } from "../llm.js";
 import { textOf } from "../search/tokens.js";
 import { findChanges, type ShopChange } from "../shop-changes.js";
-import { readGarment, readSale, Refused } from "./from-shop.js";
-import { BATCH, problemOf, put } from "./load.js";
+import { fillLengths, readGarment, readSale, Refused } from "./from-shop.js";
+import { BATCH, problemOf, put, sizeProblemOf } from "./load.js";
 
 const POLL_MS = 60_000;
 /** 동시에 바뀐 옷을 놓치지 않게 겹쳐서 받는다. docs/api.md 10번 */
@@ -115,12 +115,20 @@ export class ShopSync {
     return problem === null;
   }
 
-  /** 바뀐 것이 있으면 true. 사람이 넣은 옷은 사진을 보고 채운 설명과 어림한 치수가 쇼핑몰에 없으므로 값과 품절만 고친다. */
+  /** 바뀐 것이 있으면 true. 사람이 넣은 옷은 사진을 보고 채운 설명과 어림한 치수가 쇼핑몰에 없으므로 값과 품절, 빈 총장만 고친다. */
   private async save({ productId, product, stock }: ShopChange, isLoaded: boolean): Promise<boolean> {
     if (isLoaded) {
       const { price, soldOut } = readSale(product, stock);
-      if (!(Number.isInteger(price) && price > 0)) throw new Refused("가격이 잘못됨");
-      const { rows } = await this.db.query("update search_products set price = $2, sold_out = $3 where id = $1 and (price, sold_out) is distinct from ($2::int, $3::boolean) returning id", [productId, price, soldOut]);
+      const { rows: [old] } = await this.db.query("select sizes from search_products where id = $1", [productId]);
+      if (!old) return false;
+      const sizes = fillLengths(old.sizes, product);
+      const problem = Number.isInteger(price) && price > 0 ? sizeProblemOf(sizes) : "가격이 잘못됨";
+      if (problem) throw new Refused(problem);
+      // 읽은 뒤로 사람이 옷을 다시 넣었으면 옛 치수를 덮어쓰지 않게 그만둔다. 표가 새로 생겼으므로 다음 번에 모두 다시 받는다.
+      const { rows } = await this.db.query(
+        `update search_products set price = $2, sold_out = $3, sizes = $4::text::jsonb
+         where id = $1 and sizes = $5::text::jsonb and (price, sold_out, sizes) is distinct from ($2::int, $3::boolean, $4::text::jsonb) returning id`,
+        [productId, price, soldOut, JSON.stringify(sizes), JSON.stringify(old.sizes)]);
       return rows.length > 0;
     }
     const garment = readGarment(product, stock);
