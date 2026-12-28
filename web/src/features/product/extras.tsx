@@ -36,25 +36,22 @@ export function LiveCount({ product, viewerCount, left, size }: { product: Produ
   );
 }
 
-/** mirrorHref가 null이면 3D 피팅룸을 여는 단추가 위에 이미 있는 옷이다. */
-export function MoreActions({ product, mirrorHref }: { product: Product; mirrorHref: string | null }) {
-  if (!shows.gift && mirrorHref === null) return null;
-  const cell = "press flex min-h-13 items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold hover:bg-stone-200";
+/** cameraHref가 있으면 이 옷을 입힌 채로 3D 피팅룸을 연다. 아직 3D가 없는 옷이면 입어 볼 수 있는 옷 목록으로 간다. */
+export function MoreActions({ product, cameraHref }: { product: Product; cameraHref: string | null }) {
+  const cell = "press flex min-h-14 items-center justify-center gap-2.5 rounded-xl px-4 py-2.5 font-bold";
 
   return (
     <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">
       {shows.gift && (
-        <Link href={`/gift/${product.id}`} className={cell}>
+        <Link href={`/gift/${product.id}`} className={`${cell} bg-stone-100 hover:bg-stone-200`}>
           <Gift size={19} />
           선물하기
         </Link>
       )}
-      {mirrorHref !== null && (
-        <Link href={mirrorHref} className={cell}>
-          <ScanFace size={19} />
-          3D 피팅룸
-        </Link>
-      )}
+      <Link href={cameraHref ?? `/mirror?product=${product.id}`} className={`${cell} bg-blue-600 text-white hover:bg-blue-700`}>
+        <ScanFace size={24} className="shrink-0" />
+        <span>3D 피팅룸{cameraHref && <span className="block text-[15px] font-normal">웹캠으로 아바타를 움직이거나 직접 입어 봐요</span>}</span>
+      </Link>
     </div>
   );
 }

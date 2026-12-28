@@ -32,24 +32,18 @@ export function CameraButtons({ hrefOf }: { hrefOf: (start: CameraStart) => stri
 export const cameraHref = ({ product, fitting: { body, garment } }: Wearable, size: Size | null, start?: CameraStart) =>
   `/products/${product.id}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: (size && garment.sizes.get(size)) ?? [...garment.sizes.values()][0], camera: product.kind === "pants" || product.kind === "skirt" ? "bottom" : "top", ...(start && { start }) })}`;
 
-/** 아래의 단추들이 나오는 옷인지. 나오면 "웹캠으로 아바타 움직여 보기"가 3D 피팅룸을 열어서, 같은 곳으로 가는 단추를 또 두지 않는다. */
-export const hasFittingLink = (product: Product, fitting: Fitting | null | undefined) => Boolean(fitting?.garment && kindLabel[product.kind]);
-
-/** 사이즈 비교와 피팅룸으로 간다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
+/** 사이즈 비교로 간다. 웹캠을 켜는 3D 피팅룸은 아래쪽의 파란 단추(MoreActions)가 연다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
 export function FittingLink({ product, size, colorName, fitting }: { product: Product; size: Size; colorName: string; fitting: Fitting }) {
   const { body, garment } = fitting;
   const kind = kindLabel[product.kind];
   if (!garment || !kind) return null;
   const [[only, onlyFile]] = garment.sizes;
   return (
-    <div className="mt-3">
-      <Link href={`/products/${product.id}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: garment.sizes.get(size) ?? onlyFile, color: colorName })}`}
-        className="press flex min-h-14 items-center gap-3 rounded-xl border-2 border-ink bg-sun px-5 py-2.5 font-bold">
-        <Rotate3d aria-hidden size={26} className="shrink-0" />
-        <span className="flex-1">{garment.sizes.size > 1 ? `3D로 ${kind} 사이즈 비교·추천` : `${only} 사이즈 3D로 입혀 보기`}<span className="block text-[15px] font-normal">어디가 조이고 얼마나 남는지 보여 드려요</span></span>
-        <ChevronRight aria-hidden size={20} />
-      </Link>
-      <div className="mt-2"><CameraButtons hrefOf={(start) => cameraHref({ product, fitting: { ...fitting, garment } }, size, start)} /></div>
-    </div>
+    <Link href={`/products/${product.id}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: garment.sizes.get(size) ?? onlyFile, color: colorName })}`}
+      className="press mt-3 flex min-h-14 items-center gap-3 rounded-xl bg-sun px-4 py-2.5 font-bold">
+      <Rotate3d aria-hidden size={24} className="shrink-0" />
+      <span className="flex-1">{garment.sizes.size > 1 ? `3D로 ${kind} 사이즈 비교하기` : `${only} 사이즈 3D로 입혀 보기`}<span className="block text-[15px] font-normal">어디가 조이고 얼마나 남는지 보여 드려요</span></span>
+      <ChevronRight aria-hidden size={20} />
+    </Link>
   );
 }

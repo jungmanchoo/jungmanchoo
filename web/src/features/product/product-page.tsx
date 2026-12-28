@@ -18,7 +18,7 @@ import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict, subject } from "@/features/fit/fit-words";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
-import { cameraHref, FittingLink, hasFittingLink } from "@/features/fit/fitting-link";
+import { cameraHref, FittingLink } from "@/features/fit/fitting-link";
 import { pairWith } from "@/features/fit/dress-up";
 import { type Fitting, isSimilar, useFitting, useLists } from "@/features/fit/fitting-list";
 import { pickScene, rooms } from "@/features/fit/scene";
@@ -351,7 +351,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-5" data-clerk={`color:${colorName}`}><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
-          <MoreActions product={product} mirrorHref={hasFittingLink(product, avatar) ? null : member && avatar?.garment ? cameraHref({ product, fitting: { ...avatar, garment: avatar.garment } }, shownSize) : `/mirror?product=${product.id}`} />
+          <MoreActions product={product} cameraHref={member && avatar?.garment ? cameraHref({ product, fitting: { ...avatar, garment: avatar.garment } }, shownSize) : null} />
           <dl className="mt-4 border-t border-stone-300 pt-2">
             {product.note && <Fact label="설명">{product.note}</Fact>}
             {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
