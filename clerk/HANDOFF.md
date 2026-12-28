@@ -16,6 +16,7 @@
 - 답마다 걸린 시간을 로그에 한 줄씩 남깁니다. [V] (`README.md`의 "답이 걸린 시간 보기")
 - 쇼핑몰에서 바뀐 상품을 1분마다 받아 반영합니다(#425). 판매자가 새로 올려 승인된 옷을 찾아 주고, 그만 파는 옷은 뺍니다. 팀 서버에서는 확인하지 않았습니다. [V] (`src/garments/sync.spec.ts`, `docs/progress/2026-12-28-clerk-product-sync.md`)
 - 쇼핑몰의 후기를 1시간마다 받아 후기 질문에 답하고, "후기 좋은 바지"처럼 후기로 옷을 찾습니다(#477). `pnpm score`와 팀 서버에서는 확인하지 않았습니다. [V] (`src/reviews.spec.ts`, `docs/progress/2026-12-29-clerk-shop-reviews.md`)
+- 지난 대화에는 찾은 옷의 짧은 정보만 남겨 AI에게 보내는 글을 줄였습니다(#502). 팀 서버에서는 확인하지 않았습니다. [V] (`pnpm score tokens`, `docs/progress/2026-12-29-clerk-less-waste.md`)
 
 ### 답의 품질
 `pnpm score`의 결과입니다. 2026-12-27에 #259와 #260을 넣고 크롤링한 옷 131벌과 `DeepSeek-V4.1-Flash-1017`(flex, 생각하기 끔)로 두 번 쟀습니다. 사진 읽기만 2026-12-26의 결과입니다. [V] (`docs/progress/2026-12-27-clerk-plain-first.md`)

@@ -88,6 +88,8 @@ pnpm build
 pnpm score ~/Downloads/crawl.db    # 파일을 빼면 사진 채점을 건너뜁니다
 pnpm score speed                  # 속도만 잽니다. 고치기 전과 뒤를 번갈아 견줄 때 씁니다
 pnpm score fresh                  # 규칙을 만들 때 보지 않은 말로 잽니다. --rules를 붙이면 AI를 부르지 않고 규칙이 답한 말만 잽니다
+pnpm score fresh --only=outfit    # 한 갈래만 잽니다. 갈래 이름은 src/score/fresh-questions.ts에 있습니다
+pnpm score tokens                 # 정해 둔 대화에서 AI에게 보낸 글이 몇 토큰인지 셉니다. 지시문이나 대화에 남기는 것을 바꿨을 때 견줍니다
 ```
 
 끝낼 때 0은 모두 통과, 1은 기준 미달, 2는 재지 못한 것이 있다는 뜻입니다.
