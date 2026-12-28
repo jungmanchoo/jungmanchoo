@@ -10,7 +10,7 @@ import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 import type { Garment3d } from "./dress-up";
 import type { CameraStart } from "./fitting-link";
-import { splitMend } from "./mending";
+import { hemCapNote, splitMend } from "./mending";
 import { pickScene, type Scene } from "./scene";
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
@@ -33,6 +33,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   const { data, isPending } = useProduct(productId);
   const product = data?.product;
   const { recent, owned, wearing } = useShop();
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
   if (!scene && !isPending) setScene(pickScene([product], [...recent, ...owned.map((item) => item.productId), ...Object.values(wearing).map((item) => item?.productId)].map((id) => (id ? findProduct(id) : null))));
   const spot: Record<string, string> = scene && scene.room !== "fitting" ? { place: scene.room } : {};
@@ -62,6 +63,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
         // 화면에만 남은 옷은 도로 뺀다
         try { put({ looks }); } catch { /* 이번에도 저장 공간에는 못 쓴다 */ }
       }
+      setSavedNote(isKept ? hemCapNote(data.keep.mend, product.kind) : null);
       frame.current?.contentWindow?.postMessage({ kept: { size: data.keep.size, isKept } }, window.location.origin);
     };
     window.addEventListener("message", listen);
@@ -86,6 +88,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
         <Link href={`/products/${productId}`} className="press -ml-1.5 inline-flex min-h-11 items-center gap-1 font-medium text-stone-600"><ChevronLeft size={19} />상품으로 돌아가기</Link>
         {camera && <Link href="/mirror" className="press inline-flex min-h-11 items-center font-medium underline underline-offset-4">다른 옷 입어 보기</Link>}
+        <p role="status" className="font-medium">{savedNote}</p>
       </div>
       {!canOpen || state === "failed"
         ? <Empty title={canOpen ? "3D를 불러오지 못했어요" : "어느 옷을 볼지 알 수 없어요"}><ButtonLink href={`/products/${productId}`}>상품으로 돌아가기</ButtonLink></Empty>
