@@ -9,7 +9,7 @@ import { kindNames } from "@/features/catalog/listing";
 import { photoName, PriceLine, ProductRow, WishButton } from "@/features/catalog/product-card";
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail as Detail } from "@/api/contract";
-import { useAddToCart, useCart, useProduct, useProductList, useProductModels } from "@/api/queries";
+import { useAddToCart, useCart, useProduct, useProductList, useProductModels, useReviews } from "@/api/queries";
 import { forgetOpenedView, openedProduct, type ProductView } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { useClerk } from "@/features/clerk/clerk-store";
@@ -33,7 +33,7 @@ import { BottomBar } from "@/features/shell/bottom-bar";
 import { exampleGuest, type Member, slotOf, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { shows } from "@/features/shell/unready";
-import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate, useReviews } from "./extras";
+import { AgeRow, LiveCount, MoreActions, ReviewList, useReserveDate } from "./extras";
 import { ProductPhotos } from "./product-photos";
 
 const columns: Record<Garment["kind"], [string, string][]> = {
@@ -239,7 +239,9 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const [shown, setShown] = useKept<ProductView>(place, "shown", openedProduct(product.id)?.view ?? "fit");
   // 뒤로 왔을 때도 같은 그림이 보이게 처음 고른 그림을 적어 둔다.
   useEffect(() => { place.shown ??= shown; forgetOpenedView(); }, []);
-  const reviews = useReviews(product);
+  const reviews = useReviews(product.id).data;
+  // 후기를 받기 전에는 상품에 적힌 수를 보여 준다.
+  const reviewCount = reviews?.length ?? product.reviewCount;
   const reserve = useReserveDate(product);
   const myName = useMyName();
   const [waiting, markWaiting] = useMark(`restock:${product.id}:${size}:${colorName}`);
@@ -260,7 +262,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const picked = member && product.sizes.find((item) => item.size === size);
   const pickedFit = picked ? measureFit(member.body, picked, member.preference) : null;
   const misfit = pickedFit?.known && !pickedFit.wearable ? pickedFit : null;
-  const stars = reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length;
+  const stars = reviews?.length ? reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length : product.starAverage;
   const left = leftOf(size);
   const inCart = add.isSuccess && cart?.some((line) => line.product.id === product.id);
   const isSoldOut = left === 0;
@@ -323,7 +325,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
             <PriceLine product={product} big />
             <button type="button" onClick={() => showPart("reviews")} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg underline-offset-4 hover:underline">
-              <Star size={18} className="fill-sun" /> {reviews.length > 0 && <b>{stars.toFixed(1)}</b>} 후기 {reviews.length}개
+              <Star size={18} className="fill-sun" /> {reviewCount > 0 && stars !== null && <b>{stars.toFixed(1)}</b>} 후기 {reviewCount}개
             </button>
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
@@ -358,7 +360,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         </div>
 
         <div className="min-w-0">
-          <PartTabs reviewCount={reviews.length} />
+          <PartTabs reviewCount={reviewCount} />
           <section id="sizes" className="scroll-mt-16 pt-8">
             <h2 className="text-2xl font-black">사이즈표 <span className="text-base font-medium text-stone-600">단위 cm{product.sizes.some(({ estimated }) => knownColumns(product).some(([key]) => estimated.includes(key))) && ", '약'은 추정한 치수"}</span></h2>
             <div className="mt-4 overflow-x-auto">
