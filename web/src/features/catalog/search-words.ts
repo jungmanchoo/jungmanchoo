@@ -76,6 +76,17 @@ export const searchGroups: Same[] = [
 
 export const synonymsOf = (word: string) => searchGroups.filter(({ words }) => words.includes(word.toLowerCase()));
 
+/** "검정바지"처럼 붙여 쓴 말을 표에 있는 두 낱말로 나눈다. "청바지"처럼 표에 통째로 있거나, 한쪽이라도 표에 없으면 null */
+export function splitWord(word: string): [string, string] | null {
+  if (synonymsOf(word).length > 0) return null;
+  for (let at = 1; at < word.length; at++) {
+    const parts: [string, string] = [word.slice(0, at), word.slice(at)];
+    if (parts.every((part) => synonymsOf(part).length > 0)) return parts;
+  }
+  return null;
+}
+
 /** about(소문자로 바꾼 옷의 글)에 그 낱말이나 뜻이 같은 말이 있는지. 서버는 같은 일을 SQL로 한다. */
-export const hasWord = (about: string, kind: string, word: string) =>
-  about.includes(word.toLowerCase()) || synonymsOf(word).some((each) => (!each.kind || each.kind === kind) && new RegExp(each.find).test(about));
+export const hasWord = (about: string, kind: string, word: string): boolean =>
+  about.includes(word.toLowerCase()) || synonymsOf(word).some((each) => (!each.kind || each.kind === kind) && new RegExp(each.find).test(about))
+  || (splitWord(word)?.every((part) => hasWord(about, kind, part)) ?? false);

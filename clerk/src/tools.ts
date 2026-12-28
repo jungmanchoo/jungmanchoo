@@ -428,7 +428,13 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const value = field === "sizeChart" ? sizeChart(garment) : garment.facts[field];
   if (!value) return notStated(garment, field, about, turn);
   const asked = field === "reviews" ? reviewTopics.find((one) => one.about === about) : undefined;
-  if (asked) return quoteReviews(value.split("\n").filter((line) => asked.written.test(line)).slice(0, MAX_REVIEWS), garment, turn);
+  if (asked) {
+    const lines = value.split("\n").filter((line) => asked.written.test(line));
+    // "길다는 말"을 물었는데 앞에 적힌 "짧아요"만 보여 주면 길다는 말이 없는 것처럼 보인다.
+    const side = asked.sides.find((one) => one.asked.test(turn.text));
+    const isAsked = (line: string) => side?.written.test(line) ?? true;
+    return quoteReviews([...lines.filter(isAsked), ...lines.filter((line) => !isAsked(line))].slice(0, MAX_REVIEWS), garment, turn);
+  }
 
   if (field === "sizeChart" && turn.page.productId === garment.id) turn.send({ type: "point", target: { kind: "sizeTable" } });
   const label = field === "sizeChart" ? "사이즈표" : factNames[field];

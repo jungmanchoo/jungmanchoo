@@ -233,7 +233,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 
 ```
-q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 표는 api/src/products/search-words.ts
+q                    검색어. 100자, 낱말 10개까지. 낱말마다 뜻이 같은 말도 찾음(코트와 coat, 검정과 블랙). 붙여 쓴 "검정바지"는 "검정 바지"로도 찾음. 표는 api/src/products/search-words.ts
 kind                 top, outer, pants, skirt, dress
 gender               female, male, unisex. female과 male에는 unisex와 성별을 모르는 옷(null)도 나옴
 brand                브랜드 이름. 여러 개면 brand=가&brand=나
@@ -1118,7 +1118,7 @@ type BodyModel = {
 ```
 
 - 체형을 고르는 기준은 상품 3D와 같습니다. 같은 손님에게는 상품 3D와 이 주소가 같은 `presetId`를 줍니다.
-- 화면에는 손님과 키 차이가 5cm 이하면 "비슷한 체형(키 OOcm)의 3D 몸", 넘으면 "키 OOcm 아바타"라고 적습니다. 몸 파일에는 기본옷이 이미 들어 있고, 화면은 옷을 더 입히지 않습니다.
+- 화면은 3D 몸 아래에 누구의 몸인지 적지 않습니다. 화면을 읽어 주는 프로그램에는 손님과 키 차이가 5cm 이하면 "나와 비슷한 체형의 3D 몸", 넘으면 "3D 아바타"라고 알립니다. 몸 파일에는 기본옷이 이미 들어 있고, 화면은 옷을 더 입히지 않습니다.
 - 치수 숫자와 핏은 `presetBody`가 아니라 손님의 치수로 계산합니다.
 
 ### 3D 서버
