@@ -74,6 +74,18 @@ sudo tailscale serve --bg --https=443 --set-path=/clerk http://127.0.0.1:500
 sudo tailscale serve --bg --https=443 --set-path=/photos /srv/jungmanchoo/photos
 ```
 
+체형 리포트의 3D 몸은 `/srv/jungmanchoo/photos/3d/bodies`에 GLB와 목록 파일 `models.json`을 함께 둡니다. `api`는 이 폴더를 `/models`로 읽습니다. 파일은 레포에 올리지 않고, 목록을 적는 방법은 [`api/README.md`](../api/README.md)의 "3D 옷 보여 주기"에 있습니다. 처음에는 이 순서로 합니다.
+
+1. 새 `compose.yml`을 설치하기 전에 GLB와 `models.json`을 폴더에 넣고, 컨테이너의 계정도 읽을 수 있게 폴더는 755, 파일은 644로 둡니다.
+2. 새 `compose.yml`을 설치하고 `api.env`에 `MODELS_FILE=/models/models.json`을 더합니다. 파일이 없는데 이 값을 적으면 리포트의 3D 몸 요청이 500을 답합니다.
+3. `api`를 다시 만듭니다. `api.env`만 고쳐서는 켜져 있는 `api`가 바뀌지 않습니다.
+
+```bash
+sudo /srv/jungmanchoo/deploy.sh restart api
+```
+
+그다음부터는 파일만 바꾸면 되고 `api`를 다시 켜지 않아도 됩니다. 같은 이름으로 바꾸면 브라우저가 전에 받은 파일을 보여 줄 수 있으니, 몸을 바꿀 때는 새 이름으로 올리고 `bodyUrl`을 고칩니다.
+
 처음 접속할 때는 HTTPS 인증서를 받느라 1분 가까이 걸릴 수 있습니다.
 
 `/etc/jungmanchoo/clerk.env`는 새 `compose.yml`을 설치하기 전에 만듭니다. 뜻은 [`clerk/.env.example`](../clerk/.env.example)에 있습니다.
