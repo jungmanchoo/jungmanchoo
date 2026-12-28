@@ -2,7 +2,7 @@ import type { Product } from "@/features/catalog/catalog-types";
 import { reviewsOf } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit, guessesLength, isShorts, knowsLength, MAX_HEM_CUT_CM, UNKNOWN_FIT } from "@/features/fit/fit-rules";
-import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
+import { fitReason, problemOf, sizeSubject, statement } from "@/features/fit/fit-words";
 import type { Member } from "@/features/shell/shop-store";
 import type { QuestionGroup } from "./clerk-types";
 
@@ -61,8 +61,8 @@ export function answerQuestion(question: string, product: Product, member: Membe
     if (lengths.length > 0) return { known: true, text: `총장은 ${lengths.join(", ")}예요.`, basis: { label: "상품 정보", value: "사이즈표" } };
   }
   if (topic === "return") return { known: true, text: "받은 옷은 주문 내역에서 반품을 신청할 수 있어요. 교환은 반품하고 다시 주문하면 돼요. 밑단을 줄인 옷은 교환과 반품이 안 돼요.", basis: { label: "반품 안내", value: "마이페이지, 주문 내역" } };
-  if (topic === "fabric") return { known: true, text: `${product.fabric}예요.`, basis: { label: "상품 정보", value: "소재" } };
-  if (topic === "stretch" && product.fabric.includes("스판")) return { known: true, text: `스판이 들어 있어요. 옷감은 ${product.fabric}예요.`, basis: { label: "상품 정보", value: "소재" } };
+  if (topic === "fabric") return { known: true, text: `${statement(product.fabric)}.`, basis: { label: "상품 정보", value: "소재" } };
+  if (topic === "stretch" && product.fabric.includes("스판")) return { known: true, text: `스판이 들어 있어요. 옷감은 ${statement(product.fabric)}.`, basis: { label: "상품 정보", value: "소재" } };
   if (topic === "color") return { known: true, text: `${product.colors.map(({ name }) => name).join(", ")} 색이 있어요.`, basis: { label: "상품 정보", value: "색" } };
   if (topic === "price") return { known: true, text: `${won(product.salePrice)}이에요.${product.salePercent > 0 ? ` ${product.salePercent}% 할인한 가격이에요.` : ""}`, basis: { label: "상품 정보", value: "가격" } };
 
