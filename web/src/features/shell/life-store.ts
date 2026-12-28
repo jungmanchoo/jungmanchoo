@@ -11,7 +11,8 @@ import { type Choice, type Member, sampleMember, type Slot } from "./shop-store"
 
 export type Outfit = Partial<Record<Slot, Choice>>;
 export type Look = { id: string; name: string; outfit: Outfit };
-export type PhotoCloth = { id: string; name: string; productId: string };
+/** 손님이 사진으로 넣은 옷. photo는 작게 줄인 JPG(data URL)이고 이 브라우저에만 둔다. */
+export type PhotoCloth = { id: string; name: string; photo: string };
 /** 룩로그에 붙일 종이 모양 */
 export type Paper = "magazine" | "polaroid" | "note" | "stamp" | "news";
 /** 룩로그에서 먼저 보일 모습 */
@@ -107,10 +108,11 @@ export const useLife = create<LifeState>()(
       reset: () => set(empty()),
     }),
     {
-      name: "takealook-life-v6", storage: createJSONStorage(() => localStorage), version: 1,
-      // 예시 룩이 이미 적힌 브라우저에서도 뺀다.
+      name: "takealook-life-v6", storage: createJSONStorage(() => localStorage), version: 2,
+      // 예시 룩과, 예시 그림으로 넣었던 옷이 이미 적힌 브라우저에서도 뺀다.
       migrate: (saved) => {
-        const state = saved as LifeState;
+        const before = saved as LifeState;
+        const state = { ...before, photoClothes: before.photoClothes.filter(({ photo }) => !!photo) };
         return SERVER ? { ...state, looks: state.looks.filter(({ id }) => id !== sampleLook.id) } : state;
       },
     },

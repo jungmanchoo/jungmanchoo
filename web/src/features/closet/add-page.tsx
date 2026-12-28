@@ -1,42 +1,52 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ProductPicture } from "@/features/catalog/product-card";
-import { findProduct } from "@/features/catalog/products";
+import { shrink } from "@/features/member/shrink";
 import { useLife } from "@/features/shell/life-store";
-import { bestChoice, MemberOnly, Page } from "@/features/shell/parts";
-import { type Member, sameChoice, useShop } from "@/features/shell/shop-store";
+import { MemberOnly, Page } from "@/features/shell/parts";
 import { Button } from "@/features/shell/ui";
 
-const photos = [
-  { productId: "oxford", isOurs: true }, { productId: "wide-denim", isOurs: true },
-  { productId: "corduroy-3", isOurs: false }, { productId: "knit-4", isOurs: false }, { productId: "long-coat-5", isOurs: false },
-];
+/** 옷장에서 작게만 보여 주고, 브라우저 저장 공간이 작아서 많이 줄인다. */
+const PHOTO_SIDE = 480;
 
-/** 입던 옷 등록. 우리 상품이면 있는 3D를 쓰고, 아니면 사진으로만 넣는다. */
-function Add({ member }: { member: Member }) {
+/** 입던 옷 등록. 고른 사진과 이름만 이 브라우저에 둔다. 치수를 모르므로 아바타에는 입히지 않는다. */
+function Add() {
   const router = useRouter();
-  const { photoClothes, put } = useLife();
-  const [index, setIndex] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const picked = index === null ? null : photos[index];
-  const product = picked && findProduct(picked.productId)!;
+  const [problem, setProblem] = useState("");
+  const choose = async (file: File) => {
+    setProblem("");
+    try {
+      setPhoto(shrink(await createImageBitmap(file), PHOTO_SIDE));
+    } catch {
+      setProblem("이 사진을 열지 못했어요. JPG나 PNG 사진을 골라 주세요.");
+    }
+  };
   const save = () => {
-    if (!picked || !product) return;
-    if (picked.isOurs) useShop.setState((state) => ({ owned: [bestChoice(member, product.id), ...state.owned.filter((item) => !sameChoice(item, bestChoice(member, product.id)))] }));
-    else put({ photoClothes: [{ id: crypto.randomUUID(), name: name.trim(), productId: product.id }, ...photoClothes] });
+    if (!photo) return;
+    const { photoClothes, put } = useLife.getState();
+    try {
+      put({ photoClothes: [{ id: crypto.randomUUID(), name: name.trim(), photo }, ...photoClothes] });
+    } catch {
+      // 저장 공간이 차면 화면에만 남았다가 사라지므로 되돌린다.
+      put({ photoClothes });
+      setProblem("이 브라우저에 사진을 더 넣을 자리가 없어요. 옷장에서 다른 사진을 뺀 뒤 다시 해 주세요.");
+      return;
+    }
     router.push("/closet");
   };
   return (
     <Page narrow title="내 옷 등록하기" back={{ href: "/closet", label: "내 옷장" }}>
-      <h2 className="font-bold">최근 사진</h2>
-      <ul className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-5">{photos.map((photo, at) => <li key={at}><button type="button" aria-label={`옷 사진 ${at + 1}`} aria-pressed={index === at} onClick={() => setIndex(at)} className="w-full rounded-xl border-2 border-stone-300 bg-[#e5dccb] p-2 aria-pressed:border-ink"><ProductPicture product={findProduct(photo.productId)!} className="h-32 w-full" /></button></li>)}</ul>
-      {picked && product && <div key={index} className="enter mt-7 rounded-2xl bg-sunlight p-6">
-        {picked.isOurs ? <><p className="text-2xl font-black">떼껄룩에 있는 {product.name}네요</p><p className="mt-1 text-lg">바로 입어 볼 수 있어요.</p></>
-          : <><p className="text-2xl font-black">떼껄룩에 없는 옷이에요</p><p className="mt-1 text-lg">사진으로 옷장에 넣어 둘게요.</p><label htmlFor="cloth-name" className="mt-4 block font-bold">옷 이름<input id="cloth-name" maxLength={16} value={name} onChange={(event) => setName(event.target.value)} className="field mt-2" /></label></>}
-        <div className="mt-5 flex justify-end"><Button disabled={!picked.isOurs && !name.trim()} onClick={save}>옷장에 넣기</Button></div>
-      </div>}
+      <p className="text-lg">가지고 있는 옷의 사진을 옷장에 넣어 두세요. 사진은 이 브라우저에만 저장하고, 로그아웃하면 지워져요. 아바타에는 입혀 볼 수 없어요.</p>
+      <form className="mt-6 grid max-w-md gap-5" onSubmit={(event) => { event.preventDefault(); save(); }}>
+        {photo && <img src={photo} alt="고른 옷 사진" className="h-72 w-full rounded-2xl bg-stone-100 object-contain" />}
+        <label className="press inline-flex min-h-13 cursor-pointer items-center justify-center rounded-xl border-2 border-ink bg-white px-5 font-bold focus-within:outline-3 focus-within:outline-offset-2">{photo ? "다른 사진 고르기" : "사진 고르기"}<input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} /></label>
+        {problem && <p role="alert" className="font-bold">{problem}</p>}
+        <label htmlFor="cloth-name" className="font-bold">옷 이름<input id="cloth-name" maxLength={16} value={name} onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>
+        <Button type="submit" disabled={!photo || !name.trim()}>옷장에 넣기</Button>
+      </form>
     </Page>
   );
 }
-export const ClosetAddPage = () => <MemberOnly needsBody path="/closet/add">{(member) => <Add member={member} />}</MemberOnly>;
+export const ClosetAddPage = () => <MemberOnly needsBody path="/closet/add">{() => <Add />}</MemberOnly>;
