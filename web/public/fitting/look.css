@@ -90,7 +90,7 @@ html.guest.webcam #answer .fold{margin-top:8px;border-top:1px solid var(--line)}
 html.guest.webcam #answer a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:2px solid var(--ink);border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
 html.guest.webcam #info>strong{display:none}html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
 html.em.calm .ease{display:none!important}
-html.em.bright:not(.shop) body{background:#f6f6f5!important}
+html.em.bright:not(.shop) body{background:#d3dedd!important}
 html.guest.webcam nav{max-height:calc(100vh - 88px)}
 html.guest.webcam #panel{scrollbar-width:thin;width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
 html.guest.webcam #panelTop{display:flex;align-items:center;justify-content:space-between;font-size:18px}html.guest.webcam #panelTop button{border:0;padding:6px 4px;text-decoration:underline}
@@ -109,13 +109,45 @@ html.guest.webcam #answer>.fold{margin:0;border:0}html.guest.webcam #answer>.fol
 html.guest.webcam #quick{left:8px;bottom:8px;gap:4px;flex-wrap:nowrap}html.guest.webcam #quick button{padding:4px 10px;font-size:14px;white-space:nowrap}
 html.guest.webcam #after{top:126px}}
 
-html.guest.compare #back{display:none}
-html.guest.compare #tabs:not(.none){order:3}html.guest.compare:not(.deep) #tabs{display:none!important}
-html.guest.compare #pick{order:4}html.guest.compare #acts{order:5;flex-basis:auto}html.guest.compare #restActs{order:5;min-height:40px;border-radius:999px;padding:4px 14px}
-html.guest.compare #go{order:6;margin-left:auto}html.guest.compare #deep{order:7;border-color:transparent;padding:6px 8px;text-decoration:underline}html.guest.compare #deep[aria-pressed=true]{border-color:transparent;background:none;color:inherit}html.guest.compare #alone{display:none}
-html.guest.compare #acts:not(.all) button:not(.first){display:none}
-html.guest.compare:not(.deep) :is(.unit,#cut,#trim,.gap:not(.mend),footer,.now,.r,.text h2,.text ul){display:none!important}
-html.guest.compare:not(.deep).oneBest #pick,html.guest.compare.deep .brief{display:none!important}
-html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;font-size:17px}html.guest.compare .brief strong{font-size:24px;font-weight:900}html.guest.compare .brief em{margin:0}html.guest.compare .brief span{font-weight:700}
-html.guest.compare section{grid-template-rows:clamp(420px,56vw,680px) auto}html.guest.compare:not(.deep) .text{padding:12px 20px 14px}
-html.guest.compare:not(.answered) #pick{visibility:hidden}
+/* 비교 화면: 홈의 "색으로 고르기"처럼 가루 배경 위에 큰 명조 글씨와 사진 한 장씩. 추천한 사이즈만 색을 입힌다. --powder는 사이트 화면(fitting-page.tsx)이 넣어 주는 홈의 가루 사진이다 */
+html.guest.compare #back,html.guest.compare #alone{display:none}
+html.guest.compare header{gap:0 20px}
+html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
+html.guest.compare #reason{flex:1 1 auto;margin:0}html.guest.compare #reason strong{display:block;font:400 clamp(30px,4vw,46px)/1.25 "Song Myung","Noto Serif KR",serif}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}
+html.guest.compare #deep{align-self:flex-end;border:0;padding:6px 0;background:none;color:var(--soft)}html.guest.compare #deep:hover{text-decoration:underline}
+html.guest.compare :is(#acts,#restActs,#tight,#go){order:3;margin-top:14px}html.guest.compare #acts{flex:0 1 auto;gap:0 20px}html.guest.compare #tight{margin-left:auto}
+html.guest.compare :is(#acts button,#restActs,#go a){min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:16px;font-weight:500}
+html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--ink)}html.guest.compare :is(#acts button,#restActs,#go a):hover{color:var(--ink)}
+html.guest.compare #go{gap:20px}html.guest.compare #acts:not(.all) button:not(.first){display:none}
+html.guest.compare :is(#tabs:not(.none),#pick){order:4}
+html.guest.compare:not(.deep) :is(#tabs,#pick,.unit,.gap:not(.mend),.bar,footer,.now,.text h2,.text ul,.text dl){display:none!important}
+html.guest.compare.deep :is(.brief,#tight){display:none!important}
+html.guest #tight{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:8px}html.guest #tight[hidden]{display:none}
+html.guest #tight::before{content:"";width:40px;height:24px;box-sizing:border-box;border:3px solid transparent;border-radius:999px;background:radial-gradient(circle at 9px 50%,#fff 8px,transparent 9px) border-box,#b9b6b1 border-box;transition:background-color .2s}
+html.guest #tight[aria-pressed=true]::before{background:radial-gradient(circle at 31px 50%,#fff 8px,transparent 9px) border-box,#d8505f border-box}
+html.guest.compare:not(.deep) main{gap:0;margin-top:12px;padding:0;border-radius:10px;overflow:hidden;grid-template-rows:auto auto}
+html.guest.compare:not(.deep) section,html.guest.webcam #answer{--tone:#e4e2dd;background:radial-gradient(18rem 9rem at 0 3.5rem,color-mix(in srgb,var(--tone) 75%,transparent),transparent),linear-gradient(transparent 6rem,var(--tone) 24rem),var(--powder,none) 20% 0/max(30rem,100%) auto no-repeat,var(--tone);background-blend-mode:normal,normal,hard-light,normal}
+html.guest.compare:not(.deep) section{grid-row:span 2;grid-template-rows:subgrid;padding:0 14px 14px;border:0;border-radius:0;box-shadow:none}
+html.guest.compare:not(.deep) section.best,html.guest.webcam #answer.best{--tone:#7092b7;color:#fff;text-shadow:0 1px 3px #000c,0 1px 12px #000a}
+html.guest.compare:not(.deep) .text{order:-1;padding:20px 4px 16px;overflow:visible}
+html.guest.compare:not(.deep) .view{height:clamp(340px,42vw,540px);border-radius:4px;overflow:hidden;background:#d3dedd;color:var(--ink);text-shadow:none;box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
+html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font:400 clamp(30px,3.6vw,44px)/1.2 "Song Myung","Noto Serif KR",serif}
+html.guest.compare .brief em{margin:0;padding:0;background:none;color:inherit;font-size:15px}html.guest.compare .brief :is(b,span){flex-basis:100%;font-size:17px}html.guest.compare .brief b{margin-top:6px}html.guest.compare .brief span{font-size:15px}html.guest.compare .brief :empty{display:none}
+/* 피팅룸 화면도 같은 모양: 단추는 글씨만, 사이즈는 가루 배경 위의 명조 글씨 */
+html.guest.webcam body{background:#d3dedd}
+html.guest.webcam #bar{gap:0 20px;padding:0;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 20px}
+html.guest.webcam :is(#bar,#quick) button{padding:0;border:0;border-radius:0;background:none;color:#3f4746;font-weight:500}
+html.guest.webcam :is(#bar,#quick) button[aria-pressed=true]{background:none;color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--ink)}
+html.guest.webcam #answer{border-radius:4px;padding:16px 16px 10px}
+html.guest.webcam #answer .sizes{gap:0 18px;align-items:baseline}html.guest.webcam #answer .sizes :is(button,strong){flex:none;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:400 38px/1.2 "Song Myung","Noto Serif KR",serif;text-shadow:inherit;opacity:.72}
+html.guest.webcam #answer .sizes :is(strong,button[aria-pressed=true]){opacity:1;box-shadow:inset 0 -2px}
+html.guest.webcam #answer .sizes em{margin-left:6px;padding:0;background:none;color:inherit;font:700 14px "Noto Sans KR",sans-serif;vertical-align:3px}
+html.guest.webcam #answer>p.small{color:inherit}html.guest.webcam #answer #tight{margin-top:6px;color:inherit;text-shadow:inherit}
+html.guest.webcam #answer .fold{margin-top:2px;border:0}html.guest.webcam #answer .fold>summary::after{border-color:currentColor}
+html.guest.webcam #answer .fold>:not(summary){text-shadow:none}html.guest.webcam #answer .fold[open]{margin:2px -10px 0;padding:0 14px 12px;border-radius:4px;background:#fff;color:var(--ink);text-shadow:none}
+@media(max-width:760px){html.guest.webcam #answer{padding:10px 14px 6px}html.guest.webcam #answer .sizes :is(button,strong){font-size:30px;min-height:40px}html.guest.webcam #bar{gap:0 16px;right:auto}html.guest.webcam #bar button{flex:none;font-size:15px}html.guest.webcam #quick{gap:0 16px}html.guest.webcam #quick button{padding:0;font-size:15px}}
+html.guest.compare:not(.answered) :is(#pick,#reason){visibility:hidden}
+@media(max-width:760px){html.guest.compare h1{font-size:15px}html.guest.compare #reason span{font-size:16px}
+html.guest.compare :is(#acts,#restActs,#tight,#go){margin-top:6px}html.guest.compare #tight{margin-left:0;flex:1}html.guest.compare :is(#acts){gap:0 16px}
+html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;overflow-x:auto;grid-template-rows:auto auto}
+html.guest.compare:not(.deep) section{padding:0 6px 6px}html.guest.compare:not(.deep) .view{height:330px}html.guest.compare:not(.deep) .text{padding:14px 4px 12px}html.guest.compare .brief b{font-size:15px}html.guest.compare .brief span{font-size:14px}}
