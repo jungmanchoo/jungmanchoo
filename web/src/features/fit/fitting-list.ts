@@ -1,5 +1,6 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { api, ApiError } from "@/api/client";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { exampleGuest, type Member } from "@/features/shell/shop-store";
 import type { Sex } from "./body";
@@ -8,9 +9,9 @@ import type { Sex } from "./body";
  * 서버의 3D 폴더(/photos/3d/)에 있는 목록을 읽어, 이 상품을 누구에게 어느 사이즈로 입혀 두었는지 알려 준다.
  * 목록에 옷이나 체형이 늘면 코드를 고치지 않아도 따라간다. 파일의 모양은 web/README.md에 있다.
  */
-type PresetBody = { id: string; sex: Sex; heightCm: number };
+export type PresetBody = { id: string; sex: Sex; heightCm: number };
 type Part = "waist" | "hip" | "chest";
-type Lists = {
+export type Lists = {
   bodies: PresetBody[];
   products: Record<string, { garment: string; bodies: string[] }>;
   /** 입혀 둔 옷. 이름은 "체형/옷_사이즈" */
@@ -50,6 +51,18 @@ const girthOf = ({ items }: Lists, bodyId: string, part: Part) => {
   return null;
 };
 
+/** 이 체형에 입혀 둔 사이즈. 사이트의 사이즈를 3D 파일의 사이즈로 잇는다. 없으면 비어 있다. */
+const sizesFor = (lists: Lists, product: Product, bodyId: string) => {
+  const made = lists.products[product.id];
+  if (!made?.bodies.includes(bodyId)) return new Map<Size, string>();
+  const start = `${bodyId}/${made.garment}_`;
+  const files = [
+    ...Object.keys(lists.items).filter((name) => name.startsWith(start)).map((name) => name.slice(start.length)),
+    ...lists.skirts.filter(({ id, g }) => id === made.garment && g.includes(bodyId)).flatMap(({ sizes }) => sizes),
+  ];
+  return new Map(product.sizes.flatMap(({ size }) => { const file = fileSize(size, files); return file ? [[size, file] as const] : []; }));
+};
+
 export type Fitting = {
   body: PresetBody;
   /** 3D로 만들어 둔 옷. null이면 아직 없어서 몸만 보여 준다. sizes는 사이트의 사이즈를 3D 파일의 사이즈로 잇는다. */
@@ -62,27 +75,18 @@ export type Fitting = {
 
 function choose(lists: Lists, product: Product, member: Member | null): Fitting | null {
   const made = lists.products[product.id];
-  const sizesFor = (bodyId: string) => {
-    if (!made) return new Map<Size, string>();
-    const start = `${bodyId}/${made.garment}_`;
-    const files = [
-      ...Object.keys(lists.items).filter((name) => name.startsWith(start)).map((name) => name.slice(start.length)),
-      ...lists.skirts.filter(({ id, g }) => id === made.garment && g.includes(bodyId)).flatMap(({ sizes }) => sizes),
-    ];
-    return new Map(product.sizes.flatMap(({ size }) => { const file = fileSize(size, files); return file ? [[size, file] as const] : []; }));
-  };
   const { sex, heightCm } = (member ?? exampleGuest).info;
   // 성별이 같은 체형을 먼저, 그 안에서 키가 가까운 체형을 먼저 둔다.
   const near = lists.bodies.toSorted((a, b) => Number(b.sex === sex) - Number(a.sex === sex) || Math.abs(a.heightCm - heightCm) - Math.abs(b.heightCm - heightCm));
   // 체형을 넣은 손님에게 다른 성별의 몸을 보여 주지 않는다. 체형을 모르는 손님에게는 이 옷을 입혀 둔 몸이면 누구든 보여 준다.
   const usable = member ? near.filter((body) => body.sex === sex) : near;
-  const wearing = usable.find(({ id }) => made?.bodies.includes(id) && sizesFor(id).size > 0);
+  const wearing = usable.find(({ id }) => sizesFor(lists, product, id).size > 0);
   const body = wearing ?? usable[0];
   if (!body) return null;
   const [waist, hip, chest] = (["waist", "hip", "chest"] as const).map((part) => girthOf(lists, body.id, part));
   return {
     body,
-    garment: wearing ? { id: made.garment, sizes: sizesFor(body.id) } : null,
+    garment: wearing ? { id: made.garment, sizes: sizesFor(lists, product, body.id) } : null,
     guest: member ? null : {
       ...exampleGuest, info: { ...exampleGuest.info, sex: body.sex, heightCm: body.heightCm },
       body: { ...exampleGuest.body, heightCm: body.heightCm, waistGirthCm: waist ?? exampleGuest.body.waistGirthCm, hipGirthCm: hip ?? exampleGuest.body.hipGirthCm, chestGirthCm: chest ?? exampleGuest.body.chestGirthCm },
@@ -91,13 +95,34 @@ function choose(lists: Lists, product: Product, member: Member | null): Fitting 
   };
 }
 
+const useLists = () => useQuery({ queryKey: ["fitting-list"], queryFn: load, staleTime: Infinity, retry: false });
+
 /** 이 손님에게 보여 줄 3D. 목록을 읽는 동안은 undefined, 서버에 3D가 없으면 null */
 export function useFitting(product: Product, member: Member | null): Fitting | null | undefined {
-  const { data, isPending } = useQuery({ queryKey: ["fitting-list"], queryFn: load, staleTime: Infinity, retry: false });
+  const { data, isPending } = useLists();
   if (isPending) return undefined;
   return data ? choose(data, product, member) : null;
 }
 
+export type Wearable = { product: Product; fitting: Fitting & { garment: NonNullable<Fitting["garment"]> } };
+
+/** 3D로 만들어 둔 옷 가운데 이 손님의 체형에 입혀 볼 수 있는 옷 모두. hasLists가 false면 서버에 3D가 없다. */
+export function useWearables(member: Member) {
+  const { data: lists, isPending } = useLists();
+  const ids = lists ? Object.keys(lists.products).filter((id) => lists.products[id].bodies.some((made) => lists.bodies.some((body) => body.id === made && body.sex === member.info.sex))) : [];
+  const answers = useQueries({ queries: ids.map((id) => ({ queryKey: ["product", id], queryFn: () => api.product(id) })) });
+  const items = answers.flatMap(({ data }): Wearable[] => {
+    if (!data || !lists) return [];
+    const fitting = choose(lists, data.product, member);
+    return fitting?.garment ? [{ product: data.product, fitting: { ...fitting, garment: fitting.garment } }] : [];
+  });
+  // 판매를 멈춘 옷은 서버가 404로 답한다. 이 옷은 빼고 보여 준다.
+  const failed = answers.filter(({ error }) => error && !(error instanceof ApiError && error.status === 404));
+  return { items, hasLists: !!lists, isPending: isPending || answers.some((answer) => answer.isPending), error: failed[0]?.error, retry: () => failed.forEach((answer) => void answer.refetch()) };
+}
+
 /** 키 차이가 이보다 크면 "비슷한 체형"이라고 하지 않는다. 임시 값 (cm) */
 export const SIMILAR_CM = 5;
-export const isSimilar = ({ body }: Fitting, member: Member | null) => !!member && Math.abs(body.heightCm - member.info.heightCm) <= SIMILAR_CM;
+export const isSimilar = ({ body }: Pick<Fitting, "body">, member: Member | null) => !!member && Math.abs(body.heightCm - member.info.heightCm) <= SIMILAR_CM;
+
+export { sizesFor, useLists };
