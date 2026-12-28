@@ -12,13 +12,13 @@
 - `web/fitting-engine/split-clothes.py`: 서버의 옷 파일을 조각으로 나눕니다. 몸과 천 사진은 한 번만 저장하고 한 번만 받습니다. 원래 파일은 그대로 둡니다.
 
 ## 서버에서 할 일
-합치고 배포한 뒤 한 번 돌립니다.
+스크립트는 서버에 저절로 올라가지 않습니다. 파일을 복사해 한 번 돌리고, 옷을 더하거나 바꾼 뒤에도 다시 돌립니다.
 
 ```bash
-python3 split-clothes.py /srv/jungmanchoo/photos/3d/out
+sudo python3 split-clothes.py /srv/jungmanchoo/photos/3d/out
 ```
 
-되돌리려면 `out/items.json`을 `out/items_before_split.json`으로 바꿉니다.
+되돌리려면 `out/items.json`에서 `"parts"`를 모두 지웁니다. 원래 파일을 그대로 두므로 다시 원래 파일을 받습니다.
 
 ## 확인
 개발 컴퓨터에서 받는 속도를 1초에 0.7MB로 늦추고, 빈 브라우저에서 한 번씩 쟀습니다. 아바타가 모두 보일 때까지 걸린 시간입니다.
@@ -27,6 +27,9 @@ python3 split-clothes.py /srv/jungmanchoo/photos/3d/out
 - 청바지 비교 화면: 23.2초 → 16.2초 → 10.7초 → 6.2초
 - 휴대폰 5대 화면: 40.4초 → 32.8초 → 29.1초 → 22.7초. 첫 대는 10.4초 → 4.2초
 - 나눈 옷을 다시 합치면 원래 파일과 똑같아서, 옷 모양과 착용감 값은 바뀌지 않습니다.
+
+- 받다가 끊긴 파일은 다시 부르면 새로 받고, 받은 지 1분이 지난 파일은 다음에 부를 때 비웁니다(`web/test/fitting-parts.test.mjs`).
+- 반만 복사된 옷 파일은 나누지 않고, 온전한 파일로 바꿔 다시 돌리면 새로 나눕니다.
 
 ## 확인하지 못한 것
 - 배포된 사이트에서 줄어드는 시간
