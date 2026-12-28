@@ -15,7 +15,7 @@ import { useClerk } from "@/features/clerk/clerk-store";
 import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
-import { fitReason, problemOf, sizeSubject, sizeVerdict } from "@/features/fit/fit-words";
+import { fitReason, problemOf, sizeSubject, sizeVerdict, subject } from "@/features/fit/fit-words";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { cameraHref, FittingLink } from "@/features/fit/fitting-link";
 import { type Fitting, isSimilar, useFitting } from "@/features/fit/fitting-list";
@@ -120,13 +120,13 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
       </>}
       <div className={pair.length > 1 ? "grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400" : ""}>
         {pair.map((shownSize, index) => {
-          const file = garment?.sizes.get(shownSize);
+          const file = garment?.sizes.get(shownSize), small = garment?.tooSmall.get(shownSize);
           return (
             <div key={shownSize} className={`enter ${index ? "pl-4 sm:pl-6" : pair.length > 1 ? "pr-4 sm:pr-6" : ""}`}>
               <SizeName name={shownSize} picked={shownSize === size} />
               {garment && (file
                 ? <><AvatarView bodyId={body.id} wearing={{ garment: garment.id, size: file }} label={`${product.name} ${shownSize} 사이즈를 입은 3D 아바타`} group={group} className={wornHeight} />{who}</>
-                : <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">이 사이즈는 아직 3D로 입혀 볼 수 없어요.</p>)}
+                : <p className="grid h-[clamp(270px,38vw,500px)] place-items-center px-2 text-center text-lg">{small ? `키 ${body.heightCm}cm 아바타보다 ${subject(small.label)} ${small.cm}cm 작아서 입혀 볼 수 없어요.` : "이 사이즈는 아직 3D로 입혀 볼 수 없어요."}</p>)}
               {lines(shownSize)}
             </div>
           );
@@ -214,7 +214,8 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   // 고르기 전에는 가장 가까운 사이즈를 입은 모습을 보여 준다.
   // 비회원에게는 3D로 만들어 둔 사이즈 가운데 화면의 아바타에게 가장 가까운 것을 보여 준다.
   const isMade = (of: Size) => !avatar?.garment || avatar.garment.sizes.has(of);
-  const shownSize = size ?? (member ? best : bestFit(wearer.body, { ...product, sizes: product.sizes.filter((item) => isMade(item.size)) }, wearer.preference)).garment.size;
+  // 회원에게 맞는 사이즈가 없고 가장 가까운 사이즈의 3D도 없으면, 빈칸 대신 3D가 있는 사이즈를 보여 준다.
+  const shownSize = size ?? (member && isMade(best.garment.size) ? best : bestFit(wearer.body, { ...product, sizes: product.sizes.filter((item) => isMade(item.size)) }, wearer.preference)).garment.size;
   // 새로 고른 사이즈와 바로 전에 고른 사이즈를 나란히 둔다. 그래서 고르는 단추가 한 줄이어도 아무 두 사이즈나 견줄 수 있다.
   const [lastSize, setLastSize] = useState<Size | null>(null);
   const shownAt = sizes.indexOf(shownSize);
@@ -315,7 +316,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
           <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} fitting={avatar} /></div>
-          {avatar && <FittingLink productId={product.id} kind={kind} size={shownSize} fitting={avatar} similar={isSimilar(avatar, member)} />}
+          {avatar && <FittingLink product={product} size={shownSize} fitting={avatar} />}
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, sizes.length)}, minmax(0, 1fr))` }}>

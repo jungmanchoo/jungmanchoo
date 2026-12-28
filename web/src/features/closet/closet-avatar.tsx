@@ -3,6 +3,7 @@ import { Rotate3d } from "lucide-react";
 import type { RefObject } from "react";
 import { type AvatarGroup, AvatarView, type Pose } from "@/features/fit/avatar-view";
 import { type Dressed, dressUp } from "@/features/fit/dress-up";
+import { CameraButtons, outfitHref } from "@/features/fit/fitting-link";
 import { isSimilar, type Lists } from "@/features/fit/fitting-list";
 import type { Outfit } from "@/features/shell/life-store";
 import type { Member } from "@/features/shell/shop-store";
@@ -31,6 +32,7 @@ export function ClosetAvatar({ lists, member, outfit, pose, label, isMe = false,
         {missing.map((item) => <p key={item.product.id} className="mt-1"><b>{item.product.name}</b><br />{reasonOf(item)}.</p>)}
         {notes.map((note) => <p key={note} className="mt-1 text-stone-600">{note}</p>)}
       </div>
+      {isMe && shown.length > 0 && <div className="relative z-2 px-3 pb-3"><CameraButtons hrefOf={(start) => outfitHref(shown[0].product.id, body.id, top, bottom, start)!} /></div>}
     </div>
   );
 }

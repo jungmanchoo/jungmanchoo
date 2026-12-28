@@ -36,7 +36,9 @@ export function JoinPage() {
   // 체형을 넣지 않은 회원이 다시 오면 체형부터 묻는다. 가입하다가 새로고침한 손님도 여기로 온다.
   const [isLate] = useState(!!account && !joined);
   const [step, setStep] = useState(isLate ? 2 : 0);
-  const [role, setRole] = useState<"buyer" | "seller" | null>(null);
+  // 상품을 보다가 온 손님은 옷을 사려는 것이므로 어떤 회원인지 묻지 않는다.
+  const [fromProduct] = useState(!!returnTo?.startsWith("/products/"));
+  const [role, setRole] = useState<"buyer" | "seller" | null>(fromProduct ? "buyer" : null);
   const [name, setName] = useState(isLate ? account! : "");
   const [login, setLogin] = useState({ email: "", password: "" });
   const [triedAccount, setTriedAccount] = useState(false);
@@ -85,8 +87,8 @@ export function JoinPage() {
 
       {step === 0 && (
         <section className="mt-10">
-          <h1 className="title">어떤 회원으로 시작할까요?</h1>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <h1 className="title">{!fromProduct ? "어떤 회원으로 시작할까요?" : role === "seller" ? "판매자로 가입하기" : "가입하고 내 몸에 입혀 보세요"}</h1>
+          {!fromProduct && <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {([["buyer", "구매자", "내 몸에 입혀 보고 옷을 사요", ShoppingBag], ["seller", "판매자", "내 브랜드의 옷을 올리고 팔아요", Store]] as const).map(([value, title, text, Icon]) => (
               <button key={value} type="button" aria-pressed={role === value} onClick={() => setRole(value)}
                 className="flex min-h-44 flex-col items-start justify-between rounded-2xl border-2 border-stone-300 p-6 text-left hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun">
@@ -94,7 +96,7 @@ export function JoinPage() {
                 <span><b className="block text-2xl">{title}</b><span className="text-[17px]">{text}</span></span>
               </button>
             ))}
-          </div>
+          </div>}
           <form noValidate onSubmit={(event) => { event.preventDefault(); if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) start(); }}>
             {role && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
             {role && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
@@ -102,6 +104,7 @@ export function JoinPage() {
             {problemOf("가입하지 못했어요.", signup.error)}
             <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || !name.trim() || signup.isPending}>가입하기</Button></div>
           </form>
+          {fromProduct && <p className="mt-6 text-stone-600">{role === "seller" ? "옷을 사고 싶으세요?" : "옷을 팔고 싶으세요?"} <button type="button" onClick={() => setRole(role === "seller" ? "buyer" : "seller")} className="min-h-11 underline underline-offset-4">{role === "seller" ? "구매자로 가입하기" : "판매자로 가입하기"}</button></p>}
         </section>
       )}
 

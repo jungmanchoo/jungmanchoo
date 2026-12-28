@@ -261,5 +261,19 @@ for s in deploy backup; do expect "$s" "$(grep -cxF "ExecStopPost=-/srv/jungmanc
 begin "잘못된 명령을 거절함"
 run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2
 
+begin "3D 옷을 한 번만 압축하고, 바뀌면 새것을 내보냄"
+mkdir "$work/photos"; head -c 5000 /dev/zero > "$work/photos/옷.glb"; cp "$work/photos/옷.glb" "$work/photos/a.mjs"
+photos() { API_ENV_FILE="$work/api.env" PHOTOS_DIR="$work/photos" docker compose -p jungmanchoo-test -f "$here/compose.yml" "$@" > "$work/out" 2>&1; }
+get() { curl -fsS --retry 5 --retry-all-errors -H 'Accept-Encoding: gzip' -D "$work/headers" -o "$work/body" "http://127.0.0.1:600/$1"; }
+header() { grep -i "^$1:" "$work/headers" | tr -d '\r' | cut -d' ' -f2; }
+same() { gunzip -c "$work/body" | cmp -s - "$work/photos/옷.glb" && echo same; }
+photos up -d --wait photos; expect up $? 0
+get %EC%98%B7.glb; expect glb "$(header content-encoding) $(header content-type)" "gzip model/gltf-binary"; expect body "$(same)" same
+sleep 2; get %EC%98%B7.glb; expect cache "$(header x-cache)" REVALIDATED; expect cached "$(same)" same
+head -c 6000 /dev/zero > "$work/photos/옷.glb"
+sleep 2; get %EC%98%B7.glb; expect cache-new "$(header x-cache)" EXPIRED; expect new "$(same)" same
+get a.mjs; expect mjs "$(header content-type)" text/javascript
+photos down -v
+
 if [[ $failures -gt 0 ]]; then echo "FAIL ${failures}개"; exit 1; fi
 echo "PASS deploy.sh, alert.sh"

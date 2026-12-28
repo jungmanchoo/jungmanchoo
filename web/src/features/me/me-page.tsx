@@ -42,7 +42,7 @@ function Hub({ member }: { member: Member }) {
       {logout.error && <p role="alert" className="mb-5 rounded-xl border-2 border-alert px-4 py-3 font-bold">로그아웃하지 못했어요. {logout.error.message}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {!hasBody ? <Link href="/join" onClick={() => set({ returnTo: "/me" })} className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Ruler size={44} /><span><b className="block text-xl font-black">체형 입력</b>키와 몸무게로 내 마네킹 만들기</span></Link>
-        : <Link href="/report" className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Worn body={member.body} outfit={{}} label="내 몸" className="h-32 w-20" /><span><b className="block text-xl font-black">내 체형</b>{member.info.heightCm}cm, {member.info.weightKg}kg<br />{preferenceNames[member.preference]} 입는 편</span></Link>}
+        : <Link href="/report" className="press-card flex items-center gap-4 rounded-2xl bg-sunlight p-5"><Worn body={member.body} outfit={{}} label="내 몸" className="h-32 w-20" /><span><b className="block text-xl font-black">내 체형</b>{member.info.heightCm}cm, {member.info.weightKg}kg<br />{preferenceNames[member.preference]}을 입는 편</span></Link>}
         <Link href="/taste" className="press-card flex items-center gap-4 rounded-2xl bg-[#ffdce5] p-5"><Sparkles size={44} /><span><b className="block text-xl font-black">내 추구미</b>{taste ? tastes[taste as Taste].name : "다섯 번 골라 찾아보기"}</span></Link>
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
