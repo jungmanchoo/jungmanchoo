@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import type { BodyPart } from "@/api/contract";
 import { useBodyModel, useMeasureBody, useSaveBody } from "@/api/queries";
-import { type BasicInfo, type Body, type FitPreference, stepCm } from "@/features/fit/body";
+import { type BasicInfo, type Body, type FitPreference, guessesGirth, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
@@ -51,7 +51,7 @@ function Report({ member: saved }: { member: Member }) {
   const { body, preference, info, measuredParts = [], photoParts = [] } = member;
   const savedPhotoParts = saved.photoParts ?? [];
   const sourceOf = (part: BodyPart) => (measuredParts.includes(part) ? "직접 잰 값" : photoParts.includes(part) ? "사진으로 잰 값" : "짐작한 값");
-  const guessed = (["chestGirthCm", "waistGirthCm", "hipGirthCm"] as const).some((part) => sourceOf(part) === "짐작한 값");
+  const guessed = guessesGirth(member);
   const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])], photoParts });
   const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts, photoParts }); };
   /** 네 칸이 모두 맞을 때마다 짐작한 치수와 아바타를 새로 맞춘다. 저장된 값과 같으면 사진으로 잰 치수를 되살린다. */

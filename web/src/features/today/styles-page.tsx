@@ -23,7 +23,7 @@ const styles: (LookRule & { name: string; tag: string; bg: string })[] = [
 export function StylesPage() {
   const router = useRouter();
   const { member, set } = useShop();
-  const { pieces, isPending, error, retry } = useWardrobe();
+  const { pieces, allPieces, isPending, error, retry } = useWardrobe();
   const looks = useMemo(() => makeLooks(pieces, styles), [pieces]);
   const shown = styles.flatMap((style, index) => { const look = looks[index]; return look ? [{ ...style, look }] : []; });
   const tryOn = (look: Look) => {
@@ -34,7 +34,7 @@ export function StylesPage() {
   return (
     <Page title="스타일 입어 보기">
       {isPending ? <BoxLoading className="h-[60vh]" /> : error ? <LoadFailed what="옷을" error={error} onRetry={retry} />
-      : shown.length === 0 ? <Empty title="한 벌로 맞출 옷이 아직 부족해요"><ButtonLink href="/list/all">옷 보러 가기</ButtonLink></Empty> : (
+      : shown.length === 0 ? <Empty title={makeLooks(allPieces, styles).some((look) => look) ? "내 사이즈에 맞는 옷이 아직 없어요" : "한 벌로 맞출 옷이 아직 부족해요"}><ButtonLink href="/list/all">옷 보러 가기</ButtonLink></Empty> : (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4">
           {shown.map(({ name, tag, bg, look }) => {
             const items = (["outer", "top", "bottom"] as const).flatMap((slot) => look[slot]?.product ?? []);

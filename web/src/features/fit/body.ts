@@ -29,3 +29,7 @@ export function estimateBody(info: BasicInfo): Body {
     inseamCm: Math.round(info.heightCm * 0.45),
   };
 }
+
+/** 핏을 재는 둘레 가운데 키와 몸무게로 짐작한 값이 있는지 */
+export const guessesGirth = ({ measuredParts = [], photoParts = [] }: { measuredParts?: string[]; photoParts?: string[] }) =>
+  ["chestGirthCm", "waistGirthCm", "hipGirthCm"].some((part) => !measuredParts.includes(part) && !photoParts.includes(part));

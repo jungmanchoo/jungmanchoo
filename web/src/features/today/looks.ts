@@ -14,10 +14,10 @@ export const tastes = {
 };
 export type Taste = keyof typeof tastes;
 
-/** 다른 낱말 속에도 있는 말. 티셔츠, 겨울, 점퍼, 버튼다운 속의 글자는 읽지 않는다. */
+/** 다른 낱말 속에도 있는 말. 티셔츠, 겨울, 점퍼, 버튼다운 속의 글자는 읽지 않는다. 띄어 쓴 "티 셔츠"는 "멀티 셔츠"와 다르게 읽는다. */
 export const word = {
-  shirt: String.raw`(?<!티 ?|스웻 ?|스웨트 ?|\bT-?)셔츠|(?<!\bt[- ]?|\bsweat[- ]?)\bshirts?\b`,
-  wool: String.raw`(?:(?<![가-힣])|램스)울 |\bwool\b`,
+  shirt: String.raw`(?<!티|(?<![가-힣])티 |스웻 ?|스웨트 ?|\bT-?)셔츠|(?<!\bt[- ]?|\bsweat[- ]?)\bshirts?\b`,
+  wool: String.raw`(?:(?<![가-힣])|램스|캐시미어|버진|메리노)울 |\bwool\b`,
   fur: String.raw`(?<![가-힣])퍼(?![가-힣])|\bfur\b`,
   down: String.raw`(?<!버튼 ?)다운|(?<!button[- ]?)\bdown\b`,
 };
@@ -27,7 +27,7 @@ export const reads = (...words: (string | RegExp)[]) => new RegExp(words.map((on
 const signs: [Taste, number, RegExp][] = [
   ["neat", 1, reads(word.shirt, /슬랙스|치노|테이퍼드|코트|블레이저|가디건|카디건|헨리넥|하이넥|\b(?:slacks|chino|tapered|coat|blazer|cardigan|henley)\b/)],
   ["neat", 1, reads(word.wool, /니트|스웨터|\b(?:knit|sweater)\b/)],
-  ["easy", 1, /후드|후디|맨투맨|스웻|스웨트|(?:티|\bT-?) ?셔츠|롱슬리브|\b(?:hoody|hoodie|sweat\w*|tee|t[- ]?shirts?)\b/i],
+  ["easy", 1, /후드|후디|맨투맨|스웻|스웨트|티셔츠|(?<![가-힣])티 셔츠|\bT-? ?셔츠|롱슬리브|\b(?:hoody|hoodie|sweat\w*|tee|t[- ]?shirts?)\b/i],
   ["easy", 1, /니트|스웨터|데님|청바지|플리스|기모|와이드|루즈|릴렉스|카고|카펜터|페인터|트레이닝|조거|코듀로이|\b(?:knit|sweater|denim|jeans?|fleece|wide|relaxed|comfort|cargo|corduroy)\b/i],
   ["easy", 1, reads(word.down, /점퍼|파카|패딩|바람막이|윈드브레이커|\b(?:jumper|parka|padded|anorak)\b/)],
   ["bold", 2, reads(word.fur, /레오파드|호피|시어링|무스탕|가죽|스웨이드|벨벳|페이즐리|플라워|페어아일|도트|하트|프린트|그래픽|패치워크|\b(?:leopard|shearling|leather|suede|velvet|floral|fair isle|print|graphic|patch)\b/)],

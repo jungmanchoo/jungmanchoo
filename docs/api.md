@@ -213,6 +213,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - 없는 상품이면 404 `PRODUCT_NOT_FOUND`, 없는 브랜드면 404 `BRAND_NOT_FOUND`
 - `seen`은 최근 본 옷 8벌까지입니다. 그만 파는 옷은 빠집니다. 로그인하지 않았으면 빈 배열입니다.
 - `alike`는 손님이 본 옷, 입어 본 옷, 담은 옷, 산 옷과 닮은 옷이고, 많이 닮은 것부터 24벌까지입니다. 최근 행동일수록, 보기보다 입어 보기와 담기를 크게 셉니다. `seen`에 있는 옷과 담거나 산 옷, 품절인 옷은 빠집니다. 몸에 맞는지는 서버가 아직 보지 않으니 화면이 안 맞는 옷을 빼고 보여 줍니다.
+- `GET /products/suggestions`는 검색창에 적는 동안 보여 줄 말입니다. 파는 옷이 있는 브랜드 2개까지와 옷 이름을 더해 6개까지 줍니다. 띄어쓰기와 대소문자를 가리지 않고, 뜻이 같은 말(코트와 coat)이 든 이름도 줍니다. 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서이고, 같으면 인기순입니다. 이름을 그대로 `q`에 넣으면 그 옷이 나옵니다. `q`가 없거나 `GET /products`의 한도를 넘으면 400입니다.
 - 로그인하지 않았거나, `personalized`가 꺼져 있거나, 기록이 없으면 `alike`는 빈 배열입니다.
 - `views`와 `tries`는 로그인하지 않은 손님이 보내도 204이고 기록하지 않습니다. `tries`의 사이즈나 색이 그 상품에 없거나 바지가 아닌 옷에 `hemCutCm`을 0보다 크게 보내면 400입니다.
 - 입어 본 기록은 판매자의 "입어 본 기록" 화면에 씁니다. 판매자에게는 합친 수만 주고 손님의 치수는 주지 않습니다.
@@ -228,7 +229,7 @@ type Restock = { id: string; product: Product; size: Size; colorName: string };
 - `createdAt`은 판매를 시작한 때입니다. `soldCount`는 취소한 주문을 세지 않습니다.
 - `cursor`는 받을 때와 같은 `sort`로 보내야 합니다. 다르면 400입니다.
 - `sort=popular`는 팔린 수가 많은 옷이 먼저 나옵니다. 팔린 수가 같은 옷은 올린 때와 상관없이 섞어서, 신상품과 같은 순서로 나오지 않게 합니다. 섞은 순서는 늘 같습니다.
-- `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다.
+- `fit`, `similarTo`, `boughtWith`, `sort=fitting`은 서버에 아직 없어서 400입니다. `fit`은 서버가 만들 때까지 화면이 조건에 맞는 옷을 모두 받아 고릅니다(`web/src/api/client.ts`).
 
 `GET /products` 조건입니다. 전부 생략할 수 있습니다.
 

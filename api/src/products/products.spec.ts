@@ -196,6 +196,39 @@ test("검색어 표의 정규식은 PostgreSQL과 JavaScript에서 똑같이 맞
   }
 });
 
+test("적는 동안 파는 옷의 이름과 브랜드를 보여 주고, 그 이름을 그대로 검색하면 옷이 나온다", async () => {
+  await shop("쿼카 상점", [
+    { name: "와이드  쿼카 슬랙스\t\t", kind: "pants" },
+    { name: "쿼카 울 코트", kind: "outer" },
+    { name: "쿼카 울 코트", kind: "outer" },
+    { name: "Quokka Wool Coat", kind: "outer" },
+    { name: "Quokka Coat Print Tee", kind: "top" },
+    { name: "쿼카 하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열", kind: "top" },
+    { name: `쿼카${"긴".repeat(99)}`, kind: "top" },
+    { name: "쿼카 준비 중", status: "review", listedAt: null },
+  ]);
+  await shop("쿼카빈가게", []);
+  const suggest = async (q: string) => (await ask("/products/suggestions", { q })).body;
+
+  // 적은 말로 시작하는 이름이 먼저 나온다. 같은 이름, 검색할 수 없게 긴 이름, 팔지 않는 옷과 옷이 없는 브랜드는 나오지 않는다.
+  expect(await suggest("쿼카")).toEqual({ brands: ["쿼카 상점"], names: ["쿼카 울 코트", "와이드 쿼카 슬랙스"] });
+  expect(await suggest("쿼카울코")).toEqual({ brands: [], names: ["쿼카 울 코트"] });
+  expect(await suggest("QUOKKA 코트")).toEqual({ brands: [], names: ["Quokka Wool Coat"] });
+  expect(await suggest("쿼카%")).toEqual({ brands: [], names: [] });
+  expect(await suggest("  ")).toEqual({ brands: [], names: [] });
+  for (const name of ["쿼카 울 코트", "와이드 쿼카 슬랙스", "Quokka Wool Coat"]) expect((await names({ q: name })).map((found: string) => found.trim().replace(/\s+/g, " "))).toContain(name);
+
+  expect((await ask("/products/suggestions")).status).toBe(400);
+  expect((await ask("/products/suggestions", { q: "가".repeat(101) })).status).toBe(400);
+});
+
+test("옷이 많아도 브랜드와 이름을 더해 여섯 줄까지만 보여 준다", async () => {
+  for (const brand of ["미어캣가", "미어캣나", "미어캣다"]) await shop(brand, [1, 2, 3].map((each) => ({ name: `미어캣 ${brand} ${each}` })));
+  const { brands, names } = (await ask("/products/suggestions", { q: "미어캣" })).body;
+  expect(brands).toEqual(["미어캣가", "미어캣나"]);
+  expect(names).toHaveLength(4);
+});
+
 test("cursor로 끝까지 넘기면 값이 같은 옷도 빠지거나 겹치지 않는다", async () => {
   const made = await shop("쪽가게", Array.from({ length: 7 }, (_, index) => ({ name: `${index}`, price: index < 5 ? 10000 : 20000 })));
   const seen: string[] = [];

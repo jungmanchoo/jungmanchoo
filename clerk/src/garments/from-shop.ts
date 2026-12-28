@@ -63,6 +63,21 @@ function readSize(row: unknown): SizeRow {
 }
 
 /**
+ * 사람이 넣은 옷의 빈 총장을 쇼핑몰의 총장으로 채운다. 크롤링한 치수표에 총장이 없는 옷은 쇼핑몰에만 뒤 총장으로 어림한 값이 있다.
+ * 어림한 총장은 쇼핑몰에서 온 것뿐이라(from-crawl.ts는 총장을 어림하지 않는다), 쇼핑몰에서 고치거나 지우면 따라간다.
+ */
+export function fillLengths(sizes: SizeRow[], product: unknown): SizeRow[] {
+  if (!isRecord(product) || !Array.isArray(product.sizes)) throw wrong("사이즈");
+  const shop = new Map(product.sizes.map(readSize).map((row) => [row.size, row]));
+  return sizes.map((row) => {
+    const found = shop.get(row.size);
+    if (!found || !(row.lengthCm === null || row.estimated?.includes("lengthCm"))) return row;
+    const { estimated: _, ...own } = row;
+    return { ...own, lengthCm: found.lengthCm, ...(found.estimated?.includes("lengthCm") && { estimated: ["lengthCm"] }) };
+  });
+}
+
+/**
  * 이름에서 자세한 종류를 읽는다. typeRules는 크롤링한 이름에 맞춘 표라 "청바지", "후드티"를 모른다.
  * 그대로 두면 다른 청바지가 있을 때 "청바지"로 찾아도 이 옷이 나오지 않아서, 손님의 말을 읽는 표(typeWords)로 한 번 더 본다.
  */
