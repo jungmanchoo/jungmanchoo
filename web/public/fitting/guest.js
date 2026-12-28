@@ -3,7 +3,12 @@
 (() => {
   const root = document.documentElement;
   try { if (top === self || !top.location.pathname.startsWith("/products/")) return; } catch { return; }
-  if (root.classList.contains("em")) return;
+  // 비교 화면 안의 아바타 창: 옆에 붙는 cm 표시는 아래 칸의 글과 같은 말이라 "자세히 보기"에서만 보인다
+  if (root.classList.contains("em")) {
+    const outer = parent.document.documentElement, calm = () => root.classList.toggle("calm", outer.classList.contains("guest") && !outer.classList.contains("deep"));
+    new MutationObserver(calm).observe(outer, { attributes: true, attributeFilter: ["class"] });
+    return calm();
+  }
   root.classList.add("guest");
 
   const $ = (id) => document.getElementById(id);
@@ -42,7 +47,6 @@
     const light = $("glow").parentElement;
     for (const heading of $("moves").querySelectorAll("b.h")) heading.remove();
     const other = fold("다른 동작", $("poses"));
-    other.open = true;
     const feel = $("feelBox");
     feel.open = false;
     feel.className = "fold";
@@ -76,7 +80,7 @@
       });
       const hem = $("info").textContent.match(/바지: 발목뼈보다 (\d+)cm (깁|짧)/);
       if (hem) lines.push(`바지가 발목보다 ${hem[1]}cm ${hem[2] === "깁" ? "길어요" : "짧아요"}`);
-      const advice = [...(note?.querySelectorAll("li") ?? [])].map((line) => line.textContent).filter((line) => /추천 사이즈|입을 수 있는 사이즈|맞는 사이즈|흘러내릴/.test(line));
+      const advice = [...(note?.querySelectorAll("li") ?? [])].map((line) => line.textContent).filter((line) => /추천 사이즈|입을 수 있는 사이즈|맞는 사이즈|흘러내릴/.test(line)).sort((a, b) => Number(/사이즈/.test(b)) - Number(/사이즈/.test(a)));
       const height = $("items").querySelector("strong")?.textContent.match(/\d{3}/)?.[0];
       head.replaceChildren(make("strong", { textContent: size && size !== "예시" ? `${size} 사이즈` : "입은 결과" }), ...(fit ? [make("span", { textContent: fit })] : []), ...(isBest ? [make("em", { textContent: "추천" })] : []));
       const own = note?.querySelector(".cmp");
