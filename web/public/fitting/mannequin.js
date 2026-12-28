@@ -33,7 +33,7 @@ export function mould(body,limbs,{from=null,soft=false}){
   g.setAttribute("dollP",new T.BufferAttribute(dP,3));g.setAttribute("dollN",new T.BufferAttribute(dN,3))}
 
 /** 신발도 몸과 같은 색으로 칠한다 */
-export function paintShoes(shoes){for(const {material:m} of shoes)if(m.vertexColors){m.vertexColors=false;m.color.copy(COLOR);m.roughness=1;m.needsUpdate=true}}
+export function paintShoes(shoes){for(const {material:m} of shoes)if(m.vertexColors){m.vertexColors=false;m.color.copy(COLOR);m.roughness=1;/* 긴 바지의 밑단을 신발이 뚫고 나와 보이지 않게, 신발을 조금 뒤에 있는 것으로 그린다 */Object.assign(m,{polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:6000});m.needsUpdate=true}}
 
 /** 손님이 고르지 않은 바지(상의만 볼 때 허리 아래를 가리는 것)는 옷처럼 보이지 않게 마네킹 색으로 둔다 */
 export function plainLow(mat){const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;mat.map=white;mat.normalMap=null;mat.color.copy(COLOR);mat.roughness=1;mat.needsUpdate=true}
@@ -45,17 +45,19 @@ export function stage(sole){const g=new T.Group(),c=document.createElement("canv
 const FAR=8.2,NEAR=.05*(8.2/3.6)**2,YAW=28*Math.PI/180;
 export class Lens{
   constructor(view,orbit,shop){Object.assign(this,{view,orbit,shop,free:true,touched:false,zoomed:false,auto:false});orbit.addEventListener("start",()=>{this.touched=true});orbit.addEventListener("change",()=>{if(!this.auto&&!this.free&&Math.abs(view.position.distanceTo(orbit.target)-FAR)>.02)this.zoomed=true})}
-  goal(kind,b,aspect){const[top,low,wide,z=0]=kind==="seat"?[b.tall-.33,-.17,1,.17]:kind==="legsit"?[b.cut-.2,-.13,1,.17]:kind==="legs"?[b.cut+.3,-.13,1.2]:kind==="lower"?[b.cut+.09,-.07,this.shop?.72:aspect<.6?.8:.92]:kind==="upper"?[b.shoulder+.17,b.hip-.24,.92]:[b.tall+.045,-.055,.9],[over,under]=this.pad??[0,0],/* 휴대폰에서는 위아래 단추에 가리는 만큼을 빼고, 남는 자리의 가운데에 세운다 */high=Math.max((top-low)/(1-over-under),wide/aspect);return{z,y:(top+low)/2+high*(over-under)/2,fov:2*Math.atan(high/2/FAR)*180/Math.PI}}
+  goal(kind,b,aspect){const[top,low,wide,z=0]=kind==="seat"?[b.tall-.33,-.17,1,.17]:kind==="legsit"?[b.cut-.2,-.13,.86,.17]:kind==="legs"?[b.cut+.3,-.13,1.2]:kind==="lower"?[b.cut+.09,-.07,this.shop?.72:aspect<.6?.8:.92]:kind==="upper"?[b.shoulder+.17,b.hip-.24,.92]:[b.tall+.045,-.055,.9],[over,under]=this.pad??[0,0],/* 휴대폰에서는 위아래 단추에 가리는 만큼을 빼고, 남는 자리의 가운데에 세운다 */high=Math.max((top-low)/(1-over-under),wide/aspect);return{z,y:(top+low)/2+high*(over-under)/2,fov:2*Math.atan(high/2/FAR)*180/Math.PI}}
   set(y,z,fov){const{view,orbit}=this;this.auto=true;view.position.y+=y-orbit.target.y;view.position.z+=z-orbit.target.z;orbit.target.y=y;orbit.target.z=z;if(Math.abs(view.fov-fov)>1e-4){view.fov=fov;view.updateProjectionMatrix()}orbit.update();this.auto=false}
   step(dt,kind,b,free,front){const{view,orbit}=this;if(free){if(!this.free){this.free=true;view.near=.05;view.fov=35;view.updateProjectionMatrix();orbit.minDistance=.35;orbit.maxDistance=6;orbit.minPolarAngle=0;orbit.maxPolarAngle=Math.PI;if(view.position.distanceTo(orbit.target)>6){view.position.set(0,1,3.6);orbit.target.set(0,.95,0)}this.auto=true;orbit.update();this.auto=false}return}
     document.documentElement.dataset.range=kind;const g=this.goal(kind,b,view.aspect),yaw=front?0:YAW;if(this.free||front!==this.front){this.free=this.touched=this.zoomed=false;this.front=front;/* 멀리서 보면 옷을 몸 앞으로 당겨 그리는 정도(polygonOffset)가 12cm까지 커져 손이 바지에 묻힌다. 3.6m에서 볼 때와 같게 맞춘다 */view.near=NEAR;orbit.minDistance=2.4;orbit.maxDistance=FAR*1.3;orbit.minPolarAngle=.6;orbit.maxPolarAngle=Math.PI*.52;this.auto=true;orbit.target.set(0,g.y,0);view.position.set(Math.sin(yaw)*FAR,g.y+.35,Math.cos(yaw)*FAR);orbit.update();if(this.shop)orbit.minPolarAngle=orbit.maxPolarAngle=orbit.getPolarAngle();this.set(g.y,g.z,g.fov);return}
     if(this.zoomed)return;const k=1-Math.exp(-dt*5),y=orbit.target.y+(g.y-orbit.target.y)*k,z=orbit.target.z+(g.z-orbit.target.z)*k,fov=view.fov+(g.fov-view.fov)*k;if(Math.abs(y-orbit.target.y)+Math.abs(z-orbit.target.z)>1e-5||Math.abs(fov-view.fov)>1e-4)this.set(y,z,fov)}}
 
 /** 바지나 치마만 입었을 때: 매장의 하의 마네킹처럼 허리 위 7cm에서 둥글게 끝내고 그 위와 팔은 그리지 않는다. x: 끝내는 높이(9면 온몸), y: 그 높이에서 몸의 앞뒤 가운데 */
-export const HALF={value:new T.Vector2(9,0)};
-export const HALF_N="if(doll.a>.5)objectNormal=dollN;float cap_=clamp((position.y+dollP.y-half_.x)/.1,0.,1.)*1.5708;objectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),sin(cap_)));";
-export const HALF_P="if(cap_>0.){transformed.xz=mix(vec2(0.,half_.y),transformed.xz,cos(cap_));transformed.y=half_.x+.03*sin(cap_);}";
-export function halfAt(body,belt){const P=body.geometry.attributes.position,aw=body.geometry.attributes.aw,cut=belt+.07;let z=0,n=0;for(let i=0;i<P.count;i++)if(aw.getX(i)<.1&&Math.abs(P.getY(i)-cut)<.02){z+=P.getZ(i);n++}return{cut,mid:n?z/n:0}}
+export const HALF={value:new T.Vector2(9,0)},RING={value:new T.Vector2(.15,.1)};
+// 허리 위로는 갈비뼈 굴곡 대신 허리와 같은 굵기의 매끈한 타원 기둥으로 이어지다가 둥글게 닫힌다
+const AT="vec3 b_=position+dollP;float cap_=clamp((b_.y-half_.x)/.1,0.,1.)*1.5708,on_=smoothstep(half_.x-.06,half_.x-.01,b_.y);vec2 u_=normalize((b_.xz-vec2(0.,half_.y))/ring_+vec2(0.,1e-5));";
+export const HALF_N=AT+"if(doll.a>.5)objectNormal=dollN;if(on_>0.)objectNormal=normalize(mix(normalize(objectNormal),normalize(vec3(u_.x/ring_.x,0.,u_.y/ring_.y)),on_)*cos(cap_)+vec3(0.,sin(cap_),0.));";
+export const HALF_P="if(on_>0.){transformed.xz=mix(transformed.xz,vec2(0.,half_.y)+u_*ring_,on_);transformed.xz=mix(vec2(0.,half_.y),transformed.xz,cos(cap_));if(cap_>0.)transformed.y=half_.x+.035*sin(cap_);}";
+export function halfAt(body,belt){const P=body.geometry.attributes.position,D=body.geometry.attributes.dollP,aw=body.geometry.attributes.aw,cut=belt+.065;let x=0,z0=9,z1=-9;for(let i=0;i<P.count;i++)if(aw.getX(i)<.1&&Math.abs(P.getY(i)-belt-.005)<.015){const z=P.getZ(i)+D.getZ(i);x=Math.max(x,Math.abs(P.getX(i)+D.getX(i)));z0=Math.min(z0,z);z1=Math.max(z1,z)}return{cut,mid:(z0+z1)/2,ring:[x,(z1-z0)/2]}}
 
 /** 손이 옷에 파묻히지 않게 팔을 어깨에서 바깥으로 조금 더 벌린다. 자세를 잡은 뒤 그리는 뼈만 돌리므로 착용감 계산은 그대로다.
     옷의 옆면을 높이와 앞뒤로 2.5cm씩 나눠 가장 바깥을 재고, 손과 팔뚝이 모두 그 밖으로 나오는 가장 작은 각도를 찾는다 */
