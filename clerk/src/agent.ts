@@ -229,10 +229,10 @@ function situation(shopper: Shopper, looking: Garment | undefined, visible: Garm
   const personal = shopper.kind === "member" && shopper.personalized
     ? [wearer && `손님 성별: ${wearer}. 누가 입을지 말하지 않으면 target에 넣는다.`, shopper.taste && `손님 취향: ${tasteWords[shopper.taste]}. 추천할 때 참고한다.`]
     : [];
-  // "보이는 옷: 없음"이라고 적으면 AI가 앞에서 보여 준 옷도 사라진 줄 안다. 없으면 적지 않는다.
+  // "없음"도 적는다. 빼면 보고 있는 옷에 어울리는 옷을 찾을 때 AI가 그 옷의 번호를 자주 빠뜨린다. (docs/progress/2026-12-29-clerk-less-waste.md)
   return [
-    looking && `지금 보고 있는 상품: ${JSON.stringify(brief(looking))}`,
-    visible.length > 0 && `화면에 보이는 옷: ${JSON.stringify(visible.map(({ id, name }) => ({ id, name })))}`,
+    `지금 보고 있는 상품: ${looking ? JSON.stringify(brief(looking)) : "없음"}`,
+    `화면에 보이는 옷: ${visible.length > 0 ? JSON.stringify(visible.map(({ id, name }) => ({ id, name }))) : "없음"}`,
     ...personal,
   ].filter(Boolean).join("\n");
 }
