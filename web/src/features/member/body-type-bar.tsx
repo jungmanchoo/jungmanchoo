@@ -27,16 +27,18 @@ function Silhouette({ type }: { type: BodyType }) {
 }
 
 /** 몸의 비율을 가까운 두 체형 사이의 막대로 보여 준다. */
-export function BodyTypeBar({ sex, body, guessed, shown }: { sex: Sex; body: Body; guessed: boolean; shown?: BodyType }) {
+export function BodyTypeBar({ sex, body, guessed, shown, waiting = false }: { sex: Sex; body: Body; guessed: boolean; shown?: BodyType; waiting?: boolean }) {
   const fit = bodyTypeOf(sex, body, shown);
   const between = fit.position >= 0.45 && fit.position <= 0.55;
+  // 3D 체형은 cm 차이로, 막대는 비율로 고르므로 다르면 아래 문장과 어긋나 설명을 숨긴다.
+  const described = !between && (!shown || shown === bodyTypeOf(sex, body).nearest);
   const pair = `${fit.left}형과 ${fit.right}형`;
   const headline = between ? `${pair} 사이예요` : `${fit.nearest}형에 가까워요`;
   const nearLeft = fit.nearest === fit.left;
   const near = "font-bold text-ink";
   const far = "text-stone-600";
   return (
-    <section>
+    <section className={waiting ? "invisible" : undefined}>
       <h2 className="text-xl font-black">체형</h2>
       <p className="mt-1 text-2xl font-black">{headline}</p>
       <div role="img" aria-label={between ? `${pair} 사이` : `${pair} 가운데 ${fit.nearest}형에 가까움`} className="mt-3">
@@ -50,7 +52,7 @@ export function BodyTypeBar({ sex, body, guessed, shown }: { sex: Sex; body: Bod
           <div className={`flex items-center gap-1 ${nearLeft ? far : near}`}><span className="whitespace-nowrap">{fit.right}형</span><Silhouette type={fit.right} /></div>
         </div>
       </div>
-      {!between && <p className="mt-2">{descriptions[fit.nearest]}</p>}
+      {(waiting || described) && <p className="mt-2">{described ? descriptions[fit.nearest] : "\u00a0"}</p>}
       {guessed && <p className="mt-1 text-sm text-stone-600">짐작한 치수가 있어서 실제와 다를 수 있어요.</p>}
     </section>
   );

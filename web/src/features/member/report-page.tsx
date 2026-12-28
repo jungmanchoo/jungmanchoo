@@ -78,7 +78,7 @@ function Report({ member: saved }: { member: Member }) {
   const wearable = products.filter((product) => bestFit(body, product, preference).wearable);
   // 한 브랜드만 몰리지 않게 브랜드마다 한 벌씩 먼저 보여 준다.
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
-  // 몸만 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
+  // 몸과 기본옷이 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
   const body3d = bodyModel.data && { status: "ready" as const, reason: null, presetId: bodyModel.data.presetId, presetBody: bodyModel.data.presetBody, files: { bodyUrl: null, garmentUrl: bodyModel.data.bodyUrl, pressureUrl: null } };
   const shownType = bodyModel.data ? bodyTypeOf(saved.info.sex, bodyModel.data.presetBody).nearest : undefined;
   return (
@@ -91,7 +91,7 @@ function Report({ member: saved }: { member: Member }) {
             instead={<Worn body={body} outfit={{ top: bestChoice(member, "knit"), bottom: bestChoice(member, "slacks") }} label="내 아바타" className={avatarBox} />} />
         </div>
         <div>
-          <div className="mb-6"><BodyTypeBar sex={info.sex} body={body} guessed={guessed} shown={shownType} /></div>
+          <div className="mb-6"><BodyTypeBar sex={info.sex} body={body} guessed={guessed} shown={shownType} waiting={bodyModel.isPending} /></div>
           <ul className="grid gap-2 text-lg">{strengths(body).map((text) => <li key={text} className="flex items-start gap-3"><Check size={22} className="mt-1 shrink-0" />{text}</li>)}</ul>
           <dl className="mt-6 grid grid-cols-4 gap-2 text-center">{kinds.map((kind) => <div key={kind} className="rounded-xl bg-stone-100 py-3"><dt>{kindNames[kind]}</dt><dd className="text-2xl font-black">{sizeOf(kind)}</dd></div>)}</dl>
           <div className="mt-6"><Choices legend="좋아하는 핏" value={preference} onChange={(value) => savePreference.mutate({ preference: value })} options={(Object.keys(preferenceNames) as FitPreference[]).map((value) => ({ value, label: preferenceNames[value] }))} />{savePreference.error && <p role="alert" className="error">바꾸지 못했어요. {savePreference.error.message}</p>}</div>
