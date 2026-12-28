@@ -62,8 +62,10 @@ jobs:
 
   # 팀원이 Windows, 맥, 리눅스를 함께 써서, 다른 컴퓨터에서도 확인 명령이 도는지 봅니다. 리눅스는 위의 check가 봅니다.
   # 배포는 리눅스에만 하므로 아직 all-checks에 넣지 않습니다. 실패해도 합칠 수 있습니다.
+  # develop에서도 돌리면 맥 컴퓨터를 기다리는 동안 다음 배포가 시작하지 못해서 PR에서만 돌립니다.
   team-os:
     name: ${{ matrix.folder }} (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 15
     strategy:

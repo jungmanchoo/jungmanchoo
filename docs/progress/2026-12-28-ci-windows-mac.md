@@ -3,7 +3,7 @@
 브랜치: `chore/ci-windows-mac`
 
 ## 바꾼 것
-- PR과 `develop`의 CI가 Windows와 맥에서도 `web/`, `api/`, `clerk/`의 typecheck, test, build를 돌립니다. (`.github/workflows/ci.yml`의 `team-os`)
+- PR의 CI가 Windows와 맥에서도 `web/`, `api/`, `clerk/`의 typecheck, test, build를 돌립니다. (`.github/workflows/ci.yml`의 `team-os`)
 - `api/`의 테스트는 Docker로 DB를 켜는데, GitHub의 맥에는 Docker가 없고 Windows의 Docker는 리눅스 이미지를 켜지 못합니다. 그래서 그 둘에서는 `ikalnytskyi/action-setup-postgres`로 PostgreSQL 18을 직접 켜고 주소를 `TEST_DATABASE_URL`로 넘깁니다. 내 컴퓨터에서는 그대로 Docker를 씁니다. (`api/test/start-db.ts`)
 
 ## 버그
@@ -18,6 +18,7 @@
 
 ## 고른 까닭
 - `all-checks`에는 넣지 않았습니다. 배포는 리눅스에만 하므로, 발표 전에 Windows나 맥에서만 나는 실패로 합치기와 배포가 막히지 않게 했습니다. 꾸준히 통과하면 그때 넣을지 정합니다.
+- `develop`에서는 돌리지 않습니다. `develop`은 앞 실행의 모든 작업이 끝나야 다음 실행을 시작해서, `all-checks`에 없어도 맥 작업이 늦으면 다음 배포가 기다립니다. 무헌과 소망이 리뷰에서 찾았습니다. 이 PR에서도 `api (macos)`가 한 번 시작하지 못하고 15분 뒤에 취소됐습니다.
 - `TEST_DATABASE_URL`은 CI에서 같은 컴퓨터의 DB를 가리킬 때만 받습니다. 연습 DB나 공유 DB에 테스트가 값을 쓰지 않게 하기 위해서입니다.
 - 다른 사람이 만든 액션이라 코드를 읽어 보고, 내용이 바뀌지 않게 커밋 번호로 고정했습니다.
 - `body-3d/`와 배포 스크립트는 넣지 않았습니다. `body-3d/`는 한 사람의 컴퓨터에서만 돌고, 배포 스크립트는 리눅스 서버에서만 씁니다.
