@@ -196,7 +196,7 @@ test("적힌 정보는 근거를 붙여 말하고, 없는 정보는 정해 둔 �
 
 test("AI가 확인하지 않고 지어낸 말은 내보내지 않는다", async () => {
   clerk.state.script = [saying("네, 세탁기에 돌려도 돼요.")];
-  expect(typesOf(await clerk.talk("세탁기에 돌려도 돼요?", { page: slacks }))).toEqual(["say", "offer", "done"]);
+  expect(typesOf(await clerk.talk("이거 세탁기에 돌려도 되고 안감도 있죠?", { page: slacks }))).toEqual(["say", "offer", "done"]);
   // 짐작한 사이즈는 빼고, 보고 있는 옷을 재서 답한다.
   clerk.state.script = [saying("M 사이즈로 사시면 돼요.")];
   expect(saidIn(await clerk.talk("이거 커요?", { page: slacks }))[0]).toMatch(/^일자 슬랙스 치수로 재 봤어요\. M이 맞아요\. 허리가 딱 맞고, L은 6cm 남아요\./);
