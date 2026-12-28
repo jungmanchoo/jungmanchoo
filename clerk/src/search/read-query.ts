@@ -2,7 +2,6 @@ import type { Color, Conditions, ReadQuery, Target } from "../garment.js";
 import { colorWords, kindWords, targetWords, typeWords } from "./words.js";
 
 type Found = { start: number; end: number };
-const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** "3만원대"는 39,999원까지, "10만원대"는 199,999원까지다. */
 export const bandOf = (amount: number) => (amount % 100_000 === 0 ? 99_999 : amount % 10_000 === 0 ? 9_999 : 999);
@@ -39,7 +38,7 @@ export function readQuery(text: string): ReadQuery {
 
   for (const [color, words] of Object.entries(colorWords) as [Color, string[]][]) {
     for (const word of words) {
-      const match = rest.match(new RegExp(`${escape(word)}(?:색)?\\s*(말고|빼고|제외|아닌)?`));
+      const match = rest.match(new RegExp(`${word}(?:색)?\\s*(말고|빼고|제외|아닌)?`));
       if (!match || match.index === undefined) continue;
       const key = match[1] ? "notColors" : "colors";
       conditions[key] = [...(conditions[key] ?? []), color];

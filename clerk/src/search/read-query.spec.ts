@@ -25,6 +25,12 @@ describe("readConditions", () => {
     })).toEqual({ conditions: { types: ["슬랙스"], notColors: ["black"], maxPrice: 50000, season: "winter" }, rest: "가".repeat(200) });
   });
 
+  it("하나만 고르는 칸은 하나짜리 목록으로 적어도 받는다", () => {
+    expect(readConditions({ target: ["키즈"], season: ["winter"] }).conditions).toEqual({ target: "키즈", season: "winter" });
+    // 둘을 적으면 어느 쪽인지 알 수 없다.
+    expect(readConditions({ target: ["남성", "여성"], season: [] }).conditions).toEqual({});
+  });
+
   it("아래 가격이 위 가격보다 크면 둘 다 뺀다", () => {
     expect(readConditions({ minPrice: 50000, maxPrice: 30000 })).toEqual({ conditions: {}, rest: "" });
   });

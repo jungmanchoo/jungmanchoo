@@ -2,16 +2,13 @@ import type { Prepared } from "../fixed.js";
 import type { Garment } from "../garment.js";
 import { type Shopper, wearerOf } from "../shopper.js";
 import { readQuery } from "./read-query.js";
-import { kindWords, targetWords, typeWords } from "./words.js";
+import { garmentWords, longestFirst, targetWords } from "./words.js";
 
 /*
  * 규칙만으로도 뜻이 분명한 말을 고른다. 대화의 첫 말이면 바로, 이어지는 말이면 AI가 멈추거나 늦을 때 규칙으로 답한다. 모르는 낱말이 하나라도 남으면 고르지 않는다.
  * "셔츠 환불하고 싶어요"에 셔츠를 보여 주느니 답하기 어렵다고 하는 편이 낫다. plain.spec.ts에 고르면 안 되는 말을 모아 두었다.
  */
 
-/** 긴 말부터 잘라야 "청바지"에서 "바지"만 잘리지 않는다. */
-const longestFirst = (words: string[]) => [...new Set(words)].sort((a, b) => b.length - a.length);
-const garmentWords = longestFirst([...typeWords, ...kindWords].flatMap(({ words }) => words));
 const wearerWords = longestFirst(Object.values(targetWords).flat());
 const filler = /^(?:옷|좀|추천|추천해|추천해줘|추천해주세요|찾아줘|찾아주세요|보여|보여줘|보여주세요|줘|주세요|있어|있어요|있나요|골라|골라줘|골라주세요)$/;
 

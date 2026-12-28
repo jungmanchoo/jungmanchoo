@@ -32,6 +32,14 @@
     return [say(parts.filter(([, cm]) => cm <= -0.5), "작음"), near.length ? `${near.join(", ")} 딱 맞음` : "", say(parts.filter(([, cm]) => cm >= 0.5), "여유")].filter(Boolean).join(", ");
   };
 
+  const josa = (word, a, b) => word + ((word.charCodeAt(word.length - 1) - 44032) % 28 ? a : b);
+  /** 조이는 곳을 아바타에 한 가지 색으로 보여 주는 단추. 색이 준비된 옷에서만 나온다 */
+  const tightSwitch = (run) => {
+    const button = make("button", { type: "button", id: "tight", textContent: "조이는 곳 보기", hidden: true, onclick: () => { press(button, button.getAttribute("aria-pressed") !== "true"); run(button.getAttribute("aria-pressed") === "true"); } });
+    press(button, false);
+    return button;
+  };
+
   // ---------- 웹캠 화면 ----------
   function webcam() {
     const isCamera = () => document.body.classList.contains("mirror");
@@ -77,13 +85,22 @@
     // 오른쪽 위: 이 사이즈가 맞는지
     const head = make("div", { className: "sizes" }), line = make("p"), body = make("div"), link = make("a", { textContent: "사이즈 비교" });
     const more = make("details", { className: "fold" }, make("summary", { textContent: "자세히" }), body, $("info"), link);
-    const card = make("div", { id: "answer", hidden: true }, head, line, more);
+    // 조이는 곳 보기: 접어 둔 단추 가운데 "조임" 하나만 켠다. 다섯 가지를 견주는 원래 단추를 열면 원래 색으로 돌아간다
+    const pressing = $("feels").querySelector("[data-f=press]");
+    const tight = tightSwitch((on) => {
+      feel.open = false;
+      for (const button of $("feels").querySelectorAll("[data-f]")) if ((button.getAttribute("aria-pressed") === "true") !== (on && button === pressing)) button.click();
+    });
+    watch($("feels"), { attributes: true, subtree: true, attributeFilter: ["hidden", "aria-pressed"] }, () => { tight.hidden = $("feels").hidden; press(tight, !feel.open && pressing.getAttribute("aria-pressed") === "true"); });
+    const calm = () => root.classList.toggle("calm", !feel.open);
+    feel.addEventListener("toggle", calm);
+    calm();
+    const card = make("div", { id: "answer", hidden: true }, head, line, tight, more);
     document.body.append(card);
-    const josa = (word, a, b) => word + ((word.charCodeAt(word.length - 1) - 44032) % 28 ? a : b);
     const answer = () => {
       const row = document.querySelector('#items [aria-label="고른 상의 사이즈"],#items [aria-label="고른 하의 사이즈"]');
       const note = document.querySelector("#items .why");
-      const cells = [...$("info").querySelectorAll("tr")].slice(1).map((line) => [...line.children].map((cell) => cell.textContent));
+      const cells = [...$("info").querySelectorAll("tr")].slice(1).map((line) => [...line.children].map((cell) => cell.textContent)).filter(([part]) => part === "가슴" || !root.classList.contains("toponly"));
       card.hidden = !row && !cells.length;
       if (card.hidden) return;
       const sizes = row ? [...row.querySelectorAll("button:not([data-k=tuck])")] : [];
@@ -97,10 +114,11 @@
         return cm < 1 ? `${josa(part, "이", "가")} 딱 맞아요` : `${josa(part, "이", "가")} ${cm}cm쯤 ${Number(ease) > 0 ? "남아요" : "작아요"}`;
       });
       const hem = $("info").textContent.match(/바지: 발목뼈보다 (\d+)cm (깁|짧)/);
-      if (hem) lines.push(`바지가 발목보다 ${hem[1]}cm ${hem[2] === "깁" ? "길어요" : "짧아요"}`);
+      if (hem && !root.classList.contains("toponly")) lines.push(`바지가 발목보다 ${hem[1]}cm ${hem[2] === "깁" ? "길어요" : "짧아요"}`);
       const advice = [...(note?.querySelectorAll("li") ?? [])].map((line) => line.textContent).filter((line) => /추천 사이즈|입을 수 있는 사이즈|맞는 사이즈|흘러내릴/.test(line)).sort((a, b) => Number(/사이즈/.test(b)) - Number(/사이즈/.test(a)));
       const height = $("items").querySelector("strong")?.textContent.match(/\d{3}/)?.[0];
       const best = isBest ? size : advice.join(" ").match(/추천 사이즈는 (.+?)(?:예요|이에요)/)?.[1];
+      card.classList.toggle("best", isBest);
       const named = (tag, name) => make(tag, tag === "button" ? { type: "button" } : {}, name, ...(name === best ? [make("em", { textContent: "추천" })] : []));
       head.replaceChildren(...(sizes.length > 1 ? sizes.map((own) => { const button = named("button", own.textContent); button.onclick = () => own.click(); press(button, own.getAttribute("aria-pressed") === "true"); return button; }) : size && size !== "예시" ? [named("strong", size)] : []));
       const eases = cells.filter(([part]) => part !== "허벅지").map(([part, , , ease]) => [part, Number(ease)]).filter(([, cm]) => Number.isFinite(cm));
@@ -153,16 +171,31 @@
     };
     watch(acts, { childList: true }, setActs);
 
-    // 추천한 까닭, 치수와 착용감 탭, 단위가 붙은 숫자는 "자세히"를 눌러야 나온다
+    // 처음에는 추천과 사이즈마다 한 줄만 보인다. 탭, 단위가 붙은 숫자, 추천한 까닭의 긴 글은 "자세히"를 눌러야 나온다
     const deep = make("button", { type: "button", id: "deep", textContent: "자세히" });
     deep.onclick = () => {
       const on = root.classList.toggle("deep");
       deep.textContent = on ? "간단히" : "자세히";
       press(deep, on);
-      if (!on) tab("all").click();
+      // 아바타 창이 달라진 모습을 알아챈 다음에 다시 그린다
+      setTimeout(() => { tab("all").click(); showTight(); });
     };
     press(deep, false);
     document.querySelector("header").append(deep);
+
+    // 조이는 곳 보기: 아바타 창에 바로 알린다. 새로 입힌 아바타에도 같은 모습을 알린다
+    const isTight = () => !root.classList.contains("deep") && tight.getAttribute("aria-pressed") === "true";
+    const showTight = (frames = [...document.querySelectorAll("main:not(.off) iframe")].map((frame) => frame.contentWindow)) => {
+      if (root.classList.contains("deep")) return;
+      for (const frame of frames) frame?.postMessage({ kind: isTight() ? "press" : "", kinds: ["press"], space: false }, location.origin);
+    };
+    const tight = tightSwitch(() => showTight());
+    $("go").before(tight);
+    addEventListener("message", ({ origin, source, data }) => {
+      if (origin !== location.origin || !data?.ready) return;
+      if (data.more) tight.hidden = false;
+      setTimeout(() => showTight([source]));
+    });
 
     // 추천을 정할 값이 오면 추천부터 보여 준다
     let isSet = false;
@@ -170,6 +203,7 @@
       if (isSet || !$("fits").children.length || $("tabs").hidden) return;
       isSet = true;
       tab("all").click();
+      showTight();
       root.classList.add("answered");
     });
 
@@ -183,20 +217,49 @@
         if (parts.length > 1) node.replaceWith(...parts.map((part, at) => at % 2 ? make("span", { className: "unit", textContent: part }) : part));
       }
     };
-    // 카드마다 사이즈와 한 줄만 먼저 보인다. 원래 글은 "자세히"에서 보인다
+    // 추천한 까닭을 한 문장으로 줄인다. 긴 글(#why)의 뜻을 바꾸지 않고 고른 기준만 남긴다
+    const reason = make("p", { id: "reason" });
+    $("name").after(reason);
+    const tell = (title, text) => {
+      if (reason.dataset.said === title + text) return;
+      reason.dataset.said = title + text;
+      reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []));
+    };
+    const explain = () => {
+      const why = $("why"), heads = [...why.querySelectorAll(".h")];
+      if (!why.classList.contains("all") || !heads.length) return;
+      const [bySize = "", byFeel = ""] = [...why.querySelectorAll(".r")].map((row) => row.textContent), other = byFeel.match(/착용감으로 보면 (\S+) .*?([\d.]+)cm 더 흘러내려요/);
+      const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
+      if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
+      if (sizes.length > 1) return tell(heads.map((head, at) => `${head.firstChild.data} ${sizes[at]}`).join(", "), "어떻게 입고 싶은지에 따라 고르면 돼요");
+      tell(`추천 사이즈는 ${sizes[0]}`, why.dataset.only ? why.dataset.only
+        : byFeel.includes("착용감으로 봐도") ? "몸에 맞는 사이즈 중 가장 덜 조여요"
+        : other ? `${other[1]}보다 ${other[2]}cm 덜 흘러내려서 골랐어요`
+        : byFeel.includes("거의 같아요") ? "조이는 정도가 비슷해서 작은 쪽을 골랐어요"
+        : "입을 수 있는 사이즈 중 가장 작아요");
+    };
+    /** 카드의 착용감 한 줄. 계산한 글에서 숫자를 덜어 낸다. 예: "앉을 때 허리가 가장 조여요", "가장 덜 조이지만 3.6cm 더 흘러내려요" */
+    const feeling = (lines) => {
+      const all = lines.join("\n"), where = all.match(/^(.+ 때|계단에서) (\S+)[을를] (가장 세게|\S+보다 덜)? ?조여요/m), slip = all.match(/([\d.]+cm 더 흘러내려요)/)?.[1];
+      const isLight = /가장 덜 조여요|조이는 곳이 거의 없어요|보다 덜 조여요/.test(all);
+      const text = all.match(/^가장 덜 조여요/m)?.[0] ?? all.match(/^움직여도 조이는 곳이 거의 없어요/m)?.[0]
+        ?? (where ? `${where[1]} ${josa(where[2], "이", "가")} ${where[3] ? `${where[3].replace("가장 세게", "가장")} ` : ""}조여요` : "");
+      if (!text || !slip) return text || slip || "";
+      // 흘러내린다는 말까지 붙으면 길어서, 다른 사이즈와 견준 줄에서는 언제 어디인지를 뺀다
+      const short = where?.[3]?.endsWith("보다 덜") ? `${where[3]} 조여요` : text;
+      return `${short.replace(/거의 없어요$/, "거의 없").replace(/조여요$/, "조이")}${isLight ? "지만" : "고"} ${slip}`;
+    };
+    // 카드마다 사이즈, 착용감 한 줄, 남는 cm만 먼저 보인다. 원래 글과 숫자는 "자세히"에서 보인다
     const shorten = () => {
-      const cards = [...document.querySelectorAll("main:not(.off) section")];
-      for (const card of cards) {
+      for (const card of document.querySelectorAll("main:not(.off) section")) {
         const text = card.querySelector(".text"), title = text?.querySelector("h2");
         if (!title || text.querySelector(".brief")) continue;
-        const parts = [...text.querySelectorAll("li")].flatMap((item) => { const found = item.textContent.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/); return found ? [[found[1], Number(found[2]) * (found[3] === "커요" ? 1 : -1)]] : []; });
-        const isBest = card.classList.contains("best");
-        title.after(make("div", { className: "brief" }, make("strong", { textContent: title.textContent.split(" ")[0] }), ...(isBest ? [make("em", { textContent: "추천" })] : []), make("span", { textContent: brief(parts) })));
+        const lines = [...text.querySelectorAll("li")].map((item) => item.textContent);
+        const parts = lines.flatMap((line) => { const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/); return found ? [[found[1], Number(found[2]) * (found[3] === "커요" ? 1 : -1)]] : []; });
+        title.after(make("div", { className: "brief" }, make("strong", { textContent: title.textContent.split(" ")[0] }), ...(card.classList.contains("best") ? [make("em", { textContent: "추천" })] : []), make("b", { textContent: feeling(lines) }), make("span", { textContent: brief(parts) })));
       }
-      // 하나만 추천할 때는 카드의 표시로 충분하다. 추천이 없거나 둘이면 위의 한 줄로 까닭을 말한다
-      root.classList.toggle("oneBest", cards.filter((card) => card.classList.contains("best")).length === 1);
     };
-    watch(document.body, { childList: true, subtree: true }, () => { wrap(); shorten(); });
+    watch(document.body, { childList: true, subtree: true }, () => { explain(); wrap(); shorten(); });
   }
 
   document.addEventListener("DOMContentLoaded", () => (root.classList.contains("compare") ? compare() : webcam()));

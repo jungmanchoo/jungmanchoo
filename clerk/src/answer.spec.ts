@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { calling, samples, saying, startClerk } from "./app.spec-util.js";
+import { calling, garment, saidIn, saying, shownIn, startClerk, typesOf } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 
 /* AI가 부른 도구의 답을 모아 손님에게 말하는 차례 */
@@ -10,30 +10,34 @@ afterAll(() => clerk.stop());
 beforeEach(() => { clerk.state.script = []; clerk.state.heard = []; });
 
 const slacks = { path: "/products/slacks", productId: "slacks" };
-const typesOf = (events: ClerkEvent[]) => events.map(({ type }) => type);
-const saidIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "say" ? [event.text] : []));
-const shownIn = (events: ClerkEvent[]) => events.flatMap((event) => (event.type === "products" ? event.productIds : []));
-const garment = (id: string) => samples.find((one) => one.id === id)!;
 
-test("옷을 못 찾으면 AI가 조건을 바꿔 다시 찾고, 그렇다고 말한다", async () => {
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
-  const events = await clerk.talk("10원짜리 바지");
+test("옷을 못 찾았고 조건이 하나뿐이면 AI가 조건을 바꿔 다시 찾고, 그렇다고 말한다", async () => {
+  clerk.state.script = [calling(["find_clothes", { maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
+  const events = await clerk.talk("10원짜리 있을까");
   expect(clerk.state.heard).toHaveLength(2);
   expect(saidIn(events)).toEqual(["말씀하신 조건에 맞는 옷이 없어서 조건을 바꿔 찾았어요. 바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), saying("그 값에는 바지가 없어요. 값을 조금 올려 볼까요?")];
-  expect(await clerk.talk("10원짜리 바지")).toEqual([
-    { type: "working", text: "옷을 찾아보고 있어요" }, { type: "say", text: "그 값에는 바지가 없어요. 값을 조금 올려 볼까요?" }, { type: "notFound", conditions: ["10원 이하", "바지"] }, { type: "done" },
+  clerk.state.script = [calling(["find_clothes", { maxPrice: 10 }]), saying("그 값에는 옷이 없어요. 값을 조금 올려 볼까요?")];
+  expect(await clerk.talk("10원짜리 있을까")).toEqual([
+    { type: "working", text: "옷을 찾아보고 있어요" }, { type: "say", text: "그 값에는 옷이 없어요. 값을 조금 올려 볼까요?" }, { type: "notFound", conditions: ["10원 이하"] }, { type: "done" },
   ]);
+});
+
+test("옷을 못 찾았고 조건이 둘 이상이면 AI에게 다시 묻지 않고 단추를 줄 조건을 보낸다", async () => {
+  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }])];
+  expect(await clerk.talk("10원짜리 바지")).toEqual([
+    { type: "working", text: "옷을 찾아보고 있어요" }, { type: "say", text: "10원 이하, 바지 조건에 맞는 옷을 못 찾았어요. 조건을 하나만 바꿔 주시겠어요?" }, { type: "notFound", conditions: ["10원 이하", "바지"] }, { type: "done" },
+  ]);
+  expect(clerk.state.heard).toHaveLength(1);
 });
 
 test("못 찾았을 때 보내는 조건은 손님이 말한 것이고, 옷을 찾았으면 보내지 않는다", async () => {
   const notFoundIn = (events: ClerkEvent[]) => events.filter(({ type }) => type === "notFound");
   // AI가 다른 조건으로 다시 찾아도 없으면, AI가 바꾼 조건이 아니라 처음 조건을 보낸다.
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["skirt"], maxPrice: 20 }]), saying("그 값에는 옷이 없어요.")];
-  expect(notFoundIn(await clerk.talk("10원짜리 바지"))).toEqual([{ type: "notFound", conditions: ["10원 이하", "바지"] }]);
+  clerk.state.script = [calling(["find_clothes", { maxPrice: 10 }]), calling(["find_clothes", { kinds: ["skirt"], maxPrice: 20 }]), saying("그 값에는 옷이 없어요.")];
+  expect(notFoundIn(await clerk.talk("10원짜리 있을까"))).toEqual([{ type: "notFound", conditions: ["10원 이하"] }]);
   // 다시 찾아서 나왔거나, 함께 찾은 것 가운데 하나라도 나왔으면 보내지 않는다.
-  clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
-  expect(notFoundIn(await clerk.talk("10원짜리 바지"))).toEqual([]);
+  clerk.state.script = [calling(["find_clothes", { maxPrice: 10 }]), calling(["find_clothes", { kinds: ["pants"] }])];
+  expect(notFoundIn(await clerk.talk("10원짜리 있을까"))).toEqual([]);
   clerk.state.script = [calling(["find_clothes", { kinds: ["top"] }], ["find_clothes", { kinds: ["pants"], maxPrice: 10 }])];
   expect(notFoundIn(await clerk.talk("윗옷이랑 10원짜리 바지"))).toEqual([]);
   // 보던 옷에 어울리는 옷은 조건만 떼어 다시 찾을 수 없다.
