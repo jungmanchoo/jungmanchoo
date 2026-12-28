@@ -36,7 +36,7 @@ async function ask(text: string, { store, shopper = member, looking }: { store: 
   return { events, calls };
 }
 /** 보고 있는 옷만 있고 찾으면 아무것도 없는 가게 */
-const emptyStore = (looking?: Garment): Turn["store"] => ({ find: async () => [], byIds: async (ids) => (looking && ids.includes(looking.id) ? [looking] : []), storedMeaning: async () => null });
+const emptyStore = (looking?: Garment): Turn["store"] => ({ find: async () => [], byIds: async (ids) => (looking && ids.includes(looking.id) ? [looking] : []), storedMeaning: async () => null, reviewsOf: async () => null, reviewed: async () => new Map() });
 
 test("모든 질문은 옷이 있든 없든, 누가 물어도 AI를 부르지 않는다", async () => {
   const { onLists, productQuestions } = await screenLabels();
@@ -49,7 +49,7 @@ test("모든 질문은 옷이 있든 없든, 누가 물어도 AI를 부르지 �
   const full = new GarmentStore(db as Db, null);
   for (const { label, looking } of asked) {
     // 견본에 없는 옷은 가게에서 읽을 수 있게 끼워 넣는다.
-    const store: Turn["store"] = { find: (...args) => full.find(...args), byIds: async (ids) => (looking && ids.includes(looking.id) ? [looking] : full.byIds(ids)), storedMeaning: (id) => full.storedMeaning(id) };
+    const store: Turn["store"] = { find: (...args) => full.find(...args), byIds: async (ids) => (looking && ids.includes(looking.id) ? [looking] : full.byIds(ids)), storedMeaning: (id) => full.storedMeaning(id), reviewsOf: (id) => full.reviewsOf(id), reviewed: () => full.reviewed() };
     for (const shopper of [guest, member, unpersonalized]) {
       for (const [kind, one] of [["옷 있음", store], ["옷 없음", emptyStore(looking)]] as const) {
         const { events, calls } = await ask(label, { store: one, shopper, looking });
