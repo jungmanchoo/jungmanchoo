@@ -1,9 +1,9 @@
 "use client";
-import { Eye, Gift, ScanFace, Sparkles, ZoomIn } from "lucide-react";
+import { Eye, Gift, ScanFace, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ProductDetail } from "@/api/contract";
-import type { Product, ProductColor } from "@/features/catalog/catalog-types";
+import type { Product } from "@/features/catalog/catalog-types";
 import { ProductRow } from "@/features/catalog/product-card";
 import { useProductList, useReviews } from "@/api/queries";
 import { SERVER } from "@/api/server";
@@ -14,7 +14,7 @@ import { reviewFitNames, useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { Bar, Stars, Tag } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
-import { Button, Choices, Sheet } from "@/features/shell/ui";
+import { Choices } from "@/features/shell/ui";
 import { shows } from "@/features/shell/unready";
 
 /** 예약 판매면 보내는 날. 판매자가 정한 날이 먼저다. */
@@ -36,28 +36,9 @@ export function LiveCount({ product, viewerCount, left, size }: { product: Produ
   );
 }
 
-const fabricOf = (detail: Product["detail"]) => ({
-  knit: { thick: 70, stretch: 80, sheer: 10, line: "repeating-linear-gradient(60deg,#0002 0 3px,transparent 3px 8px),repeating-linear-gradient(-60deg,#fff3 0 3px,transparent 3px 8px)" },
-  denim: { thick: 85, stretch: 15, sheer: 0, line: "repeating-linear-gradient(45deg,#fff3 0 2px,transparent 2px 5px)" },
-  coat: { thick: 95, stretch: 10, sheer: 0, line: "repeating-linear-gradient(20deg,#0001 0 2px,transparent 2px 4px),repeating-linear-gradient(110deg,#fff2 0 1px,transparent 1px 4px)" },
-  shirt: { thick: 35, stretch: 10, sheer: 25, line: "repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,#0001 0 1px,transparent 1px 4px)" },
-})[detail as "knit"] ?? { thick: 55, stretch: 35, sheer: 5, line: "repeating-linear-gradient(135deg,#0001 0 1px,transparent 1px 4px)" };
-
-export function MoreActions({ product, color, mirrorHref }: { product: Product; color: ProductColor; mirrorHref: string }) {
-  const [open, setOpen] = useState(false);
-  const [pull, setPull] = useState(0);
-  const fabric = fabricOf(product.detail);
+export function MoreActions({ product, mirrorHref }: { product: Product; mirrorHref: string }) {
   const cell = "press flex min-h-13 items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold hover:bg-stone-200";
-  return (
-    <>
-      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">{shows.gift && <Link href={`/gift/${product.id}`} className={cell}><Gift size={19} />선물하기</Link>}<Link href={mirrorHref} className={cell}><ScanFace size={19} />거울로 보기</Link><button type="button" onClick={() => setOpen(true)} className={cell}><ZoomIn size={19} />원단 보기</button></div>
-      <Sheet title={product.fabric} open={open} onClose={() => setOpen(false)} action={<Button className="w-full" onClick={() => setOpen(false)}>닫기</Button>}>
-        {open && <><div className="overflow-hidden rounded-2xl bg-stone-100"><div className="mx-auto h-56" style={{ width: "62%", background: `${fabric.line}, ${color.hex}`, transform: `scaleX(${1 + (pull / 100) * (fabric.stretch / 100) * 0.6})` }} /></div>
-          <label className="mt-3 block font-bold">당겨 보기<input type="range" min={0} max={100} value={pull} onChange={(event) => setPull(Number(event.target.value))} className="h-11 w-full accent-ink" /></label>
-          <dl className="grid gap-2">{([["두께", fabric.thick], ["늘어남", fabric.stretch], ["비침", fabric.sheer]] as const).map(([label, value]) => <div key={label} className="flex items-center gap-4"><dt className="w-16">{label}</dt><dd className="flex flex-1"><Bar percent={value} /></dd></div>)}</dl></>}
-      </Sheet>
-    </>
-  );
+  return <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">{shows.gift && <Link href={`/gift/${product.id}`} className={cell}><Gift size={19} />선물하기</Link>}<Link href={mirrorHref} className={cell}><ScanFace size={19} />거울로 보기</Link></div>;
 }
 
 export function ReviewList({ product, similarBodies, member }: { product: Product; similarBodies: ProductDetail["similarBodies"]; member: Member | null }) {

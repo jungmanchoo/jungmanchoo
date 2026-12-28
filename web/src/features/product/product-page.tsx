@@ -339,7 +339,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-5" data-clerk={`color:${colorName}`}><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
-          <MoreActions product={product} color={color} mirrorHref={member && avatar?.garment ? cameraHref({ product, fitting: { ...avatar, garment: avatar.garment } }, shownSize) : `/mirror?product=${product.id}`} />
+          <MoreActions product={product} mirrorHref={member && avatar?.garment ? cameraHref({ product, fitting: { ...avatar, garment: avatar.garment } }, shownSize) : `/mirror?product=${product.id}`} />
           <dl className="mt-4 border-t border-stone-300 pt-2">
             {product.note && <Fact label="설명">{product.note}</Fact>}
             {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
