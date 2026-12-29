@@ -60,15 +60,15 @@ export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; valu
 function Care({ member, owned }: { member: Member; owned: Owned[] }) {
   const router = useRouter();
   const { repairs, looks, put } = useLife();
-  // 비교 화면에서 고쳐 저장한 옷. 룩북에는 비워 둔 칸도 있다. 같은 옷을 여러 번 저장했으면 가장 나중 것을 쓴다
-  const mended = looks.flatMap(({ outfit }) => Object.values(outfit)).filter((choice) => !!choice?.mend && !!findProduct(choice.productId)).filter((choice, at, all) => all.findIndex((one) => isSameCloth(one, choice)) === at);
+  // 비교 화면에서 고쳐 저장한 옷. 바지의 기장만 줄였으면 mend 없이 hemCutCm만 있다. 예시로 들어 있는 룩북(look1)은 뺀다. 룩북에는 비워 둔 칸도 있다. 같은 옷을 여러 번 저장했으면 가장 나중 것을 쓴다
+  const mended = looks.filter(({ id }) => id !== "look1").flatMap(({ outfit }) => Object.values(outfit)).filter((choice) => !!choice && (!!choice.mend || choice.hemCutCm > 0) && !!findProduct(choice.productId)).filter((choice, at, all) => all.findIndex((one) => isSameCloth(one, choice)) === at);
   // 가진 옷에는 저장해 둔 고친 곳을 붙인다. 밑단은 주문할 때 이미 줄였으면 다시 고르지 않는다
   const clothes: Cloth[] = [
     ...owned.filter(({ productId }) => findProduct(productId)).map((item) => {
       const saved = mended.find((choice) => isSameCloth(choice, item));
       return { ...item, isOwned: true, ...(saved && { mend: item.hemCutCm > 0 ? saved.mend : mendText(saved) }) };
     }),
-    ...mended.filter((choice) => !owned.some((item) => isSameCloth(item, choice))).map((choice) => ({ ...choice, isOwned: false })),
+    ...mended.filter((choice) => !owned.some((item) => isSameCloth(item, choice))).map((choice) => ({ ...choice, mend: mendText(choice), isOwned: false })),
   ].toSorted((a, b) => Number(!!b.mend) - Number(!!a.mend));
   const [tab, setTab] = useState<"fix" | "make">("fix");
   const [index, setIndex] = useState(0);

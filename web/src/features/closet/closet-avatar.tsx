@@ -1,6 +1,7 @@
 "use client";
 import { Rotate3d } from "lucide-react";
 import type { RefObject } from "react";
+import { FeelPanel } from "./feel-panel";
 import { type AvatarGroup, AvatarView, type Pose } from "@/features/fit/avatar-view";
 import { type Dressed, dressUp } from "@/features/fit/dress-up";
 import { CameraButtons, outfitHref } from "@/features/fit/fitting-link";
@@ -17,7 +18,7 @@ const reasonOf = ({ why, choice, sizes }: Dressed["missing"][number]) => ({
 })[why];
 
 /** 옷장에서 고른 옷을 함께 입은 3D 아바타. 입히지 못한 옷은 빼고 보여 주고, 까닭을 아래에 적는다. */
-export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, label, isMe = false, group, className }: { lists: Lists; member: Member; outfit: Outfit; pose: Pose; room: Room | null; isGlowing: boolean; label: string; isMe?: boolean; group: RefObject<AvatarGroup>; className: string }) {
+export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, label, isMe = false, group, className, onShown, hasFeel = false, hasSpace = false }: { hasFeel?: boolean; hasSpace?: boolean; onShown?: () => void; lists: Lists; member: Member; outfit: Outfit; pose: Pose; room: Room | null; isGlowing: boolean; label: string; isMe?: boolean; group: RefObject<AvatarGroup>; className: string }) {
   const dressed = dressUp(lists, member, outfit);
   if (!dressed) return <p className={`grid place-items-center px-4 text-center ${className}`}>아직 비슷한 체형의 3D 아바타가 없어요.</p>;
   const { body, top, bottom, shown, missing } = dressed;
@@ -27,10 +28,14 @@ export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, lab
     mended && "허리와 품을 고친 모습은 옷장 아바타에 보이지 않아요. 웹캠 화면에서 볼 수 있어요.",
     // 3D 목록에는 어느 색으로 만들었는지 적혀 있지 않다.
     shown.some(({ product }) => product.colors.length > 1) && "아바타의 옷 색은 고른 색과 다를 수 있어요.",
+    (hasFeel || hasSpace) && shown.length > 0 && "착용감과 여유는 3D로 계산한 값이라 실제로 입었을 때와 다를 수 있어요.",
   ].filter((note) => typeof note === "string");
   return (
     <div className="min-w-0">
-      <AvatarView bodyId={body.id} wearing={top ? { ...top, lower: bottom } : bottom} pose={pose} room={room} isGlowing={isGlowing} label={label} group={group} className={className} />
+      <div className="relative">
+        <AvatarView bodyId={body.id} wearing={top ? { ...top, lower: bottom } : bottom} pose={pose} room={room} isGlowing={isGlowing} label={label} group={group} className={className} onShown={onShown} hasFeel={hasFeel && shown.length > 0} hasSpace={hasSpace && shown.length > 0} />
+        {isMe && (hasFeel || hasSpace) && shown.length > 0 && <FeelPanel group={group} />}
+      </div>
       <div className="px-3 py-2.5 text-center text-sm">
         <p><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isMe && isSimilar(dressed, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>
         {missing.map((item) => <p key={item.product.id} className="mt-1"><b>{item.product.name}</b><br />{reasonOf(item)}.</p>)}

@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Receiver, ReviewFit } from "@/api/contract";
 import { SERVER } from "@/api/server";
-import type { Size } from "@/features/catalog/catalog-types";
+import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { type BasicInfo, estimateBody } from "@/features/fit/body";
 import { type Choice, type Member, sampleMember, type Slot } from "./shop-store";
 
@@ -12,8 +12,8 @@ import { type Choice, type Member, sampleMember, type Slot } from "./shop-store"
 
 export type Outfit = Partial<Record<Slot, Choice>>;
 export type Look = { id: string; name: string; outfit: Outfit };
-/** 손님이 사진으로 넣은 옷. photo는 작게 줄인 JPG(data URL)이고 이 브라우저에만 둔다. */
-export type PhotoCloth = { id: string; name: string; photo: string };
+/** 손님이 사진으로 넣은 옷. photo는 작게 줄인 JPG(data URL)이고 이 브라우저에만 둔다. kind는 비슷한 옷을 추천할 때 쓰고, 예전에 넣은 옷에는 없다. */
+export type PhotoCloth = { id: string; name: string; photo: string; kind?: GarmentKind };
 /** 룩로그에 붙일 종이 모양 */
 export type Paper = "magazine" | "polaroid" | "note" | "stamp" | "news";
 /** 룩로그에서 먼저 보일 모습 */

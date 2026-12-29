@@ -5,7 +5,7 @@ html.shop:not(.bright) body.embed{background:radial-gradient(ellipse 13vh 2.4vh 
 html.shop.bright:is([data-range=lower],[data-range=legs]) #stage{mask-image:linear-gradient(transparent 1%,#000 13%)}
 html.shop.bright[data-range=legsit] #stage{mask-image:linear-gradient(transparent 10%,#000 36%)}
 html.shop.bright[data-range=upper] #stage{mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}
-html.shop .ease{display:none!important}
+html.shop:not(.detail) .ease{display:none!important}
 /* 아바타 위에서도 손가락으로 화면을 위아래로 넘길 수 있다. 옆으로 밀면 아바타가 돈다 */
 html.shop #stage{touch-action:pan-y!important}
 /* 비교 화면(html.compare)과 웹캠 화면(html.webcam)의 색, 글꼴, 단추를 사이트(src/app/globals.css)와 같게 맞춘다.
