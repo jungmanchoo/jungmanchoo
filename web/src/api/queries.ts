@@ -201,6 +201,15 @@ export function useChangeCart() {
 }
 
 export const useRepairShops = () => useQuery({ queryKey: ["repair-shops"], queryFn: api.repairShops, select: (page) => page.items });
+export const useRepairReviews = (shopId: string) => useInfiniteQuery({
+  queryKey: ["repair-reviews", shopId], queryFn: ({ pageParam }) => api.repairReviews(shopId, pageParam),
+  initialPageParam: undefined as string | undefined, getNextPageParam: (page) => page.nextCursor ?? undefined,
+});
+/** 별점과 후기 수는 수선집에, 후기를 쓸 수 있는지는 주문에 있다. */
+export function useWriteRepairReview() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: api.writeRepairReview, onSettled: () => { for (const name of ["repair-shops", "repair-reviews", "orders", "order"]) void client.invalidateQueries({ queryKey: [name] }); } });
+}
 /** 수선집을 받기 전에는 금액이 달라질 수 있어서 기다린다. */
 export const useQuote = (request: QuoteRequest, enabled: boolean) => useQuery({ queryKey: ["quote", request], queryFn: () => api.quote(request), enabled, placeholderData: keepPreviousData, staleTime: 0 });
 /** 이 화면에서 보내는 주문의 열쇠를 붙인다. 두 번 눌리거나 답이 끊겨 다시 보내도 서버가 한 건으로 안다. */

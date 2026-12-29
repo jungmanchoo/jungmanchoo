@@ -7,6 +7,7 @@ import type { OrderItem, ReviewFit, Shipment } from "@/api/contract";
 import { useCancelOrder, useForget, useLogout, useMe, useMemories, useMyReviews, useOrders, useReceived, useRemoveReview, useReturns, useWriteReview } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { ItemReturn } from "./item-return";
+import { RepairReviewSheet } from "@/features/care/repair-review-sheets";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
 import { showLooklog } from "@/features/community/looklog";
@@ -88,6 +89,7 @@ function Orders({ member }: { member: Member }) {
   const marks = useLife((state) => state.marks);
   const myShop = useMe().data?.shop?.name;
   const [reviewing, setReviewing] = useState<OrderItem | null>(null);
+  const [repairReviewing, setRepairReviewing] = useState<{ orderId: string; shopName: string } | null>(null);
   if (isPending) return <Page title="주문 내역" back={home}><BoxLoading /></Page>;
   if (!orders) return <Page title="주문 내역" back={home}><LoadFailed what="주문을" error={error} onRetry={() => void refetch()} /></Page>;
   return (
@@ -117,12 +119,13 @@ function Orders({ member }: { member: Member }) {
               {!canceled && status === "shipped" && <p className="text-right"><button type="button" disabled={receive.isPending} onClick={() => receive.mutate(id)} className="min-h-11 font-bold underline underline-offset-4">잘 받았어요</button></p>}
               </section>; })}
               {cancel.error && cancel.variables === order.id && <p role="alert" className="mt-3 font-bold text-alert">{cancel.error.message}</p>}
-              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status, canceledAt }) => canceledAt || status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}</div>}
+              {!canceled && <div className="mt-2 flex flex-wrap justify-end gap-x-5">{order.shipments.every(({ status, canceledAt }) => canceledAt || status === "paid") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(order.id)} className="min-h-11 underline underline-offset-4">주문 취소</button>}{order.repairShop?.canReview && <Button tone="line" className="!min-h-11" onClick={() => setRepairReviewing({ orderId: order.id, shopName: order.repairShop!.name })}>수선 후기 쓰기</Button>}</div>}
             </li>
           );
         })}
       </ul>
       {reviewing && <ReviewSheet line={reviewing} member={member} onClose={() => setReviewing(null)} />}
+      {repairReviewing && <RepairReviewSheet {...repairReviewing} onClose={() => setRepairReviewing(null)} />}
     </Page>
   );
 }
