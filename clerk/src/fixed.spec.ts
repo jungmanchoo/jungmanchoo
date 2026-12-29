@@ -114,7 +114,7 @@ test("첫 화면의 단추로 찾은 옷도 이어서 물을 수 있다", async 
   expect(clerk.state.heard).toEqual([]);
 
   clerk.state.script = [calling(["find_clothes", { among: "previous", cheapestFirst: true }])];
-  const next = await clerk.talk("그중에 더 싼 거", { conversationId });
+  const next = await clerk.talk("그중에 좀 싼 거", { conversationId });
   expect([...shownIn(next)].sort()).toEqual([...shownIn(first)].sort());
   // AI는 자기가 찾은 것처럼 앞의 옷과 번호를 안다.
   const heard = JSON.stringify(clerk.state.heard[0]);
