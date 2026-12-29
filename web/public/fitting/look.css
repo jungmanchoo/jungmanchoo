@@ -32,6 +32,7 @@ html.compare #tabs button{min-height:56px;margin:0;padding:6px 4px;border:0;bord
 html.compare #tabs button[aria-selected=true]{border-color:var(--ink);color:var(--ink);font-weight:700}
 html.compare #pick p{box-sizing:border-box;padding:14px 20px;border-radius:12px;background:var(--sunlight)}html.compare #pick p:empty{display:none}
 html.compare :is(#why strong,#fits button b,.good){color:inherit}html.compare #fits button[aria-pressed=true] b{color:#fff}
+html.guest.compare #why span:not(.h)>strong{margin:0 8px 0 0}
 html.compare #kinds button[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
 html.compare .bad{color:var(--alert)}
 html.compare main{gap:16px;padding:20px 0 0;grid-template-rows:auto auto}
