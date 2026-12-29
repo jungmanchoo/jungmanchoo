@@ -312,7 +312,7 @@ export function ClosetPage() {
                 {choice.hemCutCm > 0 && <p className="mt-3 rounded-lg border-2 border-stone-300 px-4 py-3"><b>수선한 옷은 교환과 반품이 안 돼요.</b></p>}
               </div>
             )}
-            {owned.some((item) => item.fromOrder && sameChoice(item, choice)) && <Link href="/me/orders" className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">주문 내역에서 반품하기</Link>}
+            {choice.hemCutCm === 0 && owned.some((item) => item.fromOrder && sameChoice(item, choice)) && <Link href="/me/orders" className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">주문 내역에서 반품하기</Link>}
           </>}
           {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}, 이 수선은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}

@@ -53,7 +53,7 @@ nav a{color:#f2f2f0;padding:9px 2px}nav summary{cursor:pointer;padding:9px 4px;c
 /* 아바타와 내 영상을 나란히: 왼쪽 반은 아바타, 오른쪽 반은 내 영상 */
 @media(min-width:761px){body.mirror:not(.ar) #stage{right:50%}body.mirror:not(.ar) #pip{left:50%;right:0;top:0;bottom:0;width:50%;height:100%;aspect-ratio:auto;border-radius:0;object-fit:cover}body.mirror:not(.ar) #feelBox{right:auto;left:16px;bottom:16px;width:204px}body.mirror:not(.ar) #infoBox{right:calc(50% + 16px)}body.mirror:not(.ar) #back{left:75%;top:auto;bottom:20px;max-width:46vw;font-size:clamp(20px,2.2vw,36px)}body.mirror:not(.ar) #say{left:25%;max-width:44vw}body.mirror:not(.ar) nav{max-width:calc(50vw - 32px)}}
 #mended{position:fixed;left:264px;bottom:16px;z-index:6;background:#fffe;color:#22242a;border-radius:6px;padding:8px 12px;font-size:15px;font-weight:600}#mended[hidden]{display:none}</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap"><link rel="stylesheet" href="./look.css?v=26">
-<script src="./guard.js?v=1"></script><script src="./guest.js?v=24"></script><script type="importmap">{"imports":{"three":"/photos/3d/vendor/three/three.module.js","three/addons/":"/photos/3d/vendor/three/addons/"}}</script></head>
+<script src="./guard.js?v=1"></script><script src="./guest.js?v=25"></script><script type="importmap">{"imports":{"three":"/photos/3d/vendor/three/three.module.js","three/addons/":"/photos/3d/vendor/three/addons/"}}</script></head>
 <body>
 <script type="module" async src="./early.js"></script><link rel="modulepreload" href="/photos/3d/vendor/three/three.module.js"><link rel="modulepreload" href="/photos/3d/vendor/three/addons/loaders/GLTFLoader.js"><link rel="modulepreload" href="/photos/3d/vendor/three/addons/controls/OrbitControls.js"><link rel="modulepreload" href="/photos/3d/vendor/three/addons/utils/BufferGeometryUtils.js">
 <div id="after" hidden aria-live="polite"></div><div id="stage"><video id="cam" playsinline muted></video><canvas id="bg"></canvas><canvas id="gl"></canvas><canvas id="hands"></canvas></div>
@@ -487,7 +487,7 @@ async function startCam(file){
     // 손 인식은 처음 켤 때 몇 초 걸려 첫 동작이 늦어졌다. 웹캠을 켜자마자 미리 불러 둔다
     loadHand();
     source="cam";lm=img=null;restart();mode();say(file?"찍은 영상을 틀었습니다":"카메라를 켰습니다");
-  }catch(e){say(e.name==="NotAllowedError"?"카메라 권한이 꺼져 있습니다. 주소창 왼쪽에서 카메라를 허용한 뒤 다시 눌러 주세요":(file?"영상을 열지 못했습니다: ":"웹캠을 시작하지 못했습니다: ")+e.message)}
+  }catch(e){console.error(e);say(e.name==="NotAllowedError"?"카메라 권한이 꺼져 있습니다. 주소창 왼쪽에서 카메라를 허용한 뒤 다시 눌러 주세요":file?"영상을 열지 못했습니다: "+e.message:"웹캠을 시작하지 못했습니다. "+(e.name==="NotReadableError"?"카메라를 쓰는 다른 앱을 끄고 다시 눌러 주세요":e.name==="NotFoundError"?"카메라가 연결되어 있는지 봐 주세요":"다시 눌러 주세요"))}
   $("start").disabled=false;
 }
 // 몸이 반쯤 잘려 보이면 누워 있거나 옆으로 꺾인 자세로 잘못 읽는다. 아바타가 따라 할 때는 그런 장면을 버린다(버린 동안에는 직전 자세, 0.2초를 넘기면 편하게 선 자세)

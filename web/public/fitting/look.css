@@ -142,6 +142,7 @@ html.shop.bright.room #stage{mask-image:none}
 /* 휴대폰의 3D 피팅룸: 좁은 화면에서도 두 단추가 잘리지 않게 반씩 나눠 두 줄로 적는다 */
 @media(max-width:480px){html.guest.webcam #bar{right:8px;flex-wrap:nowrap}html.guest.webcam #bar :is(#follow,#start),html.guest.webcam #bar :is(#follow,#start):is([aria-pressed=true],.wanted){flex:1 1 0;min-width:0;white-space:normal;word-break:keep-all;font-size:14px}html.guest.webcam #bar :is(#follow,#start) svg{flex:none}html.guest.webcam #quick{left:8px;right:8px;gap:6px;flex-wrap:wrap}html.guest.webcam #quick button{padding:4px 8px;font-size:14px}}
 /* 비교 화면: 상품 상세와 같은 두 칸. 왼쪽은 동작, 아바타, 켜고 끄는 단추. 오른쪽은 추천, 탭, 견준 표, 다음에 할 일 */
+/* 바깥 사이트가 창 높이를 내용에 맞춘다. 스크롤 막대가 한 번 생기면 폭이 줄어 내용이 짧아지고, 그 높이에 맞춰져 막대가 남으므로 자리를 두지 않는다 */html.guest.compare{scrollbar-width:none}
 html.guest.compare :is(#back,#alone,#cut,#trim,#kinds [data-k=space],.text h2,.gap:not(.mend)){display:none!important}
 html.guest.compare body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:48px;align-items:start}
 html.guest.compare header{grid-area:1/2/-1/3;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0}
@@ -179,7 +180,7 @@ html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;justify-c
 html.guest.compare .view{height:clamp(340px,var(--screen,900px) - 476px,620px);background:none}html.guest.compare .view:has(>iframe.on)>span{display:none}
 html.guest.compare.roomed main:not(.off){gap:0 8px}html.guest.compare.roomed section+section{border:0}html.guest.compare.roomed .view{border-radius:12px;overflow:clip}html.guest.compare.roomed .view:has(.mend:not([hidden])){overflow:visible}html.guest.compare.roomed .now{left:10px;top:10px;padding:2px 10px;background:#ffffffd9;color:var(--ink)}
 html.guest.compare .now{left:8px;top:0;padding:0;background:none;color:var(--soft);font-size:14px;font-weight:500}
-html.guest.compare .view .cut{position:absolute;right:6px;bottom:6px;z-index:2;width:min(130px,48%);border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.compare .cut[hidden]{display:none}html.guest.compare .cut small{display:block;padding-top:5px;text-align:center;font-size:12px;font-weight:700;color:var(--ink)}html.guest.compare .cut canvas{display:block;width:100%}
+html.guest.compare .view .cut{position:absolute;right:6px;bottom:6px;z-index:2;width:min(130px,48%);max-width:calc(100% - 12px);border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.compare .cut[hidden]{display:none}html.guest.compare .cut small{display:block;padding-top:5px;text-align:center;font-size:12px;font-weight:700;color:var(--ink)}html.guest.compare .cut canvas{display:block;width:100%}
 /* 고칠 곳은 밑단을 가리지 않게 아바타 아래에 적는다 */html.guest.compare .gap.mend{top:100%;bottom:auto;left:8px;right:8px;padding:6px 0;background:none;text-align:center}html.guest.compare .view:has(.mend:not([hidden])){margin-bottom:52px}html.guest.compare .gap.mend[hidden]{display:none}
 html.guest.compare :is(.text,.short .text){padding:10px 16px 0;font-size:15px}html.guest.compare :is(.text ul,.text dl){font-size:15px}html.guest.compare[data-tab=all] .text>:is(ul,dl){display:none}
 html.guest.compare footer{padding:10px 8px 0;text-align:center;font-size:13px}
