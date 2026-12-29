@@ -252,7 +252,8 @@ export function ClosetPage() {
               <ClosetAvatar isMe hasFeel={hasFeel} hasSpace={hasSpace} onShown={() => setIsShown(true)} lists={fittings} member={member} outfit={wearing} pose={act} room={room} isGlowing={isGlowing} label="고른 옷을 입은 3D 아바타" group={group} className={stageHeight} />
               {friend && <ClosetAvatar lists={fittings} member={friend.member} outfit={refit(friend.member, wearing)} pose={act} room={room} isGlowing={isGlowing} label={`${subject(friend.member.name)} 같은 옷을 입은 3D 아바타`} group={group} className={stageHeight} />}
             </div>}
-            {fittings && <div className="absolute inset-x-3 top-3 z-2 flex flex-wrap justify-end gap-2">
+            {/* 가운데에는 아바타의 얼굴이, 오른쪽에는 착용감의 숫자와 단면 그림이 나와서 왼쪽에 세로로 둔다. */}
+            {fittings && <div className="absolute left-3 top-3 z-2 flex flex-col items-start gap-2">
               {wornCount > 0 && <><StageSwitch isOn={hasFeel} onChange={setHasFeel}>착용감</StageSwitch><StageSwitch isOn={hasSpace} onChange={setHasSpace}>여유</StageSwitch></>}
               <button type="button" aria-label="빛에 비추기" title="빛에 비추기" aria-pressed={isGlowing} onClick={() => setIsGlowing(!isGlowing)} className="grid size-11 place-items-center rounded-full border-2 border-ink bg-white aria-pressed:bg-sun"><Lightbulb aria-hidden size={20} /></button>
             </div>}
