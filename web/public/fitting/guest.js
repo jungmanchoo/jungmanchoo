@@ -330,13 +330,11 @@
     });
     /** 옷을 늘려야 하는 수선은 시접이 남아 있어야 할 수 있어서 맞는다고 하지 않는다 */
     const isOut = (mend = "") => mend.includes("늘림"), ask = "수선집 확인 필요";
-    /** "허리 줄임 6cm, 바지 기장 줄임 5cm"를 문장으로 바꾼다. 예: "M 사이즈는 허리를 6cm, 바지 기장을 5cm 줄이면 잘 맞아요" */
-    const mendLine = (size, mend = "") => {
+    /** "허리 줄임 6cm, 바지 기장 줄임 5cm"를 문장으로 바꾼다. 예: "M 사이즈는 허리를 6cm, 바지 기장을 5cm 줄이면 잘 맞아요". left는 밑단을 줄일 수 있는 만큼(6cm) 줄여도 남는 길이다 */
+    const mendLine = (size, mend = "", left = "") => {
       const parts = [...plain(mend).matchAll(/([^,]+?) (늘림|줄임) ([\d.]+)cm/g)].map(([, part, way, cm]) => [way, `${josa(part.trim(), "을", "를")} ${cm}cm`]);
       const say = (way) => parts.filter(([own]) => own === way).map(([, text]) => text).join(", "), out = say("늘림"), less = say("줄임");
-      // 밑단은 6cm까지만 줄일 수 있어서, 더 긴 바지는 줄여도 길다
-      const left = mend.match(/그래도 (\d+)cm 길어요/)?.[1];
-      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} ${left ? "줄여도" : "줄이면"}`].filter(Boolean).join(", ")} ${left ? `기장이 ${left}cm 길어요` : "잘 맞아요"}${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
+      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} ${left ? "줄여도" : "줄이면"}`].filter(Boolean).join(", ")} ${left ? `${left}cm 길어요` : "잘 맞아요"}${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
     };
     const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
@@ -358,7 +356,7 @@
       setBasis();
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
       if (!why.classList.contains("all") || !heads.length) return;
-      const mendSaid = why.dataset.mend ? mendLine(why.dataset.mendSize, why.dataset.mend) : `${why.dataset.mendSize} 사이즈는 고칠 곳이 없어요`;
+      const mendSaid = why.dataset.mend ? mendLine(why.dataset.mendSize, why.dataset.mend, why.dataset.left) : `${why.dataset.mendSize} 사이즈는 고칠 곳이 없어요`;
       if (mendText.textContent !== mendSaid) {
         // 다른 옷이나 사이즈로 바뀌면 다시 저장할 수 있다
         keep.textContent = keepText;
@@ -417,8 +415,8 @@
         const { size, fit, feelFit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : [mode === "feel" ? feelFit : fit, !isMended && feel].filter(Boolean).join(" · ");
         const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel || bestSize() : "", isBest = mode === "all" && (mine || isTrimmed()) ? bestSize() === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 테두리는 그중 종합 추천인 사이즈에만 둔다
-        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : mend.includes("길어요") ? "줄여도 조금 길어요" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
+        // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 밑단을 줄여도 긴 사이즈에는 붙이지 않는다. 테두리는 그중 종합 추천인 사이즈에만 둔다
+        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : card.dataset.left ? "" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn || badge === "편한 옷 추천" || mode === "all" && isBest);
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
