@@ -13,15 +13,19 @@ import { brief, learn, type Result, type Turn } from "./tools.js";
  */
 
 const numbers = ["첫", "두", "세", "네", "다섯", "여섯"];
-const nth = `(${numbers.join("|")}) ?번 ?째`;
-const pointsBack = new RegExp(`아까|처음|앞에서|${nth}|마지막`);
+/** "두 번째"와 "2번 상품"을 모두 읽는다. */
+const nth = `(?:(${numbers.join("|")}) ?번 ?째|(?<![0-9])([1-6]) ?번(?: ?째)?(?! ?더))`;
+const placeOf = ([, word, digit]: RegExpExecArray) => (word ? numbers.indexOf(word) : Number(digit) - 1);
+const pointsBack = new RegExp(`아까|처음|앞에서|중간에|${nth}|마지막`);
 const asksPrice = /얼마|가격|(?<![가-힣])값/;
-const asksBrand = /브랜드|상표/;
-const asksAgain = /다시|한 ?번 ?더|돌아가|보여 ?[줘주]|볼 ?(?:수|래)/;
+const asksBrand = /브랜드|상표|메이커/;
+const asksAgain = /다시|한 ?번 ?더|돌아가|보여 ?[줘주]|볼 ?(?:수|래)|보고 ?싶|자세히/;
 /** 새로 찾거나, 값과 브랜드가 아닌 것을 묻는 말 */
 const asksElse = /말고|빼고|비슷|같은|어울|말한|말했|말씀|찾[던았]|예산|가격대|조건|다른|보다|소재|재질|사이즈|치수|맞[는을아]|후기|리뷰|배송|재고|품절|세탁|비교|담[아을]|장바구니|주문|색|추천|입[을고기]|때|번 ?째로 ?(?:싼|비싼|저렴)/;
 const listNth = new RegExp(`${nth}(?:에|로)? ?(?:보여|목록|봤|본)`);
-const itemNth = new RegExp(`${nth}`);
+/** "두 번째에 본 면바지들"은 두 번째 목록이고, "두 번째로 보여 준 면바지"는 그 목록의 두 번째 옷이다. */
+const listNthOfKind = new RegExp(`${nth}에 ?(?:보여|봤|본)`);
+const itemNth = new RegExp(nth);
 const items: [RegExp, string, (list: Garment[]) => Garment | undefined][] = [
   [/(?:제일|가장|젤) ?(?:싼|쌌|저렴)|최저가/, "제일 싼", (list) => list.toSorted((a, b) => a.price - b.price)[0]],
   [/(?:제일|가장|젤) ?(?:비[싼쌌]|[세센쎈쎘]|높)|최고가/, "제일 비싼", (list) => list.toSorted((a, b) => b.price - a.price)[0]],
@@ -42,19 +46,22 @@ export function recallIn(said: string, lists: Garment[][]): { list: Garment[]; i
   if (types || kinds) {
     // 찾는 옷이 모자라 다른 옷을 섞어 보여 준 목록은 그 옷의 목록이 아니다.
     const named = lists.filter((one) => one.filter(isNamed).length * 2 > one.length);
-    list = isFirst ? named[0] : named.at(-1);
+    const at = listNthOfKind.exec(text);
+    if (at) text = text.replace(at[0], " ");
+    const told = at && lists[placeOf(at)];
+    list = told && named.includes(told) ? told : isFirst ? named[0] : named.at(-1);
   } else {
     const at = listNth.exec(text);
     if (at) text = text.replace(at[0], " ");
-    list = at ? lists[numbers.indexOf(at[1]!)] : isFirst ? lists[0] : undefined;
+    list = at ? lists[placeOf(at)] : isFirst ? lists[0] : undefined;
   }
   if (!list?.length) return null;
 
   for (const [words, place, pick] of items) if (words.test(text)) return { list, item: pick(place.startsWith("제일") && (types || kinds) ? list.filter(isNamed) : list), place };
   const at = itemNth.exec(text);
   if (at) {
-    const item = list[numbers.indexOf(at[1]!)];
-    return item ? { list, item, place: `${at[1]} 번째` } : null;
+    const item = list[placeOf(at)];
+    return item ? { list, item, place: `${numbers[placeOf(at)]} 번째` } : null;
   }
   // "처음 보여 준 니트 브랜드"는 어느 니트인지 알 수 없다.
   return asksFact ? null : { list };

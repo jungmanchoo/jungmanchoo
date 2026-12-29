@@ -25,7 +25,7 @@ export const typeWords: { type: string; kind: Kind; words: string[] }[] = [
   { type: "무스탕", kind: "outer", words: ["무스탕"] },
   { type: "블레이저", kind: "outer", words: ["블레이저", "정장 재킷", "정장 자켓", "마이"] },
   { type: "가디건", kind: "outer", words: ["가디건", "카디건"] },
-  { type: "바람막이", kind: "outer", words: ["바람막이", "윈드브레이커"] },
+  { type: "바람막이", kind: "outer", words: ["바람막이", "윈드브레이커", "바막"] },
   { type: "원피스", kind: "dress", words: ["원피스", "드레스"] },
 ];
 export const kindWords: { kind: Kind; words: string[] }[] = [
