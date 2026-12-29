@@ -7,6 +7,7 @@
 
 ## 바꾼 것
 - 누를 수 없게 한 글자는 짚어 보는 대신 숨겼는지(`checkVisibility`)만 봅니다. (`web/src/features/clerk/clerk-spot.ts`)
+- 가까운 곳에 꼬리까지 비는 자리가 있으면 그 자리를 고릅니다. 몸만 비키면 꼬리 끝이 "엉덩이"의 첫 글자를 가렸습니다. (같은 파일의 `pickSpot`)
 
 ## 확인
 - `web/`에서 `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:pages`가 통과했습니다.
