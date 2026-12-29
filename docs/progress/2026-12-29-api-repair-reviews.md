@@ -19,6 +19,7 @@
 ## 확인
 - `api/`에서 `pnpm typecheck`, `pnpm build`, `pnpm test`가 통과했습니다. 새 테스트는 `src/orders/repair-shops.spec.ts`입니다.
 - `src/orders/orders.spec.ts`의 `/repair-shops` 테스트는 답의 모양이 바뀌어 기대값을 고쳤습니다.
+- 로컬 DB에 수선집 세 곳과 시험용 후기 174개를 넣고 `feature/web-repair-reviews`의 화면과 이어, 주문부터 후기 쓰기까지 눌러 봤습니다.
 
 ## 확인하지 못한 것
 - 팀 서버와 공유 DB
