@@ -369,6 +369,9 @@
       if (mendText.textContent !== mendSaid) mendText.textContent = mendSaid;
       setKeepSizes();
       setKeep();
+      // 3D가 없는 사이즈는 품과 허리를 잰 적이 없다. 줄일 기장도 모르면 "고칠 곳이 없어요"라고 하지 않는다
+      const has3d = why.dataset.has3d !== "no";
+      mendText.hidden = !has3d && !mend;
       const bySize = why.querySelector(".r")?.textContent ?? "";
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       const isMine = !!mine && mine.size !== (sizes[0] ?? null);
@@ -377,6 +380,7 @@
       if (isMine && !mine.size) return tell("맞는 사이즈가 없어요", "내 치수로 확인했어요");
       if (!isMine && !sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
       const size = isMine ? mine.size : sizes[0], { byFeel, slip } = why.dataset;
+      if (!has3d) return tell(`종합 추천 사이즈는 ${size}`, `내 치수에 가장 잘 맞아요. ${size} 사이즈는 아직 3D로 입혀 볼 수 없어요`);
       tell(`종합 추천 사이즈는 ${size}`, (!mine && why.dataset.only) || (!byFeel ? (mine ? "내 치수에 가장 잘 맞아요" : "") : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
         : slip ? `${byFeel} 사이즈는 덜 조이지만 ${slip}cm 더 흘러내려요` : `편한 옷이 좋으면 ${byFeel} 사이즈도 괜찮아요`));
     };
