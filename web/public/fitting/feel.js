@@ -1,5 +1,6 @@
 // 착용감을 눈으로 보여 준다: 조이는 곳은 빨갛게, 여유 있는 곳은 파랗게 물들고, 허리 밴드 위로 살이 올라오고, 큰 바지는 걸음마다 내려간다
 // 압력 지도와 내려간 모양은 comfort/shop.py 가 계산한 값이다. 살이 올라오는 높이는 허리 압력에 비례하게 정한 표현이다
+import {once} from "./parts.js?v=3";
 import * as T from "three";
 // 색 띠: 0 흰색, 파랑, 초록, 노랑, 빨강 순서. 옷과 메시 선과 눈금이 같은 띠를 쓴다
 export const RAMP="vec3 ramp(float v){v=clamp(v,0.,1.);vec3 c=mix(vec3(.82),vec3(.1,.42,1.),smoothstep(0.,.12,v));c=mix(c,vec3(.02,.72,.62),smoothstep(.12,.32,v));c=mix(c,vec3(.12,.75,.05),smoothstep(.32,.5,v));c=mix(c,vec3(1.,.72,.01),smoothstep(.5,.72,v));return mix(c,vec3(.9,.02,.01),smoothstep(.72,1.,v));}\n";
@@ -71,7 +72,7 @@ export const joinMove=(buf,more)=>{const n=new Uint16Array(buf,0,1)[0];if(!more|
 const read=(q,buf,n)=>{const M=buf.moves|0,K=q.N=8+M;if(M){const at=18+15*n;q.map=new Uint8Array(buf,at,K*n);q.more=new Uint8Array(buf,at+K*n,3*K*n)}q.w=new Float32Array(K);q.w[0]=1;q.at=null};
 // 기존 비율 w(8장)를 새 동작의 비율만큼 줄이고 그 자리에 새 지도를 넣는다
 const mix=(q,w)=>{if(q.N===8)return w;const o=new Float32Array(q.N);let s=0;if(q.at)for(const[i,v]of q.at){o[8+i]=v;s+=v}s=Math.min(1,s);for(let i=0;i<8;i++)o[i]=w[i]*(1-s);return o};
-export const loadFeel=async(url,A)=>{const r=await fetch(url);return r.ok?new Feel(await r.arrayBuffer(),A):null};
+export const loadFeel=async(url,A)=>{const r=await once(url);return r.ok?new Feel(await r.arrayBuffer(),A):null};
 // 상의와 테니스 스커트의 색. 바지와 같은 파일 꼴이고 모양은 바꾸지 않는다
 // 상의의 지도 8장: 0 서기, 1 팔을 앞으로, 5 앉기만 쓴다. 스커트는 바지와 같다
 class Heat{

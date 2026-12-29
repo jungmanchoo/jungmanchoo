@@ -18,5 +18,7 @@ export async function once(url,how){
 }
 const piece=(root,h)=>{const u=root+"parts/"+h+".bin";if(!got.has(u))got.set(u,once(u).then(r=>{if(!r.ok)throw new Error("옷 조각을 받지 못했습니다: "+h);return r.arrayBuffer()}).then(b=>{stat.bytes+=b.byteLength;stat.files++;return new Uint8Array(b)}).catch(e=>{got.delete(u);throw e}));return got.get(u)};
 const small=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-export async function glb(url){const r=await fetch(url.replace(/\.glb$/,".parts"));if(!r.ok)throw new Error("옷 목록이 없습니다: "+url);const text=await r.text();stat.bytes+=text.length;stat.files++;const m=JSON.parse(text),root=url.replace(/[^/]+\/[^/]+$/,""),L=await Promise.all(m.parts.map(p=>p[0]==="="?small(p.slice(1)):piece(root,p))),out=new Uint8Array(m.size);let o=0;for(const x of L){out.set(x,o);o+=x.length}if(o!==m.size)throw new Error("옷 조각의 길이가 맞지 않습니다: "+url);return out.buffer}
+export async function glb(url){const r=await once(url.replace(/\.glb$/,".parts"));if(!r.ok)throw new Error("옷 목록이 없습니다: "+url);const text=await r.text();stat.bytes+=text.length;stat.files++;const m=JSON.parse(text),root=url.replace(/[^/]+\/[^/]+$/,""),L=await Promise.all(m.parts.map(p=>p[0]==="="?small(p.slice(1)):piece(root,p))),out=new Uint8Array(m.size);let o=0;for(const x of L){out.set(x,o);o+=x.length}if(o!==m.size)throw new Error("옷 조각의 길이가 맞지 않습니다: "+url);return out.buffer}
+/** 조각으로 나누지 않은 옷 파일 하나를 통째로 받는다. 바깥 화면이 받은 것을 그대로 넘기면 GLTFLoader가 파일로 알아보지 못해서, 이 창의 것으로 옮겨 담는다. */
+export const whole=async url=>{const r=await once(url);if(!r.ok)throw new Error("옷 파일을 받지 못했습니다: "+url);return new Uint8Array(await r.arrayBuffer()).slice().buffer};
 export {stat};
