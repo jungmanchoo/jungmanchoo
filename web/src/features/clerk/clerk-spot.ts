@@ -15,8 +15,9 @@ export function readObstacles(top: number, bottom: number, page: Document = docu
     const x = (Math.max(left, 0) + Math.min(right, clientWidth)) / 2;
     const y = (Math.max(from, 0, top - moved.y) + Math.min(to, clientHeight, bottom - moved.y)) / 2;
     // 아바타 위의 핏 숫자처럼 누를 수 없게 한 것(pointer-events: none)은 보여도 짚이지 않아서, 숨겼는지만 본다.
+    // checkVisibility가 없는 브라우저(Safari 17.3까지)에서는 보이는 것으로 센다.
     const isSeen = page.defaultView!.getComputedStyle(item).pointerEvents === "none"
-      ? item.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      ? item.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true
       : page.elementsFromPoint(x, y).some((seen) => item.contains(seen));
     if (isSeen) found.push({ left: left + moved.x, right: right + moved.x, cost });
   };
