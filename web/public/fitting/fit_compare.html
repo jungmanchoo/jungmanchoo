@@ -123,7 +123,7 @@ const ACTS=[["walk","걷기"],["sit","앉기"],["stairs","계단 오르기"],["s
 function doAct(a,l){act=a;nowSay=l;panes.forEach((p,i)=>{send(frame(i),{act});let e=p.querySelector(".now");if(!e){e=document.createElement("div");e.className="now";p.querySelector(".view").append(e)}e.textContent=l});for(const b of $("acts").querySelectorAll("[data-a]"))b.setAttribute("aria-pressed",held?b.dataset.a===held:!b.dataset.a)}
 const nextAct=()=>{if(held)return;turn=(turn+1)%ACTS.length;doAct(...ACTS[turn])};
 // 아바타 혼자 움직여 보기: 다른 화면으로 가지 않고, 여기 있는 아바타들이 고른 동작을 같이 한다
-$("acts").innerHTML='<button data-a="">차례로</button>'+MORE.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join("");for(const b of $("acts").querySelectorAll("[data-a]"))b.onclick=()=>{held=b.dataset.a;if(held)doAct(held,b.textContent);else nextAct()};
+$("acts").innerHTML='<button data-a="">차례로</button>'+MORE.map(([a,l])=>`<button data-a="${a}">${l}</button>`).join("");for(const b of $("acts").querySelectorAll("[data-a]"))b.onclick=()=>{held=b.dataset.a;if(held)doAct(held,b.firstChild.textContent/* 단추에 붙은 "추천"은 동작의 이름이 아니다 */);else nextAct()};
 $("acts").hidden=false;$("alone").setAttribute("aria-pressed",true);/* 열자마자 차례로 움직이는 것을 보여 준다 */$("alone").onclick=()=>{const o=$("acts").hidden=!$("acts").hidden;$("alone").setAttribute("aria-pressed",!o)};
 /* 사이트가 이 손님과 옷에 어울리는 동작을 골라 주면 그것부터 보여 준다 */{const b=Q.get("do")&&$("acts").querySelector(`[data-a="${CSS.escape(Q.get("do"))}"]`);if(b)b.click();else nextAct()}setInterval(nextAct,6000);
 </script></body></html>
