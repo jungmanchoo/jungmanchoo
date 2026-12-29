@@ -189,8 +189,23 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     ...(showsNewShop ? [{ key: "shop", label: "신규 입점", go: "/list/new", title: <>새 가게가<br />들어왔어요</>, note: "새 가게의 옷을 만나 보세요", ...onPhoto(shirtRack.src, "object-[20%_50%] sm:object-[50%_60%]") }] : []),
   ];
   const count = scenes.length;
-  // 끝에서 처음으로 돌아갈 때는 사이의 장을 훑고 지나가지 않게 바로 옮긴다.
-  const go = (next: number) => track.current?.scrollTo({ left: track.current.clientWidth * ((next + count) % count), behavior: next < 0 || next >= count ? "instant" : "smooth" });
+  // 마지막 장 뒤에 첫 장을 한 번 더 두어, 끝에서 처음으로도 옆으로 한 장만 밀려 보인다. 다 밀리면 눈에 띄지 않게 진짜 첫 장으로 옮긴다.
+  const isGoingBack = useRef(false);
+  const at = (list: HTMLElement) => list.scrollLeft / list.clientWidth;
+  const go = (next: number) => {
+    const list = track.current;
+    if (!list) return;
+    isGoingBack.current = next < 0;
+    if (next < 0) list.scrollLeft = list.clientWidth * count;
+    else if (next < count - 1 && at(list) > count - 1) list.scrollLeft = 0;
+    list.scrollTo({ left: list.clientWidth * (next < 0 ? count - 1 : next), behavior: "smooth" });
+  };
+  const follow = (list: HTMLElement) => {
+    const isAtCopy = at(list) > count - 0.01;
+    if (!isAtCopy) isGoingBack.current = false;
+    else if (!isGoingBack.current) list.scrollLeft = 0;
+    setIndex(Math.round(at(list)) % count);
+  };
   // 첫 장의 사진이 먼저 나오게, 앞뒤 장은 화면을 다 받은 뒤에 받기 시작한다.
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -206,9 +221,10 @@ export function Banner({ products, member, personalized, place }: { products: Pr
 
   return (
     <section ref={box} aria-label="추천 소식" className="relative h-[520px] sm:h-[360px] lg:h-[480px]">
-      <ul ref={track} onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))} className="no-bar flex h-full snap-x snap-mandatory overflow-x-auto">
+      <ul ref={track} onScroll={(event) => follow(event.currentTarget)} className="no-bar flex h-full snap-x snap-mandatory overflow-x-auto">
         {/* 사진과 옷은 보이는 장과 그 앞뒤 장에서만 받는다. 장이 늘어도 첫 화면이 느려지지 않는다. */}
         {scenes.map((scene, at) => <Slide key={scene.key} scene={scene} isCurrent={at === index} isNear={at === index || (loaded && [1, count - 1].includes((at - index + count) % count))} />)}
+        <Slide scene={scenes[0]} isCurrent={false} isNear={loaded && (index === 0 || index === count - 1)} />
       </ul>
       {/* 휴대폰에서는 아래를 돌아다니는 껄룩이가 가리지 않게 위에 놓고, 밀어서 넘기므로 앞뒤 단추는 화면 읽기 프로그램에만 남긴다. */}
       <div className="wrap pointer-events-none absolute inset-x-0 top-4 sm:bottom-3 sm:top-auto lg:bottom-5">
