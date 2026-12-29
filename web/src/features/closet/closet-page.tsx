@@ -9,6 +9,7 @@ import type { Size } from "@/features/catalog/catalog-types";
 import { canBuy, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import type { AvatarGroup } from "@/features/fit/avatar-view";
+import { preloadCamera } from "@/features/fit/camera-files";
 import { bestFit, guessesLength, hemToSuggest, isShorts, knowsLength, MAX_HEM_CUT_CM, measureFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { subject } from "@/features/fit/fit-words";
 import { canWear3d, useLists } from "@/features/fit/fitting-list";
@@ -94,6 +95,8 @@ export function ClosetPage() {
   // 아바타를 먼저 받고 내 취향 옷을 받는다. 아바타가 늦거나 없으면 6초(임시 값)만 기다린다.
   const [isShown, setIsShown] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setIsShown(true), 6000); return () => window.clearTimeout(timer); }, []);
+  // 웹캠 단추가 바로 옆에 있어서, 아바타가 다 나오면 웹캠에 쓸 파일을 미리 받아 둔다.
+  const showCloset = () => { setIsShown(true); void preloadCamera(); };
   const [light, setLight] = useMark("closetLight");
   const [pose, setPose] = useState<keyof typeof poses>("stand");
   const name = useMyName();
@@ -250,7 +253,7 @@ export function ClosetPage() {
             {/* 아래에 붙는 설명 글까지 배경이 늘어나면 바닥이 발보다 내려간다. */}
             <div aria-hidden className={`absolute inset-x-0 top-0 ${stageHeight}`} style={{ background: backdrops[backdrop].background }} />
                         {!fittings ? <div className={stageHeight} /> : <div className={friend ? "grid grid-cols-2" : ""}>
-              <ClosetAvatar isMe hasFeel={hasFeel} hasSpace={hasSpace} onShown={() => setIsShown(true)} lists={fittings} member={member} outfit={wearing} pose={act} room={room} isGlowing={isGlowing} label="고른 옷을 입은 3D 아바타" group={group} className={stageHeight} />
+              <ClosetAvatar isMe hasFeel={hasFeel} hasSpace={hasSpace} onShown={showCloset} lists={fittings} member={member} outfit={wearing} pose={act} room={room} isGlowing={isGlowing} label="고른 옷을 입은 3D 아바타" group={group} className={stageHeight} />
               {friend && <ClosetAvatar lists={fittings} member={friend.member} outfit={refit(friend.member, wearing)} pose={act} room={room} isGlowing={isGlowing} label={`${subject(friend.member.name)} 같은 옷을 입은 3D 아바타`} group={group} className={stageHeight} />}
             </div>}
             {/* 가운데에는 아바타의 얼굴이, 오른쪽에는 착용감의 숫자와 단면 그림이 나와서 왼쪽에 세로로 둔다. */}
