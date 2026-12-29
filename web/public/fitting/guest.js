@@ -281,28 +281,62 @@
     });
     // 수선: 고치면 몸에 맞는 옷이면 처음부터 알려 주고, 고친 모습을 켜 보고 옷장에 넣을 수 있다
     const mendText = make("span"), after = make("button", { type: "button", id: "after", textContent: "수선한 모습 보기", onclick: () => $("trim").click() });
-    const keepText = "수선 후 옷장에 저장", plain = (mend) => mend.replace(/ → [\d.]+cm/g, "");
-    const save = (button, size, mend) => { button.disabled = true; button.textContent = "저장하는 중"; button.dataset.size = size; parent.postMessage({ keep: { size, mend: plain(mend) } }, location.origin); };
-    const keep = make("button", { type: "button", id: "keep", className: "keep", textContent: keepText, onclick: () => save(keep, $("why").dataset.mendSize, $("why").dataset.mend) });
+    // 저장 단추는 하나만 둔다. 수선한 모습에서는 고칠 수 있는 사이즈가 나오고, 고른 사이즈를 저장한다. 고르지 않으면 추천한 사이즈다
+    const plain = (mend) => mend.replace(/ → [\d.]+cm/g, ""), keepSizes = make("div", { id: "keepSizes", hidden: true });
+    keepSizes.setAttribute("role", "group");
+    keepSizes.setAttribute("aria-label", "수선할 사이즈");
+    let picked = "";
+    /** 고치거나 저장할 사이즈와 고칠 곳. 추천한 사이즈는 fit_compare.html이 #why에, 나머지는 카드에 적는다 */
+    const mendables = () => {
+      const { mendSize, mend } = $("why").dataset, cards = [...document.querySelectorAll("main:not(.off) section")].map((card) => card.dataset);
+      return cards.filter((card) => card.mend || card.size === mendSize).map((card) => ({ size: card.size, mend: card.size === mendSize ? mend : card.mend, left: card.left }));
+    };
+    const pickedMend = () => (isTrimmed() && picked !== $("why").dataset.mendSize && mendables().find(({ size }) => size === picked)) || null;
+    // 저장했는지는 옷, 사이즈, 고칠 곳마다 기억해서, 다른 사이즈를 보고 와도 두 번 저장하지 않게 한다
+    const keepStates = new Map(), keepKey = (size, mend) => [$("name").textContent, size, plain(mend)].join("|");
+    const SAVING = "저장하는 중", KEPT = "옷장에 저장했어요", sent = new Map();
+    const keep = make("button", { type: "button", id: "keep", onclick: () => {
+      const { size, mend } = pickedMend() ?? { size: $("why").dataset.mendSize, mend: $("why").dataset.mend };
+      sent.set(size, keepKey(size, mend));
+      keepStates.set(sent.get(size), SAVING);
+      setKeep();
+      parent.postMessage({ keep: { size, mend: plain(mend) } }, location.origin);
+    } });
+    const setKeep = () => {
+      const { size, mend } = pickedMend() ?? { size: $("why").dataset.mendSize, mend: $("why").dataset.mend };
+      keep.hidden = !mend;
+      if (!mend) return;
+      const state = keepStates.get(keepKey(size, mend)), text = state ?? `${size} 수선 후 옷장에 저장`;
+      if (keep.textContent !== text) keep.textContent = text;
+      keep.disabled = state === SAVING || state === KEPT;
+    };
+    const setKeepSizes = () => {
+      const list = isTrimmed() ? mendables() : [], now = pickedMend()?.size ?? $("why").dataset.mendSize, said = [now, ...list.map(({ size }) => size)].join("|");
+      keepSizes.hidden = list.length < 2;
+      if (keepSizes.dataset.said === said) return;
+      keepSizes.dataset.said = said;
+      keepSizes.replaceChildren(...list.map(({ size }) => {
+        const one = make("button", { type: "button", textContent: size, onclick: () => { picked = size; explain(); } });
+        press(one, size === now);
+        return one;
+      }));
+    };
     // 저장됐다는 답을 사이트에서 받은 다음에 저장했다고 적는다
     addEventListener("message", ({ origin, source, data }) => {
-      if (origin !== location.origin || source !== parent || !data?.kept) return;
-      const { size, isKept } = data.kept;
-      for (const button of document.querySelectorAll(".keep")) if (button.disabled && button.dataset.size === size) {
-        button.textContent = isKept ? "옷장에 저장했어요" : "저장하지 못했어요. 다시 누르기";
-        button.disabled = isKept;
-      }
+      if (origin !== location.origin || source !== parent || !sent.has(data?.kept?.size)) return;
+      keepStates.set(sent.get(data.kept.size), data.kept.isKept ? KEPT : "저장하지 못했어요. 다시 누르기");
+      setKeep();
     });
     /** 옷을 늘려야 하는 수선은 시접이 남아 있어야 할 수 있어서 맞는다고 하지 않는다 */
     const isOut = (mend = "") => mend.includes("늘림"), ask = "수선집 확인 필요";
-    /** "허리 줄임 6cm, 바지 기장 줄임 5cm"를 문장으로 바꾼다. 예: "M 사이즈는 허리를 6cm, 바지 기장을 5cm 줄이면 잘 맞아요" */
-    const mendLine = (size, mend = "") => {
+    /** "허리 줄임 6cm, 바지 기장 줄임 5cm"를 문장으로 바꾼다. 예: "M 사이즈는 허리를 6cm, 바지 기장을 5cm 줄이면 잘 맞아요". left는 밑단을 줄일 수 있는 만큼(6cm) 줄여도 남는 길이다 */
+    const mendLine = (size, mend = "", left = "") => {
       const parts = [...plain(mend).matchAll(/([^,]+?) (늘림|줄임) ([\d.]+)cm/g)].map(([, part, way, cm]) => [way, `${josa(part.trim(), "을", "를")} ${cm}cm`]);
       const say = (way) => parts.filter(([own]) => own === way).map(([, text]) => text).join(", "), out = say("늘림"), less = say("줄임");
-      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} 줄이면`].filter(Boolean).join(", ")} 잘 맞아요${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
+      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} ${left ? "줄여도" : "줄이면"}`].filter(Boolean).join(", ")} ${left ? `${left}cm 길어요` : "잘 맞아요"}${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
     };
-    const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
-    watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
+    const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), keepSizes, mendText, make("div", {}, after, keep));
+    watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => { press(after, $("trim").getAttribute("aria-pressed") === "true"); picked = ""; });
     $("name").after(reason);
     $("tabs").after(basis, chart, because, $("pick"), mending, buy, $("go"));
     const tell = (title, text) => {
@@ -321,14 +355,11 @@
       setBasis();
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
       if (!why.classList.contains("all") || !heads.length) return;
-      const mendSaid = why.dataset.mend ? mendLine(why.dataset.mendSize, why.dataset.mend) : `${why.dataset.mendSize} 사이즈는 고칠 곳이 없어요`;
-      if (mendText.textContent !== mendSaid) {
-        // 다른 옷이나 사이즈로 바뀌면 다시 저장할 수 있다
-        keep.textContent = keepText;
-        keep.disabled = false;
-        mendText.textContent = mendSaid;
-        keep.hidden = !why.dataset.mend;
-      }
+      const other = pickedMend(), { mendSize, mend, left } = other ? { ...other, mendSize: other.size } : why.dataset;
+      const mendSaid = mend ? mendLine(mendSize, mend, left) : `${mendSize} 사이즈는 고칠 곳이 없어요`;
+      if (mendText.textContent !== mendSaid) mendText.textContent = mendSaid;
+      setKeepSizes();
+      setKeep();
       const bySize = why.querySelector(".r")?.textContent ?? "";
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       const isMine = !!mine && mine.size !== (sizes[0] ?? null);
@@ -380,18 +411,9 @@
         const { size, fit, feelFit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : [mode === "feel" ? feelFit : fit, !isMended && feel].filter(Boolean).join(" · ");
         const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel || bestSize() : "", isBest = mode === "all" && (mine || isTrimmed()) ? bestSize() === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 테두리는 그중 종합 추천인 사이즈에만 둔다
-        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
+        // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 밑단을 줄여도 긴 사이즈에는 붙이지 않는다. 테두리는 그중 종합 추천인 사이즈에만 둔다
+        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : card.dataset.left ? "" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn || badge === "편한 옷 추천" || mode === "all" && isBest);
-        // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
-        const canKeep = isMended && size !== $("why").dataset.mendSize;
-        let extra = card.querySelector(".keep");
-        if (!canKeep) extra?.remove();
-        else {
-          if (!extra) card.append(extra = make("button", { type: "button", className: "keep", textContent: keepText }));
-          extra.onclick = () => save(extra, size, mend);
-          if (extra.dataset.of !== size + plain(mend)) { extra.dataset.of = size + plain(mend); extra.textContent = keepText; extra.disabled = false; }
-        }
         let cap = card.querySelector(".cap");
         if (!cap) card.prepend(cap = make("div", { className: "cap" }));
         if (cap.dataset.said === said) continue;
