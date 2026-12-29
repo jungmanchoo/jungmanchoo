@@ -1,10 +1,12 @@
 "use client";
 import type { Receiver } from "@/api/contract";
 import { NoRealInfo } from "@/features/shell/no-real-info";
+import { useMyName } from "@/features/shell/shop-store";
 import { Button } from "@/features/shell/ui";
 
 export const emptyReceiver: Receiver = { name: "", phone: "", address: "", addressDetail: "", memo: "" };
-const sampleReceiver: Receiver = { name: "민준", phone: "010-0000-0000", address: "서울시 떼껄룩구 옷장길 12", addressDetail: "101호", memo: "문 앞에 놓아 주세요" };
+/** "기본 배송지 쓰기"가 채우는 예시 주소. 회원의 배송지를 저장하는 기능이 생기면 바꾼다. 받는 사람에는 로그인한 손님의 이름을 넣는다. */
+const sampleReceiver: Omit<Receiver, "name"> = { phone: "010-0000-0000", address: "서울시 떼껄룩구 옷장길 12", addressDetail: "101호", memo: "문 앞에 놓아 주세요" };
 const memos = ["문 앞에 놓아 주세요", "경비실에 맡겨 주세요", "오기 전에 전화해 주세요"];
 
 export type ReceiverErrors = Partial<Record<keyof Receiver, string>>;
@@ -24,6 +26,7 @@ const phoneShape = (text: string) => {
 
 /** hasSaved: 저장해 둔 배송지를 불러올 수 있는지. 선물을 받는 사람은 회원이 아닐 수 있다. */
 export function ReceiverForm({ value, errors, hasSaved = true, onChange }: { value: Receiver; errors: ReceiverErrors; hasSaved?: boolean; onChange: (value: Receiver) => void }) {
+  const myName = useMyName() ?? "";
   const field = (key: keyof Receiver, label: string, autoComplete: string, extra: { type?: string; maxLength: number }) => (
     <div>
       <label htmlFor={`receiver-${key}`} className="font-bold">{label}</label>
@@ -34,7 +37,7 @@ export function ReceiverForm({ value, errors, hasSaved = true, onChange }: { val
   );
   return (
     <section aria-labelledby="receiver-title">
-      <div className="flex min-h-11 items-center justify-between"><h2 id="receiver-title" className="text-xl font-black">받을 곳</h2>{hasSaved && !value.name && !value.address && <Button tone="line" className="!min-h-11" onClick={() => onChange(sampleReceiver)}>기본 배송지 쓰기</Button>}</div>
+      <div className="flex min-h-11 items-center justify-between"><h2 id="receiver-title" className="text-xl font-black">받을 곳</h2>{hasSaved && !value.name && !value.address && <Button tone="line" className="!min-h-11" onClick={() => onChange({ ...sampleReceiver, name: myName })}>기본 배송지 쓰기</Button>}</div>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <div className="empty:hidden sm:col-span-2"><NoRealInfo>실제 이름, 전화번호, 주소는</NoRealInfo></div>
         {field("name", "받는 사람", "name", { maxLength: 20 })}

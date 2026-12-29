@@ -4,6 +4,6 @@ import { shows } from "@/features/shell/unready";
 
 export default async function Page({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
-  if ((section === "gifts" && !shows.gift) || (section === "questions" && !shows.askSeller)) redirect("/");
+  if ((section === "gifts" && !shows.gift) || (section === "questions" && !shows.askSeller) || (section === "friends" && !shows.friends)) redirect("/");
   return <MePage section={section} />;
 }

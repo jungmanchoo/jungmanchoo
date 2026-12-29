@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { ColorFamily, GarmentGender, GarmentKind } from "../generated/prisma/enums.js";
 import { limitSchema, readCursor, textSchema } from "../page.js";
 import { counts } from "./product.js";
-import { splitWord, synonymsOf } from "./search-words.js";
+import { joinedPattern, splitWord, synonymsOf, unfinishedPattern } from "./search-words.js";
 
 export const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "아우터", pants: "바지", skirt: "스커트", dress: "원피스" };
 /** 검색할 때 찾는 말. 메뉴와 다르게 부르는 이름도 알아듣는다. 화면의 표(web/src/features/catalog/listing.ts)와 같게 둔다. */
@@ -74,23 +74,26 @@ export const productQuerySchema = z
   });
 export type ProductQuery = z.output<typeof productQuerySchema>;
 
+/** text(소문자로 바꾼 글)에 그 낱말이나 뜻이 같은 말(search-words.ts)이 있는지. 적은 말은 LIKE와 달리 %와 _도 글자 그대로 찾는다. */
+function hasWord(text: Prisma.Sql, word: string): Prisma.Sql {
+  const same = synonymsOf(word).map(({ find, kind }) => (kind ? Prisma.sql`(p.kind = ${kind}::garment_kind AND ${text} ~ ${find})` : Prisma.sql`${text} ~ ${find}`));
+  const parts = splitWord(word);
+  if (parts) same.push(Prisma.sql`(${Prisma.join(parts.map((part) => hasWord(text, part)), " AND ")})`);
+  return Prisma.sql`(${Prisma.join([Prisma.sql`strpos(${text}, lower(${word})) > 0`, ...same], " OR ")})`;
+}
+
+const isSelling = Prisma.sql`p.status = 'selling' AND b.status = 'approved'`;
+
 /** 조건에 맞는 상품의 번호와 견줄 값. phrase는 앞뒤가 띄어 있는 채로 옷에 그대로 적혀 있어야 하는 말 */
 export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, onSale, sort, phrase }: Omit<ProductQuery, "after" | "limit"> & { phrase?: string }) {
-  const where = [Prisma.sql`p.status = 'selling' AND b.status = 'approved'`];
-  // 낱말마다 그 말이나 뜻이 같은 말(search-words.ts)이 있는 옷을 찾는다. 적은 말은 LIKE와 달리 %와 _도 글자 그대로 찾는다.
+  const where = [isSelling];
   const kindWord = Prisma.sql`CASE p.kind ${Prisma.join(Object.entries(kindWords).map(([kind, words]) => Prisma.sql`WHEN ${kind}::garment_kind THEN ${words}`), " ")} END`;
   const about = Prisma.sql`lower(concat_ws(' ', b.name, p.name, p.note, ${kindWord}, (SELECT string_agg(c.name, ' ') FROM product_colors c WHERE c.product_id = p.id)))`;
-  const has = (word: string) => {
-    const same = synonymsOf(word).map(({ find, kind: only }) => (only ? Prisma.sql`(p.kind = ${only}::garment_kind AND about.text ~ ${find})` : Prisma.sql`about.text ~ ${find}`));
-    return Prisma.sql`(${Prisma.join([Prisma.sql`strpos(about.text, lower(${word})) > 0`, ...same], " OR ")})`;
-  };
-  const words = wordsOf(q ?? "").map((word) => {
-    const parts = splitWord(word);
-    return parts ? Prisma.sql`(${has(word)} OR (${Prisma.join(parts.map(has), " AND ")}))` : has(word);
-  });
+  // 추천(suggestedNames)에 나온 옷이 Enter를 눌러도 나오게, 브랜드와 이름은 붙여 쓴 말로도 찾는다.
+  const words = wordsOf(q ?? "").map((word) => Prisma.sql`(${hasWord(Prisma.sql`about.text`, word)} OR about.name ~ ${joinedPattern(word)})`);
   if (phrase) words.push(Prisma.sql`strpos(' ' || about.text || ' ', lower(${` ${phrase} `})) > 0`);
   // OFFSET 0은 옷의 글을 낱말마다 다시 만들지 않게 한다.
-  if (words.length) where.push(Prisma.sql`EXISTS (SELECT 1 FROM (SELECT ${about} AS text OFFSET 0) about WHERE ${Prisma.join(words, " AND ")})`);
+  if (words.length) where.push(Prisma.sql`EXISTS (SELECT 1 FROM (SELECT ${about} AS text, lower(b.name || ' ' || p.name) AS name OFFSET 0) about WHERE ${Prisma.join(words, " AND ")})`);
   if (kind) where.push(Prisma.sql`p.kind = ${kind}::garment_kind`);
   if (gender === "unisex") where.push(Prisma.sql`p.gender = 'unisex'`);
   else if (gender) where.push(Prisma.sql`(p.gender IS NULL OR p.gender IN (${gender}::garment_gender, 'unisex'))`);
@@ -100,4 +103,26 @@ export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, on
   if (maxPrice !== undefined) where.push(Prisma.sql`p.sale_price <= ${maxPrice}`);
   if (onSale === "true") where.push(Prisma.sql`p.sale_price < p.price`);
   return Prisma.sql`SELECT p.id, (${sortKeys[sort]})::float8 AS key FROM products p JOIN brands b ON b.id = p.brand_id WHERE ${Prisma.join(where, " AND ")}`;
+}
+
+/** 적는 동안 보여 줄 옷 이름. 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서이고, 같으면 인기순이다. unfinished(unfinishedPattern)가 있으면 그것에 맞거나, 앞 낱말이 모두 있고 마지막 낱말이 이어질 수 있는 이름만 찾는다. */
+export function suggestedNames(q: string, count: number, unfinished?: string) {
+  const name = Prisma.sql`lower(p.name)`;
+  const at = Prisma.sql`least(nullif(strpos(${name}, lower(${q.trim()})), 0), nullif(regexp_instr(${name}, ${joinedPattern(q)}), 0))`;
+  const words = wordsOf(q).map((word) => hasWord(name, word));
+  if (unfinished) words.splice(-1, 1, Prisma.sql`${name} ~ ${unfinishedPattern(wordsOf(q).at(-1)!)}`);
+  const found = Prisma.sql`(${unfinished ? Prisma.sql`${name} ~ ${unfinished}` : Prisma.sql`${at} IS NOT NULL`} OR (${Prisma.join(words, " AND ")}))`;
+  // 누르면 이름을 그대로 검색하므로, 검색할 수 없는 탭은 띄어쓰기로 바꾸고 너무 긴 이름은 뺀다.
+  const products = Prisma.sql`(SELECT id, brand_id, kind, status, trim(regexp_replace(name, '\\s+', ' ', 'g')) AS name FROM products)`;
+  const canSearch = Prisma.sql`length(p.name) <= 100 AND cardinality(string_to_array(p.name, ' ')) <= ${MAX_WORDS}`;
+  return Prisma.sql`SELECT p.name FROM ${products} p JOIN brands b ON b.id = p.brand_id WHERE ${isSelling} AND ${canSearch} AND ${found}
+    GROUP BY p.name ORDER BY min(CASE WHEN ${at} = 1 THEN 0 WHEN ${at} > 1 THEN 1 ELSE 2 END), max(${sortKeys.popular}) DESC, p.name LIMIT ${count}`;
+}
+
+/** 적는 동안 보여 줄, 파는 옷이 있는 브랜드 */
+export function suggestedBrands(q: string, count: number, unfinished?: string) {
+  const name = Prisma.sql`lower(b.name)`;
+  const found = unfinished ? Prisma.sql`${name} ~ ${unfinished}` : Prisma.sql`(strpos(${name}, lower(${q.trim()})) > 0 OR ${name} ~ ${joinedPattern(q)})`;
+  return Prisma.sql`SELECT b.name FROM brands b WHERE ${found}
+    AND EXISTS (SELECT 1 FROM products p WHERE p.brand_id = b.id AND ${isSelling}) ORDER BY b.name LIMIT ${count}`;
 }

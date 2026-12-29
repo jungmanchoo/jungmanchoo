@@ -40,8 +40,9 @@ export const ROOMS={
   office:{ko:"사무실",  wall:"#c9d0d6",floor:"#7c838a",sky:"#f1f6ff",ground:"#8b9298",sun:"#f2f7ff",sunI:1.7,amb:1.9,at:[0,4,1.5]},
   cafe:  {ko:"저녁 카페",wall:"#5b4334",floor:"#3a2a20",sky:"#ffc98f",ground:"#3c2a1e",sun:"#ffb46b",sunI:2.3,amb:.75,at:[2.2,2.4,1.6]},
   out:   {ko:"맑은 야외",wall:"#a9cdec",floor:"#b9b4a6",sky:"#cfe6ff",ground:"#a79f8c",sun:"#fff7e2",sunI:3.4,amb:1.5,at:[2.6,4,2.2],open:true}};
-// 우리 사이트 안에서 손님이 볼 때의 피팅룸(guest.js가 bright를 붙인다): 커튼과 마루 없이 밝은 무채색. 주소로 바로 열면 위의 피팅룸 그대로다
-if(document.documentElement.classList.contains("bright"))Object.assign(ROOMS.fit,{wall:"#f1efec",floor:"#eae7e2",curtain:null,plain:true,...BRIGHT_LIGHT});
+// 상품 화면과 옷장에 끼워 넣은 아바타(guest.js가 bright를 붙인다)는 커튼과 마루 없이 밝은 무채색에 세운다. 비교 화면과 웹캠 화면은 피팅룸을 그리되 조명만 밝게 한다
+if(document.documentElement.classList.contains("shop"))ROOMS.fitting={...ROOMS.fit,...BRIGHT_LIGHT};// 상품 화면과 옷장에서 배경으로 고르는 원래 피팅룸
+if(document.documentElement.classList.contains("bright"))Object.assign(ROOMS.fit,document.documentElement.classList.contains("shop")?{wall:"#f1efec",floor:"#eae7e2",curtain:null,plain:true}:{},BRIGHT_LIGHT);
 const tex=(w,h,f)=>{const c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t};
 export function makeRoom(name){const r=ROOMS[name],g=new T.Group(),flat=(geo,o)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({fog:false,...o}));g.add(m);return m};
   const wall=tex(1024,512,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,r.wall);q.addColorStop(1,"#"+new T.Color(r.wall).multiplyScalar(r.open?1.12:r.plain?.94:.8).getHexString());x.fillStyle=q;x.fillRect(0,0,w,h);

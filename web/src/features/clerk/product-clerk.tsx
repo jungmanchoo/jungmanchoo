@@ -1,14 +1,13 @@
 "use client";
-import type { Product } from "@/features/catalog/catalog-types";
+import type { GarmentKind, Product } from "@/features/catalog/catalog-types";
 import { useWork } from "@/features/seller/work-store";
 import { Button } from "@/features/shell/ui";
 import { callClerk } from "./clerk-store";
-
-const examples = ["저한테 길까요?", "두꺼워요?", "집에서 빨아도 돼요?", "속이 비치나요?", "밑단 줄일 수 있어요?", "스판 들어 있어요?"];
+import { productQuestions } from "./screen-questions";
 
 /** 상품 화면의 질문 자리. 누르면 화면을 다니던 껄룩이가 답한다. */
-export const AskClerk = () => (
-  <div className="mt-4 flex flex-wrap gap-2">{examples.map((example) => <button key={example} type="button" onClick={() => callClerk(example)} className="min-h-11 rounded-full border-2 border-stone-300 px-4 hover:border-ink">{example}</button>)}<Button tone="yellow" className="!min-h-11 !rounded-full" onClick={() => callClerk()}>직접 물어보기</Button></div>
+export const AskClerk = ({ kind }: { kind: GarmentKind }) => (
+  <div className="mt-4 flex flex-wrap gap-2">{productQuestions(kind).map((example) => <button key={example} type="button" onClick={() => callClerk(example)} className="min-h-11 rounded-full border-2 border-stone-300 px-4 hover:border-ink">{example}</button>)}<Button tone="yellow" className="!min-h-11 !rounded-full" onClick={() => callClerk()}>직접 물어보기</Button></div>
 );
 
 /** 판매자가 답해서 상품 정보에 들어간 질문 */

@@ -1,16 +1,16 @@
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOfColor } from "@/features/catalog/color-family";
 import { kindWords, sorted } from "@/features/catalog/listing";
-import { allProducts, findProduct } from "@/features/catalog/products";
-import { hasWord } from "@/features/catalog/search-words";
+import { allProducts, findProduct, reviewsOf } from "@/features/catalog/products";
+import { hasWord, joinedPattern, unfinishedPattern } from "@/features/catalog/search-words";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
 import { stockLeftOf } from "@/features/seller/stock";
 import { reasonOf } from "@/features/seller/seller-types";
 import { useWork } from "@/features/seller/work-store";
-import { fakeNumber, shipKey, useLife } from "@/features/shell/life-store";
+import { fakeNumber, reviewFitNames, reviewKey, shipKey, useLife, type WrittenReview } from "@/features/shell/life-store";
 import { type CartLine, exampleGuest, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, BodyModel, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, ReturnView, Shipment } from "./contract";
+import type { ApiErrorBody, BodyModel, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, ReturnView, ReviewFit, ReviewView, Shipment } from "./contract";
 
 /* NEXT_PUBLIC_API_URL이 비어 있을 때 쇼핑몰 서버와 같은 주소, 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. */
 
@@ -36,7 +36,7 @@ function listProducts(params: URLSearchParams): Page<Product> {
   const base = findProduct(text("similarTo") || text("boughtWith"));
   let found = allProducts().filter((product) => {
     const about = `${product.brand} ${product.name} ${product.note} ${kindWords[product.kind]} ${product.colors.map(({ name }) => name).join(" ")}`.toLowerCase();
-    return words.every((word) => hasWord(about, product.kind, word))
+    return words.every((word) => hasWord(about, product.kind, word) || new RegExp(joinedPattern(word)).test(`${product.brand} ${product.name}`.toLowerCase()))
       && (!text("kind") || product.kind === text("kind"))
       && (brands.length === 0 || brands.includes(product.brand))
       && (!text("minPrice") || product.salePrice >= Number(text("minPrice"))) && (!text("maxPrice") || product.salePrice <= Number(text("maxPrice")))
@@ -57,11 +57,28 @@ function listProducts(params: URLSearchParams): Page<Product> {
   return { items: found.slice(start, end), nextCursor: end < found.length ? String(end) : null, total: found.length };
 }
 
+/** 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서로 보여 주고, 없으면 이어질 수 있는 이름을 보여 준다. 쇼핑몰 서버(api/src/products/product-query.ts)와 같게 둔다. */
 function suggest(q: string) {
-  const plain = q.replaceAll(" ", "");
-  const products = allProducts();
-  const brands = [...new Set(products.map(({ brand }) => brand))].filter((brand) => plain && brand.includes(plain)).slice(0, 2);
-  return { brands, names: [...new Set(products.map(({ name }) => name))].filter((name) => plain && name.replaceAll(" ", "").includes(plain)).slice(0, 6 - brands.length) };
+  const word = q.trim().toLowerCase();
+  if (!word) return { brands: [], names: [] };
+  const words = word.split(/\s+/);
+  const joined = new RegExp(joinedPattern(word));
+  const products = sorted(allProducts(), "popular");
+  const pick = (hasName: (name: string, kind: Product["kind"]) => boolean, hasBrand: (name: string) => boolean) => {
+    const brands = [...new Set(products.map(({ brand }) => brand))].filter((brand) => hasBrand(brand.toLowerCase())).slice(0, 2);
+    const names = [...new Set(products.filter(({ name, kind }) => hasName(name.toLowerCase(), kind)).map(({ name }) => name))];
+    return { brands, names: names.sort((a, b) => order(a) - order(b)).slice(0, 6 - brands.length) };
+  };
+  const has = (name: string) => name.includes(word) || joined.test(name);
+  const order = (name: string) => { const text = name.toLowerCase(); return !has(text) ? 2 : text.startsWith(word) || text.search(joined) === 0 ? 0 : 1; };
+  const found = pick((name, kind) => has(name) || words.every((each) => hasWord(name, kind, each)), has);
+  const pattern = found.brands.length + found.names.length === 0 && unfinishedPattern(word);
+  if (!pattern) return found;
+  const unfinished = new RegExp(pattern);
+  // 이름에서 떨어져 있는 두 낱말을 적을 때는 마지막 낱말만 덜 적은 것으로 본다.
+  const before = words.slice(0, -1);
+  const last = new RegExp(unfinishedPattern(words[words.length - 1])!);
+  return pick((name, kind) => unfinished.test(name) || (before.every((each) => hasWord(name, kind, each)) && last.test(name)), (name) => unfinished.test(name));
 }
 
 /** 최근에 본 옷과, 두 벌 넘게 본 종류에서 고른 비슷한 옷 */
@@ -159,8 +176,7 @@ function shipmentsOf(order: Order): Shipment[] {
 }
 
 function orderView(order: Order): OrderView {
-  const { account, member } = useShop.getState();
-  const written = new Set(useLife.getState().reviews.filter(({ name }) => name === (member?.name ?? account)).map(({ productId }) => productId));
+  const written = new Set(myReviews().map(({ product }) => product.id));
   const items = order.lines.flatMap((line) => {
     const product = findProduct(line.productId);
     if (!product) return [];
@@ -193,6 +209,33 @@ function askReturn({ orderItemId, quantity, reason, misfit, triedFit }: NewRetur
   const id = crypto.randomUUID();
   useWork.getState().askReturn({ id, line: { id: orderItemId, productId, size, colorName, quantity }, buyerName: member?.name ?? account ?? "손님", reason, misfit, triedFit, status: "asked", question: "", answer: "" });
   return myReturns().find((one) => one.id === id)!;
+}
+
+const myName = () => { const { account, member } = useShop.getState(); return member?.name ?? account; };
+/** 연습 상품에 미리 달린 후기에는 사이즈가 어땠는지가 없다. 쓴 때도 없어서 createdAt에는 지금을 적고, 화면에는 보여 주지 않는다. */
+function reviewView(productId: string, { name, heightCm, size, stars, text, fit }: Omit<WrittenReview, "productId" | "fit"> & { fit?: string }): ReviewView {
+  const id = reviewKey(productId, name);
+  return {
+    id, product: { id: productId, name: findProduct(productId)?.name ?? "" }, name: `${[...name][0]}**`, heightCm: heightCm || null, size, stars, text,
+    fit: (Object.keys(reviewFitNames) as ReviewFit[]).find((key) => reviewFitNames[key] === fit) ?? null,
+    answer: useLife.getState().marks[`answer:${id}`] || null, mine: name === myName(), createdAt: new Date().toISOString(),
+  };
+}
+/** 운영자가 숨긴 후기는 뺀다. */
+const reviewsOn = (productId: string) => {
+  const { reviews, marks } = useLife.getState();
+  return [...reviews.filter((review) => review.productId === productId), ...reviewsOf(productId)].map((review) => reviewView(productId, review)).filter(({ id }) => !marks[`hide:${id}`]);
+};
+const myReviews = () => useLife.getState().reviews.map((review) => reviewView(review.productId, review)).filter(({ mine }) => mine);
+/** 연습 서버는 후기를 상품과 이름으로 구분해서, 같은 상품에는 한 번만 쓴다. 한 사람이 손님과 판매자를 모두 해 보므로 내 가게의 옷에도 쓸 수 있다. */
+function writeReview({ orderItemId, stars, fit, text, showHeight }: NewReview): ReviewView {
+  const order = myOrders().find(({ lines }) => lines.some(({ id }) => id === orderItemId)) ?? refuse(404, "ORDER_ITEM_NOT_FOUND", "주문한 옷이 아니에요.");
+  if (!shipmentsOf(order).some(({ itemIds, status }) => itemIds.includes(orderItemId) && status === "delivered")) refuse(409, "NOT_DELIVERED", "옷을 받은 뒤에 후기를 쓸 수 있어요.");
+  const { productId, size } = order.lines.find(({ id }) => id === orderItemId)!;
+  if (myReviews().some(({ product }) => product.id === productId)) refuse(409, "ALREADY_REVIEWED", "이미 후기를 쓴 옷이에요.");
+  const written: WrittenReview = { productId, name: myName() ?? "손님", heightCm: (showHeight && useShop.getState().member?.info.heightCm) || 0, size, stars, fit: reviewFitNames[fit], text };
+  useLife.getState().put({ reviews: [written, ...useLife.getState().reviews] });
+  return reviewView(productId, written);
 }
 
 /** 같은 열쇠로 두 번 온 주문에는 처음 만든 주문을 그대로 돌려준다. */
@@ -230,6 +273,7 @@ async function route(method: string, path: string, body: unknown, headers: Recor
       if (!id) return { status: 200, data: listProducts(searchParams) };
       if (id === "suggestions") return { status: 200, data: suggest(searchParams.get("q") ?? "") };
       if (id === "recent") return { status: 200, data: recent() };
+      if (child === "reviews") return { status: 200, data: pageOf(reviewsOn(known(id).id)) };
       if (child === "model") return { status: 200, data: modelOf(known(id), searchParams) };
       return { status: 200, data: detailOf(known(id)) };
     }
@@ -269,6 +313,13 @@ async function route(method: string, path: string, body: unknown, headers: Recor
         return { status: 200, data: myReturns().find((one) => one.id === id) };
       }
       return { status: 201, data: askReturn(body as NewReturn) };
+    case "POST reviews": return { status: 201, data: writeReview(body as NewReview) };
+    case "DELETE reviews": {
+      const { reviews, put } = useLife.getState();
+      if (!myReviews().some((review) => review.id === id)) refuse(404, "REVIEW_NOT_FOUND", "없는 후기예요.");
+      put({ reviews: reviews.filter((review) => reviewKey(review.productId, review.name) !== id) });
+      return { status: 204 };
+    }
     case "PATCH returns": case "DELETE returns": {
       const found = myReturns().find((one) => one.id === id) ?? refuse(404, "RETURN_NOT_FOUND", "없는 반품 신청이에요.");
       const { cancelReturn, updateReturn } = useWork.getState();
@@ -296,6 +347,7 @@ async function route(method: string, path: string, body: unknown, headers: Recor
         shop.wish(known(child).id, method === "PUT");
         return { status: 204 };
       }
+      if (id === "reviews") return { status: 200, data: pageOf(myReviews()) };
       if (id !== "memories") return refuse(404, "NOT_FOUND", "없는 주소예요.");
       if (!shop.account && !shop.member) return refuse(401, "UNAUTHENTICATED", "로그인하고 다시 해 주세요.");
       if (method === "GET") return { status: 200, data: pageOf(shop.memories) };

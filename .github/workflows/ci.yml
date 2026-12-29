@@ -62,18 +62,17 @@ jobs:
       - run: pip install -r requirements-test.txt
       - run: python -m pytest -q
 
-  # 팀원이 Windows, 맥, 리눅스를 함께 써서, 다른 컴퓨터에서도 확인 명령이 도는지 봅니다. 리눅스는 위의 check가 봅니다.
+  # 팀원이 Windows도 써서, Windows에서도 확인 명령이 도는지 봅니다. 맥은 GitHub의 빈 컴퓨터를 오래 기다려야 해서 넣지 않습니다.
   # 배포는 리눅스에만 하므로 아직 all-checks에 넣지 않습니다. 실패해도 합칠 수 있습니다.
-  # develop에서도 돌리면 맥 컴퓨터를 기다리는 동안 다음 배포가 시작하지 못해서 PR에서만 돌립니다.
-  team-os:
-    name: ${{ matrix.folder }} (${{ matrix.os }})
+  # develop에서도 돌리면 이 작업이 끝날 때까지 다음 배포가 시작하지 못해서 PR에서만 돌립니다.
+  windows:
+    name: ${{ matrix.folder }} (windows)
     if: github.event_name == 'pull_request'
-    runs-on: ${{ matrix.os }}-latest
+    runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows, macos]
         folder: [web, api, clerk]
     defaults:
       run:
@@ -92,7 +91,7 @@ jobs:
           cache-dependency-path: ${{ matrix.folder }}/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      # GitHub의 Windows와 맥에서는 리눅스 이미지를 Docker로 켤 수 없어서, api 테스트가 쓸 DB를 직접 켭니다.
+      # GitHub의 Windows에서는 리눅스 이미지를 Docker로 켤 수 없어서, api 테스트가 쓸 DB를 직접 켭니다.
       - if: matrix.folder == 'api'
         id: db
         uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df # v9
@@ -114,6 +113,7 @@ jobs:
       - run: bash deploy/db.test.sh
 
   # 이미지가 만들어지고 켜지는지는 PR에서도 확인하고, develop에 합쳐진 것만 올립니다. 서버는 올라간 이미지를 1분마다 확인해서 가져갑니다.
+  # 내용이 같아도 새로 만든 이미지는 번호가 달라 서버가 다시 켭니다. 그래서 폴더의 번호를 이미지에 적어 두고, 그대로면 올리지 않습니다.
   image:
     name: image (${{ matrix.folder }})
     needs: [check, deploy-scripts]
@@ -133,14 +133,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:develop" -t "$IMAGE:$GITHUB_SHA" "$FOLDER"
+      - run: echo "TREE=$(git rev-parse "HEAD:$FOLDER")" >> "$GITHUB_ENV"
+      - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --label "jungmanchoo.tree=$TREE" -t "$IMAGE:develop" -t "$IMAGE:$GITHUB_SHA" "$FOLDER"
       - run: bash deploy/smoke.sh "$FOLDER" "$IMAGE:develop"
       - if: github.ref == 'refs/heads/develop'
         run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - if: github.ref == 'refs/heads/develop'
-        run: docker push --all-tags "$IMAGE"
+        run: bash deploy/push.sh "$IMAGE" "$TREE"
 
   # GitHub 보호 규칙에는 이 검사 하나만 필수로 지정합니다. 새 작업을 만들면 needs에 더해야 합치기를 막습니다.
   # GitHub는 건너뛴 작업을 통과로 치므로, 앞 작업이 실패하거나 취소돼도 always()로 돌려서 실패로 끝냅니다.

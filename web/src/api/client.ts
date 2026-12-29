@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, ReviewView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -67,17 +67,23 @@ async function everyItem<T>(path: string, query: Record<string, unknown> = {}): 
   return items;
 }
 
-/** 몸에 맞는 옷, 비슷한 옷, 함께 산 옷은 서버가 아직 찾지 못한다(docs/api.md 3번). 비슷한 옷은 같은 종류의 옷으로 대신한다. */
+/** 몸에 맞는 옷, 비슷한 옷, 함께 산 옷은 서버가 아직 찾지 못한다(docs/api.md 3번). 몸에 맞는 옷은 조건에 맞는 옷을 모두 받아 여기서 고르고, 비슷한 옷은 같은 종류의 옷으로 대신한다. */
 async function serverProducts({ fit, similarTo, boughtWith, sort, ...query }: ProductQuery): Promise<Page<Product>> {
   if (boughtWith) return { items: [], nextCursor: null, total: 0 };
   const limit = query.limit ?? 12;
   const { member } = useShop.getState();
+  const fits = (product: Product) => Number(bestFit(member!.body, product, member!.preference).wearable);
+  if (fit && member && !similarTo) {
+    // 나누어 받으면 몇 벌이 맞는지 셀 수 없어서 모두 받는다. 옷이 수백 벌로 늘면 서버가 골라야 한다.
+    const all = await everyItem<Product>("/products", { ...query, sort: sort === "fitting" ? undefined : sort });
+    const items = fit === "only" ? all.filter(fits) : all.sort((a, b) => fits(b) - fits(a));
+    return { items: items.slice(0, query.limit), nextCursor: null, total: items.length };
+  }
   // 비슷한 옷은 한 번에 받을 수 있는 만큼 받아서, 맞는 옷을 앞에 둔다.
   const picksFit = !!similarTo && fit === "first" && !!member;
   const page = await request<Page<Product>>("GET", `/products${queryOf({ ...query, sort: sort === "fitting" ? undefined : sort, ...(similarTo && { kind: findProduct(similarTo)?.kind, limit: picksFit ? 50 : limit + 1 }) })}`);
   if (!similarTo) return page;
   const others = page.items.filter(({ id }) => id !== similarTo);
-  const fits = (product: Product) => Number(bestFit(member!.body, product, member!.preference).wearable);
   if (picksFit) others.sort((a, b) => fits(b) - fits(a));
   return { ...page, items: others.slice(0, limit) };
 }
@@ -96,6 +102,7 @@ export const api = {
   logout: () => request<void>("POST", "/auth/logout"),
   products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
   product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
+  suggestions: (q: string) => request<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`),
   productModel: (id: string, size: Size, colorName: string) => request<ProductModel>("GET", `/products/${encodeURIComponent(id)}/model${queryOf({ size, colorName })}`),
   bodyModel: () => request<BodyModel>("GET", "/me/body/model"),
   wishes: () => keeping(everyItem<Product>("/me/wishes"), (products) => products),
@@ -110,6 +117,11 @@ export const api = {
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),
   orderById: (id: string) => inOrder(request("GET", `/orders/${encodeURIComponent(id)}`)),
   cancelOrder: (id: string) => inOrder(request("POST", `/orders/${encodeURIComponent(id)}/cancel`)),
+  received: (shipmentId: string) => inOrder(request("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`)),
+  reviews: (productId: string) => everyItem<ReviewView>(`/products/${encodeURIComponent(productId)}/reviews`),
+  myReviews: () => everyItem<ReviewView>("/me/reviews"),
+  writeReview: (review: NewReview) => request<ReviewView>("POST", "/reviews", review),
+  removeReview: (id: string) => request<void>("DELETE", `/reviews/${encodeURIComponent(id)}`),
   returns: () => request<Page<ReturnView>>("GET", "/returns"),
   askReturn: (body: NewReturn) => request<ReturnView>("POST", "/returns", body),
   answerReturn: (id: string, answer: string) => request<ReturnView>("PATCH", `/returns/${id}`, { answer }),
@@ -154,9 +166,7 @@ export const api = {
   settleReturn: ({ id, status }: { id: string; status: Settlement }) => request<ReturnView>("PATCH", `/ops/returns/${id}`, { status }),
 
   /* 아래는 서버에 아직 없다. 서버에 연결해도 이 브라우저에 저장하거나 비워 둔다. */
-  received: (shipmentId: string) => askPractice<OrderView>("POST", `/shipments/${encodeURIComponent(shipmentId)}/received`),
   brands: () => (SERVER ? Promise.resolve([]) : askPractice<string[]>("GET", "/brands")),
-  suggestions: (q: string) => (SERVER ? Promise.resolve({ brands: [], names: [] }) : askPractice<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`)),
   /** 서버에 연결하지 않으면 모은 검색어가 없어서 순위도 없다. */
   popularSearches: () => (SERVER ? request<Page<string>>("GET", "/searches/popular") : Promise.resolve({ items: [], nextCursor: null, total: 0 })),
   countSearch: (q: string) => (SERVER ? request<void>("POST", "/searches", { q }) : Promise.resolve()),

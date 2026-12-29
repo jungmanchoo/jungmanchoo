@@ -196,6 +196,62 @@ test("검색어 표의 정규식은 PostgreSQL과 JavaScript에서 똑같이 맞
   }
 });
 
+test("적는 동안 파는 옷의 이름과 브랜드를 보여 주고, 그 이름을 그대로 검색하면 옷이 나온다", async () => {
+  await shop("쿼카 상점", [
+    { name: "와이드  쿼카 슬랙스\t\t", kind: "pants" },
+    { name: "쿼카 울 코트", kind: "outer" },
+    { name: "쿼카 울 코트", kind: "outer" },
+    { name: "Quokka Wool Coat", kind: "outer" },
+    { name: "Quokka Coat Print Tee", kind: "top" },
+    { name: "쿼카 하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열", kind: "top" },
+    { name: `쿼카${"긴".repeat(99)}`, kind: "top" },
+    { name: "쿼카 준비 중", status: "review", listedAt: null },
+  ]);
+  await shop("쿼카빈가게", []);
+  const suggest = async (q: string) => (await ask("/products/suggestions", { q })).body;
+
+  // 적은 말로 시작하는 이름이 먼저 나온다. 같은 이름, 검색할 수 없게 긴 이름, 팔지 않는 옷과 옷이 없는 브랜드는 나오지 않는다.
+  expect(await suggest("쿼카")).toEqual({ brands: ["쿼카 상점"], names: ["쿼카 울 코트", "와이드 쿼카 슬랙스"] });
+  expect(await suggest("쿼카울코")).toEqual({ brands: [], names: ["쿼카 울 코트"] });
+  expect(await suggest("QUOKKA 코트")).toEqual({ brands: [], names: ["Quokka Wool Coat"] });
+  expect(await suggest("쿼카%")).toEqual({ brands: [], names: [] });
+  expect(await suggest("  ")).toEqual({ brands: [], names: [] });
+  for (const name of ["쿼카 울 코트", "와이드 쿼카 슬랙스", "Quokka Wool Coat"]) expect((await names({ q: name })).map((found: string) => found.trim().replace(/\s+/g, " "))).toContain(name);
+
+  expect((await ask("/products/suggestions")).status).toBe(400);
+  expect((await ask("/products/suggestions", { q: "가".repeat(101) })).status).toBe(400);
+});
+
+test("한글을 적는 사이에는 이어질 수 있는 이름만 보여 주고, 추천된 옷은 Enter를 눌러도 나온다", async () => {
+  await shop("너구리 상점", [
+    { name: "너구리 일자 슬랙스", kind: "pants" },
+    { name: "너구리 롱 코트 나일론", kind: "outer" },
+    { name: "너구리 가바딘", kind: "pants" },
+    { name: "너구리 스웨터", kind: "top" },
+  ]);
+  const suggest = async (q: string) => (await ask("/products/suggestions", { q })).body;
+  const typing = {
+    "너구리 일자 슬랙스": ["너구리 일자 슬래", "너구리일자슬래", "너구리 일자 슬랛", "너구리 일자 스", "너구리 일자 ㅅ"],
+    "너구리 롱 코트 나일론": ["너구리 롱 콭", "너구리롱코ㅌ", "너구리 ㅋ", "너구리 콭", "롱 나이"],
+    "너구리 스웨터": ["너구리 스우", "너구리 스웨ㅌ", "너구리 스윁"],
+  };
+  for (const [name, words] of Object.entries(typing)) for (const word of words) expect((await suggest(word)).names, word).toEqual([name]);
+  // 다 적은 말에 맞는 옷이 없으면 비슷한 글자의 옷을 보여 주지 않는다.
+  for (const word of ["너구리 가방", "너구리 롱 코튼", "롱 가바", "너구리 (", "너구리 슬래%"]) expect(await suggest(word), word).toEqual({ brands: [], names: [] });
+
+  expect(await names({ q: "일자슬랙스", brand: "너구리 상점" })).toEqual(["너구리 일자 슬랙스"]);
+  expect(await names({ q: "너구리상점 롱코트" })).toEqual(["너구리 롱 코트 나일론"]);
+  // 두 낱말에 걸친 글자는 찾지 않는다.
+  expect(await names({ q: "트나", brand: "너구리 상점" })).toEqual([]);
+});
+
+test("옷이 많아도 브랜드와 이름을 더해 여섯 줄까지만 보여 준다", async () => {
+  for (const brand of ["미어캣가", "미어캣나", "미어캣다"]) await shop(brand, [1, 2, 3].map((each) => ({ name: `미어캣 ${brand} ${each}` })));
+  const { brands, names } = (await ask("/products/suggestions", { q: "미어캣" })).body;
+  expect(brands).toEqual(["미어캣가", "미어캣나"]);
+  expect(names).toHaveLength(4);
+});
+
 test("cursor로 끝까지 넘기면 값이 같은 옷도 빠지거나 겹치지 않는다", async () => {
   const made = await shop("쪽가게", Array.from({ length: 7 }, (_, index) => ({ name: `${index}`, price: index < 5 ? 10000 : 20000 })));
   const seen: string[] = [];

@@ -2,6 +2,7 @@
 import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
+import { askAgain } from "@/features/clerk/clerk-store";
 import { useWork } from "@/features/seller/work-store";
 import { useLife } from "@/features/shell/life-store";
 import { type Member, useShop } from "@/features/shell/shop-store";
@@ -39,6 +40,8 @@ export function followStores(client: QueryClient) {
       if (now.wishes !== old.wishes && client.isMutating() === 0) refresh("wishes");
       // 다른 사람이 되면 앞사람이 받은 값을 모두 버린다. 로그인하면 합쳐진 장바구니도 새로 받는다.
       if (now.accountId !== old.accountId) void client.resetQueries();
+      // 로그인 화면과 가입 화면에는 껄룩이가 없어서, 돌아온 화면에서 다시 묻는다.
+      if ((now.accountId && now.accountId !== old.accountId) || (now.member && !old.member)) askAgain();
       if (now.recent !== old.recent) refresh("recent");
       // 어느 화면에서 입혀 보든 여기로 모인다. 밑단만 고친 것은 다시 입어 본 것으로 치지 않고, 서버에 없는 예시 옷은 알리지 않는다.
       // 옷을 벗은 칸은 키가 남고 값만 undefined다.
@@ -49,7 +52,7 @@ export function followStores(client: QueryClient) {
       if (now.orders !== old.orders && client.isMutating() === 0) refresh("product", "cart", "quote", "orders", "order");
     }),
     useWork.subscribe((now, old) => { if (now.listings !== old.listings || now.returns !== old.returns) refresh("products", "product", "brands", "suggestions", "recent", "cart", "quote"); if (now.returns !== old.returns) refresh("returns"); }),
-    useLife.subscribe((now, old) => { if (now.marks !== old.marks) refresh("quote"); if (now.marks !== old.marks || now.reviews !== old.reviews) refresh("orders", "order"); }),
+    useLife.subscribe((now, old) => { if (now.marks !== old.marks) refresh("quote"); if (now.marks !== old.marks || now.reviews !== old.reviews) refresh("orders", "order", "reviews"); }),
   ];
   return () => stops.forEach((stop) => stop());
 }
@@ -221,7 +224,7 @@ export function usePlaceOrder() {
 export const useOrder = (id: string) => useQuery({ queryKey: ["order", id], queryFn: () => api.orderById(id) });
 
 /** 배송 단계는 시간이 지나면 바뀌어서 볼 때마다 새로 받는다. */
-export const useOrders = () => useQuery({ queryKey: ["orders"], queryFn: api.orders, staleTime: 0 });
+export const useOrders = (enabled = true) => useQuery({ queryKey: ["orders"], queryFn: api.orders, staleTime: 0, enabled });
 function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrder>) {
   const client = useQueryClient();
   return useMutation({
@@ -231,7 +234,7 @@ function useOrderChange(change: (id: string) => ReturnType<typeof api.cancelOrde
   });
 }
 /** 판매자가 묻거나 받으면 바뀌어서 볼 때마다 새로 받는다. */
-export const useReturns = () => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0 });
+export const useReturns = (enabled = true) => useQuery({ queryKey: ["returns"], queryFn: api.returns, select: (page) => page.items, staleTime: 0, enabled });
 function useReturnChange<T>(change: (value: T) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({ mutationFn: change, onSettled: () => client.invalidateQueries({ queryKey: ["returns"] }) });
@@ -243,6 +246,16 @@ export const useCancelReturn = () => useReturnChange(api.cancelReturn);
 
 export const useCancelOrder = () => useOrderChange(api.cancelOrder);
 export const useReceived = () => useOrderChange(api.received);
+
+export const useReviews = (productId: string) => useQuery({ queryKey: ["reviews", productId], queryFn: () => api.reviews(productId) });
+export const useMyReviews = () => useQuery({ queryKey: ["reviews", "mine"], queryFn: api.myReviews });
+function useReviewChange<T>(change: (value: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  // 별점과 후기 수는 상품에도, 후기를 썼는지는 주문에도 있다.
+  return useMutation({ mutationFn: change, onSettled: () => { for (const name of ["reviews", "orders", "order", "product", "products"]) void client.invalidateQueries({ queryKey: [name] }); } });
+}
+export const useWriteReview = () => useReviewChange(api.writeReview);
+export const useRemoveReview = () => useReviewChange(api.removeReview);
 
 const memoriesKey = ["memories"];
 /** 껄룩이가 기억하는 취향 */

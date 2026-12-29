@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { SERVER } from "@/api/server";
 import { sellingOf, useSellingListings, useWork } from "@/features/seller/work-store";
+import type { Member } from "@/features/shell/shop-store";
 import type { Product } from "./catalog-types";
 import { moreProducts, moreReviews } from "./more-products";
 import { type Review, sampleProducts, sampleReviews } from "./sample-products";
@@ -12,7 +13,8 @@ const everyProduct = [...sampleProducts, ...moreProducts].map((product) => (SERV
 /** 연습 상품에 달린 연습 후기 */
 export const reviewsOf = (productId: string): Review[] => sampleReviews[productId] ?? moreReviews[productId] ?? [];
 
-const KEEP_COUNT = 120;
+/** "내 몸에 맞는 옷" 단추는 옷을 모두 한 번에 받는다. 지금 옷 수보다 넉넉해야 옷장의 옷이 밀려나지 않는다. */
+const KEEP_COUNT = 300;
 /** 서버에서 받은 상품. 옷장과 껄룩이처럼 번호만 아는 화면이 다시 묻지 않고 찾는다. */
 const useReceived = create<{ products: Product[] }>()(persist(() => ({ products: [] as Product[] }), { name: "takealook-products-v1", storage: createJSONStorage(() => localStorage) }));
 export function keepProducts(products: Product[]) {
@@ -38,6 +40,9 @@ export function useProducts(): Product[] {
   const listings = useSellingListings();
   return SERVER ? received : [...listings, ...everyProduct];
 }
+
+/** 손님의 성별에 권할 수 있는 옷인지. 성별을 모르는 옷은 서버의 목록처럼 남긴다. */
+export const isForSex = ({ gender }: Product, sex?: Member["info"]["sex"]) => !sex || !gender || gender === "unisex" || gender === sex;
 
 /** 장바구니에 담을 수 있는 옷인지. 서버에 연결하면 옷장의 연습 옷은 담을 수 없다. */
 export const canBuy = (id: string) => !SERVER || useReceived.getState().products.some((product) => product.id === id);

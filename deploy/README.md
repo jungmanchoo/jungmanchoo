@@ -3,7 +3,7 @@
 `develop`에 합쳐진 코드를 팀 서버에 올리는 파일입니다. 서버는 Tailscale로만 접속합니다. 이 레포는 공개되어 있으니 서버 주소, 계정 이름, 비밀번호를 여기에 적지 않습니다.
 
 ## 배포되는 순서
-1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
+1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 폴더의 내용이 올라가 있는 이미지와 같으면 올리지 않아서, 그 서버는 다시 켜지지 않습니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
 2. 앱 서버가 1분마다 새 이미지를 확인합니다. 새 버전을 옛 버전 옆에 켜고, 켜지면 앞단의 nginx(`front`)가 요청을 새 버전으로 넘깁니다. 옛 버전은 하던 요청이 끝난 뒤에 끕니다(75초까지 기다립니다). 그동안 화면은 끊기지 않습니다. 합친 뒤 10분 안에 반영됩니다.
 3. 새 버전이 90초 안에 켜지지 않으면 새 버전만 지웁니다. 옛 버전은 끄지 않으므로 계속 답합니다.
 
@@ -35,6 +35,8 @@
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
 - 새 버전이 다 켜지기 전에 서버나 배포가 꺼지면 그 버전은 실패한 것으로 기록하고 옛 버전을 그대로 둡니다. 다시 올리려면 `retry`를 씁니다.
+- DB가 꺼졌거나 `clerk.env`가 틀려서 실패했으면, 원인을 고친 뒤 `retry`를 씁니다. 그 폴더가 바뀔 때까지 새 이미지가 올라오지 않아서, 다른 PR을 합쳐도 다시 시도하지 않습니다.
+- Dockerfile의 `node:22-slim` 같은 바탕 이미지의 보안 수정은 그 폴더가 바뀔 때 함께 들어옵니다. 바로 넣으려면 폴더의 파일을 하나 고친 PR을 합칩니다.
 - 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 한 번 실패하면 그 뒤로는 1분마다 "실패한 새 버전을 건너뜁니다"만 로그에 남습니다.
 - `clerk.env`를 고쳤으면 바로 `restart clerk`를 실행합니다. 파일이 없으면 껄룩이만 켜지지 않지만, `KEY = 값`처럼 이름 뒤에 빈칸이 있으면 `web`과 `api`의 배포까지 멈춥니다.
 - 배포와 백업의 결과는 팀 워크스페이스 kjg-t1의 "배포" 화면에 나옵니다. 실패하면 준호에게 kjg-t1 알림이 가고, 같은 실패는 하루에 한 번만 알립니다. 앱 서버가 꺼졌거나 타이머가 멈추면 알림은 없고, 화면에 "소식 없음"으로 나옵니다. kjg-t1은 DB 서버에서 돌아서, DB 서버가 꺼지면 둘 다 볼 수 없습니다. 켜진 뒤에 몇 번이고 꺼졌다 켜지는 서버는 알리지 못합니다. 알림이 없어도 `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
@@ -56,6 +58,23 @@ sudo docker exec jungmanchoo-front-1 nginx -s reload
 ```bash
 sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --wait front
 ```
+
+### 발표할 때 자동 배포 끄기
+발표하는 동안 화면이 새 버전으로 바뀌지 않게 자동 배포를 끕니다.
+
+```bash
+# 끄기
+sudo systemctl stop jungmanchoo-deploy.timer
+sudo flock /srv/jungmanchoo/state/lock true  # 돌고 있는 배포가 끝날 때까지 기다립니다
+systemctl is-active jungmanchoo-deploy.timer  # inactive면 꺼진 것입니다
+
+# 다시 켜기
+sudo systemctl start jungmanchoo-deploy.timer
+```
+
+- 꺼 둔 동안 합친 PR은 다시 켠 뒤에 한꺼번에 올라갑니다.
+- 꺼 둔 동안 kjg-t1의 "배포" 화면에는 "소식 없음"으로 나옵니다.
+- 앱 서버를 다시 켜면 자동 배포도 다시 켜집니다.
 
 ### 껄룩이만 끄고 켜기
 껄룩이가 메모리를 많이 쓰거나 잘못된 답을 하면 껄룩이만 끕니다. `web`과 `api`는 계속 자동으로 배포됩니다. `docker stop`만 하면 1분 안에 다시 켜집니다.
@@ -123,7 +142,7 @@ sudo /srv/jungmanchoo/deploy.sh restart api
 
 DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/roles.sh setup`과 `db/roles.sh add 이름`으로 계정을 만듭니다. 비밀번호는 `/etc/jungmanchoo/db-passwords`에 남습니다.
 
-껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣고, 상품이 바뀌면 다시 넣습니다.
+껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣습니다. 그 뒤로 바뀐 상품은 켜져 있는 껄룩이가 1분마다 받아 반영합니다.
 
 ### 백업 되돌리기
 백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
@@ -142,7 +161,7 @@ sudo docker exec -i jungmanchoo-db pg_restore -U api -d jungmanchoo --clean --if
 sudo db/roles.sh clerk  # 껄룩이가 상품을 읽는 권한을 되살립니다
 ```
 
-`--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 복원으로 상품이 바뀌었으면 껄룩이의 옷을 다시 넣습니다.
+`--single-transaction`이 있어서 중간에 실패하면 DB는 그대로입니다. 복원으로 상품이 바뀌었어도 껄룩이의 옷은 그대로 둡니다. 껄룩이가 1시간 안에 파는 옷을 처음부터 다시 받아 맞춥니다.
 
 백업한 뒤에 만든 표가 있으면 `because other objects depend on it`이라며 멈출 수 있습니다. 오류의 `DETAIL`에 나온 새 표를 지우고 다시 실행합니다. 그 표에 든 값도 사라지니 지우기 전에 확인합니다. 복원한 뒤에는 `api/`에서 `pnpm db:deploy`로 표를 다시 만듭니다.
 
