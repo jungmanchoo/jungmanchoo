@@ -19,6 +19,13 @@ function curve(points: Point[], start = true): string {
   }
   return path;
 }
+/** 점들을 이은 선에서 앞쪽 일부(0~1)만 남긴다. */
+function firstPart(points: Point[], part: number): Point[] {
+  const at = part * (points.length - 1);
+  const index = Math.min(Math.floor(at), points.length - 2);
+  const [[x1, y1], [x2, y2]] = points.slice(index);
+  return [...points.slice(0, index + 1), [x1 + (x2 - x1) * (at - index), y1 + (y2 - y1) * (at - index)]];
+}
 const flip = (points: Point[]): Point[] => points.map(([x, y]): Point => [-x, y]).reverse();
 
 /** 오른쪽 윤곽을 뒤집어 붙여 좌우가 같은 닫힌 도형을 만든다. */
@@ -78,6 +85,9 @@ export function bodyShapes(body: Body) {
   return { torso: mirrored(outline), arms, hands, headY: m.chin * 0.53, headRx: 7.4, headRy: m.chin * 0.5 };
 }
 
+/** 소매가 이보다 짧으면 민소매로 보고 소매를 그리지 않는다. */
+const NO_SLEEVE_CM = 5;
+
 type Drawn<T> = { [Key in keyof T]: T[Key] extends Cm ? number : T[Key] };
 type DrawnGarment = Drawn<Garment>;
 const usual = {
@@ -124,10 +134,13 @@ export function garmentShape(body: Body, garment: DrawnGarment, hemCutCm = 0): G
     const left = flip(right);
     const torso = `${curve([...right].reverse())}${neck}${curve([...left].reverse(), false)}Z`;
     // 소매는 어깨 끝에서 시작해 겨드랑이로 돌아와서 몸판과 한 벌로 이어진다.
-    const { outer, inner } = armEdges(body, 1, sleeveTop, Math.max(reach, sleeveTop + 0.12), sleeveWidths);
-    const outside: Point[] = [[tip[0] - 1, tip[1] - 0.2], ...(isDropped ? [] : cap(outer[0])), ...outer];
-    const inside: Point[] = [...inner.filter(([, y]) => y > armpitY + 2), [chestHalf - 0.6, armpitY + 1], [chestHalf - 5, armpitY - 4]];
-    const sleeves = [1, -1].map((side) => {
+    const { outer, inner } = armEdges(body, 1, sleeveTop, Math.max(reach, sleeveTop + 0.02), sleeveWidths);
+    // 어깨만 덮는 짧은 소매는 둥근 어깨선을 소매 길이만큼만 따라가다 겨드랑이로 돌아온다.
+    const isCap = !isDropped && reach < sleeveTop;
+    const shoulder = isDropped ? [outer[0]] : firstPart([...cap(outer[0]), outer[0]], Math.min(1, Math.max(0.25, reach / sleeveTop)));
+    const outside: Point[] = [[tip[0] - 1, tip[1] - 0.2], ...shoulder, ...(isCap ? [] : outer.slice(1))];
+    const inside: Point[] = [...(isCap ? [] : inner.filter(([, y]) => y > armpitY + 2)), [chestHalf - 0.6, armpitY + 1], [chestHalf - 5, armpitY - 4]];
+    const sleeves = (garment.sleeveCm < NO_SLEEVE_CM ? [] : [1, -1]).map((side) => {
       const turned = (points: Point[]) => points.map(([x, y]): Point => [side * x, y]);
       return `${curve(turned(outside))}${curve(turned(inside), false)}Z`;
     });
