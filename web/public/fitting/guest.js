@@ -346,7 +346,10 @@
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => { press(after, $("trim").getAttribute("aria-pressed") === "true"); picked = ""; });
     $("name").after(reason);
     $("tabs").after(basis, chart, because, $("pick"), mending, buy, $("go"));
+    /** 수선하지 않았을 때의 추천. 수선한 모습을 보다가 다른 탭으로 가면 수선이 꺼지므로 이 글로 되돌린다 */
+    let unmended = null;
     const tell = (title, text) => {
+      if (!isTrimmed()) unmended = [title, text];
       const said = title + text;
       if (reason.dataset.said === said) return;
       reason.dataset.said = said;
@@ -361,7 +364,7 @@
     const explain = () => {
       setBasis();
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
-      if (!why.classList.contains("all") || !heads.length) return;
+      if (!why.classList.contains("all") || !heads.length) return void (unmended && !isTrimmed() && tell(...unmended));
       const other = pickedMend(), { mendSize, mend, left } = other ? { ...other, mendSize: other.size } : why.dataset;
       const mendSaid = mend ? mendLine(mendSize, mend, left) : `${mendSize} 사이즈는 고칠 곳이 없어요`;
       if (mendText.textContent !== mendSaid) mendText.textContent = mendSaid;
