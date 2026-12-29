@@ -1,5 +1,5 @@
 // 물리 계산을 화면 그리기와 다른 스레드에서 한다: 계산이 밀려도 화면은 멈추지 않는다
-import {World} from "./physics.js?v=31";
+import {World} from "./physics.js?v=33";
 let W=null,C=[];
 const send=(ms,seq)=>{const x=C.map(c=>c.x.slice());postMessage({x,ms,seq,fixed},x.map(a=>a.buffer))};
 onmessage=({data:m})=>{
