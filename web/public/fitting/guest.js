@@ -175,7 +175,8 @@
     const acts = $("acts"), asked = new URLSearchParams(location.search), place = asked.get("place") ?? "", board = document.querySelector("main");
     const often = ["", "walk", "sit", "stairs"], groups = { 일상: ["walk", "sit", "stairs", "squat", "jump", "spin"], 운동: ["golf", "tennis", "hike", "climb", "swim", "run"], 상황: ["talk", "guest"] };
     const places = { fit: "피팅룸", "": "배경 없음", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", climb: "암벽등반", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
-    const badge = () => make("em", { textContent: "추천" });
+    // 사이트가 어울리는 동작을 못 찾았으면(default) 걷기로 시작하기만 하고 추천은 붙이지 않는다
+    const badge = () => asked.has("default") ? "" : make("em", { textContent: "추천" });
     const row = (name, ...inside) => make("div", { className: "group" }, make("i", { textContent: name }), ...inside);
     let room = "fit", isGlowing = false;
     const setScene = (frames = [...document.querySelectorAll("main iframe")].map((frame) => frame.contentWindow)) => { for (const frame of frames) frame?.postMessage({ room, glow: isGlowing }, location.origin); };
