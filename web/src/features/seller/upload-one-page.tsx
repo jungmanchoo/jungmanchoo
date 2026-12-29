@@ -107,7 +107,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
   if (unreadable) {
     const { size, key, label, text: written } = unreadable;
     const put = (value: string, done: string) => onAnswer(replaceRow(size, (row) => ({ ...row, values: { ...row.values, [key]: value } })), done);
-    return box(`${size} ${label}, 몇 cm인가요?`, `지금은 "${written}"라고 적혀 있어서 읽을 수 없어요. 소수는 20.5처럼 점으로 적어 주세요.`, (
+    return box(`${size} ${label}, 몇 cm인가요?`, `지금 적힌 글자("${written}")를 읽을 수 없어요. 소수는 20.5처럼 점으로 적어 주세요.`, (
       <form className="flex flex-wrap items-end justify-end gap-2" onSubmit={(event) => { event.preventDefault(); if (Number(text) > 0) put(text.trim(), `${size} ${label}, ${text.trim()}cm로 고쳤어요.`); }}>
         <label htmlFor="answer-size" className="font-bold">맞는 치수(cm)<input id="answer-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="field mt-1 !h-12 !w-28" /></label>
         <Button tone="line" onClick={() => put("", `${size} ${label}, 모르는 것으로 두었어요.`)}>몰라요</Button><Button type="submit" disabled={!(Number(text) > 0)}>고치기</Button>
@@ -126,13 +126,13 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
       <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-5">
         {fields.map(({ id, label, old }) => <label key={id} htmlFor={`answer-${id}`} className="font-bold">{label}<input id={`answer-${id}`} inputMode="decimal" value={value(id, old)} onChange={(event) => setCells({ ...cells, [id]: id.startsWith("stock") ? event.target.value.replace(/\D/g, "") : event.target.value })} className="field mt-1 !h-12" /></label>)}
       </div>
-      {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size}는 뺐어요.`)}>{blank.size} 빼기</Button>}
+      {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size} 사이즈는 뺐어요.`)}>{blank.size} 빼기</Button>}
       {asksSize && <Button tone="line" onClick={() => onAnswer({ ...replaceRow(blank.size, save), unknownSizes: [...(draft.unknownSizes ?? []), blank.size] }, `${blank.size}의 빈 치수는 모르는 것으로 두었어요. 손님에게 "모름"으로 보여요.`)}>치수는 몰라요</Button>}
       <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, save), asksSize ? `${blank.size} 치수와 재고를 적었어요.` : `${blank.size} 재고를 적었어요.`)}>{blank.size} 저장하기</Button>
     </>);
   }
   if (odd) {
-    return box(`${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, `${odd.nearSize}는 ${odd.nearValue}cm예요.`, <>
+    return box(`${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, `${odd.nearSize} 사이즈는 ${odd.nearValue}cm예요.`, <>
       <Button tone={odd.fix === null ? "dark" : "line"} onClick={() => onAnswer({ ...draft, confirmed: [...draft.confirmed, `${odd.size}.${odd.key}`] }, `${odd.size} ${odd.label}, ${odd.value}cm로 두었어요.`)}>{odd.value}cm가 맞아요</Button>
       {odd.fix !== null
         ? <Button onClick={() => onAnswer(replaceRow(odd.size, (row) => ({ ...row, values: { ...row.values, [odd.key]: String(odd.fix) } })), `${odd.size} ${odd.label}, ${odd.fix}cm로 고쳤어요.`)}>{odd.fix}cm로 고치기</Button>
