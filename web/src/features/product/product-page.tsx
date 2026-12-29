@@ -76,7 +76,7 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
   const partner = sampleProducts.find((item) => item.id === partnerId)!;
   const partnerFit = bestFit(wearer.body, partner, wearer.preference);
   const shown = (
-    <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
+    <div data-clerk-avoid className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
       <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400">
         {pair.map((shownSize, index) => {
           const garment = product.sizes.find((item) => item.size === shownSize)!;
@@ -123,7 +123,7 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
     return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => knownParts.includes(label) || (label === "길이" && product.kind !== "pants")) }} />;
   };
   return (
-    <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
+    <div data-clerk-avoid className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
       {!garment && <>
         <AvatarView bodyId={body.id} wearing={null} label="3D 아바타" group={group} className={wornHeight} />
         {who}
