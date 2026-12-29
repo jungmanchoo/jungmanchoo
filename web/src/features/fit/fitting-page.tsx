@@ -73,11 +73,13 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   const best = member && product ? bestFit(member.body, product, member.preference) : null;
   const canPick = !camera && !!avatar && !!best?.known;
   const mySize = canPick && best.wearable ? avatar.sizes.get(best.garment.size) ?? best.garment.size : null;
+  // 안쪽 화면에서 상의와 하의를 바꿀 수 있어서, 치수와 담기가 어느 옷의 것인지(garment) 함께 보낸다.
   // 무엇을 고칠지는 비교 화면이 정한다(fit_compare.html의 mends). 그 답을 받아, 고친 치수로 다시 고른 사이즈를 돌려준다.
   const [mends, setMends] = useState<Mends>({});
   const fileOf = (name: string) => avatar?.sizes.get(name);
   const mendedSize = canPick ? bestMended(member!.body, product!, member!.preference, ({ size }) => mends[fileOf(size) ?? ""]) : null;
   const mine = canPick ? JSON.stringify({
+    garment: garmentId,
     size: mySize, after: mendedSize && fileOf(mendedSize), basis: avatar.basis, isGuessed: guessesGirth(member!),
     sizes: Object.fromEntries(product!.sizes.flatMap((garment) => { const file = fileOf(garment.size) ?? (garment === best.garment ? garment.size : null); return file ? [[file, myFit(member!.body, garment, member!.preference)]] : []; })),
   }) : null;
@@ -112,7 +114,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
     return () => window.removeEventListener("message", listen);
   }, [product, productId, color, wear, looks, put]);
   useEffect(() => () => watch.current?.disconnect(), []);
-  useEffect(() => { frame.current?.contentWindow?.postMessage({ buy: { text: buy.text, isOff: buy.isOff } }, window.location.origin); }, [pick, buy.text, buy.isOff]);
+  useEffect(() => { frame.current?.contentWindow?.postMessage({ buy: { garment: garmentId, text: buy.text, isOff: buy.isOff } }, window.location.origin); }, [pick, buy.text, buy.isOff, garmentId]);
 
   useEffect(() => { if (mine) frame.current?.contentWindow?.postMessage({ mine: JSON.parse(mine) }, window.location.origin); }, [pick, mine]);
 
