@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { noReviews } from "./app.spec-util.js";
 import { samples } from "./app.spec-util.js";
 import type { ClerkEvent, PageView } from "./contract.js";
 import type { Garment, ReadQuery } from "./garment.js";
@@ -15,7 +16,7 @@ function turnOf(text: string) {
   const asked: ReadQuery[] = [];
   const events: ClerkEvent[] = [];
   const turn: Turn = {
-    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [], storedMeaning: async () => null },
+    store: { find: async (query) => { asked.push(query); return [undefined, "여성"].includes(query.conditions.target) ? [dress] : []; }, byIds: async () => [], storedMeaning: async () => null, ...noReviews },
     shopper: { kind: "guest" }, page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [] },
     text, signal: new AbortController().signal, send: (event) => { events.push(event); },
   };

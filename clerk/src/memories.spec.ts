@@ -1,7 +1,7 @@
 import type { RequestListener } from "node:http";
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { calling, heardText, saying, serve, shownIn, startClerk } from "./app.spec-util.js";
+import { calling, heardText, noReviews, saying, serve, shownIn, startClerk } from "./app.spec-util.js";
 import type { ClerkEvent, NewMemory } from "./contract.js";
 import { garment, row, shopper as profileOf } from "./fit/fixtures.spec-util.js";
 import type { Garment } from "./garment.js";
@@ -230,7 +230,7 @@ async function find(text: string, args: Record<string, unknown>, { heard = [], s
       if (first) found = [...found.filter(first), ...found.filter((one) => !first(one))];
       return (arrange?.(found) ?? found).slice(0, count);
     },
-    byIds: async () => [], storedMeaning: async () => null,
+    byIds: async () => [], storedMeaning: async () => null, ...noReviews,
   };
   await runTool("find_clothes", args, { store, shopper: me(), page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [], heard }, text, memories, signal: new AbortController().signal, send: (event) => { events.push(event); }, ...over });
   return {
@@ -276,7 +276,7 @@ test("한 대화에서 말이 바뀌면 나중 말을 따르고, 남의 취향�
   const conversation: Turn["conversation"] = { turns: [], shownIds: [], known: [] };
   const tell = async (text: string, args: Record<string, unknown>) => {
     const send = vi.fn();
-    const store: Turn["store"] = { find: async () => [], byIds: async () => [], storedMeaning: async () => null };
+    const store: Turn["store"] = { find: async () => [], byIds: async () => [], storedMeaning: async () => null, ...noReviews };
     await runTool("remember_taste", args, { store, shopper: me(), page: { path: "/", visibleProductIds: [] }, conversation, text, memories: async () => ({ ready: true, saved: [] }), signal: new AbortController().signal, send });
     return send.mock.calls.length;
   };
@@ -291,7 +291,7 @@ test("한 대화에서 말이 바뀌면 나중 말을 따르고, 남의 취향�
 
 test("느낌으로 찾을 때는 취향이 있어도 가까운 옷 안에서만 옮긴다", async () => {
   const find = vi.fn<Turn["store"]["find"]>(async () => []);
-  const store: Turn["store"] = { find, byIds: async () => [], storedMeaning: async () => null };
+  const store: Turn["store"] = { find, byIds: async () => [], storedMeaning: async () => null, ...noReviews };
   const turn: Turn = { store, shopper: me(), page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [], heard: [noSkirt] }, text: "면접에 입을 옷", signal: new AbortController().signal, send: () => {} };
   await runTool("find_clothes", { rest: "면접" }, turn);
   expect(find.mock.calls[0]![1].reach).toBe(12);

@@ -66,17 +66,17 @@ export function ClosetPage() {
   // 서버에 3D 목록이 없으면 그림 마네킹을 보여 준다.
   const { data: fittings, isPending: isFittingsPending } = useLists();
   const group = useRef<AvatarGroup>({ frames: new Set(), turned: null });
-  const friend = friends.find(({ id, shares }) => id === togetherId && shares);
+  const friend = shows.friends ? friends.find(({ id, shares }) => id === togetherId && shares) : undefined;
   // 3D 아바타 뒤에는 입은 옷과 본 옷에 어울리는 장소를 세운다. 장소와 동작을 바꾸는 일은 3D 피팅룸에서 한다.
   const room = pickScene(Object.values(wearing).map((choice) => choice && findProduct(choice.productId)), [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id))).room;
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
-  // 찜한 옷이 있으면 처음에 그 목록을 연다.
+  // 찜한 옷이 있으면 처음에 그 목록을 연다. 내 옷을 넣고 왔으면(?list=owned) 가진 옷을 그대로 둔다.
   const opened = useRef(false);
   useEffect(() => {
     if (!wishes || opened.current) return;
     opened.current = true;
-    if (wishes.length > 0) setList("wishes");
+    if (wishes.length > 0 && new URLSearchParams(window.location.search).get("list") !== "owned") setList("wishes");
   }, [wishes]);
 
   // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
@@ -84,7 +84,7 @@ export function ClosetPage() {
 
   // 이 화면을 보는 중에 로그인이 끝나면 member가 비워진다. use로 시작하는 함수는 모두 여기보다 위에 둔다.
   if (!member && name) return <NeedsBody path="/closet" />;
-  if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><ButtonLink href="/join" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink></Empty></div>;
+  if (!member) return <div className="wrap pt-10"><Empty title="회원가입하면 내 몸에 입혀 볼 수 있어요"><div className="flex gap-2"><ButtonLink href="/join" tone="line" onClick={() => set({ returnTo: "/closet" })}>회원가입</ButtonLink><ButtonLink href="/login" onClick={() => set({ returnTo: "/closet" })}>로그인</ButtonLink></div></Empty></div>;
 
   const suggest = (productId: string): Choice => {
     const product = findProduct(productId)!;
@@ -105,7 +105,10 @@ export function ClosetPage() {
   });
   // 허리나 품을 고치기로 한 것만 다르면 같은 옷이다
   const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, { ...choice, mend: undefined }));
-  const buyable = slots.map((slot) => wearing[slot]!).filter((choice) => !isOwned(choice) && canBuy(choice.productId));
+  const onSale = slots.map((slot) => wearing[slot]!).filter((choice) => canBuy(choice.productId));
+  const isNew = onSale.some((choice) => !isOwned(choice));
+  // 새 옷이 있으면 가진 옷은 빼고 담는다. 모두 가진 옷이면 한 벌 더 살 수 있다.
+  const buyable = isNew ? onSale.filter((choice) => !isOwned(choice)) : onSale;
   const buy = async () => {
     try {
       for (const item of buyable) {
@@ -127,11 +130,11 @@ export function ClosetPage() {
 
   return (
     <div className="wrap pt-8">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href={product ? `/mirror?product=${product.id}` : "/mirror"} tone="yellow" className="!min-h-11">3D 피팅룸</ButtonLink></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">내 옷 등록하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink><ButtonLink href={product ? `/mirror?product=${product.id}` : "/mirror"} tone="blue" className="!min-h-11">3D 피팅룸</ButtonLink></div></div>
       {!photoAsked && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sunlight px-5 py-4">
           <p className="max-w-2xl"><b>{fittings ? "적어 주신 키와 비슷한 아바타예요." : "적어 주신 키와 몸무게로 만든 마네킹이에요."}</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> {fittings && "사이즈를 "}더 정확하게 맞춰 드려요.</p>
-          <Button tone="line" onClick={() => set({ photoAsked: true })}>이대로 입어 보기</Button>
+          <Button tone="line" onClick={() => set({ photoAsked: true })}>나중에 할게요</Button>
         </div>
       )}
 
@@ -162,7 +165,17 @@ export function ClosetPage() {
             })}
           </ul>
           {choices[list].length === 0 && !(list === "owned" && (isFetching || error)) && <p className="py-8 text-center text-stone-600">{{ wishes: "하트를 누른 옷이 여기에 모여요.", owned: "산 옷이 여기에 모여요.", recent: "아직 본 옷이 없어요." }[list]}<br /><Link href="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">쇼핑 계속하기</Link></p>}
-          {list === "owned" && photoClothes.length > 0 && <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">{photoClothes.map((cloth) => <li key={cloth.id} className="text-center text-sm"><ProductPicture product={findProduct(cloth.productId)!} className="h-20 w-full rounded-lg bg-[#e5dccb] p-1" />{cloth.name}</li>)}</ul>}
+          {list === "owned" && photoClothes.length > 0 && (
+            <ul aria-label="사진으로 넣은 옷" className="mt-3 grid grid-cols-3 gap-2 border-t border-stone-300 pt-3">
+              {photoClothes.map(({ id, name, photo }) => (
+                <li key={id} className="text-center text-sm">
+                  <img src={photo} alt="" className="h-20 w-full rounded-lg bg-stone-100 object-contain" />
+                  <span className="wrap-anywhere">{name}</span>
+                  <button type="button" aria-label={`${name} 빼기`} onClick={() => put({ photoClothes: photoClothes.filter((cloth) => cloth.id !== id) })} className="block min-h-11 w-full font-bold underline underline-offset-4">빼기</button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div hidden={looks.length === 0} className="mt-5 border-t border-stone-300 pt-3">
             <h2 className="font-bold">룩북</h2>
             <ul className="mt-2 grid grid-cols-3 gap-2">{looks.map((look) => <li key={look.id}><button type="button" onClick={() => { const mine = refit(member, look.outfit); (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, look.id === "look1" ? mine[slot] ?? null : look.outfit[slot] ?? null)); }} className="w-full rounded-xl border-2 border-stone-200 p-1 text-sm font-bold hover:border-ink">{fittings ? <LookPictures outfit={look.outfit} /> : <Worn body={member.body} outfit={look.outfit} label="" className="h-24 w-full" />}{look.name}{Object.values(look.outfit).map((choice) => choice?.mend && <span key={choice.productId} className="block text-xs font-medium text-stone-600">{mendText(choice)}</span>)}</button></li>)}</ul>
@@ -197,7 +210,7 @@ export function ClosetPage() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button tone="line" disabled={wornCount === 0} onClick={() => { put({ looks: [{ id: crypto.randomUUID(), name: `내 룩 ${looks.filter(({ id }) => id !== "look1").length + 1}`, outfit: { ...wearing } }, ...looks] }); setSavedCount(savedCount + 1); }}>{savedCount > 0 ? `룩북에 ${savedCount}벌 저장했어요` : "룩북에 저장"}</Button>
             {showLooklog && <Button tone="line" disabled={wornCount === 0} onClick={() => router.push("/community/new")}>자랑하기</Button>}
-            <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />
+            {shows.friends && <FriendPicker friends={friends} chosen={friend} onChoose={(togetherId) => put({ togetherId })} />}
           </div>
         </section>
 
@@ -230,10 +243,10 @@ export function ClosetPage() {
             )}
             {owned.some((item) => item.fromOrder && sameChoice(item, choice)) && <Link href="/me/orders" className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">주문 내역에서 반품하기</Link>}
           </>}
-          {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
+          {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}, 이 수선은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>
-            {buyable.length > 0 ? "입은 옷 장바구니에 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
+            {buyable.length > 0 ? isNew ? "입은 옷 장바구니에 담기" : "한 벌 더 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
           </Button>
         </section>
       </div>

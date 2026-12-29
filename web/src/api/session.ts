@@ -11,6 +11,9 @@ import { SERVER } from "./server";
 export const memberOf = (name: string, { info, body, preference, measuredParts, photoParts }: BodyProfile): Member => ({ name, info, body, preference, measuredParts, photoParts });
 
 export function enter({ id, name, personalized, bodyProfile }: Me) {
+  // 로그아웃하지 않고 다른 계정으로 들어왔으면 앞사람의 것을 먼저 비운다. 로그인 전에 고른 것은 계정이 없으니 그대로 둔다.
+  const { accountId, returnTo } = useShop.getState();
+  if (accountId && accountId !== id) leave(returnTo);
   useShop.setState({ accountId: id, account: name, personalized, member: bodyProfile && memberOf(name, bodyProfile) });
 }
 

@@ -7,7 +7,7 @@ import { checkWords } from "./guard.js";
 import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
 import { won } from "./search/conditions.js";
-import { fitCall, hintedSearch, questionCall, reviewCall } from "./search/known.js";
+import { fitCall, hintedSearch, questionCall, reviewCall, reviewedSearch } from "./search/known.js";
 import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
@@ -85,7 +85,7 @@ export class Clerk {
     // 이어지는 말은 "치마"처럼 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper)
       ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) ?? reviewCall(text, looking, conversation) : null)
-      ?? (!page.productId && conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) : null) ?? undefined;
+      ?? (!page.productId && conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) ?? reviewedSearch(text, shopper) : null) ?? undefined;
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {
       let answer: Answer;

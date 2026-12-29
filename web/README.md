@@ -44,7 +44,7 @@ pnpm build
 pnpm test:pages
 ```
 
-`pnpm test:pages`는 빌드한 화면을 켜고 `/screens`에 있는 모든 화면을 열어, 오류가 나거나 비어 있는 화면을 알려 줍니다. 컴퓨터에 Chrome이 설치되어 있어야 합니다. `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`을 비운 빌드에서 돌립니다.
+`pnpm test:pages`는 빌드한 화면을 켜고 `/screens`에 있는 모든 화면을 열어, 오류가 나거나 비어 있는 화면을 알려 줍니다. 로그인한 뒤에 껄룩이가 다시 답하는지도 봅니다. 컴퓨터에 Chrome이 설치되어 있어야 합니다. `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`을 비운 빌드에서 돌립니다.
 
 ## 폴더
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
@@ -66,7 +66,7 @@ pnpm test:pages
 
 3D 옷과 체형, 몸을 읽는 모델은 레포에 올리지 않고 서버의 `/photos/3d/`에 둡니다. 없으면 상품 화면의 "입은 모습"과 옷장에 그림 마네킹이 나오고, 비교 버튼은 나오지 않습니다.
 
-상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다.
+상품 화면의 "입은 모습"은 `webcam_tryon.html?embed&shop`을 끼워 넣어 3D 아바타를 보여 줍니다(`src/features/fit/avatar-view.tsx`). 옷과 체형은 위의 목록에서 고릅니다(`src/features/fit/fitting-list.ts`). 목록에 옷이나 체형을 더하면 코드를 고치지 않아도 나옵니다. 로그인하지 않은 손님에게는 3D와 비교 버튼, 핏을 보여 주지 않고 상품 사진과 로그인 안내를 보여 줍니다.
 
 - 목록에는 옷을 만든 색이 없어서 아바타의 옷은 고른 색으로 바뀌지 않습니다. 색이 두 개 이상인 상품에는 색이 다를 수 있다고 적습니다.
 - 체형은 성별이 같고 키가 가장 가까운 것을 고릅니다. 손님의 치수로 만든 몸은 아닙니다.
