@@ -233,5 +233,5 @@ test("로그인, 키, 받는 사람이 빠지면 주문하지 않는다", async 
 });
 
 test("수선집은 로그인하지 않아도 본다", async () => {
-  expect((await app.ask("GET", "/repair-shops")).body.items).toContainEqual({ id: repairShopId, name: "고운수선", stars: 4, days: 1, extra: 2000 });
+  expect((await app.ask("GET", "/repair-shops")).body.items).toContainEqual({ id: repairShopId, name: "고운수선", starAverage: null, reviewCount: 0, days: 1, extra: 2000 });
 });

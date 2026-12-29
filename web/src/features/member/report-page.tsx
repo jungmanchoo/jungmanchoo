@@ -2,12 +2,12 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 import type { BodyPart } from "@/api/contract";
-import { useBodyModel, useMeasureBody, useSaveBody } from "@/api/queries";
+import { useBodyModel, useMeasureBody, useProductList, useSaveBody } from "@/api/queries";
 import { type BasicInfo, type Body, type FitPreference, guessesGirth, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
-import { isForSex, useProducts } from "@/features/catalog/products";
+import { isForSex } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { type BodyType, bodyTypeOf } from "@/features/fit/body-type";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
@@ -48,7 +48,6 @@ function Report({ member: saved }: { member: Member }) {
   const savePreference = useSaveBody();
   const measureBody = useMeasureBody();
   const bodyModel = useBodyModel();
-  const products = useProducts();
   const [angle, setAngle] = useState(0);
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
   const [draft, setDraft] = useState<Pick<Member, "info" | "body" | "measuredParts" | "photoParts"> | null>(null);
@@ -87,6 +86,7 @@ function Report({ member: saved }: { member: Member }) {
     const sizes = sampleProducts.filter((product) => product.kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
     return sizes.sort((a, b) => sizes.filter((size) => size === b).length - sizes.filter((size) => size === a).length)[0] ?? "없음";
   };
+  const products = useProductList({ sort: "popular", gender: info.sex, limit: 50 }).data?.items ?? [];
   const wearable = products.filter((product) => isForSex(product, info.sex) && bestFit(body, product, preference).wearable);
   // 한 브랜드만 몰리지 않게 브랜드마다 한 벌씩 먼저 보여 준다.
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
@@ -130,7 +130,7 @@ function Report({ member: saved }: { member: Member }) {
       <Part title="사진으로 더 정확하게">
         <BodyPhotos measure={measureBody} editing={editing} />
       </Part>
-      <Part title="지금 바로 맞는 옷"><ProductRow products={fitting} /></Part>
+      {fitting.length > 0 && <Part title="지금 바로 맞는 옷"><ProductRow products={fitting} /></Part>}
       <div className="mt-8 flex justify-end"><ButtonLink href={`/list/all?fit=only&gender=${info.sex}`}>내 몸에 맞는 옷 보기</ButtonLink></div>
     </Page>
   );

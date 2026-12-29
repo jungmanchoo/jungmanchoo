@@ -429,6 +429,7 @@ model UserCoupon {
 model RepairShop {
   id         String @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name       String
+  /// 지어낸 값이라 이제 읽지 않습니다. 별점은 repair_reviews에서 셉니다. 칸을 지우는 SQL은 배포를 멈추므로 남겨 두었습니다.
   stars      Int
   /// 수선에 걸리는 날 수
   days       Int
@@ -438,6 +439,19 @@ model RepairShop {
   orders Order[]
 
   @@map("repair_shops")
+}
+
+/// 수선한 주문 하나에 수선집 후기 하나. 쓴 사람과 수선집은 주문에 있습니다.
+model RepairReview {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId   String   @unique @map("order_id") @db.Uuid
+  stars     Int
+  text      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("repair_reviews")
 }
 
 /// 주문. 나중에 가격이나 주소가 바뀌어도 그대로 남도록 주문한 때의 값을 복사해 둡니다.
@@ -471,6 +485,8 @@ model Order {
   userCoupon UserCoupon? @relation(fields: [userId, userCouponId], references: [userId, id], onDelete: Restrict)
   repairShop RepairShop? @relation(fields: [repairShopId], references: [id], onDelete: Restrict)
   shipments  Shipment[]
+
+  repairReview RepairReview?
 
   @@unique([userId, idempotencyKey])
   @@index([userId, orderedAt])

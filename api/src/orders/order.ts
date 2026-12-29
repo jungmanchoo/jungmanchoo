@@ -19,17 +19,24 @@ export type Order = {
   shipping: number;
   total: number;
   payWay: PayWay;
+  repairShop: { id: string; name: string; canReview: boolean } | null;
 };
+
+/** 수선한 옷을 모두 받았는지. 판매자가 취소한 배송은 빼고 본다. */
+export function gotRepaired(shipments: { status: ShipmentStatus; canceledAt: Date | null; items: { hemCutCm: number }[] }[]) {
+  const repaired = shipments.filter(({ canceledAt, items }) => !canceledAt && items.some(({ hemCutCm }) => hemCutCm > 0));
+  return repaired.length > 0 && repaired.every(({ status }) => status === "delivered");
+}
 
 /** 조건에 맞는 주문을 최근 것부터 읽는다. 번호는 만든 시각 순서라 번호로 줄을 세운다. */
 export async function readOrders(db: Connection, where: Prisma.OrderWhereInput, take?: number): Promise<Order[]> {
   const rows = await db.order.findMany({
     where, take, orderBy: { id: "desc" },
-    include: { shipments: { orderBy: { id: "asc" }, include: { brand: true, items: { orderBy: { id: "asc" }, include: { review: { select: { id: true } } } } } } },
+    include: { repairShop: { select: { id: true, name: true } }, repairReview: { select: { id: true } }, shipments: { orderBy: { id: "asc" }, include: { brand: true, items: { orderBy: { id: "asc" }, include: { review: { select: { id: true } } } } } } },
   });
   const productIds = rows.flatMap(({ shipments }) => shipments.flatMap(({ items }) => items.map(({ productId }) => productId)));
   const products = new Map((await readProducts(db, [...new Set(productIds)])).map((product) => [product.id, product]));
-  return rows.map(({ id, orderNumber, orderedAt, canceledAt, shipments, receiverName, receiverPhone, address, addressDetail, memo, goods, hems, discount, shipping, total, payWay }) => ({
+  return rows.map(({ id, orderNumber, orderedAt, canceledAt, shipments, receiverName, receiverPhone, address, addressDetail, memo, goods, hems, discount, shipping, total, payWay, repairShop, repairReview }) => ({
     id, orderNumber, orderedAt: orderedAt.toISOString(), canceledAt: canceledAt?.toISOString() ?? null,
     items: shipments.flatMap(({ items }) => items.map(({ id, productId, name, colorName, colorHex, sizeLabel, hemCutCm, quantity, price, review }) => ({
       id, productId, name, color: { name: colorName, hex: colorHex }, size: sizeLabel, hemCutCm, quantity, price,
@@ -42,6 +49,7 @@ export async function readOrders(db: Connection, where: Prisma.OrderWhereInput, 
     })),
     receiver: { name: receiverName, phone: receiverPhone, address, addressDetail, memo },
     goods, hems, discount, shipping, total, payWay,
+    repairShop: repairShop && { ...repairShop, canReview: !repairReview && gotRepaired(shipments) },
   }));
 }
 
