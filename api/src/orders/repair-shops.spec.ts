@@ -84,6 +84,20 @@ test("배송이 여럿이면 수선한 옷이 든 배송만 본다", async () =>
   expect((await write(cookie, orderId)).status).toBe(201);
 });
 
+test("수선한 옷을 받았으면 다른 옷이 오는 중이어도 쓰고, 수선한 옷이 오지 않으면 다른 옷을 받아도 쓰지 못한다", async () => {
+  const id = await repairShop();
+  const got = await buyer(id, "shipped", [4, 0]);
+  await app.ask("POST", `/shipments/${got.shipmentIds[0]}/received`, { cookie: got.cookie });
+  expect(await repairOf(got.cookie, got.orderId)).toMatchObject({ canReview: true });
+  expect((await write(got.cookie, got.orderId)).status).toBe(201);
+
+  const refused = await buyer(id, "shipped", [4, 0]);
+  await app.db.shipment.update({ where: { id: refused.shipmentIds[0] }, data: { status: "paid", canceledAt: new Date(), cancelReason: "재고 없음" } });
+  await app.ask("POST", `/shipments/${refused.shipmentIds[1]}/received`, { cookie: refused.cookie });
+  expect(await repairOf(refused.cookie, refused.orderId)).toMatchObject({ canReview: false });
+  expect(await write(refused.cookie, refused.orderId)).toMatchObject({ status: 409, body: { code: "NOT_DELIVERED" } });
+});
+
 test("수선하지 않은 주문, 취소한 주문, 남의 주문에는 쓰지 못한다", async () => {
   const id = await repairShop();
   const plain = await buyer(null, "delivered", [0]);
