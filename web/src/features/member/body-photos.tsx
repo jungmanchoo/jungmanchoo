@@ -81,6 +81,7 @@ export function BodyPhotos({ measure, editing }: { measure: MeasureBody; editing
       </div>
       <div className="mt-4">
         <Button disabled={!ready || measuring || editing || shooting} onClick={start}>치수 재기</Button>
+        {shooting && <p role="status" className="mt-2 text-stone-700">카메라를 켜고 있어요. 권한 창에서 허용하거나 거절해 주세요.</p>}
         {editing && <p className="mt-2 text-stone-700">고치던 치수를 저장하거나 취소한 뒤에 재 주세요.</p>}
         {measuring && <p role="status" className="mt-2">사진으로 치수를 재고 있어요. 30초쯤 걸릴 수 있어요.</p>}
         {notice && (notice.kind === "alert"
