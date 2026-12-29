@@ -2,12 +2,12 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 import type { BodyPart } from "@/api/contract";
-import { useBodyModel, useMeasureBody, useSaveBody } from "@/api/queries";
+import { useBodyModel, useMeasureBody, useProductList, useSaveBody } from "@/api/queries";
 import { type BasicInfo, type Body, type FitPreference, guessesGirth, stepCm } from "@/features/fit/body";
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
-import { useProducts } from "@/features/catalog/products";
+import { isForSex } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { type BodyType, bodyTypeOf } from "@/features/fit/body-type";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
@@ -48,7 +48,6 @@ function Report({ member: saved }: { member: Member }) {
   const savePreference = useSaveBody();
   const measureBody = useMeasureBody();
   const bodyModel = useBodyModel();
-  const products = useProducts();
   const [angle, setAngle] = useState(0);
   // 고치는 중인 치수. 저장을 눌러야 회원 정보에 들어간다.
   const [draft, setDraft] = useState<Pick<Member, "info" | "body" | "measuredParts" | "photoParts"> | null>(null);
@@ -60,6 +59,8 @@ function Report({ member: saved }: { member: Member }) {
   const { body, preference, info, measuredParts = [], photoParts = [] } = member;
   const savedPhotoParts = saved.photoParts ?? [];
   const sourceOf = (part: BodyPart) => (measuredParts.includes(part) ? "직접 잰 값" : photoParts.includes(part) ? "사진으로 잰 값" : "짐작한 값");
+  // 다섯 치수가 모두 짐작한 값이면 줄마다 되풀이하지 않고 위에 한 번만 적는다.
+  const allGuessed = !editing && parts.every(({ key }) => !measuredParts.includes(key) && !photoParts.includes(key));
   const guessed = guessesGirth(member);
   const adjust = (part: BodyPart, by: 1 | -1) => setDraft({ info, body: { ...body, [part]: stepCm(body[part], by) }, measuredParts: [...new Set([...measuredParts, part])], photoParts });
   const startEditing = () => { setBasics(draftOf(info)); setTried(false); setDraft({ info, body, measuredParts, photoParts }); };
@@ -85,7 +86,8 @@ function Report({ member: saved }: { member: Member }) {
     const sizes = sampleProducts.filter((product) => product.kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
     return sizes.sort((a, b) => sizes.filter((size) => size === b).length - sizes.filter((size) => size === a).length)[0] ?? "없음";
   };
-  const wearable = products.filter((product) => bestFit(body, product, preference).wearable);
+  const products = useProductList({ sort: "popular", gender: info.sex, limit: 50 }).data?.items ?? [];
+  const wearable = products.filter((product) => isForSex(product, info.sex) && bestFit(body, product, preference).wearable);
   // 한 브랜드만 몰리지 않게 브랜드마다 한 벌씩 먼저 보여 준다.
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
   // 몸과 기본옷이 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
@@ -116,9 +118,10 @@ function Report({ member: saved }: { member: Member }) {
             {/* 저장하는 동안 적은 값은 사라지므로 칸을 막는다. */}
             <fieldset disabled={saveBody.isPending} className="min-w-0 disabled:opacity-60">
               {editing && <div className="my-5 grid gap-5"><NoRealInfo>실제 키와 몸무게는</NoRealInfo><BodyFields value={basics} showErrors={tried} onChange={changeBasics} />{savedPhotoParts.length > 0 && !sameInfo(info, saved.info) && <p className="rounded-xl bg-sunlight px-4 py-3 font-bold">키, 몸무게, 나이, 성별을 바꾸면 사진으로 잰 치수가 지워져요. 저장한 뒤 사진을 다시 재 주세요.</p>}<p className="text-stone-700">짐작한 치수는 키와 몸무게에 맞춰 바뀌고, 직접 잰 치수는 그대로 있어요.</p></div>}
+              {allGuessed && <p className="mb-3 text-stone-700">키와 몸무게로 짐작한 치수예요.</p>}
               <dl className="divide-y divide-stone-200 border-y border-stone-200">
                 {!editing && <div className="flex min-h-12 items-center justify-between"><dt>키, 몸무게</dt><dd className="font-bold">{info.heightCm}cm, {info.weightKg}kg</dd></div>}
-                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}<span className="ml-2 text-[15px] text-stone-600">{sourceOf(key)}</span>{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className="w-16 text-center tabular-nums">{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
+                {parts.map(({ key, label }) => <div key={key} className="flex min-h-12 items-center justify-between"><dt>{label}{!allGuessed && <span className="ml-2 text-[15px] text-stone-600">{sourceOf(key)}</span>}{editing && key === "shoulderCm" && <span className="block text-[15px] text-stone-600">양쪽 어깨뼈 끝 사이를 곧게 잰 길이</span>}</dt><dd className="flex items-center gap-2">{editing && <button type="button" aria-label={`${label} 줄이기`} className="stepper" onClick={() => adjust(key, -1)}>−</button>}<b className={`w-16 tabular-nums ${editing ? "text-center" : "text-right"}`}>{body[key]}cm</b>{editing && <button type="button" aria-label={`${label} 늘리기`} className="stepper" onClick={() => adjust(key, 1)}>+</button>}</dd></div>)}
               </dl>
             </fieldset>
           </form>
@@ -127,8 +130,8 @@ function Report({ member: saved }: { member: Member }) {
       <Part title="사진으로 더 정확하게">
         <BodyPhotos measure={measureBody} editing={editing} />
       </Part>
-      <Part title="지금 바로 맞는 옷"><ProductRow products={fitting} /></Part>
-      <div className="mt-8 flex justify-end"><ButtonLink href="/list/all?fit=only">내 몸에 맞는 옷 보기</ButtonLink></div>
+      {fitting.length > 0 && <Part title="지금 바로 맞는 옷"><ProductRow products={fitting} /></Part>}
+      <div className="mt-8 flex justify-end"><ButtonLink href={`/list/all?fit=only&gender=${info.sex}`}>내 몸에 맞는 옷 보기</ButtonLink></div>
     </Page>
   );
 }

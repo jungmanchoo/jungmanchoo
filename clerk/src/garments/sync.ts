@@ -6,12 +6,15 @@ import { textOf } from "../search/tokens.js";
 import { findChanges, type ShopChange } from "../shop-changes.js";
 import { fillLengths, readGarment, readSale, Refused } from "./from-shop.js";
 import { BATCH, problemOf, put, sizeProblemOf } from "./load.js";
+import { createDigests, digest, findReviews, putDigest } from "./reviews.js";
 
 const POLL_MS = 60_000;
 /** 동시에 바뀐 옷을 놓치지 않게 겹쳐서 받는다. docs/api.md 10번 */
 const OVERLAP_MS = 60_000;
 /** 놓친 것이 있어도 스스로 고쳐지게, 이만큼 지나면 파는 옷을 처음부터 다시 받는다. */
 const FULL_MS = 60 * 60_000;
+/** 후기를 한 번에 받는 시간. 넘으면 다음 번에 이어서 받는다. */
+const REVIEWS_WAIT_MS = 30_000;
 const MEANING_WAIT_MS = 30_000;
 
 /** 이 옷의 값이 잘못돼 생긴 오류면 까닭을, DB가 멈춘 것 같은 다른 오류면 null을 준다. 22와 23은 PostgreSQL이 값이나 제약에 어긋날 때 주는 번호다. */
@@ -37,6 +40,9 @@ export class ShopSync {
   private table: string | null = null;
   private since: Date | undefined;
   private fullAt = 0;
+  /** 후기를 모두 받기 시작한 때와, 아직 받지 못한 옷 */
+  private reviewsAt = 0;
+  private unread: string[] = [];
   /** 이미 로그에 남긴 까닭. 같은 말을 1분마다 되풀이하지 않는다. */
   private readonly told = new Map<string, string>();
 
@@ -60,6 +66,11 @@ export class ShopSync {
     } catch (error) {
       // AI 오류의 글에는 보낸 글이 들어 있을 수 있어서 이름만 남긴다.
       this.logger.error(`새 옷의 뜻을 읽지 못함: ${error instanceof Error ? error.name : "알 수 없는 오류"}`);
+    }
+    try {
+      await this.addReviews();
+    } catch (error) {
+      this.logger.error(`후기를 받지 못함: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
     }
   }
 
@@ -154,6 +165,34 @@ export class ShopSync {
       // 그사이 글이 바뀐 옷에 옛 글의 뜻을 넣지 않게, 읽은 뒤로 바뀌지 않은 줄에만 넣는다.
       for (const [index, { id, version }] of batch.entries()) await this.db.query("update search_products set meaning = $2::vector where id = $1 and xmin::text = $3", [id, `[${meanings[index]!.join(",")}]`, version]);
     }
+  }
+
+  /**
+   * 후기를 1시간마다 모두 다시 받는다. 후기가 달려도 바뀐 옷으로 나오지 않는다. 품절된 옷도 상품 화면은 열려 있어서 함께 받는다.
+   * 가격과 재고가 늦지 않게 한 번에 30초까지만 하고, 남은 옷과 받지 못한 옷은 다음 번에 이어서 한다. 그동안은 있던 후기로 답한다.
+   */
+  private async addReviews(): Promise<void> {
+    // 옷을 한 번도 다 받지 못했으면 이 쇼핑몰의 옷인지 모른다.
+    if (this.fullAt === 0) return;
+    if (Date.now() - this.reviewsAt >= FULL_MS) {
+      await this.db.query(createDigests);
+      this.unread = (await this.db.query("select id from search_products order by id")).rows.map(({ id }) => id);
+      this.reviewsAt = Date.now();
+    }
+    const signal = AbortSignal.timeout(REVIEWS_WAIT_MS);
+    const failed: string[] = [];
+    for (let id = this.unread.shift(); id !== undefined; id = this.unread.shift()) {
+      try {
+        const reviews = await findReviews(this.shopApiUrl, id, signal);
+        await putDigest(this.db, id, reviews && digest(reviews));
+        this.told.delete(`reviews ${id}`);
+      } catch (error) {
+        failed.push(id);
+        if (signal.aborted) break;
+        this.tell(`reviews ${id}`, `후기를 받지 못함: 옷 ${id}, ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+      }
+    }
+    this.unread.push(...failed);
   }
 
   private tell(about: string, words: string): void {

@@ -19,6 +19,13 @@ function curve(points: Point[], start = true): string {
   }
   return path;
 }
+/** 점들을 이은 선에서 앞쪽 일부(0~1)만 남긴다. */
+function firstPart(points: Point[], part: number): Point[] {
+  const at = part * (points.length - 1);
+  const index = Math.min(Math.floor(at), points.length - 2);
+  const [[x1, y1], [x2, y2]] = points.slice(index);
+  return [...points.slice(0, index + 1), [x1 + (x2 - x1) * (at - index), y1 + (y2 - y1) * (at - index)]];
+}
 const flip = (points: Point[]): Point[] => points.map(([x, y]): Point => [-x, y]).reverse();
 
 /** 오른쪽 윤곽을 뒤집어 붙여 좌우가 같은 닫힌 도형을 만든다. */
@@ -34,7 +41,8 @@ export function landmarks(body: Body) {
   };
 }
 
-function armLine(body: Body, side: number, from: number, to: number, widths: [number, number], steps = 14): string {
+/** 팔을 따라 바깥쪽과 안쪽 가장자리의 점을 낸다. 몸의 팔과 옷의 소매가 함께 쓴다. */
+function armEdges(body: Body, side: number, from: number, to: number, widths: [number, number], steps = 14) {
   const mark = landmarks(body);
   const start: Point = [mark.shoulderHalf - 3.4, mark.shoulder + 2.6];
   const elbow: Point = [mark.shoulderHalf + 5.2, mark.shoulder + body.heightCm * 0.17];
@@ -56,7 +64,7 @@ function armLine(body: Body, side: number, from: number, to: number, widths: [nu
     outer.push([side * (x + ((y2 - y) / size) * width), y - ((x2 - x) / size) * width]);
     inner.push([side * (x - ((y2 - y) / size) * width), y + ((x2 - x) / size) * width]);
   }
-  return `${curve(outer)}${curve(inner.reverse(), false)}Z`;
+  return { outer, inner: inner.reverse() };
 }
 
 export function bodyShapes(body: Body) {
@@ -69,10 +77,16 @@ export function bodyShapes(body: Body) {
     [foot + 5.4, m.floor - 1.4], [foot + 4.6, m.floor], [foot - 2.6, m.floor], [foot - 3, m.ankle],
     [foot - 4.8, m.knee + body.heightCm * 0.07], [foot - 4.6, m.knee], [1.2, m.crotch + 5], [0, m.crotch],
   ];
-  const arms = [1, -1].map((side) => armLine(body, side, 0, 1, [4.6, 2.5]));
+  const arms = [1, -1].map((side) => {
+    const { outer, inner } = armEdges(body, side, 0, 1, [4.6, 2.5]);
+    return `${curve(outer)}${curve(inner, false)}Z`;
+  });
   const hands = [1, -1].map((side) => ({ x: side * (m.shoulderHalf + 6.9), y: m.shoulder + body.heightCm * 0.335 + 5 }));
   return { torso: mirrored(outline), arms, hands, headY: m.chin * 0.53, headRx: 7.4, headRy: m.chin * 0.5 };
 }
+
+/** 소매가 이보다 짧으면 민소매로 보고 소매를 그리지 않는다. */
+const NO_SLEEVE_CM = 5;
 
 type Drawn<T> = { [Key in keyof T]: T[Key] extends Cm ? number : T[Key] };
 type DrawnGarment = Drawn<Garment>;
@@ -93,23 +107,43 @@ export function garmentShape(body: Body, garment: DrawnGarment, hemCutCm = 0): G
     const lift = garment.kind === "outer" ? 1.1 : 0.5;
     const chestHalf = Math.max(garment.chestFlatCm * 2 * HALF_WIDTH, m.chestHalf + 0.6) + lift;
     const shoulderHalf = garment.shoulderCm / 2 + lift;
-    const drop = Math.max(0, shoulderHalf - m.shoulderHalf) * 0.75;
     const bottom = m.shoulder - 2 + garment.lengthCm;
     const isLong = bottom > m.crotch + 8;
     const waistHalf = Math.max(chestHalf * (garment.kind === "outer" ? 0.98 : 0.95), m.waistHalf + 1);
     const hemHalf = Math.max(chestHalf * (isLong ? 1.16 : 0.99), bottom > m.hip - 6 ? m.hipHalf + 1.2 + lift : 0);
+    const looseness = garment.chestFlatCm * 2 - body.chestGirthCm;
+    const armWidth = 5.4 + lift + Math.max(0, looseness) * 0.09;
+    const reach = Math.min(1.04, (garment.sleeveCm + (garment.shoulderCm - body.shoulderCm - SHOULDER_EASE_CM) / 2) / (body.heightCm * 0.345));
+    const sleeveWidths: [number, number] = [armWidth + 0.6, armWidth * 0.72];
+    const armpitY = m.chest + 2 + Math.max(0, looseness) * 0.08;
+    // 어깨가 몸보다 넓은 옷은 솔기가 옆으로 뜨지 않고 팔을 따라 내려온다.
+    const over = Math.max(0, shoulderHalf - m.shoulderHalf);
+    const isDropped = over > 0.8;
+    const seamAt = 0.12 + Math.min(0.1, over / (body.heightCm * 0.345));
+    const dropped = armEdges(body, 1, seamAt, seamAt + 0.1, sleeveWidths).outer[0];
+    const tip: Point = isDropped ? dropped : [Math.min(shoulderHalf, m.shoulderHalf), m.shoulder + 0.6];
+    const sleeveTop = isDropped ? seamAt : 0.2;
+    /** 몸의 어깨 끝에서 팔 위의 한 점까지 둥글게 이어 주는 점들 */
+    const cap = ([x, y]: Point): Point[] => [[m.shoulderHalf - 1.2, m.shoulder + 0.1], [(m.shoulderHalf + x) / 2 + 0.9, (m.shoulder + y) / 2 - 1.1]];
     const right: Point[] = [
-      [6.6, m.shoulder - 4.4], [shoulderHalf * 0.62, m.shoulder - 2.2], [shoulderHalf, m.shoulder + 0.4 + drop],
-      [Math.max(shoulderHalf - 1.4, chestHalf), m.shoulder + 9 + drop], [chestHalf, m.chest + 3],
+      [6.6, m.shoulder - 4.4], [Math.min(tip[0], m.shoulderHalf) * 0.62, m.shoulder - 2.4], ...(isDropped ? cap(tip) : []), tip,
+      [(tip[0] + chestHalf) / 2 - 0.9, (tip[1] + armpitY) / 2 + 1], [chestHalf, armpitY],
       ...(bottom > m.waist + 6 ? [[waistHalf, m.waist] as Point] : []), [hemHalf, bottom - 1.5], [hemHalf - 0.8, bottom],
     ];
     const neck = `C3.5 ${n(m.shoulder + 1.6)} -3.5 ${n(m.shoulder + 1.6)} -6.6 ${n(m.shoulder - 4.4)}`;
     const left = flip(right);
     const torso = `${curve([...right].reverse())}${neck}${curve([...left].reverse(), false)}Z`;
-    const looseness = garment.chestFlatCm * 2 - body.chestGirthCm;
-    const armWidth = 5.4 + lift + Math.max(0, looseness) * 0.09;
-    const reach = Math.min(1.04, (garment.sleeveCm + (garment.shoulderCm - body.shoulderCm - SHOULDER_EASE_CM) / 2) / (body.heightCm * 0.345));
-    const sleeves = [1, -1].map((side) => armLine(body, side, 0, reach, [armWidth + 0.6, armWidth * 0.72]));
+    // 소매는 어깨 끝에서 시작해 겨드랑이로 돌아와서 몸판과 한 벌로 이어진다.
+    const { outer, inner } = armEdges(body, 1, sleeveTop, Math.max(reach, sleeveTop + 0.02), sleeveWidths);
+    // 어깨만 덮는 짧은 소매는 둥근 어깨선을 소매 길이만큼만 따라가다 겨드랑이로 돌아온다.
+    const isCap = !isDropped && reach < sleeveTop;
+    const shoulder = isDropped ? [outer[0]] : firstPart([...cap(outer[0]), outer[0]], Math.min(1, Math.max(0.25, reach / sleeveTop)));
+    const outside: Point[] = [[tip[0] - 1, tip[1] - 0.2], ...shoulder, ...(isCap ? [] : outer.slice(1))];
+    const inside: Point[] = [...(isCap ? [] : inner.filter(([, y]) => y > armpitY + 2)), [chestHalf - 0.6, armpitY + 1], [chestHalf - 5, armpitY - 4]];
+    const sleeves = (garment.sleeveCm < NO_SLEEVE_CM ? [] : [1, -1]).map((side) => {
+      const turned = (points: Point[]) => points.map(([x, y]): Point => [side * x, y]);
+      return `${curve(turned(outside))}${curve(turned(inside), false)}Z`;
+    });
     const folds = looseness > 5
       ? [1, -1].flatMap((side) => [
           `M${n(side * (chestHalf - 1.6))} ${n(m.chest + 5)}q${n(side * -4)} 6 ${n(side * -5.4)} ${n(9 + looseness * 0.5)}`,

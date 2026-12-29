@@ -12,7 +12,7 @@ import { useNear, usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { RangeBar } from "@/features/shell/range-bar";
 import { Button, Empty, Sheet, Toggle } from "@/features/shell/ui";
-import { guessesGirth, type Sex } from "@/features/fit/body";
+import { guessesGirth } from "@/features/fit/body";
 import { ClerkPanic } from "@/features/clerk/clerk-face";
 import { NewShopStrip, useNewShop } from "@/features/home/new-shop";
 import type { GarmentKind } from "./catalog-types";
@@ -22,6 +22,8 @@ import { ProductGrid } from "./product-card";
 
 /** 가격 막대의 오른쪽 끝. 끝까지 밀면 위쪽 제한이 없다. */
 const topPrice = 150000;
+/** 순서에서 "맞는 옷 먼저"를 고르면 주소에 적는 값. 맞는 옷끼리는 원래 순서대로 놓는다. */
+const bodySort = "body";
 const manWon = (value: number) => `${value / 10000}만원`;
 /** 주소의 "20000-60000"을 막대가 쓰는 두 값으로 바꾼다. */
 const readPrice = (value: string | null): [number, number] => {
@@ -41,7 +43,7 @@ function List({ name, q }: { name: string; q: string }) {
   usePlace();
   const router = useRouter();
   const params = useSearchParams();
-  const { account, member, bodyFirst, set } = useShop();
+  const { account, member, set } = useShop();
   const [worn, setWorn] = useMark("wornList");
   const newShop = useNewShop();
   const [filterOpen, setFilterOpen] = useState(false);
@@ -55,11 +57,12 @@ function List({ name, q }: { name: string; q: string }) {
   const hasPrice = minPrice > 0 || maxPrice < topPrice;
   const colors = params.getAll("color").filter((value): value is ColorFamily => value in colorFamilies);
   const onlyFit = !!member && params.get("fit") === "only";
-  // 홈의 맞춤 추천에서 "더 보기"로 오면 홈처럼 손님의 성별에 맞는 옷만 보여 준다.
-  const gender = onlyFit ? pick<Sex>(params.get("gender"), { female: true, male: true }) : undefined;
+  const bodyFirst = !!member && !onlyFit && params.get("sort") === bodySort;
+  // 홈의 맞춤 추천에서 "더 보기"로 오면 홈처럼 손님의 성별에 맞는 옷만 보여 준다. 남이 보낸 주소일 수 있어서 값은 손님 정보에서 읽는다.
+  const gender = member && onlyFit && params.has("gender") ? member.info.sex : undefined;
   const query: ProductQuery = {
     q: q || undefined, kind: kind ?? undefined, gender, brand: brands.length ? brands : undefined, minPrice: minPrice || undefined, maxPrice: maxPrice < topPrice ? maxPrice : undefined, color: colors.length ? colors : undefined,
-    onSale: list.onlySale, fit: onlyFit ? "only" : member && bodyFirst ? "first" : undefined, sort,
+    onSale: list.onlySale, fit: onlyFit ? "only" : bodyFirst ? "first" : undefined, sort,
   };
   const { data, error, isPending, isPlaceholderData, isFetchNextPageError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = useProductPages(query);
   const allBrands = useBrands().data ?? [];
@@ -80,12 +83,14 @@ function List({ name, q }: { name: string; q: string }) {
   /** 체형을 넣고 돌아오면 맞는 옷만 보이게 한다. */
   const comeBack = () => { const next = new URLSearchParams(params); next.set("fit", "only"); set({ returnTo: `${window.location.pathname}?${next}` }); };
   const clear = () => { const next = new URLSearchParams(); if (q) next.set("q", q); replaceQuery(next); };
-  const filterCount = brands.length + Number(hasPrice) + colors.length + Number(onlyFit);
+  const filterCount = brands.length + Number(hasPrice) + colors.length;
+  const isOnlySearch = !!q && filterCount === 0 && !onlyFit && !kind;
   const title = q ? `"${q}" 검색 결과` : list.title;
 
+  const wornToggle = member && <Toggle label="내가 입은 모습" checked={worn === "yes"} onChange={(value) => setWorn(value ? "yes" : "")} />;
   const filters = (
-    <div className="grid gap-6 lg:grid-cols-[auto_auto] lg:justify-start lg:gap-x-14">
-      {allBrands.length > 0 && <fieldset>
+    <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-10">
+      {allBrands.length > 0 && <fieldset className="lg:col-span-2">
         <legend className="mb-2 font-bold">브랜드</legend>
         <div className="flex flex-wrap gap-x-6">
           {allBrands.map((brand) => (
@@ -96,9 +101,9 @@ function List({ name, q }: { name: string; q: string }) {
         </div>
       </fieldset>}
       <RangeBar legend="가격" max={topPrice} step={10000} marks={[0, 50000, 100000, topPrice]} format={manWon} value={[minPrice, maxPrice]} onChange={([from, to]) => change("price", from === 0 && to === topPrice ? [] : [`${from}-${to}`])} />
-      <fieldset className="min-w-0 lg:col-span-2">
+      <fieldset className="min-w-0">
         <legend className="mb-2 font-bold">색상</legend>
-        <div className="grid grid-cols-5 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-3">
+        <div className="grid grid-cols-5 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-3 lg:gap-x-1">
           {(Object.keys(colorFamilies) as ColorFamily[]).map((key) => { const { label, hex } = colorFamilies[key]; const on = colors.includes(key); return (
             <label key={key} className="group flex w-14 cursor-pointer flex-col items-center gap-1.5 text-sm max-sm:w-auto">
               <input type="checkbox" name="color" checked={on} className="peer sr-only" onChange={() => change("color", on ? colors.filter((item) => item !== key) : [...colors, key])} />
@@ -110,8 +115,6 @@ function List({ name, q }: { name: string; q: string }) {
           ); })}
         </div>
       </fieldset>
-      {member ? <div className="flex flex-wrap items-end gap-x-8"><Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} /><Toggle label="내 몸에 맞는 옷 먼저" checked={bodyFirst} onChange={(value) => set({ bodyFirst: value })} /></div>
-        : <p>키와 몸무게를 적으면 내 몸에 맞는 옷만 볼 수 있어요. {(account ? [["/join", "체형 입력"]] : [["/join", "회원가입"], ["/login", "로그인"]]).map(([href, label]) => <Link key={href} href={href} onClick={comeBack} className="press mr-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">{label}</Link>)}</p>}
     </div>
   );
 
@@ -127,30 +130,33 @@ function List({ name, q }: { name: string; q: string }) {
           </button>
         ))}
       </div>
-      <div className="mt-6 hidden rounded-2xl bg-stone-100 p-6 lg:block">{filters}</div>
+      <div className="mt-4 hidden rounded-2xl bg-stone-100 px-6 py-4 lg:block">{filters}</div>
 
-      <div className="mb-6 mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-ink pb-1">
-        <div className="flex flex-wrap items-center gap-x-6"><p aria-live="polite" className="text-lg">옷 <b className="tabular-nums">{isPending ? "" : total}</b>벌</p>{member && <Toggle label="내가 입은 모습" checked={worn === "yes"} onChange={(value) => setWorn(value ? "yes" : "")} />}</div>
-        <div className="flex items-center">
-          <div role="group" aria-label="순서" className="hidden xl:flex">
-            {sortKeys.map((key) => <button key={key} type="button" aria-pressed={sort === key} onClick={() => change("sort", key === list.sort ? [] : [key])} className="min-h-11 rounded-lg px-2.5 text-stone-600 hover:text-ink aria-pressed:font-bold aria-pressed:text-ink">{sorts[key].label}</button>)}
-          </div>
-          <select aria-label="순서" value={sort} onChange={(event) => change("sort", event.target.value === list.sort ? [] : [event.target.value])} className="min-h-11 bg-white px-1 font-medium xl:hidden">
+      <div className="mb-5 mt-4 flex flex-wrap items-center gap-x-6 border-b border-ink pb-1">
+        <p aria-live="polite" className="text-lg">옷 <b className="tabular-nums">{isPending ? "" : total}</b>벌</p>
+        <div className="max-sm:order-last max-sm:w-full">
+          {member ? <Toggle label="내 몸에 맞는 옷만" checked={onlyFit} onChange={(on) => change("fit", on ? ["only"] : [])} />
+            : <Link href={account ? "/join" : "/login"} onClick={comeBack} className="press inline-flex min-h-11 items-center font-bold underline underline-offset-4">내 몸에 맞는 옷만 보기</Link>}
+        </div>
+        <div className="max-lg:hidden">{wornToggle}</div>
+        <div className="ml-auto flex items-center gap-x-2">
+          <select aria-label="순서" value={bodyFirst ? bodySort : sort} onChange={(event) => change("sort", event.target.value === list.sort ? [] : [event.target.value])} className="field-sizing-content min-h-11 bg-white px-1 font-medium">
             {sortKeys.map((key) => <option key={key} value={key}>{sorts[key].label}</option>)}
+            {member && !onlyFit && <option value={bodySort}>맞는 옷 먼저</option>}
           </select>
-          <button type="button" onClick={() => setFilterOpen(true)} className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
+          <button type="button" onClick={() => setFilterOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-bold lg:hidden"><SlidersHorizontal size={19} />필터{filterCount > 0 && ` ${filterCount}`}</button>
         </div>
       </div>
-      {onlyFit && <p className="mb-6 text-stone-700">맞는 사이즈가 있는 옷만 모았어요. 치수를 모르는 옷과 원피스는 맞는지 알 수 없어서 뺐어요.{guessesGirth(member) && " 짐작한 치수로 골라서 실제와 다를 수 있어요."}{gender && <> 다른 성별의 옷도 뺐어요. <button type="button" onClick={() => change("gender", [])} className="min-h-11 font-bold text-ink underline underline-offset-4">다른 성별의 옷도 보기</button></>}</p>}
+      {onlyFit && <p className="mb-5 text-stone-700">{guessesGirth(member) && "짐작한 치수로 골랐어요. "}치수를 모르는 옷과 원피스는 뺐어요.{gender && <> <button type="button" onClick={() => change("gender", [])} className="min-h-11 font-bold text-ink underline underline-offset-4">다른 성별의 옷도 보기</button></>}</p>}
       <div className={isPlaceholderData ? "opacity-50 transition-opacity delay-100" : ""}>
         {isPending ? <ProductsLoading count={8} />
           : !data ? <LoadFailed what="옷을" error={error} onRetry={() => void refetch()} />
           : products.length > 0 ? <ProductGrid products={products} families={colors} worn={worn === "yes"} ranked={list.isRanking && sort === "popular" && !bodyFirst && !onlyFit} />
-          : <Empty picture={<ClerkPanic className="w-52 sm:w-60" />} title={q && filterCount === 0 && !kind ? `"${q}"에 맞는 옷이 없어요` : "조건에 맞는 옷이 없어요"}><Button onClick={() => (q && filterCount === 0 && !kind ? router.push("/list/all") : clear())}>{q && filterCount === 0 && !kind ? "전체보기" : "조건 모두 지우기"}</Button></Empty>}
+          : <Empty picture={<ClerkPanic className="w-52 sm:w-60" />} title={isOnlySearch ? `"${q}"에 맞는 옷이 없어요` : "조건에 맞는 옷이 없어요"}><Button onClick={() => (isOnlySearch ? router.push("/list/all") : clear())}>{isOnlySearch ? "전체보기" : "조건 모두 지우기"}</Button></Empty>}
       </div>
       {isFetchNextPageError ? <div className="mt-9"><LoadFailed what="다음 옷을" error={error} onRetry={() => void fetchNextPage()} /></div> : hasNextPage && <div key={products.length} ref={more} className="mt-9"><ProductsLoading /></div>}
 
-      <Sheet title="필터" open={filterOpen} onClose={() => setFilterOpen(false)} action={<Button className="w-full" onClick={() => setFilterOpen(false)}>옷 {total}벌 보기</Button>}>{filterOpen && filters}</Sheet>
+      <Sheet title="필터" open={filterOpen} onClose={() => setFilterOpen(false)} action={<Button className="w-full" onClick={() => setFilterOpen(false)}>옷 {total}벌 보기</Button>}>{filterOpen && <>{filters}<div className="mt-5">{wornToggle}</div></>}</Sheet>
     </div>
   );
 }
