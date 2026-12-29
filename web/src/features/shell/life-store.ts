@@ -1,4 +1,5 @@
 "use client";
+import type { WrittenRepairReview } from "@/features/care/repair-rules";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Receiver, ReviewFit } from "@/api/contract";
@@ -73,6 +74,7 @@ type LifeState = {
   posts: Post[];
   comments: Record<string, { name: string; text: string }[]>;
   reviews: WrittenReview[];
+  repairReviews: WrittenRepairReview[];
   friends: Friend[];
   gifts: Gift[];
   repairs: Repair[];
@@ -96,7 +98,7 @@ const empty = () => ({
   looks: SERVER ? [] : [sampleLook],
   photoClothes: [], posts: samplePosts,
   comments: { p1: [{ name: "수아", text: "코트 색 뭐예요?" }, { name: "하린", text: "차콜이에요." }], p3: [{ name: "유나", text: "올리브 잘 어울려요. 사세요!" }], p9: [{ name: "수아", text: "사세요. 두 번 사세요." }, { name: "민재", text: "검정 바지랑 딱이에요." }], p7: [{ name: "하린", text: "몇 cm 줄이셨어요?" }, { name: "서연", text: "6cm요!" }] },
-  reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], searches: [], counted: { day: "", words: [] }, taste: null, togetherId: null, marks: {},
+  reviews: ownReviews, repairReviews: [], friends: sampleFriends, gifts: [], repairs: [], searches: [], counted: { day: "", words: [] }, taste: null, togetherId: null, marks: {},
 });
 
 export const useLife = create<LifeState>()(

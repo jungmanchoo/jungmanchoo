@@ -9,8 +9,10 @@ import { won } from "@/features/catalog/sample-products";
 import { Mannequin } from "@/features/fit/mannequin";
 import { mendText } from "@/features/fit/mending";
 import type { RepairShop } from "@/api/contract";
-import { daysText, repairShops } from "@/features/checkout/order-rules";
+import { useRepairShops } from "@/api/queries";
+import { daysText } from "@/features/checkout/order-rules";
 import { useOwned } from "@/features/closet/use-owned";
+import { ShopReviews } from "./repair-review-sheets";
 import { useLife } from "@/features/shell/life-store";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { MemberOnly, Page } from "@/features/shell/parts";
@@ -32,10 +34,26 @@ type Cloth = Choice & { isOwned: boolean };
 const isSameCloth = (a: Choice, b: Choice) => a.productId === b.productId && a.size === b.size && a.colorName === b.colorName;
 
 export function ShopPick({ shops, value, onChange }: { shops: RepairShop[]; value: string | null; onChange: (id: string) => void }) {
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const opened = shops.find(({ id }) => id === openedId);
+  const hasReviews = shops.some(({ reviewCount }) => reviewCount > 0);
   return (
-    <fieldset><legend className="mb-2 font-bold">수선 맡길 곳</legend><div className="grid gap-2">
-      {shops.map((shop) => <button key={shop.id} type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-stone-300 px-4 text-left aria-pressed:border-ink aria-pressed:bg-sunlight"><b className="flex-1">{shop.name}</b><span className="w-20 text-right">{daysText(shop.days)} 걸림</span><span className="w-20 text-right font-bold">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></button>)}
-    </div></fieldset>
+    <>
+      <fieldset><legend className="mb-2 font-bold">수선 맡길 곳</legend><div className="grid gap-2">
+        {shops.map((shop) => (
+          <div key={shop.id} className="flex gap-2">
+            <button type="button" aria-pressed={value === shop.id} onClick={() => onChange(shop.id)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl border-2 border-stone-300 px-4 py-2 text-left aria-pressed:border-ink aria-pressed:bg-sunlight">
+              <span className="min-w-0 flex-1"><b className="block wrap-anywhere">{shop.name}</b><span className="block text-[15px] text-stone-600">{shop.starAverage === null ? "후기 없음" : <><span aria-hidden>★ </span><span className="sr-only">별점 </span>{shop.starAverage.toFixed(1)} 후기 {shop.reviewCount}</>}</span></span>
+              <span className="shrink-0 text-right"><span className="block">{daysText(shop.days)} 걸림</span><span className="block font-bold">{shop.extra ? `+${won(shop.extra)}` : "추가 없음"}</span></span>
+            </button>
+            {shop.reviewCount > 0
+              ? <button type="button" aria-label={`${shop.name} 후기 보기`} onClick={() => setOpenedId(shop.id)} className="press min-h-11 w-20 shrink-0 rounded-xl border-2 border-stone-300 text-[15px] font-bold hover:border-ink">후기 보기</button>
+              : hasReviews && <span className="w-20 shrink-0" />}
+          </div>
+        ))}
+      </div></fieldset>
+      {opened && <ShopReviews shop={opened} onClose={() => setOpenedId(null)} />}
+    </>
   );
 }
 
@@ -55,20 +73,25 @@ function Care({ member, owned }: { member: Member; owned: Owned[] }) {
   const [tab, setTab] = useState<"fix" | "make">("fix");
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<string[]>([...amountsOf(clothes[0]?.mend).keys()]);
-  const [shopId, setShopId] = useState("a");
+  const shops = useRepairShops();
+  const [pickedShopId, setShopId] = useState<string | null>(null);
   const [fabric, setFabric] = useState<keyof typeof fabrics>("cotton");
   const [paint, setPaint] = useState<string>("네이비");
   const [ease, setEase] = useState<"slim" | "straight" | "wide">("straight");
   const [length, setLength] = useState(0);
-  const shop = repairShops.find(({ id }) => id === shopId)!;
+  const shop = shops.data?.find(({ id }) => id === pickedShopId) ?? shops.data?.[0];
+  // 수선집을 고를 수 없을 때 그 자리에 보여 주는 것
+  const noShop = shops.isPending ? <BoxLoading className="h-44" />
+    : !shops.data ? <LoadFailed what="수선집을" error={shops.error} onRetry={() => void shops.refetch()} />
+    : !shop && <p className="rounded-xl bg-stone-100 px-5 py-6 text-center">지금 맡길 수 있는 수선집이 없어요.</p>;
   const cloth = clothes[Math.min(index, clothes.length - 1)];
   const product = cloth && findProduct(cloth.productId)!;
   const kind = product?.kind;
   const amounts = amountsOf(cloth?.mend);
   const options = works[kind === "pants" || kind === "skirt" ? "bottom" : "upper"];
-  const fixPrice = options.filter(([name]) => chosen.includes(name)).reduce((sum, [, price]) => sum + price, 0) + shop.extra;
+  const fixPrice = options.filter(([name]) => chosen.includes(name)).reduce((sum, [, price]) => sum + price, 0) + (shop?.extra ?? 0);
   const makePrice = 59000 + fabrics[fabric].price;
-  const send = (title: string, detail: string, price: number) => { put({ repairs: [{ id: crypto.randomUUID(), title, detail, shop: shop.name, price }, ...repairs] }); router.push("/me/repairs"); };
+  const send = (title: string, detail: string, price: number) => { if (!shop) return; put({ repairs: [{ id: crypto.randomUUID(), title, detail, shop: shop.name, price }, ...repairs] }); router.push("/me/repairs"); };
   const room = { slim: 0, straight: 1.5, wide: 5 }[ease];
   const garment = { kind: "pants" as const, size: "M", estimated: [], thighFlatCm: null, frontRiseCm: null, backRiseCm: null, lengthCm: null, waistFlatCm: member.body.waistGirthCm / 2 + 0.8, hipFlatCm: member.body.hipGirthCm / 2 + 2 + room, hemFlatCm: { slim: 16, straight: 20, wide: 28 }[ease], inseamCm: member.body.inseamCm + length };
   return (
@@ -81,9 +104,9 @@ function Care({ member, owned }: { member: Member; owned: Owned[] }) {
           <div className="grid gap-6">
             {cloth.mend && <p className="rounded-xl bg-sunlight px-4 py-3"><b>비교 화면에서 저장한 수선: {cloth.mend}</b>{/늘림/.test(cloth.mend) && <span className="block">늘리는 수선은 수선집에 먼저 물어봐야 해서 함께 맡기지 않아요.</span>}</p>}
             <fieldset><legend className="mb-2 font-bold">고칠 곳</legend>{options.map(([name, price]) => <label key={name} className="flex min-h-13 items-center gap-3 border-b border-stone-200 text-lg"><input type="checkbox" checked={chosen.includes(name)} onChange={(event) => setChosen(event.target.checked ? [...chosen, name] : chosen.filter((item) => item !== name))} className="size-5 accent-ink" /><span className="flex-1">{name}{amounts.get(name) && ` ${amounts.get(name)}`}</span><b>{won(price)}</b></label>)}</fieldset>
-            <ShopPick shops={repairShops} value={shopId} onChange={setShopId} />
+            {noShop || <ShopPick shops={shops.data!} value={shop!.id} onChange={setShopId} />}
             {cloth.isOwned
-              ? <Button disabled={chosen.length === 0} onClick={() => send(product.name, chosen.map((name) => [name, amounts.get(name)].filter(Boolean).join(" ")).join(", "), fixPrice)}>{chosen.length ? `${won(fixPrice)} 맡기기` : "맡기기"}</Button>
+              ? <Button disabled={!shop || chosen.length === 0} onClick={() => send(product.name, chosen.map((name) => [name, amounts.get(name)].filter(Boolean).join(" ")).join(", "), fixPrice)}>{chosen.length ? `${won(fixPrice)} 맡기기` : "맡기기"}</Button>
               : <div className="grid gap-2"><p>아직 사지 않은 옷이에요. 옷을 산 뒤에 맡길 수 있어요.</p><ButtonLink href={`/products/${product.id}`}>상품 보러 가기</ButtonLink></div>}
           </div>
         </div>
@@ -95,7 +118,8 @@ function Care({ member, owned }: { member: Member; owned: Owned[] }) {
             <Choices legend="색" value={paint} onChange={setPaint} options={paints.map(([name]) => ({ value: name, label: name }))} />
             <Choices legend="통" value={ease} onChange={setEase} options={[{ value: "slim", label: "좁게" }, { value: "straight", label: "일자" }, { value: "wide", label: "넓게" }]} />
             <label className="font-bold"><span className="flex justify-between">길이<output className="text-xl font-black">{length === 0 ? "발목에 딱" : length < 0 ? `${-length}cm 짧게` : `${length}cm 길게`}</output></span><input type="range" aria-label="길이" min={-12} max={4} value={length} onChange={(event) => setLength(Number(event.target.value))} className="h-11 w-full accent-ink" /></label>
-            <Button onClick={() => send("맞춤 바지", `${fabrics[fabric].label}, ${paint}, ${length === 0 ? "발목에 딱" : `길이 ${length}cm`}`, makePrice)}>{won(makePrice)} 제작 주문하기</Button>
+            {noShop}
+            <Button disabled={!shop} onClick={() => send("맞춤 바지", `${fabrics[fabric].label}, ${paint}, ${length === 0 ? "발목에 딱" : `길이 ${length}cm`}`, makePrice)}>{won(makePrice)} 제작 주문하기</Button>
           </div>
         </div>
       )}
