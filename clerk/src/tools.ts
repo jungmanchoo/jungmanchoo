@@ -15,7 +15,7 @@ import { colors, conditionWords, kindNames, kinds, kindsOf, readConditions, seas
 import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { opinionsIn } from "./search/opinions.js";
-import type { Vague } from "./search/narrow.js";
+import { byTurns, type Vague } from "./search/narrow.js";
 import { keepColors, onlyKind, missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
@@ -171,6 +171,8 @@ export function learn({ conversation, signal }: Turn, fact: unknown) {
 
 /* "그중에"와 "여기 있는 거"를 모델이 놓치면 보여 준 적 없는 옷이 섞인다. 뜻이 분명한 말이라 손님의 말에서도 직접 찾는다. */
 const saysPrevious = /그\s?중|이\s?중에/;
+/** 보여 준 옷 안에서 고르라는 뜻이 있는 말. "겨울에 입을 거 골라 줘"에는 없는데도 AI는 절반쯤 보여 준 옷에서만 고른다. */
+const pointsAtShown = /중에|중 ?에서|가운데|아까|방금|처음|앞에서|보여 ?[준줬]|[본봤]|이거|이것|그거|그것|저거|여기|얘|둘|셋|[두세네] ?벌|제일|가장|젤|하나만|뭐가|어느|어떤 게|순서/;
 const saysVisible = /여기\s?(있는|보이는)|이 화면/;
 /** "여기 있는 거 말고", "그중에는 없네요. 다른 거"는 그 옷들을 빼 달라는 말이고, "여기 있는 거랑 어울리는"은 다른 옷을 찾는 말이다. */
 const saysOther = /말고|빼고|다른\s?(?:거|것|옷|신발)|없(?:네|어|었|는데)|어울리|받쳐/;
@@ -209,8 +211,8 @@ function keepPrice(given: Conditions, said: Conditions, text: string) {
 function amongOf(raw: unknown, text: string, { page, conversation, earlier = conversation.shownIds }: Turn): string[] | undefined {
   const isClear = !saysOther.test(text) && !saysOtherKind.test(text);
   if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
-  if (raw === "earlier" && conversation.shownLists?.length) return [...new Set(conversation.shownLists.flat())];
-  const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
+  if (raw === "earlier" && pointsAtShown.test(text) && conversation.shownLists?.length) return [...new Set(conversation.shownLists.flat())];
+  const isPrevious = (raw === "previous" && pointsAtShown.test(text)) || (isClear && saysPrevious.test(text));
   if (isPrevious && earlier.length > 0) return earlier;
   // 가리키는 옷이 하나도 없으면 "없어요"라고 하기보다 모든 옷에서 찾는다.
   return (isPrevious || (isClear && saysVisible.test(text))) && page.visibleProductIds.length > 0 ? page.visibleProductIds : undefined;
@@ -358,7 +360,10 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
     const first = putsFirst(asked.conditions.target) ? fits : undefined;
     const order = tastes.length > 0 && !options.cheapestFirst && isOwn(asked.conditions.target) ? arrangeBy(tastes, SHOWN, first) : undefined;
     why = order?.why ?? (() => "");
-    return store.find(asked, first || order ? { ...options, first, arrange: order?.arrange, reach } : options);
+    // 취향으로 순서를 정했으면 그대로 둔다. 섞으면 피하는 옷이 앞으로 온다. 한 번에 다 보여 줄 수 있어도 섞을 까닭이 없다.
+    const isOpen = !asked.rest && !asked.conditions.kinds && !asked.conditions.types && !like && !base && !options.among && !onlyFitting && !options.cheapestFirst;
+    const mixed = isOpen && !order ? (all: Garment[]) => (all.length <= SHOWN ? all : first ? [...byTurns(all.filter(first)), ...byTurns(all.filter((one) => !first(one)))] : byTurns(all)) : undefined;
+    return store.find(asked, first || order || mixed ? { ...options, first, arrange: order?.arrange ?? mixed, reach } : options);
   };
   let found = await find(query);
   // 코드가 고른 어울리는 색은 손님 말이 아니라, 하나도 없으면 다른 조건보다 먼저 말없이 뺀다.

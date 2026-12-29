@@ -62,3 +62,24 @@ test("다른 사람이 입을 옷인데 AI가 대상을 빠뜨리면 채우고, 
   for (const text of ["엄마가 입으실 편한 옷 볼 수 있을까요", "엄마 선물로 편한 옷 볼 수 있을까요"]) expect(await saidFor(text), text).toContain("여성 조건에서");
   for (const text of ["엄마랑 놀러 갈 때 입을 편한 옷 볼 수 있을까요", "엄마 생신에 제가 입을 편한 옷 볼 수 있을까요"]) expect(await saidFor(text), text).not.toContain("여성");
 });
+
+test("새로 찾는 말이면 AI가 보여 준 옷에서만 고르라고 해도 모든 옷에서 찾는다", async () => {
+  const saidFor = async (text: string, among: string) => {
+    const conversationId = crypto.randomUUID();
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"], rest: "포근한" }])];
+    await clerk.talk("포근한 니트 좀", { conversationId });
+    clerk.state.script = [calling(["find_clothes", { among, rest: "따뜻한" }])];
+    return saidIn(await clerk.talk(text, { conversationId })).join();
+  };
+  for (const among of ["previous", "earlier"]) {
+    for (const text of ["겨울에 입을 거 골라 줘", "출근할 때 입을 거 추천해 줘"]) expect(await saidFor(text, among), `${text} ${among}`).not.toContain("보여 드린 옷 가운데");
+    for (const text of ["아까 본 것들 중에 따뜻한 거 골라 줘", "방금 보여 준 것 중에 편한 거"]) expect(await saidFor(text, among), `${text} ${among}`).toContain("보여 드린 옷 가운데");
+  }
+});
+
+test("종류도 느낌도 말하지 않으면 여러 종류를 번갈아 보여 주고 좁히는 단추를 준다", async () => {
+  clerk.state.script = [calling(["find_clothes", { season: "winter" }])];
+  const events = await clerk.talk("겨울에 입을 거 골라 줘");
+  expect(new Set(shownIn(events).map((id) => garment(id).kind)).size).toBeGreaterThan(1);
+  expect(JSON.stringify(events.filter(({ type }) => type === "offer"))).toMatch(/로 보여 줘/);
+});

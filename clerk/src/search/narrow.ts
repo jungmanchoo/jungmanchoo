@@ -23,6 +23,12 @@ export function narrowOffers(found: Garment[]): ClerkOffer[] {
   ].map((label) => ({ kind: "say", label }));
 }
 
+/** 종류를 번갈아 놓는다. 종류도 느낌도 말하지 않으면 번호 순서라, 비슷한 바지만 여섯 벌 나온다. */
+export function byTurns(found: Garment[]): Garment[] {
+  const groups = kinds.map((kind) => found.filter((one) => one.kind === kind));
+  return Array.from({ length: Math.max(0, ...groups.map(({ length }) => length)) }, (_, at) => groups.flatMap((group) => group[at] ?? [])).flat();
+}
+
 /** 글 전체가 단추와 같을 때만 고른다. 손님의 성별은 지금 다시 확인해야 맞춤 추천을 끄면 바로 빠진다. */
 export function narrowCall(text: string, vague: Vague | undefined, shopper: Shopper): Prepared | null {
   const extra = narrower.get(text.replace(/\s+/g, " ").replace(/[.?! ]+$/, "").trim());
