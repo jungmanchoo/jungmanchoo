@@ -1,6 +1,6 @@
 // 몸과 옷 사이의 빈 공간을 보여 준다: 옷을 비치게 하고, 가슴(또는 허리) 높이에서 가로로 자른 몸 선과 옷 선 사이를 칠한다
 // 치수표 숫자가 아니라 지금 화면에 있는 몸과 옷의 점으로 자른다. 그래서 움직이면 공간도 같이 변한다
-import * as T from "three";import{HEX}from"./feel.js?v=105";
+import * as T from "three";import{HEX}from"./feel.js?v=106";
 const N=96,SEG=1600,V=()=>new T.Vector3();
 const ARM=/upperarm|lowerarm|wrist|finger|metacarpal/;
 export class Space{

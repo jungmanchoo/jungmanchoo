@@ -6,7 +6,7 @@ import * as T from "three";
 export const RAMP="vec3 ramp(float v){v=clamp(v,0.,1.);vec3 c=mix(vec3(.82),vec3(.1,.42,1.),smoothstep(0.,.12,v));c=mix(c,vec3(.02,.72,.62),smoothstep(.12,.32,v));c=mix(c,vec3(.12,.75,.05),smoothstep(.32,.5,v));c=mix(c,vec3(1.,.72,.01),smoothstep(.5,.72,v));return mix(c,vec3(.9,.02,.01),smoothstep(.72,1.,v));}\n";
 // 닿는 곳의 흰 점. 천이 처음 놓인 자리(3cm 간격)에 찍으므로 옷이 움직이면 점도 같이 움직인다. 화면에 찍으면 옷이 점 밑으로 미끄러져 따로 논다
 export const DOT="vec4 touchDot(vec4 c,vec3 p){vec3 n=abs(cross(dFdx(p),dFdy(p)));vec2 q=n.z>=n.x?p.xy:p.zy;float w=max(length(fwidth(q))*.7,1e-6),d=length(mod(q,.03)-.015),r=max(.0034,1.3*w);c=mix(c,vec4(.1,.12,.18,1.),(1.-smoothstep(r+w*.9,r+w*1.8,d))*.35);return mix(c,vec4(.92,.89,.83,1.),.7*(1.-smoothstep(r-w*.5,r+w*.5,d)));}\n";
-// 여러 개를 함께 켰을 때: 조임 벽돌색, 늘어남 겨자색, 당김 청회색. 한 점에서는 가장 센 것의 색만 보이고 진할수록 세다. 닿음은 점
+// 여러 개를 함께 켰을 때: 조임 벽돌색, 늘어남 겨자색, 당김 청회색. 센 것의 색이 더 많이 보이고 진할수록 세다. 닿음은 점
 // 옷을 칠하는 색은 모두 여기서 온다. 글 옆의 색 점은 look.css의 --press, --stretch, --pull이라 바꾸면 같이 고친다
 export const HEX={press:"#b5543c",stretch:"#dfb04a",pull:"#5b8fa3"},HUE=Object.fromEntries(Object.entries(HEX).map(([k,c])=>[k,new T.Color(c).toArray()]));
 export const hueGlsl=k=>`vec3(${HUE[k].map(v=>v.toFixed(4))})`;
@@ -35,6 +35,10 @@ const ramp=v=>{if(isCalm())return CALM;let i=0;while(i<4&&v>STOP[i+1][0])i++;con
 /* 손님용 차림에서만 쓴다: 물들인 곳의 가장자리가 옷에 스미듯 풀리게, 그리기 직전의 값을 이웃 점과 고르게 섞는다. 계산한 지도는 바꾸지 않는다 */
 const LINK=new WeakMap(),linked=g=>{let L=LINK.get(g);if(L)return L;const P=g.attributes.position,ix=g.index.array,key=new Map(),id=new Uint32Array(P.count);let m=0;for(let i=0;i<P.count;i++){const k=Math.round(P.getX(i)*1e4)+","+Math.round(P.getY(i)*1e4)+","+Math.round(P.getZ(i)*1e4);if(!key.has(k))key.set(k,m++);id[i]=key.get(k)}
   const E=new Set();for(let i=0;i<ix.length;i+=3)for(let k=0;k<3;k++){const a=id[ix[i+k]],b=id[ix[i+(k+1)%3]];if(a!==b)E.add(a<b?a*1e6+b:b*1e6+a)}const e=new Uint32Array(2*E.size),c=new Float32Array(m);let j=0;for(const q of E){const a=Math.floor(q/1e6),b=q%1e6;e[j++]=a;e[j++]=b;c[a]++;c[b]++}LINK.set(g,L={id,e,c,v:new Float32Array(m),s:new Float32Array(m)});return L};
+// 여러 개를 함께 켰을 때도 색이 끊기지 않고 번지게 한다. 이웃한 점과 값을 나누고, 줄어든 가장 큰 값은 원래대로 되돌린다. 닿음은 점이라 그대로 둔다
+// 번지게 하는 계산은 세 장면에 한 번만 한다
+const turn=q=>(q.turn=(q.turn??-1)+1)%3===0;
+const one=new Map();function softenMany(g,t){const n=t.length/4;let a=one.get(n);if(!a)one.set(n,a=new Float32Array(n));for(let c=0;c<3;c++){let hi=0,lo=0;for(let i=0;i<n;i++){a[i]=t[4*i+c];if(a[i]>hi)hi=a[i]}if(hi<=.02)continue;soften(g,a,3);for(let i=0;i<n;i++)if(a[i]>lo)lo=a[i];const k=lo>0?Math.min(2.2,hi/lo):1;for(let i=0;i<n;i++)t[4*i+c]=Math.min(1,a[i]*k)}}
 function soften(g,a,rounds=10){const{id,e,c,v,s}=linked(g);for(let i=0;i<id.length;i++)v[id[i]]=a[i];for(let t=0;t<rounds;t++){s.fill(0);for(let i=0;i<e.length;i+=2){s[e[i]]+=v[e[i+1]];s[e[i+1]]+=v[e[i]]}for(let i=0;i<v.length;i++)if(c[i])v[i]+=.6*(s[i]/c[i]-v[i])}for(let i=0;i<id.length;i++)a[i]=v[id[i]]}
 export class DressFeel{
   constructor(K){this.K=K;this.c0=K.mesh.geometry.attributes.color.array.slice();this.w=new Float32Array(8);this.w[0]=1;this.heat=new T.BufferAttribute(new Float32Array(K.n),1);this.over=overlay(K.mesh.geometry,this.heat,1);K.mesh.add(this.over.lines)}
@@ -58,7 +62,7 @@ export class Feel{
     const u=this.down>.015?this.u:1;if(Math.abs(u-this.drawn)>1e-3){this.drawn=u;const a=this.P.array,o=this.p0,D=this.D;for(let i=0;i<this.n;i++){const g=u*1e-4*sm(o[3*i+1],.12,.45);for(let c=0;c<3;c++)a[3*i+c]=o[3*i+c]+g*D[3*i+c]}this.P.needsUpdate=true}
     this.paint();this.flesh(u)}
   // 점마다 0~1 값을 넣는다. 색은 그리는 순간 RAMP 가 정한다
-  paint(){if(!this.mode){this.easy.array.fill(0);this.easy.needsUpdate=true;if(this.over)this.over.lines.visible=this.over.dots.visible=false;return}/* 색을 끈 상태 */if(this.mode==="many"){const t=manyOf(this.geo);many(this,t.array,i=>sm(this.p0[3*i+1],.12,.3));t.needsUpdate=true;if(this.over)this.over.lines.visible=this.over.dots.visible=false;return}const a=this.easy.array,n=this.n,W=this.w,o=this.more?{stretch:0,pull:1,touch:2}[this.mode]:undefined;if(this.over){this.over.dots.visible=false;/* 한 가지 색으로 볼 때는 무지개색 그물이 옷 가장자리로 새어 나오지 않게 감춘다. 옷이 비치는 여유 공간 보기에서는 보인다 */this.over.lines.visible=o!==2&&(!isCalm()||document.documentElement.classList.contains("roomy"))}
+  paint(){if(!this.mode){this.easy.array.fill(0);this.easy.needsUpdate=true;if(this.over)this.over.lines.visible=this.over.dots.visible=false;return}/* 색을 끈 상태 */if(this.mode==="many"){if(!turn(this))return;const t=manyOf(this.geo);many(this,t.array,i=>sm(this.p0[3*i+1],.12,.3));softenMany(this.geo,t.array);t.needsUpdate=true;if(this.over)this.over.lines.visible=this.over.dots.visible=false;return}const a=this.easy.array,n=this.n,W=this.w,o=this.more?{stretch:0,pull:1,touch:2}[this.mode]:undefined;if(this.over){this.over.dots.visible=false;/* 한 가지 색으로 볼 때는 무지개색 그물이 옷 가장자리로 새어 나오지 않게 감춘다. 옷이 비치는 여유 공간 보기에서는 보인다 */this.over.lines.visible=o!==2&&(!isCalm()||document.documentElement.classList.contains("roomy"))}
     if(o!==undefined){const u=[.2,2,.1][o],top=[RANGE.stretch,RANGE.pull][o];for(let i=0;i<n;i++){let p=0;for(let k=0;k<this.N;k++)if(W[k]>.01)p+=W[k]*this.more[(this.N*o+k)*n+i];p*=u;a[i]=o===2?(p<=5?1:0):Math.min(1,p/top)}this.easy.needsUpdate=true;return}
     for(let i=0;i<n;i++){let p=0;for(let k=0;k<this.N;k++)if(W[k]>.01)p+=W[k]*this.map[k*n+i];a[i]=Math.min(1,p/100/RANGE.press)*sm(this.p0[3*i+1],.12,.3)/* 발등에 쌓인 천의 무게는 조임이 아니라서 뺀다 */}if(isCalm())soften(this.link,a);this.easy.needsUpdate=true}
   flesh(u){let p=0;for(let k=0;k<this.N;k++)p+=this.w[k]*(this.waist[k]??this.waist[0]);const h=Math.min(.012,Math.max(0,p-.5)*.0095),y=this.top-this.down*u;if(Math.abs(h-this.h)<1e-4&&Math.abs(y-this.y)<1e-3)return;this.h=h;this.y=y;const P=this.B.position.array,N=this.B.normal.array,b=this.b0,m=this.n0;
@@ -83,7 +87,7 @@ class Heat{
 export class TopFeel extends Heat{
   constructor(buf,A){super(buf,A.upper.geometry.attributes.position.count);this.geo=A.upper.geometry;this.easy=A.upper.geometry.attributes.easy;this.e0=this.easy.array.slice()}
   // arm: 팔을 앞으로 든 정도 0~1, sit: 앉은 정도 0~1
-  step(dt,arm,sit){const c=v=>Math.min(1,Math.max(0,v)),w=[0,0,0,0,0,0,0,0];w[5]=c(sit);w[1]=c(arm)*(1-w[5]);w[0]=1-w[5]-w[1];this.fill(dt,w);if(this.mode==="many"){const t=manyOf(this.geo);many(this,t.array);t.needsUpdate=true;return}this.easy.array.set(this.v);if(isCalm()&&this.mode==="press")soften(this.geo,this.easy.array);this.easy.needsUpdate=true}
+  step(dt,arm,sit){const c=v=>Math.min(1,Math.max(0,v)),w=[0,0,0,0,0,0,0,0];w[5]=c(sit);w[1]=c(arm)*(1-w[5]);w[0]=1-w[5]-w[1];this.fill(dt,w);if(this.mode==="many"){if(!turn(this))return;const t=manyOf(this.geo);many(this,t.array);softenMany(this.geo,t.array);t.needsUpdate=true;return}this.easy.array.set(this.v);if(isCalm()&&this.mode==="press")soften(this.geo,this.easy.array);this.easy.needsUpdate=true}
   off(){this.easy.array.set(this.e0);this.easy.needsUpdate=true}
 }
 export class SkirtFeel extends Heat{
