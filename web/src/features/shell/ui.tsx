@@ -7,6 +7,8 @@ const buttonStyles = {
   dark: "bg-ink text-white hover:bg-black",
   line: "border-2 border-ink bg-white hover:bg-stone-100",
   yellow: "border-2 border-ink bg-sun hover:bg-[#ffcb2e]",
+  /** 내 옷장에서 입어 보러 가는 단추 */
+  wear: "bg-wear text-white hover:bg-[#1e40af]",
 };
 const buttonBase =
   "press inline-flex min-h-13 items-center justify-center gap-2 rounded-xl px-5 font-bold disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-200 disabled:text-stone-500";
