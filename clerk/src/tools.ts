@@ -18,6 +18,7 @@ import type { Vague } from "./search/narrow.js";
 import { missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
+import { kindsForPlace } from "./search/worn-with.js";
 import type { CartLine } from "./shop-cart.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
@@ -31,6 +32,8 @@ export type Turn = {
   store: Pick<GarmentStore, "find" | "byIds" | "storedMeaning" | "reviewsOf" | "reviewed">;
   shopper: Shopper;
   page: PageView;
+  /** 지금 보고 있는 상품 */
+  looking?: Garment;
   conversation: Conversation;
   /** 손님이 이번에 한 말 */
   text: string;
@@ -274,7 +277,9 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   // 여기 없는 성별을 말했으면 다른 옷의 이야기일 수 있어, AI가 이 옷에 건 것과 같을 때만 손님의 말로 본다.
   const spoken = readQuery(turn.text).conditions.target;
   if (spoken === query.conditions.target) said.target ??= spoken;
-  if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = said.kinds ?? partners[base.kind];
+  // "바지는 이걸로 정했고 윗도리"처럼 보고 있는 옷도 말하므로 그 종류는 뺀다.
+  const others = said.kinds?.filter((kind) => kind !== base?.kind) ?? [];
+  if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = others.length > 0 ? others : kindsForPlace(words, partners[base.kind]);
   // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
   if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;
   // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
