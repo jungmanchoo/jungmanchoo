@@ -6,6 +6,7 @@ import type { Prepared } from "./fixed.js";
 import { bestOf, fitSizes, mainPart } from "./fit/room.js";
 import { findSize, object, quoted, sizeAnswer, subject, topic } from "./fit/words.js";
 import { type BodyProfile, type Conditions, type FactField, factNames, type Garment, type Kind, type ReadQuery, type SizePart, sizeParts, type SizeRow } from "./garment.js";
+import { recallShown } from "./recall.js";
 import type { ReviewDigest } from "./garments/reviews.js";
 import type { GarmentStore } from "./garments/store.js";
 import type { Tool } from "./llm.js";
@@ -137,7 +138,7 @@ export const tools: Tool[] = [
   }, ["field", "about"]),
 ];
 
-export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요", compare_clothes: "옷을 견줘 보고 있어요", answer_cart: "장바구니를 보고 있어요" };
+export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요", compare_clothes: "옷을 견줘 보고 있어요", answer_cart: "장바구니를 보고 있어요", recall_shown: "앞에서 본 옷을 찾고 있어요" };
 
 export async function runTool(name: string, raw: Record<string, unknown>, turn: Turn): Promise<Result> {
   if (name === "find_clothes") return findClothes(raw, turn);
@@ -147,6 +148,7 @@ export async function runTool(name: string, raw: Record<string, unknown>, turn: 
   if (name === "compare_clothes") return compareClothes(raw, turn);
   // 장바구니는 화면의 단추로만 읽는다. AI의 도구 목록에 없고, AI가 지어 부르면 없는 도구다.
   if (name === "answer_cart" && turn.prepared?.name === name) return answerCart(raw.about, turn);
+  if (name === "recall_shown" && turn.prepared?.name === name) return recallShown(raw, turn);
   return { content: `${name}이라는 도구는 없음`, unfinished: true };
 }
 
@@ -157,7 +159,7 @@ export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: 
 /** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
 async function chosen(raw: unknown, { page, conversation, earlier, store }: Turn): Promise<Garment | null> {
   const id = typeof raw === "string" && raw !== "" ? raw : page.productId;
-  if (!id || ![page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds, ...(conversation.everShown ?? [])].includes(id)) return null;
+  if (!id || ![page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds, ...(conversation.shownLists ?? []).flat()].includes(id)) return null;
   return (await store.byIds([id]))[0] ?? null;
 }
 const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것", unfinished: true };
@@ -207,7 +209,7 @@ function keepPrice(given: Conditions, said: Conditions, text: string) {
 function amongOf(raw: unknown, text: string, { page, conversation, earlier = conversation.shownIds }: Turn): string[] | undefined {
   const isClear = !saysOther.test(text) && !saysOtherKind.test(text);
   if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
-  if (raw === "earlier" && conversation.everShown?.length) return conversation.everShown;
+  if (raw === "earlier" && conversation.shownLists?.length) return [...new Set(conversation.shownLists.flat())];
   const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
   if (isPrevious && earlier.length > 0) return earlier;
   // 가리키는 옷이 하나도 없으면 "없어요"라고 하기보다 모든 옷에서 찾는다.

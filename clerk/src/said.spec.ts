@@ -20,7 +20,7 @@ test("바로 앞이 아니라 더 앞에서 보여 준 옷도 다시 묻는다",
   clerk.state.script = [calling(["read_product", { productId: knit, field: "material", about: "소재" }])];
   expect(saidIn(await clerk.talk("맨 처음 보여 준 니트 소재가 뭐라고 했죠", { conversationId })).join()).toContain(`${garment(knit!).name}의 소재`);
   clerk.state.script = [calling(["find_clothes", { among: "earlier", types: ["니트"], cheapestFirst: true }])];
-  const events = await clerk.talk("처음에 본 니트 중에 제일 싼 게 얼마였죠", { conversationId });
+  const events = await clerk.talk("처음에 본 니트를 싼 순서로 얼마인지 볼래요", { conversationId });
   const [cheapest] = shownIn(events);
   expect(garment(cheapest!).type).toBe("니트");
   expect(saidIn(events).join()).toContain(`가장 싼 옷은 ${garment(cheapest!).price.toLocaleString("en-US")}원이에요.`);

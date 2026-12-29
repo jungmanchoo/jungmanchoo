@@ -1,6 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkOffer, type ClerkRequest, isRecord } from "./contract.js";
-import { type Conversation, MAX_SHOWN } from "./conversations.js";
+import { type Conversation, MAX_LISTS } from "./conversations.js";
 import type { Garment, Kind } from "./garment.js";
 import { compareCall, compareLabel } from "./compare.js";
 import { fixedCall, type Prepared, smallTalk, sureOffers } from "./fixed.js";
@@ -8,6 +8,7 @@ import { object } from "./fit/words.js";
 import { checkWords } from "./guard.js";
 import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
+import { recallCall } from "./recall.js";
 import { kindNames, readConditions, won } from "./search/conditions.js";
 import { fitCall, followUp, hintedSearch, questionCall, reviewCall, reviewedSearch } from "./search/known.js";
 import { narrowCall, narrowOffers } from "./search/narrow.js";
@@ -100,7 +101,7 @@ export class Clerk {
       send(event);
       if (event.type === "say") said.push(event.text);
       // 끊긴 답이면 send가 멈추므로, 손님이 본 옷만 "그중에"의 대상이 된다.
-      if (event.type === "products") { conversation.shownIds = jobs.show(event.productIds); conversation.lastShown = event.productIds; conversation.everShown = [...new Set([...(conversation.everShown ?? []), ...event.productIds])].slice(-MAX_SHOWN); conversation.isLastForOther = isForOther(turn); }
+      if (event.type === "products") { conversation.shownIds = jobs.show(event.productIds); conversation.lastShown = event.productIds; conversation.shownLists = [...(conversation.shownLists ?? []), event.productIds].slice(-MAX_LISTS); conversation.isLastForOther = isForOther(turn); }
       if (event.type === "compare") jobs.hasCompared = true;
     } };
     const { looking, visible } = await this.seen(request);
@@ -116,7 +117,7 @@ export class Clerk {
     const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
     // 글이 정해진 단추, 어느 옷인지 분명한 상품 질문과 사이즈 질문, 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없고 줄 단추도 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     // 이어지는 말은 하나만 바꾸는 말(followUp)만 코드가 답한다. 나머지는 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
-    turn.prepared = request.imageUrls.length > 0 ? undefined : narrowCall(text, vague, shopper) ?? compareCall(text, conversation) ?? fixedCall(text, looking, shopper)
+    turn.prepared = request.imageUrls.length > 0 ? undefined : narrowCall(text, vague, shopper) ?? compareCall(text, conversation) ?? await recallCall(turn) ?? fixedCall(text, looking, shopper)
       ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) ?? reviewCall(text, looking, conversation) : null)
       ?? (!page.productId ? followUp(text, conversation, lastSearch, shopper) ?? (conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) ?? reviewedSearch(text, shopper) : null) : null) ?? undefined;
     let askedAgain = false;
@@ -279,7 +280,7 @@ export class Clerk {
     const field = name === "find_clothes" ? "goesWith" : "productId";
     if (raw[field] !== FOUND) {
       // 어울리는 옷을 찾으라고 했는데 AI가 옷 번호를 빠뜨리거나 틀리면, 무엇에 어울리는지 여기서 채운다.
-      const isKnown = typeof raw.goesWith === "string" && [turn.page.productId, ...turn.page.visibleProductIds, ...(turn.earlier ?? []), ...turn.conversation.shownIds, ...(turn.conversation.everShown ?? [])].includes(raw.goesWith);
+      const isKnown = typeof raw.goesWith === "string" && [turn.page.productId, ...turn.page.visibleProductIds, ...(turn.earlier ?? []), ...turn.conversation.shownIds, ...(turn.conversation.shownLists ?? []).flat()].includes(raw.goesWith);
       const base = name === "find_clothes" && !isKnown && jobs.matching(wantedOf(readConditions(raw).conditions).kinds);
       if (base) raw.goesWith = base.id;
       else if (name === "find_clothes" && !isKnown && !turn.prepared && turn.looking && !asksMany(turn.text) && !wantedOf(readConditions(raw).conditions).kinds.includes(turn.looking.kind) && isWornWith(turn.text, turn.looking.kind)) raw.goesWith = turn.looking.id;
