@@ -91,15 +91,14 @@ export function ClosetPage() {
   const room = pickedRoom === "none" ? null : pickedRoom ?? scene.room, act = pickedAct ?? scene.act;
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
-  // 찜한 옷이 있으면 처음에 그 목록을 연다. 내 옷을 넣고 왔으면(?list=owned) 가진 옷을 그대로 둔다.
+  // 주소에 목록이 있으면(내 옷을 넣고 오면 ?list=owned, 옛 /mirror에서 오면 ?list=wearable) 그 목록을 연다. 없으면 전에 보던 목록을, 처음이면 찜한 옷을 연다.
   const opened = useRef(false);
   useEffect(() => {
     if (!wishes || opened.current) return;
     opened.current = true;
     const asked = new URLSearchParams(window.location.search).get("list");
-    if ("list" in chosen) return;
-    if (asked === "wearable") setList("wearable");
-    else if (wishes.length > 0 && asked !== "owned") setList("wishes");
+    if (asked === "owned" || asked === "wearable") setList(asked);
+    else if (!("list" in chosen) && wishes.length > 0) setList("wishes");
   }, [wishes]);
 
   // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
