@@ -299,6 +299,21 @@
       buy.disabled = data.buy.isOff;
       buy.textContent = data.buy.text ?? "";
     });
+    // 추천 사이즈는 바깥의 상품 화면이 손님의 치수로 고른 것을 따른다(fitting-page.tsx). 이 화면의 3D와 숫자는 아바타의 몸으로 잰 것이라 누구 기준인지 적는다.
+    // 로그인하지 않았거나 치수를 모르는 옷이면 오지 않고, 그때는 아바타에게 맞는 사이즈를 그대로 쓴다. size가 null이면 손님에게 맞는 사이즈가 없다
+    let mine = null;
+    const basis = make("p", { id: "basis", hidden: true });
+    const isTrimmed = () => $("trim").getAttribute("aria-pressed") === "true" && root.dataset.tab === "all";
+    // 수선 후 보기에서는 고친 치수로 다시 고른 사이즈를 권한다. 치수를 모르는 손님에게는 아바타에게 맞는 사이즈가 없을 때만, 줄이면 입을 수 있는 사이즈를 권한다
+    const before = () => mine ? mine.size : $("why").dataset.bySize || null;
+    const mended = () => { const { bySize, mend, mendSize } = $("why").dataset; return mine ? mine.after ?? null : !bySize && mend && !isOut(mend) ? mendSize : null; };
+    const bestSize = () => (isTrimmed() && mended()) || before();
+    addEventListener("message", ({ origin, source, data }) => {
+      if (origin !== location.origin || source !== parent || !data?.mine) return;
+      mine = window.mine = data.mine;
+      dispatchEvent(new Event("mine"));
+      explain(); shorten(); compareSizes();
+    });
     // 수선: 고치면 몸에 맞는 옷이면 처음부터 알려 주고, 고친 모습을 켜 보고 옷장에 넣을 수 있다
     const mendText = make("span"), after = make("button", { type: "button", id: "after", textContent: "수선한 모습 보기", onclick: () => $("trim").click() });
     const keepText = "수선 후 옷장에 저장", plain = (mend) => mend.replace(/ → [\d.]+cm/g, "");
@@ -324,37 +339,49 @@
     const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
     $("name").after(reason);
-    $("tabs").after(chart, because, $("pick"), mending, buy, $("go"));
+    $("tabs").after(basis, chart, because, $("pick"), mending, buy, $("go"));
     const tell = (title, text) => {
       const said = title + text;
       if (reason.dataset.said === said) return;
       reason.dataset.said = said;
       reason.replaceChildren(make("strong", { textContent: title }), ...(text ? [make("span", { textContent: text })] : []));
     };
+    const setBasis = () => {
+      if (!mine) return;
+      const text = isTrimmed() ? `수선 길이는 ${mine.isGuessed ? "짐작한 " : ""}내 치수, 3D는 ${mine.basis} 아바타 기준이에요` : `3D와 치수는 ${mine.basis} 아바타 기준이에요`;
+      if (basis.textContent !== text) basis.textContent = text;
+      basis.hidden = false;
+    };
     const explain = () => {
+      setBasis();
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
       if (!why.classList.contains("all") || !heads.length) return;
-      const mendSaid = mendLine(why.dataset.mendSize, why.dataset.mend);
+      const mendSaid = why.dataset.mend ? mendLine(why.dataset.mendSize, why.dataset.mend) : `${why.dataset.mendSize} 사이즈는 고칠 곳이 없어요`;
       if (mendText.textContent !== mendSaid) {
         // 다른 옷이나 사이즈로 바뀌면 다시 저장할 수 있다
         keep.textContent = keepText;
         keep.disabled = false;
         mendText.textContent = mendSaid;
+        keep.hidden = !why.dataset.mend;
       }
       const bySize = why.querySelector(".r")?.textContent ?? "";
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
-      if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
-      const [size] = sizes, { byFeel, slip } = why.dataset;
-      tell(`종합 추천 사이즈는 ${size}`, why.dataset.only || (!byFeel ? "" : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
+      const isMine = !!mine && mine.size !== (sizes[0] ?? null);
+      const after = isTrimmed() && mended(), waistCm = (why.dataset.mend ?? "").match(/허리 줄임 ([\d.]+)cm/)?.[1];
+      if (after && after !== before()) return tell(`수선하면 종합 추천은 ${after}`, `${waistCm ? `허리를 ${waistCm}cm 줄이면 ${after} 사이즈가 가장 잘 맞아요. ` : ""}수선은 따로 맡겨야 해요`);
+      if (isMine && !mine.size) return tell("맞는 사이즈가 없어요", "내 치수로 확인했어요");
+      if (!isMine && !sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
+      const size = isMine ? mine.size : sizes[0], { byFeel, slip } = why.dataset;
+      tell(`종합 추천 사이즈는 ${size}`, (!mine && why.dataset.only) || (!byFeel ? (mine ? "내 치수에 가장 잘 맞아요" : "") : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
         : slip ? `${byFeel} 사이즈는 덜 조이지만 ${slip}cm 더 흘러내려요` : `편한 옷이 좋으면 ${byFeel} 사이즈도 괜찮아요`));
     };
     /** 카드의 글에서 표에 넣을 값만 뽑는다. 부위마다 남는 cm, 움직일 때 가장 조이는 곳, 흘러내리는 정도 */
     const factsOf = (lines) => {
       const all = lines.join("\n"), where = all.match(/^(?:(.+) 때|(계단)에서) (\S+)[을를] (가장 세게|\S+보다 덜)? ?조여요/m), slip = all.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
       const facts = lines.flatMap((line) => {
-        if (/^\S+: .+로 고쳐 몸과 같아요$/.test(line)) return [[`${line.split(":")[0]} 여유`, "고치면 맞음"]];
+        if (/^\S+: .+로 고쳐 몸과 같아요$/.test(line)) return [[`${line.split(":")[0]}둘레 여유`, "수선 후 0cm"]];
         const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/);
-        return found ? [[`${found[1]} 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : [];
+        return found ? [[`${found[1]}둘레 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : [];
       });
       const tightest = /^가장 덜 조여요/m.test(all) ? "가장 덜 조임" : /거의 없어요/.test(all) ? "거의 없음" : where ? where[4]?.endsWith("보다 덜") ? "중간" : `${where[1] ? `${where[1]} 때` : "계단에서"} ${where[3]} 조임` : null;
       const force = all.match(/([\d.]+ kPa)\)/)?.[1], mend = lines.find((line) => line.startsWith("수선: "))?.slice(4);
@@ -365,7 +392,7 @@
       return new Map(facts);
     };
     const compareSizes = () => {
-      const best = $("why").dataset.bySize || null;
+      const best = bestSize();
       tellPick(best);
       if (root.dataset.tab !== "all") return;
       const columns = [...document.querySelectorAll("main:not(.off) section")].filter((card) => card.dataset.size).map((card) => {
@@ -384,13 +411,13 @@
       for (const card of document.querySelectorAll("main:not(.off) section")) {
         const view = card.querySelector(".view");
         if (!view || !card.dataset.size) continue;
-        if (!view.querySelector(".cut")) view.append(make("canvas", { className: "cut", hidden: true }));
+        if (!view.querySelector(".cut")) view.append(make("div", { className: "cut", hidden: true }, make("small", { textContent: "천과 몸 사이" }), make("canvas")));
         const { size, fit, feelFit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : [mode === "feel" ? feelFit : fit, !isMended && feel].filter(Boolean).join(" · ");
-        const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel || $("why").dataset.bySize : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 고치기 전의 종합 추천은 그대로 적고 테두리도 그 사이즈에만 둔다
-        const badge = isMended ? (isOut(mend) ? ask : size === $("why").dataset.bySize ? "종합 추천" : "수선하면 추천") : card.classList.contains("best") ? "종합 추천" : mode === "all" && size === $("why").dataset.also ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
-        card.classList.toggle("own", isOwn || badge === "편한 옷 추천");
+        const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel || bestSize() : "", isBest = mode === "all" && (mine || isTrimmed()) ? bestSize() === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
+        // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 테두리는 그중 종합 추천인 사이즈에만 둔다
+        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
+        card.classList.toggle("own", isOwn || badge === "편한 옷 추천" || mode === "all" && isBest);
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
         let extra = card.querySelector(".keep");
@@ -406,7 +433,8 @@
         cap.dataset.said = said;
         cap.replaceChildren(make("strong", { textContent: size }), ...(badge ? [make("em", { textContent: badge })] : []), ...(words ? [make("span", {}, ...words.split(" · ").map((word, i) => i ? ` · ${word}` : make("b", { textContent: word })))] : []));
       }
-      mending.hidden = mode !== "all" || !$("why").dataset.mend;
+      // 추천한 사이즈는 고칠 곳이 없어도, 다른 사이즈를 고쳐 볼 수 있으면 보여 준다
+      mending.hidden = mode !== "all" || ![...document.querySelectorAll("main:not(.off) section")].some((card) => card.dataset.mend);
     };
     watch(document.body, { childList: true, subtree: true }, () => { explain(); wrap(); shorten(); compareSizes(); });
     // 움직이는 동안의 단면을 아바타 창에서 가져와 그림의 오른쪽 아래에 겹쳐 그린다
@@ -417,9 +445,9 @@
         const isDrawn = $("trim").getAttribute("aria-pressed") !== "true" && !!map && map.width % 180 === 0 && map.height === 168;
         if (cut.hidden === isDrawn) cut.hidden = !isDrawn;
         if (!isDrawn) continue;
-        if (cut.width !== map.width) { cut.width = map.width; cut.height = map.height; cut.style.width = `${map.width / 2.4}px`; }
-        const pen = cut.getContext("2d");
-        pen.clearRect(0, 0, cut.width, cut.height);
+        const canvas = cut.lastChild, pen = canvas.getContext("2d");
+        if (canvas.width !== map.width) { canvas.width = map.width; canvas.height = map.height; cut.style.width = `${map.width / 2.4}px`; }
+        pen.clearRect(0, 0, canvas.width, canvas.height);
         pen.drawImage(map, 0, 0);
       }
     }, 100);

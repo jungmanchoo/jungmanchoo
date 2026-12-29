@@ -10,9 +10,11 @@ import { slotOf, useShop } from "@/features/shell/shop-store";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 import type { Garment3d } from "./dress-up";
-import { fileSize } from "./fitting-list";
+import { guessesGirth } from "./body";
+import { bestFit } from "./fit-rules";
+import { fileSize, useAvatar } from "./fitting-list";
 import type { CameraStart } from "./fitting-link";
-import { splitMend } from "./mending";
+import { bestMended, type Mends, myFit, splitMend } from "./mending";
 import { pickScene, type Scene } from "./scene";
 
 /** 비교 화면이 추천한 사이즈를 담는 단추. 단추는 안쪽 화면(guest.js)에 있고, 글과 하는 일은 여기서 정한다. colorName은 상품 화면에서 고른 색이다. */
@@ -50,7 +52,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   // 옷장과 최근 본 옷을 보고 어울리는 장소와 동작부터 보여 준다. 화면이 다시 열리지 않게 처음 한 번만 고른다.
   const { data, isPending } = useProduct(productId);
   const product = data?.product;
-  const { recent, owned, wearing } = useShop();
+  const { member, recent, owned, wearing } = useShop();
   const [scene, setScene] = useState<Scene | null>(null);
   if (!scene && !isPending) setScene(pickScene([product], [...recent, ...owned.map((item) => item.productId), ...Object.values(wearing).map((item) => item?.productId)].map((id) => (id ? findProduct(id) : null))));
   const spot: Record<string, string> = scene && scene.room !== "fitting" ? { place: scene.room } : {};
@@ -62,6 +64,19 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   // 안쪽 화면이 새로 열리면 같은 사이즈를 다시 알려 온다. 그때도 단추를 다시 그리게 객체로 둔다.
   const [pick, setPick] = useState<{ size: string | null }>({ size: null });
   const buy = useBuy(productId, pick.size, color);
+  // 추천 사이즈는 상품 화면처럼 손님의 치수로 고른다. 비교 화면은 아바타의 몸으로 재서 그대로 두면 다른 사이즈를 권할 수 있다. 수선 길이도 손님의 치수로 재게 사이즈마다 여유를 함께 넘긴다. 같은 창 안에서만 주고받고 주소에는 적지 않는다.
+  const avatar = useAvatar(product, bodyId);
+  const best = member && product ? bestFit(member.body, product, member.preference) : null;
+  const canPick = !camera && !!avatar && !!best?.known;
+  const mySize = canPick && best.wearable ? avatar.sizes.get(best.garment.size) ?? best.garment.size : null;
+  // 무엇을 고칠지는 비교 화면이 정한다(fit_compare.html의 mends). 그 답을 받아, 고친 치수로 다시 고른 사이즈를 돌려준다.
+  const [mends, setMends] = useState<Mends>({});
+  const fileOf = (name: string) => avatar?.sizes.get(name);
+  const mendedSize = canPick ? bestMended(member!.body, product!, member!.preference, ({ size }) => mends[fileOf(size) ?? ""]) : null;
+  const mine = canPick ? JSON.stringify({
+    size: mySize, after: mendedSize && fileOf(mendedSize), basis: avatar.basis, isGuessed: guessesGirth(member!),
+    sizes: Object.fromEntries(product!.sizes.flatMap((garment) => { const file = fileOf(garment.size); return file ? [[file, myFit(member!.body, garment, member!.preference)]] : []; })),
+  }) : null;
   const press = useEffectEvent(() => { if (!buy.isOff) buy.run(); });
   const canOpen = !!bodyId && !!garmentId;
   useEffect(() => {
@@ -70,6 +85,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
       if (data?.fail) setState("failed");
       if (data && "pick" in data) setPick({ size: data.pick });
       if (data?.buy) press();
+      if (data?.mends) setMends(data.mends);
       // 3D 파일의 사이즈 "M"은 사이트에서 "M(30)"일 수 있다.
       const garment = product?.sizes.find(({ size }) => size === data?.keep?.size || size.replace(/\(.*\)$/, "") === data?.keep?.size);
       if (!product || !garment || typeof data.keep.mend !== "string") return;
@@ -93,6 +109,8 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   }, [product, productId, color, wear, looks, put]);
   useEffect(() => () => watch.current?.disconnect(), []);
   useEffect(() => { frame.current?.contentWindow?.postMessage({ buy: { text: buy.text, isOff: buy.isOff } }, window.location.origin); }, [pick, buy.text, buy.isOff]);
+
+  useEffect(() => { if (mine) frame.current?.contentWindow?.postMessage({ mine: JSON.parse(mine) }, window.location.origin); }, [pick, mine]);
 
   // 안에서 비교 화면과 웹캠 화면을 오갈 때마다 불린다.
   const fitHeight = () => {
