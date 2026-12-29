@@ -62,7 +62,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   const spot: Record<string, string> = place ? place !== "fitting" ? { place } : {} : scene && scene.room !== "fitting" ? { place: scene.room } : {};
   const src = camera
     ? `/fitting/webcam_tryon.html?${new URLSearchParams({ body: bodyId, product: under?.garment ?? garmentId, ...(under && { size: under.size }), ...(camera === "top" ? { top: garmentId, ts: size } : { size }), item: productId, from: "mirror", ...(mend && { mend: mend.text, mendw: mend.isTop ? "top" : "low" }), ...spot, [start ?? "follow"]: "" })}`
-    : `/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId, ...spot, ...(scene && { do: scene.act }) })}`;
+    : `/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId, ...spot, ...(scene && { do: scene.act }), ...(scene?.isDefault && { default: "1" }) })}`;
   const wear = useShop((state) => state.wear);
   const { looks, put } = useLife();
   // 안쪽 화면이 새로 열리면 같은 사이즈를 다시 알려 온다. 그때도 단추를 다시 그리게 객체로 둔다.
