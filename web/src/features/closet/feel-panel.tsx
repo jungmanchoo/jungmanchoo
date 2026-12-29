@@ -21,7 +21,7 @@ export function FeelPanel({ group }: { group: RefObject<AvatarGroup> }) {
     return () => window.clearInterval(timer);
   }, [group]);
   return (
-    <figure hidden={!isDrawn} className="pointer-events-none absolute bottom-3 right-3 w-[150px] rounded-lg bg-white/85 px-1 py-1.5 text-center">
+    <figure hidden={!isDrawn} className="pointer-events-none absolute bottom-3 right-3 w-[190px] rounded-lg bg-white/85 px-1 py-1.5 text-center">
       <figcaption className="text-xs font-bold">천과 몸 사이</figcaption>
       <canvas ref={canvas} role="img" aria-label="천과 몸 사이의 단면" className="mt-0.5 w-full" />
     </figure>
