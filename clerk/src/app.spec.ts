@@ -308,6 +308,17 @@ test("화면이 연결을 끊거나 새로 말하면 AI 부르기를 멈춘다",
   expect(readEvents(await first)).toEqual([{ type: "error", code: "REPLACED", message: expect.any(String) }]);
 });
 
+test("사진: 화면이 줄인 큰 사진도 말과 함께 받고, 본문이 너무 크면 거절한다", async () => {
+  const photo = (size: number) => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(size)]).toString("base64")}`;
+  clerk.state.script = [calling(["find_clothes", { types: ["슬랙스"], colors: ["black"] }])];
+  expect(shownIn(await clerk.talk("이런 거 있어요?", { imageUrls: [photo(1_500_000)] })).length).toBeGreaterThan(0);
+  expect(JSON.stringify(clerk.state.heard)).not.toContain("base64");
+  const page = { path: "/", visibleProductIds: [] };
+  const refused = await clerk.send({ conversationId: crypto.randomUUID(), text: "", imageUrls: [photo(4_000_000)], page });
+  expect(refused.status).toBe(413);
+  expect(await refused.json()).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
+});
+
 test("사진: 글로 바꿔 옷을 찾고, 허락하지 않은 주소면 까닭을 알려 준다", async () => {
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(20)]);
   const { origin, server } = await serve((_, response) => response.end(png));

@@ -33,7 +33,8 @@ export class AppModule {
 export async function createApp(settings: Settings, outside: Outside, options: { logger?: false } = {}): Promise<NestExpressApplication> {
   // Nest는 기본으로 폼(urlencoded)도 읽는다. 다른 사이트의 폼이 손님의 쿠키로 말을 걸 수 없게 JSON만 읽는다.
   const app = await NestFactory.create<NestExpressApplication>(AppModule.with(settings, outside), { ...options, bodyParser: false });
-  app.useBodyParser("json");
+  // 화면이 줄인 사진(긴 쪽 1024px)이 함께 온다.
+  app.useBodyParser("json", { limit: "3mb" });
   // 한 곳에서 너무 많이 부르는지 IP로 센다. 사설망에 있는 우리 프록시가 적어 준 주소만 믿는다.
   app.set("trust proxy", "loopback, linklocal, uniquelocal");
   app.enableCors({ origin: settings.webOrigin, credentials: true });

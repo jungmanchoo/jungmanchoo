@@ -924,6 +924,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 - 껄룩이 서버는 `GET /me/memories`가 200이나 401을 답할 때만 `remember` 버튼을 보냅니다.
 - 담기와 판매자에게 묻기는 껄룩이 서버가 직접 하지 않습니다. `offer`로 버튼을 보내고, 손님이 누르면 화면이 쇼핑몰 서버를 부릅니다.
 
+- 화면은 사진의 긴 쪽을 1024px로 줄여 보냅니다. 서버는 사진을 AI에게 보내 옷만 글로 읽고, 사진은 저장하거나 로그에 남기지 않습니다. 대화에는 읽은 글만 남습니다.
 - `conversationId`는 `crypto.randomUUID()`로 만든 값만 받습니다. 로그인하지 않은 손님의 대화를 이 번호로만 구별하기 때문입니다.
 
 답을 시작하기 전의 오류는 SSE가 아니라 1번의 `ApiError`로 보냅니다.
@@ -931,6 +932,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 | 언제 | code | 뜻 |
 |---|---|---|
 | 답하기 전 | 400 `BAD_REQUEST` | 값이 틀림 |
+| 답하기 전 | 413 `PAYLOAD_TOO_LARGE` | 본문이 3MB를 넘음 |
 | 답하기 전 | 415 `UNSUPPORTED_MEDIA_TYPE` | JSON이 아님 |
 | 답하기 전 | 429 `TOO_MANY_REQUESTS` | 너무 자주 보냄 |
 | 답하는 중 | `REPLACED` | 같은 대화에 새 말이 옴 |
@@ -942,7 +944,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 type ClerkRequest = {
   conversationId: string;
   text: string;
-  imageUrls: string[]; // 세 장까지. 사진 올리는 화면이 생길 때까지는 늘 []
+  imageUrls: string[]; // 세 장까지. 화면이 줄인 사진의 data URL(JPG, PNG, WEBP)이나, 껄룩이 서버의 IMAGE_ORIGINS에 있는 사진의 주소. 없으면 []
   page: {
     path: string;
     productId?: string; // productId, size, colorName은 상품 화면에서만 옴

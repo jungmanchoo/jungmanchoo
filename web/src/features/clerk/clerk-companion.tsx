@@ -1,5 +1,5 @@
 "use client";
-import { ArrowUp, X } from "lucide-react";
+import { ArrowUp, Camera, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { findProduct, useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { fitLabel, bestFit, measureFit } from "@/features/fit/fit-rules";
 import { problemOf } from "@/features/fit/fit-words";
+import { shrink } from "@/features/member/shrink";
 import { useWork } from "@/features/seller/work-store";
 import { useAway } from "@/features/shell/away";
 import { type Member, slotOf, useShop } from "@/features/shell/shop-store";
@@ -20,7 +21,7 @@ import { ClerkMotion } from "./clerk-motion";
 import { costAt, pickSpot, readObstacles } from "./clerk-spot";
 import { type Line, turnOffClerk, useClerk, useClerkOff } from "./clerk-store";
 import type { Drop } from "./clerk-types";
-import { askAgent, conversationId } from "./agent-client";
+import { askAgent, conversationId, seesPhotos } from "./agent-client";
 import { CompareCard } from "./compare-card";
 import { dropsOf, dropWords, findWith } from "./drop-condition";
 import { loadProducts } from "./load-products";
@@ -240,14 +241,14 @@ export function ClerkCompanion() {
   const listening = useRef<AbortController | null>(null);
   // 답하는 중에 끄면 듣던 답도 멈춘다. 판매자 센터처럼 껄룩이가 없는 화면으로 갈 때는 끝까지 듣는다.
   useEffect(() => () => { if (useClerkOff.getState().off) listening.current?.abort(); }, []);
-  const listen = useCallback(async (text: string, answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>) => {
+  const listen = useCallback(async (text: string, answer: (signal: AbortSignal) => AsyncGenerator<ClerkEvent>, photo?: string) => {
     listening.current?.abort();
     const mine = new AbortController();
     listening.current = mine;
     setNudge(null);
     setDesk(true);
     set({ open: true, target: null, working: "듣고 있어요", askedOn: screenNow.current });
-    add({ from: "guest", text, path: pathNow.current });
+    add({ from: "guest", text, path: pathNow.current, photo });
     let said = null as Omit<Line, "id"> | null;
     let hasShown = false;
     const show = () => { if (said) { add(said); hasShown = true; said = null; } };
@@ -281,9 +282,9 @@ export function ClerkCompanion() {
       if (listening.current === mine) { listening.current = null; set({ working: "" }); }
     }
   }, [add, router, set]);
-  const ask = useCallback(async (words: string) => {
+  const ask = useCallback(async (words: string, photo?: string) => {
     const text = words.trim();
-    if (text) await listen(text, (signal) => askAgent({ conversationId: conversationId(), text, imageUrls: [], page: readPage(pathNow.current) }, signal));
+    if (text || photo) await listen(text, (signal) => askAgent({ conversationId: conversationId(), text, imageUrls: photo ? [photo] : [], page: readPage(pathNow.current) }, signal), photo);
   }, [listen]);
   const dropCondition = ({ condition, left }: Drop) => void listen(`${dropWords(condition)} 찾아 줘`, (signal) => findWith(left, signal));
 
@@ -496,8 +497,22 @@ const Drops = ({ drops, onDrop }: { drops: Drop[]; onDrop: (drop: Drop) => void 
   <div role="group" aria-label="뺄 조건 고르기" className="mt-3 flex flex-wrap gap-2">{drops.map((drop) => <button key={drop.condition} type="button" aria-label={`${dropWords(drop.condition)} 다시 찾기`} onClick={() => onDrop(drop)} className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-4 pr-3 font-bold hover:bg-stone-100">{drop.condition}<X size={18} aria-hidden /></button>)}</div>
 );
 
-function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, onDrop, onClose, onRest, onOff }: { lines: Line[]; working: string; path: string; /** 지금 화면에 맞는 질문 */ questions: ClerkOffer[]; /** 마지막으로 말한 뒤 다른 화면으로 옮겼는지 */ hasMoved: boolean; desk: boolean; onAsk: (text: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void; onOff: () => void }) {
+/** 보낼 사진의 긴 쪽. 옷을 알아보는 데는 이만하면 된다. */
+const PHOTO_SIDE = 1024;
+
+function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, onDrop, onClose, onRest, onOff }: { lines: Line[]; working: string; path: string; /** 지금 화면에 맞는 질문 */ questions: ClerkOffer[]; /** 마지막으로 말한 뒤 다른 화면으로 옮겼는지 */ hasMoved: boolean; desk: boolean; onAsk: (text: string, photo?: string) => void; onTake: (offer: ClerkOffer) => void; onDrop: (drop: Drop) => void; onClose: () => void; onRest: () => void; onOff: () => void }) {
   const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<string>();
+  const [problem, setProblem] = useState("");
+  const choose = async (file: File) => {
+    setProblem("");
+    try {
+      setPhoto(shrink(await createImageBitmap(file), PHOTO_SIDE));
+      field.current?.focus({ preventScroll: true });
+    } catch {
+      setProblem("이 사진을 열지 못했어요. JPG나 PNG 사진을 골라 주세요.");
+    }
+  };
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // 휴대폰에서는 자판이 바로 올라오지 않게 넓은 화면에서만 글 칸에 커서를 둔다.
@@ -515,7 +530,7 @@ function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, 
       <div ref={end} aria-live="polite" className={`grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-1 ${desk ? "pr-12 pt-3" : ""}`}>
         {lines.length === 0 && !working && <div><p className="text-[17px]">어서 오세요! 어떤 옷 찾으세요?</p><Offers offers={questions} onTake={onTake} /></div>}
         {lines.map((line, index) => line.from === "guest"
-          ? <p key={line.id} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2 text-white">{line.text}</p>
+          ? <p key={line.id} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2 text-white">{line.photo && <img src={line.photo} alt="보낸 사진" className="my-1 max-h-40 rounded-xl" />}{line.text}</p>
           : <div key={line.id}>
               {line.text && <p className="text-[17px]">{line.text}</p>}
               {line.basis && <p className="mt-1 text-[15px] text-stone-600"><b>{line.basis.label}</b> {line.basis.value}</p>}
@@ -527,9 +542,22 @@ function Talk({ lines, working, path, questions, hasMoved, desk, onAsk, onTake, 
         {showsNew && <div><p className="text-[15px] text-stone-600">이 화면에서는 이렇게 물어보세요</p><Offers offers={questions} onTake={onTake} /></div>}
         {working && <p className="text-[17px] text-stone-600">{working}<span aria-hidden className="clerk-dots" /></p>}
       </div>
-      <form className="flex shrink-0 gap-2 p-3" onSubmit={(event) => { event.preventDefault(); onAsk(text); setText(""); }}>
-        <input ref={field} id="clerk-say" aria-label="껄룩이에게 할 말" maxLength={100} autoComplete="off" placeholder={path.startsWith("/products/") ? "이 옷이 궁금하세요?" : "소개팅 때 입을 바지, 5만 원 안쪽"} value={text} onChange={(event) => setText(event.target.value)} className="field !h-12 min-w-0 flex-1 !rounded-full !text-base" />
-        <button type="submit" aria-label="말하기" disabled={!text.trim()} className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white disabled:bg-stone-300"><ArrowUp size={22} /></button>
+      {problem && <p role="alert" className="shrink-0 px-4 pt-2 text-[15px] font-bold">{problem}</p>}
+      {photo && (
+        <div className="flex shrink-0 items-center gap-3 px-4 pt-2">
+          <img src={photo} alt="보낼 사진" className="size-14 rounded-xl bg-stone-100 object-cover" />
+          <p className="min-w-0 flex-1 text-[13px] leading-snug text-stone-600">옷을 알아보려고 외부 AI 서비스에 보내요. 떼껄룩에는 저장하지 않아요.</p>
+          <button type="button" aria-label="사진 빼기" onClick={() => setPhoto(undefined)} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-stone-100"><X size={20} aria-hidden /></button>
+        </div>
+      )}
+      <form className="flex shrink-0 gap-2 p-3" onSubmit={(event) => { event.preventDefault(); if (!text.trim() && !photo) return; onAsk(text, photo); setText(""); setPhoto(undefined); setProblem(""); }}>
+        {seesPhotos && (
+          <label className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-stone-300 hover:bg-stone-100 focus-within:outline-3 focus-within:outline-offset-2"><Camera size={22} aria-hidden />
+            <input type="file" accept="image/*" aria-label="사진으로 찾기" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void choose(file); }} />
+          </label>
+        )}
+        <input ref={field} id="clerk-say" aria-label="껄룩이에게 할 말" maxLength={100} autoComplete="off" placeholder={path.startsWith("/products/") ? "이 옷이 궁금하세요?" : "소개팅 때 입을 바지"} value={text} onChange={(event) => setText(event.target.value)} className="field !h-12 min-w-0 flex-1 !rounded-full !text-base" />
+        <button type="submit" aria-label="말하기" disabled={!text.trim() && !photo} className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white disabled:bg-stone-300"><ArrowUp size={22} /></button>
       </form>
     </>
   );

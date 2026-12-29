@@ -25,7 +25,7 @@ export type PageView = {
 export type ClerkRequest = {
   conversationId: string;
   text: string;
-  /** 손님이 말과 함께 보낸 사진의 주소. 사진이 없으면 빈 배열이고, 사진 올리는 화면이 생기기 전까지는 늘 비어 있다. */
+  /** 손님이 말과 함께 보낸 사진. 화면이 줄인 사진의 data URL이나, 서버가 정해 둔 곳에 있는 사진의 주소. 세 장까지이고, 없으면 빈 배열 */
   imageUrls: string[];
   page: PageView;
 };

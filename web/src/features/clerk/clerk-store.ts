@@ -5,7 +5,7 @@ import type { Size } from "@/features/catalog/catalog-types";
 import type { ClerkEvent, ClerkOffer, PointTarget } from "./agent-contract";
 import type { Drop } from "./clerk-types";
 
-export type Line = { id: number; from: "guest" | "clerk"; text: string; /** 손님이 말한 화면의 주소 */ path?: string; basis?: { label: string; value: string }; productIds?: string[]; compare?: Extract<ClerkEvent, { type: "compare" }>; offers?: ClerkOffer[]; /** 옷을 못 찾았을 때 손님이 눌러서 뺄 수 있는 조건 */ drops?: Drop[] };
+export type Line = { id: number; from: "guest" | "clerk"; text: string; /** 손님이 보낸 사진. 새로고침하면 사라진다. */ photo?: string; /** 손님이 말한 화면의 주소 */ path?: string; basis?: { label: string; value: string }; productIds?: string[]; compare?: Extract<ClerkEvent, { type: "compare" }>; offers?: ClerkOffer[]; /** 옷을 못 찾았을 때 손님이 눌러서 뺄 수 있는 조건 */ drops?: Drop[] };
 
 type ClerkState = {
   lines: Line[];
@@ -55,5 +55,6 @@ export const askAgain = () => useClerk.setState(({ lines }) => {
   const offers = lines.at(-1)?.offers ?? [];
   const asked = lines.findLastIndex(({ from }) => from === "guest");
   const wasStuck = offers.some((offer) => offer.kind === "open" && (offer.path === "/login" || offer.path === "/join")) && !offers.some(({ kind }) => kind === "remember");
-  return asked >= 0 && wasStuck ? { lines: lines.slice(0, asked), request: lines[asked].text, requestPath: lines[asked].path ?? "" } : {};
+  // 사진은 다시 보내지 않으므로, 사진을 보고 한 답은 그대로 둔다.
+  return asked >= 0 && wasStuck && !lines[asked].photo ? { lines: lines.slice(0, asked), request: lines[asked].text, requestPath: lines[asked].path ?? "" } : {};
 });

@@ -63,6 +63,14 @@ test("정해 둔 곳의 사진만 data URL로 바꾼다", async () => {
   expect(await loadPhoto(`${origin}/a`, [origin], never)).toBe(`data:image/png;base64,${png.toString("base64")}`);
 });
 
+test("화면이 줄여 보낸 사진은 어디에도 묻지 않고 읽고, 이름만 사진이거나 너무 크면 받지 않는다", async () => {
+  const inline = (bytes: Buffer, type = "image/jpeg") => `data:${type};base64,${bytes.toString("base64")}`;
+  expect(await loadPhoto(inline(png), [], never)).toBe(`data:image/png;base64,${png.toString("base64")}`);
+  for (const wrong of [inline(Buffer.from("<html>")), "data:image/png;base64,", "data:image/png"]) await expect(loadPhoto(wrong, [], never), wrong).rejects.toThrow("JPG, PNG, WEBP");
+  await expect(loadPhoto(inline(Buffer.from("<html>"), "text/html"), [], never)).rejects.toThrow("이 사진은 열 수 없어요");
+  await expect(loadPhoto(inline(Buffer.concat([png, Buffer.alloc(6 * 1024 * 1024)])), [], never)).rejects.toThrow("너무 커요");
+});
+
 test("허락하지 않은 주소, 다른 곳으로 넘기는 주소, 사진이 아닌 파일, 너무 큰 파일은 받지 않는다", async () => {
   let opened = 0;
   const inside = await serve((_, response) => { opened++; response.end(png); });
