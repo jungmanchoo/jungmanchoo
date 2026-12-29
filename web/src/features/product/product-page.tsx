@@ -340,7 +340,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
             <PriceLine product={product} big />
             <button type="button" onClick={() => showPart("reviews")} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg underline-offset-4 hover:underline">
-              <Star size={18} className="fill-sun" /> {reviewCount > 0 && stars !== null && <b>{stars.toFixed(1)}</b>} 후기 {reviewCount}개
+              {reviewCount > 0 ? <><Star size={18} className="fill-sun" /> {stars !== null && <b>{stars.toFixed(1)}</b>} 후기 {reviewCount}개</> : "아직 후기가 없어요"}
             </button>
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
