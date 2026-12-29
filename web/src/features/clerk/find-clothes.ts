@@ -19,6 +19,7 @@ const kinds: { words: RegExp; kind: GarmentKind; detail?: Wish["detail"] }[] = [
   { words: /(^|[^티])셔츠/, kind: "top", detail: { label: "셔츠", value: "shirt" } },
   { words: /티셔츠|반팔/, kind: "top", detail: { label: "티셔츠", value: "plain" } },
   { words: /상의|윗옷/, kind: "top" },
+  { words: /원피스/, kind: "dress" },
 ];
 const colors: { words: RegExp; label: string; names: string[]; family: ColorFamily }[] = [
   { words: /검정|검은|까만|블랙/, label: "검정", names: ["검정", "블랙"], family: "black" },

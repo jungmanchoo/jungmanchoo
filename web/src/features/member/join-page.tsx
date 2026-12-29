@@ -1,7 +1,7 @@
 "use client";
 import { ShoppingBag, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { BodyPart } from "@/api/contract";
 import { useSaveBody, useSaveTaste, useSignup } from "@/api/queries";
 import { SERVER } from "@/api/server";
@@ -9,16 +9,20 @@ import { findProduct } from "@/features/catalog/products";
 import { type Body, type FitPreference, stepCm } from "@/features/fit/body";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
 import { Mannequin } from "@/features/fit/mannequin";
-import { bestChoice, Worn } from "@/features/shell/parts";
-import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
+import { useLife } from "@/features/shell/life-store";
+import { BoxLoading } from "@/features/shell/loading";
+import { useShop } from "@/features/shell/shop-store";
 import { Button, Choices } from "@/features/shell/ui";
-import { type Taste, tastes } from "@/features/today/taste-page";
+import { LookPicture } from "@/features/today/look-picture";
+import { type LookRule, makeLooks, type Taste, tastes } from "@/features/today/looks";
+import { useWardrobe } from "@/features/today/use-wardrobe";
 import { NoRealInfo } from "@/features/shell/no-real-info";
 import { AccountFields, checkAccount } from "./account-fields";
 import { BodyFields, bodyFrom, emptyDraft, infoOf } from "./body-fields";
 
 const steps = ["회원", "추구미", "체형", "내 마네킹"];
-const tasteOutfits: Record<Taste, string[]> = { neat: ["vneck", "tapered", "long-coat"], easy: ["knit", "wide-denim", "shirt-jacket"], bold: ["oxford", "wide-slacks", "crop-jacket"] };
+const tasteNames = Object.keys(tastes) as Taste[];
+const tasteRules = tasteNames.map((taste): LookRule => ({ taste, slots: ["bottom", "top", "outer"] }));
 const adjustable = [
   { key: "chestGirthCm", label: "가슴둘레" },
   { key: "waistGirthCm", label: "허리둘레" },
@@ -36,7 +40,9 @@ export function JoinPage() {
   // 체형을 넣지 않은 회원이 다시 오면 체형부터 묻는다. 가입하다가 새로고침한 손님도 여기로 온다.
   const [isLate] = useState(!!account && !joined);
   const [step, setStep] = useState(isLate ? 2 : 0);
-  const [role, setRole] = useState<"buyer" | "seller" | null>(null);
+  // 상품을 보다가 온 손님은 옷을 사려는 것이므로 어떤 회원인지 묻지 않는다.
+  const [fromProduct] = useState(!!returnTo?.startsWith("/products/"));
+  const [role, setRole] = useState<"buyer" | "seller" | null>(fromProduct ? "buyer" : null);
   const [name, setName] = useState(isLate ? account! : "");
   const [login, setLogin] = useState({ email: "", password: "" });
   const [triedAccount, setTriedAccount] = useState(false);
@@ -44,7 +50,10 @@ export function JoinPage() {
   const saveBody = useSaveBody();
   const saveTaste = useSaveTaste();
   const accountErrors = SERVER ? checkAccount(login) : {};
-  const [taste, setTaste] = useState<Taste | null>(null);
+  // 가입하기 전에 추구미를 찾아 둔 손님은 그대로 이어 간다.
+  const [taste, setTaste] = useState(useLife((state) => state.taste) as Taste | null);
+  const wardrobe = useWardrobe();
+  const tasteLooks = useMemo(() => makeLooks(wardrobe.pieces, tasteRules), [wardrobe.pieces]);
   const [draft, setDraft] = useState(emptyDraft);
   const [body, setBody] = useState<Body | null>(null);
   const [measuredParts, setMeasuredParts] = useState<BodyPart[]>([]);
@@ -85,8 +94,8 @@ export function JoinPage() {
 
       {step === 0 && (
         <section className="mt-10">
-          <h1 className="title">어떤 회원으로 시작할까요?</h1>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <h1 className="title">{!fromProduct ? "어떤 회원으로 시작할까요?" : role === "seller" ? "판매자로 가입하기" : "가입하고 내 몸에 입혀 보세요"}</h1>
+          {!fromProduct && <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {([["buyer", "구매자", "내 몸에 입혀 보고 옷을 사요", ShoppingBag], ["seller", "판매자", "내 브랜드의 옷을 올리고 팔아요", Store]] as const).map(([value, title, text, Icon]) => (
               <button key={value} type="button" aria-pressed={role === value} onClick={() => setRole(value)}
                 className="flex min-h-44 flex-col items-start justify-between rounded-2xl border-2 border-stone-300 p-6 text-left hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun">
@@ -94,7 +103,7 @@ export function JoinPage() {
                 <span><b className="block text-2xl">{title}</b><span className="text-[17px]">{text}</span></span>
               </button>
             ))}
-          </div>
+          </div>}
           <form noValidate onSubmit={(event) => { event.preventDefault(); if (Object.keys(accountErrors).length > 0) { setTriedAccount(true); document.getElementById(`account-${Object.keys(accountErrors)[0]}`)?.focus(); } else if (name.trim()) start(); }}>
             {role && <div className="enter mt-8 max-w-md empty:hidden"><NoRealInfo>실제 이름과 이메일은</NoRealInfo></div>}
             {role && <label htmlFor="join-name" className="enter mt-8 block max-w-md font-bold">이름<input id="join-name" value={name} maxLength={12} autoComplete="name" onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>}
@@ -102,17 +111,19 @@ export function JoinPage() {
             {problemOf("가입하지 못했어요.", signup.error)}
             <div className="mt-8 flex justify-end"><Button type="submit" disabled={!role || !name.trim() || signup.isPending}>가입하기</Button></div>
           </form>
+          {fromProduct && <p className="mt-6 text-stone-600">{role === "seller" ? "옷을 사고 싶으세요?" : "옷을 팔고 싶으세요?"} <button type="button" onClick={() => setRole(role === "seller" ? "buyer" : "seller")} className="min-h-11 underline underline-offset-4">{role === "seller" ? "구매자로 가입하기" : "판매자로 가입하기"}</button></p>}
         </section>
       )}
 
       {step === 1 && (
         <section className="mt-10">
           <h1 className="title">어떤 스타일을 좋아하세요?</h1>
-          <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-5">
-            {(Object.keys(tastes) as Taste[]).map((value) => (
-              <button key={value} type="button" aria-pressed={taste === value} onClick={() => setTaste(value)} className="rounded-2xl border-2 border-stone-200 bg-[#f1efec] p-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun sm:p-4">
-                <Worn body={exampleGuest.body} outfit={Object.fromEntries(tasteOutfits[value].map((id) => [slotOf(findProduct(id)!.kind), bestChoice(exampleGuest, id)]))} label="" className="h-[clamp(190px,34vw,380px)] w-full" />
-                <b className="mt-2 block sm:text-xl">{tastes[value].name}</b>
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+            {tasteNames.map((value, index) => (
+              <button key={value} type="button" aria-pressed={taste === value} onClick={() => setTaste(value)} className="flex flex-col justify-between rounded-2xl border-2 border-stone-200 bg-[#f1efec] p-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-sun sm:p-4">
+                {/* 옷을 못 받아도 이름으로 고를 수 있다. */}
+                {tasteLooks[index] ? <LookPicture look={tasteLooks[index]} className="mx-auto max-w-72" /> : wardrobe.isPending && <BoxLoading />}
+                <b className="mt-2 block w-full sm:text-xl">{tastes[value].name}</b>
               </button>
             ))}
           </div>

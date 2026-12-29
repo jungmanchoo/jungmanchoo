@@ -7,7 +7,7 @@ import { checkWords } from "./guard.js";
 import type { Answer, Chat, Message, See, ToolCall } from "./llm.js";
 import { loadPhoto } from "./photo.js";
 import { won } from "./search/conditions.js";
-import { fitCall, followUp, hintedSearch, questionCall, reviewCall } from "./search/known.js";
+import { fitCall, followUp, hintedSearch, questionCall, reviewCall, reviewedSearch } from "./search/known.js";
 import { plainCall } from "./search/plain.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { brief, measureSize, notStated, runTool, tools, type Turn, workingWords } from "./tools.js";
@@ -88,7 +88,7 @@ export class Clerk {
     // 이어지는 말은 하나만 바꾸는 말(followUp)만 코드가 답한다. 나머지는 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : fixedCall(text, looking, shopper)
       ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) ?? reviewCall(text, looking, conversation) : null)
-      ?? (!page.productId ? followUp(text, conversation, lastSearch, shopper) ?? (conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) : null) : null) ?? undefined;
+      ?? (!page.productId ? followUp(text, conversation, lastSearch, shopper) ?? (conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) ?? reviewedSearch(text, shopper) : null) : null) ?? undefined;
     let askedAgain = false;
     for (let step = 0; step < MAX_STEPS && said.length === 0; step++) {
       let answer: Answer;

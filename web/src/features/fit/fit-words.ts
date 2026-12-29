@@ -9,7 +9,9 @@ const endings: [string, Forms][] = [
   ["작음", { and: "작고", end: "작아요", quote: "작다고" }],
   ["큼", { and: "크고", end: "커요", quote: "크다고" }],
   ["넉넉함", { and: "넉넉하고", end: "넉넉해요", quote: "넉넉하다고" }],
+  // 이름을 바꾸기 전에 저장된 반품에 남아 있을 수 있다.
   ["오버핏", { and: "오버핏이고", end: "오버핏이에요", quote: "오버핏이라고" }],
+  ["여유 있음", { and: "여유 있고", end: "여유 있어요", quote: "여유 있다고" }],
   ["좁음", { and: "좁고", end: "좁아요", quote: "좁다고" }],
   ["내려옴", { and: "내려오고", end: "내려와요", quote: "내려온다고" }],
   ["김", { and: "길고", end: "길어요", quote: "길다고" }],
@@ -26,6 +28,8 @@ export function say(text: string, form: keyof Forms): string {
 const hasFinal = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0;
 export const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 export const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
+/** 스판이에요, 폴리에스터예요, 면 100%예요 */
+export const statement = (word: string) => word + (hasFinal(word) ? "이에요" : "예요");
 const together = (word: string) => word + (hasFinal(word) ? "과" : "와");
 /** 엠이, 에스가, 엘이, 구십오가, 프리가 */
 export const sizeSubject = (size: Size) => size + (/[LMN013678]\)?$/.test(size) ? "이" : "가");

@@ -9,6 +9,7 @@ import { namesOther, saidBefore } from "../tools.js";
 import { types } from "./conditions.js";
 import { isPlainSearch } from "./plain.js";
 import { readQuery } from "./read-query.js";
+import { readReviewWish } from "./review-wish.js";
 import { colorWords, garmentWords, kindWords, longestFirst, reviewTopics, typeWords } from "./words.js";
 
 /*
@@ -195,6 +196,13 @@ export function reviewCall(text: string, looking: Garment, conversation: Convers
   if (asked.length === words.length || asked.length === 0 || !isAboutPage(said, looking, conversation)) return null;
   const topic = reviewTopics.find((one) => asked.every((word) => one.asked.test(word)));
   return topic ? { name: "read_product", args: { field: "reviews", about: topic.about }, byRules: true } : null;
+}
+
+/** "후기 좋은 바지"처럼 후기로 찾는 첫 말. 후기 이야기를 빼고도 뜻이 분명할 때만 고른다. 순서는 도구가 손님의 말에서 다시 읽어 정한다. */
+export function reviewedSearch(text: string, shopper: Shopper): Prepared | null {
+  const found = readReviewWish(text);
+  if (!found || /말고|빼고|제외|아닌/.test(found.left) || !isPlainSearch(found.left)) return null;
+  return { name: "find_clothes", args: { target: wearerOf(shopper), ...readQuery(found.left).conditions, rest: "" }, byRules: true };
 }
 
 type Hint = { said: RegExp; rest: string; /** 그 말만으로 옷을 가리킨다. */ isGarment?: true };

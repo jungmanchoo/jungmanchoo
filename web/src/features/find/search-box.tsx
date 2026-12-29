@@ -15,8 +15,8 @@ const MIN_POPULAR = 5;
 
 /** 찾는 말과 같은 글자를 도드라지게 한다. */
 function Matched({ text, word }: { text: string; word: string }) {
-  const at = text.indexOf(word);
-  return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{word}</b>{text.slice(at + word.length)}</>;
+  const at = text.toLowerCase().indexOf(word.toLowerCase());
+  return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{text.slice(at, at + word.length)}</b>{text.slice(at + word.length)}</>;
 }
 
 /** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 인기 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */

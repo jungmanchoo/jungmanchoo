@@ -1,44 +1,51 @@
 "use client";
-import { Camera, Sparkles } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
 import { ProductPicture } from "@/features/catalog/product-card";
-import { findProduct } from "@/features/catalog/products";
-import { showLooklog } from "@/features/community/looklog";
-import { ArView } from "@/features/fit/ar-view";
-import type { Outfit } from "@/features/shell/life-store";
-import { bestChoice, MemberOnly, Tag } from "@/features/shell/parts";
-import { type Member, type Slot, slotOf, useShop } from "@/features/shell/shop-store";
-import { Button, ButtonLink } from "@/features/shell/ui";
+import { bestFit, fitLabel } from "@/features/fit/fit-rules";
+import { cameraHref } from "@/features/fit/fitting-link";
+import { useWearables, type Wearable } from "@/features/fit/fitting-list";
+import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
+import { MemberOnly } from "@/features/shell/parts";
+import type { Member } from "@/features/shell/shop-store";
+import { ButtonLink, Empty } from "@/features/shell/ui";
 
-const ids = ["slacks", "wide-denim", "tapered", "knit", "oxford", "shirt-jacket", "long-coat"];
-
-function Mirror({ member }: { member: Member }) {
-  const { wearing, wear } = useShop();
-  const [outfit, setOutfit] = useState<Outfit>(wearing.bottom ? wearing : { bottom: bestChoice(member, "slacks"), top: bestChoice(member, "knit") });
-  const [isFine, setIsFine] = useState(false);
-  const [shots, setShots] = useState(0);
-  const wearShot = () => (["outer", "top", "bottom"] as Slot[]).forEach((slot) => wear(slot, outfit[slot] ?? null));
+/** 상품 목록의 카드와 같은 모양이고, 누르면 피팅룸이 열린다. */
+function WearCard({ item, member }: { item: Wearable; member: Member }) {
+  const { product, fitting: { garment } } = item;
+  const best = bestFit(member.body, product, member.preference);
+  // 맞는 사이즈를 3D로 만들지 않았으면 만들어 둔 사이즈를 입히고, 맞는다고 하지 않는다.
+  const isBest = best.known && best.wearable && garment.sizes.has(best.garment.size);
+  const size = isBest ? best.garment.size : [...garment.sizes.keys()][0];
   return (
-    <div className="bg-ink text-white">
-      <div className="wrap grid grid-cols-[minmax(0,1fr)] gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="relative overflow-hidden rounded-3xl border-4 border-stone-600 bg-gradient-to-b from-[#4a5560] to-[#20262b]">
-          <div className="absolute left-7 top-7 z-10 flex gap-2"><Tag tone="alert">카메라</Tag>{isFine && <Tag tone="sun">고화질</Tag>}</div>
-          <ArView body={member.body} outfit={outfit} label="거울에 비친 모습" className="h-[clamp(430px,70vh,720px)]" />
-        </div>
-        <div>
-          <h1 className="title">거울로 보기</h1>
-          <ul className="no-bar mt-5 flex gap-2 overflow-x-auto lg:grid lg:grid-cols-3">
-            {ids.map((id) => {
-              const product = findProduct(id)!;
-              const slot = slotOf(product.kind);
-              const on = outfit[slot]?.productId === id;
-              return <li key={id}><button type="button" aria-label={product.name} aria-pressed={on} onClick={() => setOutfit({ ...outfit, [slot]: on ? undefined : bestChoice(member, id) })} className="w-22 rounded-xl border-3 border-transparent bg-white p-1.5 aria-pressed:border-sun lg:w-full"><ProductPicture product={product} className="h-24 w-full" /></button></li>;
-            })}
-          </ul>
-          <div className="mt-6 grid gap-3">{showLooklog && <Button tone="yellow" className="text-ink" onClick={() => setShots(shots + 1)}><Camera size={21} />사진 남기기{shots > 0 && ` ${shots}`}</Button>}<Button tone="line" className="text-ink" aria-pressed={isFine} onClick={() => setIsFine(!isFine)}><Sparkles size={20} />{isFine ? "바로 움직이게 보기" : "고화질로 보기"}</Button>{shots > 0 && <ButtonLink href="/community/new" onClick={wearShot} tone="line" className="text-ink">찍은 모습 자랑하기</ButtonLink>}</div>
-        </div>
-      </div>
+    <Link href={cameraHref(item, size)} className="press-card group block min-w-0 rounded-xl">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1efec] p-5 has-[img]:p-0"><ProductPicture product={product} className="size-full object-cover! transition-transform duration-300 group-hover:scale-[1.04]" /></div>
+      <p className="mt-3 text-[15px] text-stone-600">{product.brand}</p>
+      <h2 className="text-[17px] font-medium">{product.name}</h2>
+      <span className={`mt-2 inline-block rounded-md px-2.5 py-0.5 text-[15px] font-bold ${isBest ? "bg-ink text-white" : "border border-stone-400 text-stone-600"}`}>{isBest ? fitLabel(best) : `${size} 사이즈로 입어 봐요`}</span>
+    </Link>
+  );
+}
+
+function Mirror({ member, productId }: { member: Member; productId: string | null }) {
+  const { items, hasLists, isPending, error, retry } = useWearables(member);
+  const asked = items.find(({ product }) => product.id === productId);
+  // 상품 화면에서 보던 옷이 있으면 맨 앞에 둔다.
+  const shown = asked ? [asked, ...items.filter((item) => item !== asked)] : items;
+  return (
+    <div className="wrap pt-6 lg:pt-10">
+      <h1 className="title">3D 피팅룸</h1>
+      <p className="mb-7 mt-2 text-lg text-stone-600">옷을 고르면 카메라가 켜지고, 아바타가 그 옷을 입고 내 동작을 따라 해요. 내 몸에 직접 입어 볼 수도 있어요. 카메라 영상은 서버로 보내지 않아요.</p>
+      {isPending ? <ProductsLoading count={8} />
+        : shown.length > 0 ? <>
+          {productId && !asked && !error && <p role="status" className="mb-6 rounded-xl bg-stone-100 px-4 py-3 font-bold">보던 옷은 아직 입혀 볼 수 없어요. 아래 옷은 지금 입어 볼 수 있어요.</p>}
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-5">{shown.map((item) => <li key={item.product.id}><WearCard item={item} member={member} /></li>)}</ul>
+        </>
+        : error ? <LoadFailed what="입어 볼 옷을" error={error} onRetry={retry} />
+        : <Empty title={hasLists ? "내 체형에 입혀 볼 옷이 아직 없어요" : "지금은 카메라로 입어 볼 수 없어요"}><ButtonLink href={productId ? `/products/${productId}` : "/list/all"}>{productId ? "상품으로 돌아가기" : "옷 구경하기"}</ButtonLink></Empty>}
     </div>
   );
 }
-export const MirrorPage = () => <MemberOnly needsBody path="/mirror">{(member) => <Mirror member={member} />}</MemberOnly>;
+
+export const MirrorPage = ({ productId }: { productId: string | null }) => (
+  <MemberOnly needsBody path={productId ? `/mirror?product=${productId}` : "/mirror"}>{(member) => <Mirror member={member} productId={productId} />}</MemberOnly>
+);

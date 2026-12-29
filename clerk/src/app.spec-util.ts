@@ -15,6 +15,8 @@ import { exampleShoppers } from "./shopper-examples.js";
 /* 가짜 AI, 가짜 쇼핑몰 서버, 메모리 속 PostgreSQL로 서버 전체를 켠다. */
 
 export const samples = JSON.parse(readFileSync(new URL("../data/samples.json", import.meta.url), "utf8")) as Garment[];
+/** 후기가 없는 가짜 옷 저장소에 붙인다. */
+export const noReviews = { reviewsOf: async () => null, reviewed: async () => new Map() };
 export const garment = (id: string) => samples.find((one) => one.id === id)!;
 
 async function sampleDb(): Promise<PGlite> {
@@ -91,7 +93,7 @@ export async function startClerk() {
     return readEvents(await response.text());
   };
   const stop = async () => { await app.close(); shop.server.closeAllConnections(); shop.server.close(); await memory.close(); };
-  return { state, memory, products, memories, imageOrigins, url, send, talk, stop };
+  return { state, memory, products, memories, imageOrigins, url, shopOrigin: shop.origin, send, talk, stop };
 }
 
 /** AI가 들은 말. 도구를 부른 번호는 무작위라 우연히 "176"이 들어갈 수 있어서 뺀다. 손님 번호는 글 안에 있으므로 그대로 남는다. */

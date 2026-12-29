@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { SERVER } from "@/api/server";
 import type { BodyPart, Memory, NewMemory, PayWay, Receiver } from "@/api/contract";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { estimateBody, type BasicInfo, type Body, type FitPreference } from "@/features/fit/body";
@@ -14,7 +15,7 @@ export type Member = {
   /** 사진으로 잰 치수. 옛 저장값에는 없다. */
   photoParts?: BodyPart[];
 };
-export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number };
+export type Choice = { productId: string; size: Size; colorName: string; hemCutCm: number; /** 비교 화면에서 수선해서 저장한 옷이면 고친 곳. 예: "허리 줄임 2.4cm" */ mend?: string };
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */
 export type Owned = Choice & { fromOrder?: boolean };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
@@ -40,7 +41,6 @@ type ShopState = {
   cart: CartLine[];
   orders: Order[];
   personalized: boolean;
-  bodyFirst: boolean;
   photoAsked: boolean;
   /** 가입을 마치면 돌아갈 화면. 없으면 홈 */
   returnTo: string | null;
@@ -67,19 +67,22 @@ type ShopState = {
   addSampleOrders: (orders: Order[]) => void;
   answerAlert: (kind: AlertKind, accepted: boolean) => void;
   stopAlert: (kind: AlertKind) => void;
-  set: (change: Partial<Pick<ShopState, "personalized" | "bodyFirst" | "photoAsked" | "returnTo">>) => void;
+  set: (change: Partial<Pick<ShopState, "personalized" | "photoAsked" | "returnTo">>) => void;
   reset: () => void;
 };
 
+/** 연습 서버의 옷장에 처음부터 있는 예시 옷. 쇼핑몰 서버에 이으면 손님이 산 적 없는 옷이라 넣지 않는다. */
+const sampleOwned: Owned[] = [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }];
+
 const empty = {
   member: null, account: null, accountId: null, wishes: [], recent: [], wearing: {}, cart: [], orders: [],
-  owned: [{ productId: "knit", size: "M", colorName: "크림", hemCutCm: 0 }, { productId: "shirt-jacket", size: "M", colorName: "카멜", hemCutCm: 0 }] as Owned[],
-  personalized: true, bodyFirst: false, photoAsked: false,
+  owned: SERVER ? [] : sampleOwned,
+  personalized: true, photoAsked: false,
   returnTo: null, alerts: [], declinedAlerts: [], memories: [],
 };
 
 export const sameChoice = (a: Choice, b: Choice) =>
-  a.productId === b.productId && a.size === b.size && a.colorName === b.colorName && a.hemCutCm === b.hemCutCm;
+  a.productId === b.productId && a.size === b.size && a.colorName === b.colorName && a.hemCutCm === b.hemCutCm && (a.mend ?? "") === (b.mend ?? "");
 /** 주문으로 들어온 옷은 주문이 취소되면 옷장에서도 뺀다. */
 const stillOwned = (owned: Owned[], orders: Order[]) => {
   const bought = boughtLines(orders.filter((order) => !order.isSample));
@@ -145,7 +148,14 @@ export const useShop = create<ShopState>()(
       set: (change) => set(change),
       reset: () => set(empty),
     }),
-    { name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage) },
+    {
+      name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage), version: 2,
+      // 예시 옷과, 전에 "내 옷 등록하기"에서 그림으로 넣은 옷이 이미 적힌 브라우저에서도 뺀다. 서버에 연결하면 산 옷은 서버의 주문에서 온다.
+      migrate: (saved) => {
+        const state = saved as ShopState;
+        return { ...state, owned: SERVER ? [] : state.owned.filter((item) => item.fromOrder || sampleOwned.some((sample) => sameChoice(sample, item))) };
+      },
+    },
   ),
 );
 

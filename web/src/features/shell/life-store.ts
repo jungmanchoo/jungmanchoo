@@ -1,7 +1,8 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Receiver } from "@/api/contract";
+import type { Receiver, ReviewFit } from "@/api/contract";
+import { SERVER } from "@/api/server";
 import type { Size } from "@/features/catalog/catalog-types";
 import { type BasicInfo, estimateBody } from "@/features/fit/body";
 import { type Choice, type Member, sampleMember, type Slot } from "./shop-store";
@@ -10,7 +11,8 @@ import { type Choice, type Member, sampleMember, type Slot } from "./shop-store"
 
 export type Outfit = Partial<Record<Slot, Choice>>;
 export type Look = { id: string; name: string; outfit: Outfit };
-export type PhotoCloth = { id: string; name: string; productId: string };
+/** 손님이 사진으로 넣은 옷. photo는 작게 줄인 JPG(data URL)이고 이 브라우저에만 둔다. */
+export type PhotoCloth = { id: string; name: string; photo: string };
 /** 룩로그에 붙일 종이 모양 */
 export type Paper = "magazine" | "polaroid" | "note" | "stamp" | "news";
 /** 룩로그에서 먼저 보일 모습 */
@@ -87,8 +89,11 @@ type LifeState = {
   reset: () => void;
 };
 
+/** 연습 서버의 룩북에 처음부터 있는 예시 */
+const sampleLook: Look = { id: "look1", name: "출근하는 날", outfit: { top: pick("oxford", "화이트"), bottom: pick("slacks", "차콜", "M", 4) } };
+
 const empty = () => ({
-  looks: [{ id: "look1", name: "출근하는 날", outfit: { top: pick("oxford", "화이트"), bottom: pick("slacks", "차콜", "M", 4) } }] as Look[],
+  looks: SERVER ? [] : [sampleLook],
   photoClothes: [], posts: samplePosts,
   comments: { p1: [{ name: "수아", text: "코트 색 뭐예요?" }, { name: "하린", text: "차콜이에요." }], p3: [{ name: "유나", text: "올리브 잘 어울려요. 사세요!" }], p9: [{ name: "수아", text: "사세요. 두 번 사세요." }, { name: "민재", text: "검정 바지랑 딱이에요." }], p7: [{ name: "하린", text: "몇 cm 줄이셨어요?" }, { name: "서연", text: "6cm요!" }] },
   reviews: ownReviews, friends: sampleFriends, gifts: [], repairs: [], searches: [], counted: { day: "", words: [] }, taste: null, togetherId: null, marks: {},
@@ -102,7 +107,15 @@ export const useLife = create<LifeState>()(
       put: (change) => set(change),
       reset: () => set(empty()),
     }),
-    { name: "takealook-life-v6", storage: createJSONStorage(() => localStorage) },
+    {
+      name: "takealook-life-v6", storage: createJSONStorage(() => localStorage), version: 2,
+      // 예시 룩과, 예시 그림으로 넣었던 옷이 이미 적힌 브라우저에서도 뺀다.
+      migrate: (saved) => {
+        const before = saved as LifeState;
+        const state = { ...before, photoClothes: before.photoClothes.filter(({ photo }) => !!photo) };
+        return SERVER ? { ...state, looks: state.looks.filter(({ id }) => id !== sampleLook.id) } : state;
+      },
+    },
   ),
 );
 
@@ -122,8 +135,23 @@ export const fakeNumber = (key: string, min: number, max: number) => {
 
 /** 배송 단계를 저장하는 이름. 한 주문에 여러 가게의 옷이 있으면 가게마다 따로 보낸다. */
 export const shipKey = (orderId: string, shopName: string) => `ship:${orderId}:${shopName}`;
+/** 후기의 번호. 판매자의 답글과 신고도 이 이름으로 적는다. */
+export const reviewKey = (productId: string, name: string) => `${productId}:${name}`;
+/** 산 사이즈가 어땠는지 화면에 적는 말 */
+export const reviewFitNames: Record<ReviewFit, string> = { small: "작아요", right: "맞아요", large: "커요" };
 /** 운영자가 이상 거래를 정한 결과를 적는 칸 */
 export const tradeKey = (id: string) => `trade:${id}`;
 export const tradeResults = { ok: "정상 거래로 처리했어요.", hold: "거래를 보류하고 손님과 판매자에게 알렸어요." } as const;
 /** 운영자가 보류한 주문. 확인이 끝날 때까지 판매자가 보낼 수 없다. */
 export const isHeld = (marks: Record<string, string>, orderId: string) => marks[tradeKey(orderId)] === tradeResults.hold;
+
+// 탭을 두 개 열어 두면 먼저 연 탭이 옛 값을 통째로 덮어쓴다. 다른 탭이 적은 값을 읽어 와서 맞춘다.
+// 조명처럼 잇달아 바뀌는 값은 멈춘 뒤에 한 번만 읽는다.
+if (typeof window !== "undefined") {
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("storage", ({ key }) => {
+    if (key !== useLife.persist.getOptions().name) return;
+    clearTimeout(waiting);
+    waiting = setTimeout(() => void useLife.persist.rehydrate(), 200);
+  });
+}

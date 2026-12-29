@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
 import { findProduct } from "@/features/catalog/products";
-import { reviewKey } from "@/features/product/extras";
-import { useLife, type WrittenReview } from "@/features/shell/life-store";
+import { reviewKey, useLife, type WrittenReview } from "@/features/shell/life-store";
 import { Page, Stars, Tag } from "@/features/shell/parts";
 import { Button, ButtonLink, Choices, Empty } from "@/features/shell/ui";
 import { SellerGate } from "./seller-gate";

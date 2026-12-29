@@ -4,6 +4,7 @@ import { calling, garment, saidIn, shownIn, startClerk } from "./app.spec-util.j
 import { fixedCall } from "./fixed.js";
 import { readShopper } from "./shopper.js";
 import { exampleShoppers } from "./shopper-examples.js";
+import { screenLabels } from "./screen-labels.spec-util.js";
 
 /* 글이 정해진 단추는 AI를 부르지 않고 답한다. 가짜 AI는 할 답(script)이 없으면 오류를 낸다. */
 
@@ -16,18 +17,54 @@ const slacks = { path: "/products/slacks", productId: "slacks" };
 const member = readShopper(exampleShoppers.body);
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
-const inQuotes = (code = "") => [...code.matchAll(/"([^"]+)"/g)].map(([, words]) => words!);
 const sayLabels = (code: string) => [...code.matchAll(/kind: "say", label: "([^"]+)"/g)].map(([, label]) => label!);
 const practice = read("../../web/src/features/clerk/practice-agent.ts");
-const starters = inQuotes(practice.match(/export function starters[\s\S]*?const words = ([^;]+);/)?.[1]).filter((words) => words !== "/products/");
-const examples = inQuotes(read("../../web/src/features/clerk/product-clerk.tsx").match(/const examples = \[([^\]]+)\]/)?.[1]);
 /** "다른 옷도 보여 줘"는 화면의 연습용 껄룩이만 주는 단추라 이 서버에는 오지 않는다. */
 const offered = [...sayLabels(practice).filter((label) => label !== "다른 옷도 보여 줘"), ...sayLabels(read("./agent.ts")), ...sayLabels(read("./tools.ts"))];
 
-test("화면과 서버가 주는 단추의 글을 모두 안다", () => {
-  // 화면의 코드가 바뀌어 글을 못 읽으면, 빈 목록으로 통과하지 않고 여기서 실패한다.
-  expect([starters.length, examples.length, offered.length]).toEqual([6, 6, 3]);
-  for (const label of [...starters, ...examples, ...offered]) expect(fixedCall(label, garment("slacks"), member), label).not.toBeNull();
+test("화면과 서버의 코드에 적은 단추의 글을 모두 안다", () => {
+  // 코드가 바뀌어 글을 못 읽으면, 빈 목록으로 통과하지 않고 여기서 실패한다.
+  expect(offered.length).toBe(3);
+  for (const label of offered) expect(fixedCall(label, garment("slacks"), member), label).not.toBeNull();
+});
+
+test("화면이 보여 주는 질문마다 정해진 도구를 부른다", async () => {
+  const { labels } = await screenLabels();
+  const looking = garment("slacks");
+  const found = (args: object) => ({ name: "find_clothes", args: { target: "남성", ...args }, settles: true });
+  const measured = { name: "measure_size", args: {}, settles: true };
+  const read = (field: string, about: string) => ({ name: "read_product", args: { field, about }, settles: true });
+  const expected: Record<string, object> = {
+    "저한테 맞는 바지 보여 줘": found({ kinds: ["pants"], fitsMe: true }),
+    "저한테 맞는 스커트 보여 줘": found({ kinds: ["skirt"], fitsMe: true }),
+    "저한테 맞는 상의 보여 줘": found({ kinds: ["top"], fitsMe: true }),
+    "저한테 맞는 아우터 보여 줘": found({ kinds: ["outer"], fitsMe: true }),
+    "저한테 맞는 옷 보여 줘": found({ fitsMe: true }),
+    "싼 바지부터 보여 줘": found({ kinds: ["pants"], cheapestFirst: true }),
+    "싼 스커트부터 보여 줘": found({ kinds: ["skirt"], cheapestFirst: true }),
+    "싼 상의부터 보여 줘": found({ kinds: ["top"], cheapestFirst: true }),
+    "싼 아우터부터 보여 줘": found({ kinds: ["outer"], cheapestFirst: true }),
+    "싼 원피스부터 보여 줘": found({ kinds: ["dress"], cheapestFirst: true }),
+    "싼 옷부터 보여 줘": found({ cheapestFirst: true }),
+    "소개팅 때 입을 바지": found({ kinds: ["pants"], rest: "단정하고 깔끔한" }),
+    "5만 원 아래 바지": found({ kinds: ["pants"], maxPrice: 50_000 }),
+    "5만 원 아래 상의": found({ kinds: ["top"], maxPrice: 50_000 }),
+    "10만 원 아래 아우터": found({ kinds: ["outer"], maxPrice: 100_000 }),
+    "검정 아우터 추천해 줘": found({ kinds: ["outer"], colors: ["black"] }),
+    "비슷한 옷 찾아 줘": { ...found({ kinds: ["pants"], ...(looking.target === "유니섹스" ? {} : { target: looking.target }) }), similarTo: looking },
+    "저한테 맞아요?": measured,
+    "저한테 길까요?": measured,
+    "품이 넉넉해요?": measured,
+    "밑단 줄일 수 있어요?": measured,
+    "두꺼워요?": read("thickness", "두께"),
+    "집에서 빨아도 돼요?": read("washing", "세탁"),
+    "스판 들어 있어요?": read("material", "신축성"),
+    "속이 비치나요?": read("other", "비침"),
+    "안감 있어요?": read("lining", "안감"),
+    "총장이 몇 cm예요?": { ...read("sizeChart", "총장"), sizePart: "lengthCm" },
+  };
+  expect([...labels].sort()).toEqual(Object.keys(expected).sort());
+  for (const label of labels) expect(fixedCall(label, looking, member), label).toEqual(expected[label]);
 });
 
 test("글 전체가 같을 때만, 상품에 대한 말은 상품을 보고 있을 때만 고른다", () => {

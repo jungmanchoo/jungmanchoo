@@ -1,5 +1,6 @@
 import type { ClerkOffer } from "./contract.js";
-import type { Garment } from "./garment.js";
+import type { Garment, SizePart } from "./garment.js";
+import { kindNames, kinds } from "./search/conditions.js";
 import { type Shopper, wearerOf } from "./shopper.js";
 
 /*
@@ -8,10 +9,11 @@ import { type Shopper, wearerOf } from "./shopper.js";
  */
 
 /** AI 대신 코드가 정한 도구 부름 */
-export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 코드가 말을 읽어 만든 부름. true면 남은 말이 옷 종류뿐이다. "near"면 rest에 다른 이름을 바꾼 말이 있어, 뜻은 AI에게 묻지 않고 낱말로만 견준다. */ byRules?: true | "near"; /** 앞의 말에서 이어받은 대상은 손님이 말한 것이라 풀지 않는다. */ namedTarget?: true; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true };
+export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 코드가 말을 읽어 만든 부름. true면 남은 말이 옷 종류뿐이다. "near"면 rest에 다른 이름을 바꾼 말이 있어, 뜻은 AI에게 묻지 않고 낱말로만 견준다. */ byRules?: true | "near"; /** 앞의 말에서 이어받은 대상은 손님이 말한 것이라 풀지 않는다. */ namedTarget?: true; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true; /** 단추라서 찾은 것이 없어도 AI에게 넘기지 않고 여기서 답을 끝낸다. */ settles?: true; /** 상품 정보 대신 사이즈표에서 이 부위의 치수를 읽는다. AI의 도구에는 없는 값이라 단추로만 온다. */ sizePart?: SizePart };
 
 const measure: Prepared = { name: "measure_size", args: {} };
 const read = (field: string, about: string): Prepared => ({ name: "read_product", args: { field, about } });
+const readSize = (sizePart: SizePart, about: string): Prepared => ({ ...read("sizeChart", about), sizePart });
 const find = (args: Prepared["args"], shopper: Shopper): Prepared => ({ name: "find_clothes", args: { target: wearerOf(shopper), ...args } });
 const similar = (looking: Garment, shopper: Shopper): Prepared =>
   ({ ...find({ kinds: [looking.kind], ...(looking.target === "유니섹스" ? {} : { target: looking.target }) }, shopper), similarTo: looking });
@@ -20,6 +22,10 @@ const similar = (looking: Garment, shopper: Shopper): Prepared =>
 const onProduct = new Map<string, (looking: Garment, shopper: Shopper) => Prepared>([
   ["저한테 맞아요", () => measure],
   ["저한테 길까요", () => measure],
+  // 맞춤 추천을 끈 손님은 재지 않고 사이즈표의 가슴 폭만 알려 준다.
+  ["품이 넉넉해요", (_, shopper) => (shopper.kind === "member" && !shopper.personalized ? readSize("chestFlatCm", "가슴 단면") : measure)],
+  ["안감 있어요", () => read("lining", "안감")],
+  ["총장이 몇 cm예요", () => readSize("lengthCm", "총장")],
   // 몸에 맞는지 물은 것이 아니라서, 맞춤 추천을 끈 손님은 재지 않는다.
   ["밑단 줄일 수 있어요", ({ kind }, shopper) => (kind === "pants" && !(shopper.kind === "member" && !shopper.personalized) ? measure : read("other", "밑단 수선"))],
   ["두꺼워요", () => read("thickness", "두께")],
@@ -34,11 +40,20 @@ const anywhere = new Map<string, Prepared["args"]>([
   ["소개팅 때 입을 바지", { kinds: ["pants"], rest: "단정하고 깔끔한" }],
   ["5만 원 아래 바지", { kinds: ["pants"], maxPrice: 50_000 }],
   ["검정 아우터 추천해 줘", { kinds: ["outer"], colors: ["black"] }],
+  ["5만 원 아래 상의", { kinds: ["top"], maxPrice: 50_000 }],
+  ["10만 원 아래 아우터", { kinds: ["outer"], maxPrice: 100_000 }],
+  ...[undefined, ...kinds].flatMap((kind): [string, Prepared["args"]][] => {
+    const name = kind ? kindNames[kind] : "옷";
+    const wanted = kind ? { kinds: [kind] } : {};
+    const cheapest: [string, Prepared["args"]] = [`싼 ${name}부터 보여 줘`, { ...wanted, cheapestFirst: true }];
+    // 화면에는 원피스의 핏 식이 없어서 "맞는 원피스" 단추는 없다.
+    return kind === "dress" ? [cheapest] : [[`저한테 맞는 ${name} 보여 줘`, { ...wanted, fitsMe: true }], cheapest];
+  }),
 ]);
 
 /** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */
 export const sureOffers = (looking: Garment | undefined): ClerkOffer[] =>
-  (looking ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 보여 줘"] : [...anywhere.keys()]).map((label) => ({ kind: "say", label }));
+  (looking ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 보여 줘"] : ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"]).map((label) => ({ kind: "say", label }));
 
 const smallTalks: [said: RegExp, reply: string][] = [
   [/^(?:안녕(?:하세요|하십니까)?|하이|헬로|hi|hello|반가(?:워요?|습니다))$/i, "안녕하세요. 찾는 옷이나 궁금한 점을 말씀해 주세요."],
@@ -55,6 +70,6 @@ export function smallTalk(text: string): string | null {
 export function fixedCall(text: string, looking: Garment | undefined, shopper: Shopper): Prepared | null {
   const said = text.replace(/\s+/g, " ").replace(/[.?! ]+$/, "").trim();
   const search = anywhere.get(said);
-  if (search) return find(search, shopper);
-  return (looking && onProduct.get(said)?.(looking, shopper)) ?? null;
+  const prepared = search ? find(search, shopper) : looking && onProduct.get(said)?.(looking, shopper);
+  return prepared ? { ...prepared, settles: true } : null;
 }

@@ -8,6 +8,7 @@ import { SERVER } from "@/api/server";
 import { ProductPicture } from "@/features/catalog/product-card";
 import type { GarmentKind, Size } from "@/features/catalog/catalog-types";
 import { won } from "@/features/catalog/sample-products";
+import { topic } from "@/features/fit/fit-words";
 import { Button, ButtonLink, Choices } from "@/features/shell/ui";
 import { changedStock, countLeft, explainRefusal, extraMeasures, findBlankRows, findOddValues, findUnreadable, genderNames, isUnknown, measures, priceOf, toCheck, toInput, toProduct } from "./draft-rules";
 import { color, colorNames, findable, isFound, type MaterialKey, materials, readMaterials } from "./sample-seller-data";
@@ -106,7 +107,7 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
   if (unreadable) {
     const { size, key, label, text: written } = unreadable;
     const put = (value: string, done: string) => onAnswer(replaceRow(size, (row) => ({ ...row, values: { ...row.values, [key]: value } })), done);
-    return box(`${size} ${label}, 몇 cm인가요?`, `지금은 "${written}"라고 적혀 있어서 읽을 수 없어요. 소수는 20.5처럼 점으로 적어 주세요.`, (
+    return box(`${size} ${label}, 몇 cm인가요?`, `지금 적힌 글자("${written}")를 읽을 수 없어요. 소수는 20.5처럼 점으로 적어 주세요.`, (
       <form className="flex flex-wrap items-end justify-end gap-2" onSubmit={(event) => { event.preventDefault(); if (Number(text) > 0) put(text.trim(), `${size} ${label}, ${text.trim()}cm로 고쳤어요.`); }}>
         <label htmlFor="answer-size" className="font-bold">맞는 치수(cm)<input id="answer-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="field mt-1 !h-12 !w-28" /></label>
         <Button tone="line" onClick={() => put("", `${size} ${label}, 모르는 것으로 두었어요.`)}>몰라요</Button><Button type="submit" disabled={!(Number(text) > 0)}>고치기</Button>
@@ -121,17 +122,17 @@ function Question({ draft, onAnswer }: { draft: Draft; onAnswer: (next: Draft, t
     const save = (row: Draft["rows"][number]) => ({
       ...row, values: { ...row.values, ...Object.fromEntries(measures[draft.kind].map(({ key }) => [key, value(key, row.values[key] ?? "")])) }, stock: row.stock.map((old, index) => value(`stock${index}`, old)),
     });
-    return box(asksSize ? `${blank.size} 치수와 재고를 알려 주세요` : `${blank.size} 재고를 알려 주세요`, "", <>
+    return box(asksSize ? `${blank.size} 치수와 재고를 알려 주세요` : `${blank.size} 재고를 알려 주세요`, asksSize ? "단면은 옷을 펴 놓고 잰 폭이에요. 둘레를 쟀으면 반으로 나눠 적어 주세요." : "", <>
       <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-5">
         {fields.map(({ id, label, old }) => <label key={id} htmlFor={`answer-${id}`} className="font-bold">{label}<input id={`answer-${id}`} inputMode="decimal" value={value(id, old)} onChange={(event) => setCells({ ...cells, [id]: id.startsWith("stock") ? event.target.value.replace(/\D/g, "") : event.target.value })} className="field mt-1 !h-12" /></label>)}
       </div>
-      {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size}는 뺐어요.`)}>{blank.size} 빼기</Button>}
+      {draft.rows.length > 1 && <Button tone="line" onClick={() => onAnswer({ ...draft, rows: draft.rows.filter((row) => row !== blank) }, `${blank.size} 사이즈는 뺐어요.`)}>{blank.size} 빼기</Button>}
       {asksSize && <Button tone="line" onClick={() => onAnswer({ ...replaceRow(blank.size, save), unknownSizes: [...(draft.unknownSizes ?? []), blank.size] }, `${blank.size}의 빈 치수는 모르는 것으로 두었어요. 손님에게 "모름"으로 보여요.`)}>치수는 몰라요</Button>}
       <Button disabled={!filled} onClick={() => onAnswer(replaceRow(blank.size, save), asksSize ? `${blank.size} 치수와 재고를 적었어요.` : `${blank.size} 재고를 적었어요.`)}>{blank.size} 저장하기</Button>
     </>);
   }
   if (odd) {
-    return box(`${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, `${odd.nearSize}는 ${odd.nearValue}cm예요.`, <>
+    return box(`${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, `${odd.nearSize} 사이즈는 ${odd.nearValue}cm예요.`, <>
       <Button tone={odd.fix === null ? "dark" : "line"} onClick={() => onAnswer({ ...draft, confirmed: [...draft.confirmed, `${odd.size}.${odd.key}`] }, `${odd.size} ${odd.label}, ${odd.value}cm로 두었어요.`)}>{odd.value}cm가 맞아요</Button>
       {odd.fix !== null
         ? <Button onClick={() => onAnswer(replaceRow(odd.size, (row) => ({ ...row, values: { ...row.values, [odd.key]: String(odd.fix) } })), `${odd.size} ${odd.label}, ${odd.fix}cm로 고쳤어요.`)}>{odd.fix}cm로 고치기</Button>
@@ -205,6 +206,9 @@ function summaryOf(draft: Draft): string {
   return [`사이즈 ${draft.rows.length}개`, `치수 ${values}칸`, `재고 ${stocks}칸`, draft.fabric && "옷감", draft.note && "설명"].filter(Boolean).join(", ");
 }
 
+/** 좁은 표에서 "엉덩이단면"이 두 줄로 나뉠 자리를 준다. */
+const inTwoLines = (label: string) => label.replace(/단면$/, " 단면");
+
 /** 채워진 값을 모두 펼쳐 보고 고치는 곳 */
 function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
   const odd = findOddValues(draft);
@@ -227,7 +231,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
         <div className="flex items-center justify-between"><h3 className="text-lg font-black">사이즈와 재고</h3>{nextSize && <Button tone="line" onClick={() => onChange({ ...draft, rows: [...draft.rows, { size: nextSize, values: {}, stock: draft.colors.map(() => "") }].sort((a, b) => sizeOrder.indexOf(a.size) - sizeOrder.indexOf(b.size)) })}>{nextSize} 추가</Button>}</div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[430px]">
-            <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{needed.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{label}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}{extra.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1 text-stone-600">{label}(cm)</th>)}</tr></thead>
+            <thead><tr className="text-left text-[15px]"><th scope="col"><span className="sr-only">사이즈</span></th>{needed.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1">{inTwoLines(label)}(cm)</th>)}{draft.colors.map(({ name }) => <th key={name} scope="col" className="px-1 pb-1">{name} 재고</th>)}{extra.map(({ key, label }) => <th key={key} scope="col" className="px-1 pb-1 text-stone-600">{inTwoLines(label)}(cm)</th>)}</tr></thead>
             <tbody>
               {draft.rows.map((row) => (
                 <tr key={row.size}><th scope="row" className="pr-2 text-left font-black">{row.size}</th>
@@ -239,7 +243,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
             </tbody>
           </table>
         </div>
-        {extra.length > 0 && <p className="mt-2 text-stone-700">{extra.map(({ label }) => label).join(", ")}은 몰라도 돼요.{draft.kind === "pants" && " 안쪽 기장을 적으면 손님이 줄일 길이까지 알 수 있어요."}</p>}
+        {extra.length > 0 && <p className="mt-2 text-stone-700">{topic(extra.map(({ label }) => label).join(", "))} 몰라도 돼요.{draft.kind === "pants" && " 안쪽 기장을 적으면 손님이 줄일 길이까지 알 수 있어요."}</p>}
       </div>
       <Choices legend="누가 입나요?" options={(["female", "male", "unisex"] as const).map((value) => ({ value, label: genderNames[value] }))} value={draft.gender ?? null} onChange={(gender) => onChange({ ...draft, gender })} />
       <label htmlFor="draft-note" className="font-bold">상품 설명<textarea id="draft-note" value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} className="field mt-1 !h-28 py-3" /></label>

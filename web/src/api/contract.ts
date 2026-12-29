@@ -144,6 +144,26 @@ export type ReturnView = Omit<NewReturn, "orderItemId"> & {
   settledAt: string | null;
   createdAt: string;
 };
+export type ReviewFit = "small" | "right" | "large";
+/** POST /reviews. 답은 ReviewView. 받은 옷 하나에 한 번만 쓴다. */
+export type NewReview = { orderItemId: string; stars: number; fit: ReviewFit; text: string; /** 내 키를 후기에 함께 보여 줄지 */ showHeight: boolean };
+/** GET /products/:id/reviews와 GET /me/reviews의 답은 Page<ReviewView> */
+export type ReviewView = {
+  id: string;
+  product: { id: string; name: string };
+  /** 첫 글자만 남긴 이름. "민**" */
+  name: string;
+  heightCm: number | null;
+  size: Size;
+  stars: number;
+  /** 연습 상품에 미리 달린 후기만 null */
+  fit: ReviewFit | null;
+  text: string;
+  /** 판매자 답글 */
+  answer: string | null;
+  mine: boolean;
+  createdAt: string;
+};
 /** POST /auth/login. 답은 Me */
 export type LoginInput = { email: string; password: string };
 /** POST /auth/signup. 가입하고 바로 로그인한다. 답은 Me */

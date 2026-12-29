@@ -14,7 +14,7 @@ function hasFinal(word: string): boolean {
   const last = word.match(/[0-9a-z가-힣](?=[^0-9a-z가-힣]*$)/i)?.[0] ?? "";
   return /[가-힣]/.test(last) ? (last.charCodeAt(0) - 0xac00) % 28 > 0 : /[013678lmnr]/i.test(last);
 }
-const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
+export const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 export const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
 export const object = (word: string) => word + (hasFinal(word) ? "을" : "를");
 /** "보통"이라고, "면 100%"라고. %는 퍼센트로 읽어 받침이 없다. */
@@ -45,8 +45,11 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   const bandNote = (part: RoomPart, shown: SizeFit[]) =>
     waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < 0) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
   const basisOf = (part: RoomPart, shown: SizeFit[]): Basis => ({ label: `${partNames[part]} 여유`, value: shown.map((fit) => `${fit.size} ${roomOf(fit, part)}cm`).join(", ") });
-  const measureNote = (part: RoomPart, shown: SizeFit[]) =>
-    garment.sizes.some((row) => shown.some((fit) => fit.size === row.size) && row.guessed?.includes(flatOf[part]!)) ? [`${partNames[part]} 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.`] : [];
+  const measureNote = (part: RoomPart, shown: SizeFit[]) => {
+    const rows = garment.sizes.filter((row) => shown.some((fit) => fit.size === row.size));
+    if (rows.some((row) => row.guessed?.includes(flatOf[part]!))) return [`${partNames[part]} 치수는 단면인지 둘레인지 적혀 있지 않아서 짐작했어요.`];
+    return rows.some((row) => row.estimated?.includes(flatOf[part]!)) ? [`${partNames[part]} 치수는 판매자가 어림잡은 값이에요.`] : [];
+  };
   const guessNote = (used: (keyof typeof bodyNames)[]) => {
     const guessed = used.map((key) => bodyNames[key]).filter(([part]) => !profile.measuredParts.includes(part as BodyPart)).map(([, name]) => name);
     return guessed.length > 0 ? [`${guessed.join("와 ")}는 짐작한 치수라 조금 다를 수 있어요.`] : [];
