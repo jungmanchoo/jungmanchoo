@@ -3,7 +3,7 @@ import { calling, garment, saidIn, saying, shownIn, startClerk, typesOf } from "
 import type { ClerkEvent } from "./contract.js";
 import { freshQuestions } from "./score/fresh-questions.js";
 import { judgedByPeople, outfitQuestions, searchQuestions, sizeQuestions } from "./score/questions.js";
-import { asksSize, missedIn, wantedOf } from "./search/own-words.js";
+import { asksMany, asksSize, missedIn, wantedOf } from "./search/own-words.js";
 import { readQuery } from "./search/read-query.js";
 
 /* 한 번에 여러 일을 부탁한 말. 명세는 docs/specs/clerk-agent.md */
@@ -200,6 +200,24 @@ describe("AI가 빠뜨린 일", () => {
       "셔츠랑 입을 바지 보여 줘", "니트 보여 줘요. 바지는 많아요", "청바지 말고 면바지 보여 줘", "사이즈 맞는 바지 보여 줘"];
     const wrong = single.filter((text) => missedIn(text, [wantedOf(readQuery(text).conditions)]) || (asksSize(text) && !sizeQuestions.some((one) => one.text === text)));
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("found를 알려 주는 말", () => {
+  const systemOf = () => String(clerk.state.heard[0]!.find(({ role }) => role === "system")!.content);
+  test("한 가지만 부탁하면 알려 주지 않는다", async () => {
+    clerk.state.script = [calling(["find_clothes", { goesWith: "slacks", kinds: ["top"] }])];
+    await clerk.talk("이거에 어울리는 상의", { page: slacks });
+    expect(systemOf()).not.toContain("found");
+    const single = [...[...searchQuestions, ...outfitQuestions, ...sizeQuestions].map(({ text }) => text), "니트 찾고 있어요", "긴팔티 보고 싶어요", "이 코트에 어울리는 바지 골라 주세요"].filter(asksMany);
+    expect(single).toEqual([]);
+  });
+
+  test("여러 가지를 부탁하면 알려 준다", async () => {
+    clerk.state.script = [calling(["find_clothes", { types: ["니트"] }], ["find_clothes", { kinds: ["pants"], goesWith: "found" }]), calling(["find_clothes", { kinds: ["pants"] }])];
+    await clerk.talk("니트랑 그거에 어울리는 바지 찾아 줘");
+    expect(systemOf()).toContain("found");
+    for (const text of ["니트 찾고 사이즈도 봐 줘", "니트 찾아서 보여 주고 세탁법도 알려 줘", "이거랑 비슷한 거 찾아 주고 사이즈도 봐 줘", "코트 추천해 줘요. 거기에 받쳐 입을 치마도요"]) expect(asksMany(text), text).toBe(true);
   });
 });
 

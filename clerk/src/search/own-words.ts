@@ -66,3 +66,8 @@ export function missedIn(text: string, searches: Wanted[]): { wanted: Wanted; pa
 
 /** 찾은 옷의 사이즈도 알려 달라는 말. "사이즈 맞는 바지"는 옷을 고르는 조건이라 뺀다. */
 export const asksSize = (text: string) => !/사이즈[^.!?]{0,12}(?:(?<!까)지 ?(?:말|마|않(?!을래|으실))|안 ?(?:봐|재|알려))/.test(text) && /사이즈(?:도|까지|는|를|랑)?\s?(?:좀\s?)?(?:봐|재|알려|추천|골라|말해|확인)/.test(text);
+
+/** 옷을 찾아 달라고 한 뒤에 다른 말이 이어진다. "찾아 주고 세탁법도", "골라 주세요. 그리고". "니트 찾고 있어요"는 아니다. */
+const asksThenMore = /(?:찾|보여|골라|추천)[^.!?]{0,6}(?:고|[.!?,])\s+(?!있|싶)\S|(?:주세요|줘요?|줄래요?)[\s.,!?]+\S/;
+/** 이번에 찾을 옷을 다른 부탁에서 가리킬 수 있는 말. */
+export const asksMany = (text: string) => asksThenMore.test(text) || partsOf(text).filter((part) => namedIn(part).kinds.length > 0).length > 1 || (namedIn(text).kinds.length > 0 && asksSize(text));
