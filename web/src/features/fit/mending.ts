@@ -16,16 +16,18 @@ export function splitMend(text: string, kind: Product["kind"]): Pick<Choice, "he
 export const mendNames = (text: string) => text.replace(/ [\d.]+cm/g, "");
 
 type Part = "waist" | "hip" | "chest";
-/** 손님의 몸으로 잰 한 사이즈. fit은 부위마다 몸 둘레와 여유(cm), hemCm은 줄일 밑단이다. 모르는 부위는 뺀다. */
-export type MyFit = { fit: Partial<Record<Part, { body: number; ease: number }>>; hemCm: number };
+/** 손님의 몸으로 잰 한 사이즈. fit은 부위마다 몸 둘레와 여유(cm), hemCm은 줄일 밑단, hemLeftCm은 그만큼 줄여도 남는 길이다. 모르는 부위는 뺀다. */
+export type MyFit = { fit: Partial<Record<Part, { body: number; ease: number }>>; hemCm: number; hemLeftCm: number };
 
 export function myFit(body: Body, garment: Garment, preference: FitPreference): MyFit {
   const parts: [Part, number | null, number][] = garment.kind === "pants" || garment.kind === "skirt"
     ? [["waist", garment.waistFlatCm, body.waistGirthCm], ["hip", garment.hipFlatCm, body.hipGirthCm]]
     : garment.kind === "dress" ? [] : [["chest", garment.chestFlatCm, body.chestGirthCm]];
+  const fit = measureFit(body, garment, preference), hemCm = hemToSuggest(fit);
   return {
     fit: Object.fromEntries(parts.flatMap(([part, flatCm, girthCm]) => (flatCm === null ? [] : [[part, { body: girthCm, ease: Math.round((flatCm * 2 - girthCm) * 10) / 10 }]]))),
-    hemCm: hemToSuggest(measureFit(body, garment, preference)),
+    hemCm,
+    hemLeftCm: hemCm && fit.tooLongCm - hemCm,
   };
 }
 
