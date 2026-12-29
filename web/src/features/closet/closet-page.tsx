@@ -233,8 +233,8 @@ export function ClosetPage() {
           </div>}
           {camera && <div className="mt-3 lg:hidden">{camera}</div>}
           {fittings && <SceneRows rows={[
-            ...actGroups.map(([name, acts]) => ({ name, options: acts, value: act, best: scene.act, onChange: setAct })),
-            { name: "장소", options: { ...rooms, none: "배경 없음" }, value: room ?? "none", best: scene.room, onChange: (value) => setRoom(value as Room | "none") },
+            ...actGroups.map(([name, acts]) => ({ name, options: acts, value: act, best: scene.isDefault ? undefined : scene.act, onChange: setAct })),
+            { name: "장소", options: { ...rooms, none: "배경 없음" }, value: room ?? "none", best: scene.isDefault ? undefined : scene.room, onChange: (value) => setRoom(value as Room | "none") },
             { name: "조명", options: { off: "기본 조명", on: "빛에 비추기" }, value: isGlowing ? "on" : "off", onChange: (value) => setIsGlowing(value === "on") },
           ]} />}
           <div className="mt-4 flex flex-wrap items-center gap-2">
