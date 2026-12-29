@@ -2,6 +2,7 @@ import type { Conditions, Kind } from "../garment.js";
 import { kindsOf } from "./conditions.js";
 import { readQuery } from "./read-query.js";
 import { clausesOf } from "./read-tastes.js";
+import { kindWords, typeWords } from "./words.js";
 
 /*
  * 한 번에 두 가지 옷을 부탁했을 때, 손님의 말에서 한 옷의 이야기만 골라낸다.
@@ -16,6 +17,13 @@ export const wantedOf = ({ kinds, types }: Conditions): Wanted => ({ kinds: kind
 const overlaps = (a: Wanted, b: Wanted) =>
   a.types.length > 0 && b.types.length > 0 ? a.types.some((type) => b.types.includes(type)) : a.kinds.some((kind) => b.kinds.includes(kind));
 
+/** 찾는 옷의 종류가 하나뿐일 때 그 종류. "패딩바지"와 "니트 원피스"처럼 붙여 말하면 뒤의 것이 찾는 옷이다. */
+export function onlyKind(text: string): Kind[] | undefined {
+  const words = [...typeWords, ...kindWords].flatMap(({ kind, words }) => words.map((word) => ({ kind, at: text.indexOf(word), end: text.indexOf(word) + word.length }))).filter(({ at }) => at >= 0);
+  const heads = words.filter(({ end }) => !words.some((next) => next.end > end && next.at <= end + 1));
+  const kinds = [...new Set(heads.map(({ kind }) => kind))];
+  return kinds.length === 1 ? kinds : undefined;
+}
 const namedIn = (words: string) => wantedOf(readQuery(words).conditions);
 /** 옷 하나의 이야기가 끝나고 다음 옷으로 넘어가는 말. "니트랑", "이하로,", "보여 주고" */
 const joins = /(?:이랑|랑|와|과|고|,)$/;

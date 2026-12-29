@@ -1,6 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkOffer, type ClerkRequest, isRecord } from "./contract.js";
-import type { Conversation } from "./conversations.js";
+import { type Conversation, MAX_SHOWN } from "./conversations.js";
 import type { Garment, Kind } from "./garment.js";
 import { compareCall, compareLabel } from "./compare.js";
 import { fixedCall, type Prepared, smallTalk, sureOffers } from "./fixed.js";
@@ -50,7 +50,7 @@ const instruction = `너는 옷 가게 '떼껄룩'의 점원 껄룩이다. 손�
 3. 맞는지, 큰지, 어떤 사이즈인지는 measure_size로만 답한다. 손님에게 사이즈를 되묻지 않고, 사이즈와 치수를 직접 말하지 않는다.
 4. 소재, 세탁, 후기, 배송, 재입고, 환불, 모델 키처럼 상품에 대한 질문은 모두 read_product로 확인하고, 짐작해서 말하지 않는다.
 5. 손님이 말하지 않은 가격, 색, 대상을 조건에 넣지 않는다. "A 말고 B"에서 찾는 것은 B다. "검은 재킷에 어울리는 바지"에서 검정은 바지의 색이 아니다.
-6. "이거"는 지금 보고 있는 상품, "여기 있는 거"는 화면에 보이는 옷, "그중에"는 바로 앞에 보여 준 옷이다. 이어지는 말이면 앞에서 찾던 종류와 조건도 다시 넣는다.
+6. "이거"는 지금 보고 있는 상품, "여기 있는 거"는 화면에 보이는 옷, "그중에"는 바로 앞에 보여 준 옷이다. 이어지는 말이면 앞에서 찾던 종류와 조건도 다시 넣는다. "처음에 보여 준 코트"처럼 더 앞의 옷은 앞의 도구 답에 번호와 함께 남아 있다. 이름, 브랜드, 가격은 거기서 바로 답하고, 나머지는 그 번호로 도구를 부른다.
 7. 함께 입을 옷을 찾을 때는 goesWith를 쓰고, 어울리는 색과 느낌을 직접 골라 넣는다.
 8. 찾은 옷이 없으면 없다고 말하고, 어떤 조건을 풀면 좋을지 하나만 묻는다.
 9. 결제와 주문은 하지 않는다. 담기는 손님이 단추를 눌러야 한다.
@@ -100,7 +100,7 @@ export class Clerk {
       send(event);
       if (event.type === "say") said.push(event.text);
       // 끊긴 답이면 send가 멈추므로, 손님이 본 옷만 "그중에"의 대상이 된다.
-      if (event.type === "products") { conversation.shownIds = jobs.show(event.productIds); conversation.lastShown = event.productIds; conversation.isLastForOther = isForOther(turn); }
+      if (event.type === "products") { conversation.shownIds = jobs.show(event.productIds); conversation.lastShown = event.productIds; conversation.everShown = [...new Set([...(conversation.everShown ?? []), ...event.productIds])].slice(-MAX_SHOWN); conversation.isLastForOther = isForOther(turn); }
       if (event.type === "compare") jobs.hasCompared = true;
     } };
     const { looking, visible } = await this.seen(request);
@@ -279,7 +279,7 @@ export class Clerk {
     const field = name === "find_clothes" ? "goesWith" : "productId";
     if (raw[field] !== FOUND) {
       // 어울리는 옷을 찾으라고 했는데 AI가 옷 번호를 빠뜨리거나 틀리면, 무엇에 어울리는지 여기서 채운다.
-      const isKnown = typeof raw.goesWith === "string" && [turn.page.productId, ...turn.page.visibleProductIds, ...(turn.earlier ?? []), ...turn.conversation.shownIds].includes(raw.goesWith);
+      const isKnown = typeof raw.goesWith === "string" && [turn.page.productId, ...turn.page.visibleProductIds, ...(turn.earlier ?? []), ...turn.conversation.shownIds, ...(turn.conversation.everShown ?? [])].includes(raw.goesWith);
       const base = name === "find_clothes" && !isKnown && jobs.matching(wantedOf(readConditions(raw).conditions).kinds);
       if (base) raw.goesWith = base.id;
       else if (name === "find_clothes" && !isKnown && !turn.prepared && turn.looking && !asksMany(turn.text) && !wantedOf(readConditions(raw).conditions).kinds.includes(turn.looking.kind) && isWornWith(turn.text, turn.looking.kind)) raw.goesWith = turn.looking.id;

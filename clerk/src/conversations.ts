@@ -13,6 +13,8 @@ export type Conversation = {
   turns: Message[][];
   /** 마지막으로 보여 준 옷. "그중에"가 가리키는 것 */
   shownIds: string[];
+  /** 이 대화에서 보여 준 옷 모두. "맨 처음 보여 준 코트"를 다시 물을 때 쓴다. 최근 것이 뒤에 온다. */
+  everShown?: string[];
   /** 마지막 검색 하나가 보여 준 옷. "비교해 줘"가 견주는 것 */
   lastShown?: string[];
   /** lastShown을 남이 입을 옷으로 찾았음. 몇 마디 뒤에 견줘도 손님의 치수를 쓰지 않는다. */
@@ -32,6 +34,8 @@ const MAX_KEPT = 1_000;
 const IDLE_MS = 2 * 60 * 60 * 1_000;
 const MAX_TURNS = 20;
 const MAX_KNOWN = 200;
+/** 대화 하나에서 기억하는, 보여 준 옷의 수 */
+export const MAX_SHOWN = 120;
 
 /** 쇼핑몰 서버가 답하지 않아 누구인지 모를 때는 쿠키로 가른다. 쿠키를 그대로 두지 않으려고 해시를 쓴다. */
 export const ownerOf = (shopper: Shopper, cookie = "") =>

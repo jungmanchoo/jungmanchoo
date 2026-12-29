@@ -15,10 +15,10 @@ import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { opinionsIn } from "./search/opinions.js";
 import type { Vague } from "./search/narrow.js";
-import { missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
+import { onlyKind, missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
-import { kindsForPlace } from "./search/worn-with.js";
+import { kindsForPlace, wrap } from "./search/worn-with.js";
 import type { CartLine } from "./shop-cart.js";
 import { findStock, type ShopStock } from "./shop-stock.js";
 import { type Shopper, wearerOf } from "./shopper.js";
@@ -111,7 +111,7 @@ export const tools: Tool[] = [
     target: { type: "string", enum: targets },
     season: { type: "string", enum: seasons, description: "손님이 계절을 말했을 때" },
     rest: { type: "string", description: "조건으로 나타낼 수 없는 말. 손님이 쓴 낱말을 맨 앞에 그대로 적고, 상품 이름에 쓰일 다른 이름이 있으면 나란히 적는다. 예: 야상이면 '야상, 필드 자켓, field jacket'. 느낌과 상황은 상품 설명에 나올 말로 푼다. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'. 손님이 말하지 않은 계절이나 종류는 덧붙이지 않는다" },
-    among: { type: "string", enum: ["all", "previous", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
+    among: { type: "string", enum: ["all", "previous", "earlier", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), earlier는 더 앞에서 보여 준 옷까지('처음에 보여 준 코트 중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
     goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다." },
     cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
     fitsMe: { type: "boolean", description: "손님이 자기 몸에 맞는 것만 보여 달라고 할 때" },
@@ -157,7 +157,7 @@ export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: 
 /** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
 async function chosen(raw: unknown, { page, conversation, earlier, store }: Turn): Promise<Garment | null> {
   const id = typeof raw === "string" && raw !== "" ? raw : page.productId;
-  if (!id || ![page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds].includes(id)) return null;
+  if (!id || ![page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds, ...(conversation.everShown ?? [])].includes(id)) return null;
   return (await store.byIds([id]))[0] ?? null;
 }
 const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것", unfinished: true };
@@ -205,6 +205,7 @@ function keepPrice(given: Conditions, said: Conditions, text: string) {
 function amongOf(raw: unknown, text: string, { page, conversation, earlier = conversation.shownIds }: Turn): string[] | undefined {
   const isClear = !saysOther.test(text) && !saysOtherKind.test(text);
   if (raw === "visible" && page.visibleProductIds.length > 0) return page.visibleProductIds;
+  if (raw === "earlier" && conversation.everShown?.length) return conversation.everShown;
   const isPrevious = raw === "previous" || (isClear && saysPrevious.test(text));
   if (isPrevious && earlier.length > 0) return earlier;
   // 가리키는 옷이 하나도 없으면 "없어요"라고 하기보다 모든 옷에서 찾는다.
@@ -281,9 +282,10 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const others = said.kinds?.filter((kind) => kind !== base?.kind) ?? [];
   if (base && !query.conditions.kinds && !query.conditions.types) query.conditions.kinds = others.length > 0 ? others : kindsForPlace(words, partners[base.kind]);
   // "후리스"를 겉옷으로 좁히면 바지나 윗옷인 후리스가 빠진다. 손님의 말, 보던 옷, 앞의 대화, 사진 어디에도 없는 종류는 모델이 짐작한 것이다.
-  if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0) delete query.conditions.kinds;
+  if (query.rest && !said.kinds && !said.types && !base && !page.productId && !turn.hasPhoto && conversation.turns.length === 0 && !wrap.said.test(words)) delete query.conditions.kinds;
   // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
   if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(words) && !refusesKind.test(words)) query.conditions.kinds = said.kinds;
+  if (said.types && !base && !query.conditions.kinds && !query.conditions.types && !saysOther.test(words) && !refusesKind.test(words)) query.conditions.kinds = onlyKind(words);
   if (base?.target === "키즈") query.conditions.target = "키즈";
   // "아이 입힐 겨울 바지"라고 했는데 모델이 대상을 빠뜨리면 어른 옷만 나온다.
   if (!query.conditions.target && wantsKidsClothes(turn.text)) query.conditions.target = "키즈";
@@ -317,6 +319,8 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
     cheapestFirst: raw.cheapestFirst === true,
     signal,
     meaning,
+    // 어울리는 옷과 사진은 AI가 고른 느낌으로 찾으므로 가까운 옷까지 모두 본다.
+    onlyClose: !like && !base && !turn.hasPhoto,
   };
   // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
   const reach = like || (query.rest && byRules !== true) ? SHOWN * 2 : undefined;
@@ -391,7 +395,7 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   const isOrdinary = !base && !similarTo && !wish && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto && !turn.prepared?.isGuess && (!query.rest || byRules !== undefined);
   const carry = () => { if (isOrdinary) turn.searched = carried(used.conditions, query.rest, turn); };
   const wordsFor = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
-  const place = !options.among ? "" : options.among === (turn.earlier ?? conversation.shownIds) ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
+  const place = !options.among ? "" : options.among !== page.visibleProductIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";
   // 조건이 둘 이상인 단추는 아래의 말과 조건을 빼는 단추로 답한다. 그보다 적으면 뺄 것이 없어 따로 말한다.
   if (found.length === 0 && turn.prepared?.settles && (wordsFor.conditions?.length ?? 0) < 2) {
