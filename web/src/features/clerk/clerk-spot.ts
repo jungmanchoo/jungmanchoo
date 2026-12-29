@@ -14,7 +14,12 @@ export function readObstacles(top: number, bottom: number, page: Document = docu
     // 넘기는 목록에서 잘려 나간 것과 접어 둔 것은 그 자리를 짚어도 나오지 않는다.
     const x = (Math.max(left, 0) + Math.min(right, clientWidth)) / 2;
     const y = (Math.max(from, 0, top - moved.y) + Math.min(to, clientHeight, bottom - moved.y)) / 2;
-    if (page.elementsFromPoint(x, y).some((seen) => item.contains(seen))) found.push({ left: left + moved.x, right: right + moved.x, cost });
+    // 아바타 위의 핏 숫자처럼 누를 수 없게 한 것(pointer-events: none)은 보여도 짚이지 않아서, 숨겼는지만 본다.
+    // checkVisibility가 없는 브라우저(Safari 17.3까지)에서는 보이는 것으로 센다.
+    const isSeen = page.defaultView!.getComputedStyle(item).pointerEvents === "none"
+      ? item.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true
+      : page.elementsFromPoint(x, y).some((seen) => item.contains(seen));
+    if (isSeen) found.push({ left: left + moved.x, right: right + moved.x, cost });
   };
 
   for (const item of page.querySelectorAll("button, input, select, textarea, summary, a")) {
@@ -47,14 +52,16 @@ export function readObstacles(top: number, bottom: number, page: Document = docu
 export const costAt = (x: number, width: number, obstacles: Obstacle[]) =>
   obstacles.reduce((sum, { left, right, cost }) => (right > x + width * 0.08 && left < x + width * 0.95 ? sum + cost : sum), 0);
 
-/** 가장 덜 가리는 자리를 고른다. 비슷하면 원하던 자리에 가까운 곳이다. */
+/** 가장 덜 가리는 자리를 고른다. 비슷하면 꼬리 끝도 걸치지 않고, 원하던 자리에 가까운 곳이다. */
 export function pickSpot(wanted: number, width: number, bounds: number, obstacles: Obstacle[]) {
   const last = bounds - width * 1.14; // 꼬리가 잘리지 않을 만큼 남긴다.
   const spots = [Math.max(8, Math.min(wanted, last))];
   for (let x = last; x >= 8; x -= 12) spots.push(x);
+  // 꼬리는 보는 쪽에 따라 왼쪽이나 오른쪽으로 몸 밖까지 나온다.
+  const tail = width * 0.16;
   let best = { x: wanted, cost: Infinity };
   for (const x of spots) {
-    const cost = costAt(x, width, obstacles) + Math.abs(x - wanted) / 1000;
+    const cost = costAt(x, width, obstacles) + costAt(x - tail, width + tail * 2, obstacles) / 10 + Math.abs(x - wanted) / 1000;
     if (cost < best.cost) best = { x, cost };
   }
   return best.x;
