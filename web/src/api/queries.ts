@@ -151,6 +151,7 @@ export const useProductPages = (query: ProductQuery) => useInfiniteQuery({
   queryKey: ["products", "pages", query], queryFn: ({ pageParam }) => api.products({ ...query, cursor: pageParam }),
   initialPageParam: undefined as string | undefined, getNextPageParam: (page) => page.nextCursor ?? undefined, placeholderData: keepPreviousData,
 });
+export const useEveryProduct = () => useQuery({ queryKey: ["products", "every"], queryFn: api.everyProduct });
 export const useBrands = () => useQuery({ queryKey: ["brands"], queryFn: api.brands });
 export const useSuggestions = (q: string) => useQuery({ queryKey: ["suggestions", q], queryFn: () => api.suggestions(q), enabled: q !== "", placeholderData: keepPreviousData });
 export const usePopularSearches = (enabled: boolean) => useQuery({ queryKey: ["popular-searches"], queryFn: api.popularSearches, enabled, select: (page) => page.items });

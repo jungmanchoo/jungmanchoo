@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
+import { useEveryProduct } from "@/api/queries";
 import { CouponCard } from "@/features/checkout/coupon-card";
 import { coupons } from "@/features/checkout/order-rules";
-import { useProducts } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit } from "@/features/fit/fit-rules";
 import { estimateBody } from "@/features/fit/body";
@@ -11,6 +11,7 @@ import { BoughtInk } from "@/features/community/scrap";
 import { showLooklog } from "@/features/community/looklog";
 import { newShopName, newShopPeriods, newShopPlaces, useNewShop } from "@/features/home/new-shop";
 import { shipKey, tradeKey, tradeResults, useLife } from "@/features/shell/life-store";
+import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { Bar, Page, Part, Stars, Tag, Worn } from "@/features/shell/parts";
 import { boughtLines, useMyName, useShop } from "@/features/shell/shop-store";
 import { Button, ButtonLink, Choices, Empty, Sheet, Toggle } from "@/features/shell/ui";
@@ -148,12 +149,20 @@ function NewShopSlot() {
   );
 }
 
-export function EventsPage() {
-  const products = useProducts();
+/** 브라우저에 남은 옷만 세면 비율이 틀리므로, 파는 옷을 모두 받아서 계산한다. */
+function FitPercents() {
+  const { data: products, error, isPending, refetch } = useEveryProduct();
+  if (isPending) return <BoxLoading />;
+  if (!products) return <LoadFailed what="옷을" error={error} onRetry={() => void refetch()} />;
+  if (products.length === 0) return <p>아직 파는 옷이 없어요.</p>;
   const rows = shapes.map(({ label, body }) => ({ label, percent: Math.round((products.filter((product) => bestFit(body, product, "snug").wearable).length / products.length) * 100) })).sort((a, b) => a.percent - b.percent);
+  return <><dl className="grid gap-3">{rows.map(({ label, percent }, index) => <div key={label} className="flex items-center gap-4"><dt className="w-36 shrink-0">{label}</dt><dd className="flex flex-1 items-center gap-3"><Bar percent={percent} tone={index === 0 ? "bg-alert" : undefined} /><b className="w-12 text-right">{percent}%</b></dd></div>)}</dl><p className="mt-3 text-stone-600">파는 옷 {products.length}벌 가운데 맞는 사이즈가 있는 옷의 비율이에요.</p></>;
+}
+
+export function EventsPage() {
   return (
     <Page title="쿠폰과 새 가게">
-      <Part title="체형별 맞는 옷 비율"><dl className="grid gap-3">{rows.map(({ label, percent }, index) => <div key={label} className="flex items-center gap-4"><dt className="w-36 shrink-0">{label}</dt><dd className="flex flex-1 items-center gap-3"><Bar percent={percent} tone={index === 0 ? "bg-alert" : undefined} /><b className="w-12 text-right">{percent}%</b></dd></div>)}</dl><p className="mt-3 text-stone-600">파는 옷 {products.length}벌 가운데 맞는 사이즈가 있는 옷의 비율이에요.</p></Part>
+      <Part title="체형별 맞는 옷 비율"><FitPercents /></Part>
       <Part title="쿠폰"><ul className="grid gap-3 sm:grid-cols-3">{coupons.map((coupon) => <li key={coupon.id}><CouponCard {...coupon} /></li>)}</ul></Part>
       <Part title="신규 입점 노출"><NewShopSlot /></Part>
     </Page>

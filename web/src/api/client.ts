@@ -101,6 +101,8 @@ export const api = {
   login: (body: LoginInput) => request<Me>("POST", "/auth/login", body),
   logout: () => request<void>("POST", "/auth/logout"),
   products: (query: ProductQuery) => keeping(SERVER ? serverProducts(query) : request<Page<Product>>("GET", `/products${queryOf(query)}`), ({ items }) => items),
+  /** 파는 옷 모두. 비율처럼 하나도 빠지면 안 되는 계산에 쓴다. */
+  everyProduct: () => keeping(everyItem<Product>("/products"), (products) => products),
   product: (id: string) => keeping(request<ProductDetail>("GET", `/products/${encodeURIComponent(id)}`), ({ product }) => [product]),
   suggestions: (q: string) => request<Suggestions>("GET", `/products/suggestions${queryOf({ q })}`),
   productModel: (id: string, size: Size, colorName: string) => request<ProductModel>("GET", `/products/${encodeURIComponent(id)}/model${queryOf({ size, colorName })}`),
