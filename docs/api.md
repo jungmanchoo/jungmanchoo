@@ -338,11 +338,13 @@ type Brand = {
   POST   /orders/:id/cancel                                 Order
 * POST   /shipments/:id/received                            Order   "잘 받았어요"
   GET    /repair-shops                                      Page<RepairShop>
+  GET    /repair-shops/:id/reviews                          Page<RepairReview>   최근 것부터. 로그인하지 않아도 봄
+  POST   /repair-reviews   { orderId, stars, text }         RepairReview (201)
   GET    /me/coupons                                        Page<Coupon>
   POST   /me/coupons/:id/claim                              Coupon  브랜드 쿠폰 받기
 ```
 
-로그인하지 않아도 장바구니에 담고 고칠 수 있습니다. 주문은 로그인해야 합니다. `/orders`, `/shipments`, `/me/coupons`는 로그인하지 않았으면 401 `UNAUTHENTICATED`입니다.
+로그인하지 않아도 장바구니에 담고 고칠 수 있습니다. 주문은 로그인해야 합니다. `/orders`, `/shipments`, `/repair-reviews`, `/me/coupons`는 로그인하지 않았으면 401 `UNAUTHENTICATED`입니다.
 
 주문은 전체를 한 번에 취소합니다. 두 브랜드를 함께 샀으면 한 곳이라도 준비를 시작한 뒤에는 취소할 수 없습니다.
 
@@ -386,7 +388,8 @@ type CartItem = {
   left: number | null;
 };
 
-type RepairShop = { id: string; name: string; stars: number; days: number; extra: number }; // extra는 더 내는 돈
+type RepairShop = { id: string; name: string; starAverage: number | null; reviewCount: number; days: number; extra: number }; // extra는 더 내는 돈. 후기가 없으면 starAverage는 null
+type RepairReview = { id: string; name: string; stars: number; text: string; mine: boolean; createdAt: string }; // name은 첫 글자만 남김("민**")
 type Coupon = {
   id: string;
   name: string;
@@ -440,12 +443,17 @@ type Order = {
   receiver: Receiver | null;
   goods: number; hems: number; discount: number; shipping: number; total: number;
   payWay: PayWay;
+  repairShop: { id: string; name: string; canReview: boolean } | null; // 밑단을 줄이지 않은 주문이면 null
 };
 ```
 
 `orderNumber`는 주문한 날(한국 시간)과 네 자리 이상의 숫자이고 DB가 만듭니다. 뒤 숫자는 날이 바뀌어도 이어서 늘어나므로 그날 몇 번째 주문인지를 뜻하지 않습니다. 짐작하기 쉬운 번호라서 이 번호로 주문을 찾는 주소는 만들지 않습니다.
 
 택배사와 아직 잇지 않아서, 손님이 "잘 받았어요"를 눌러야 `delivered`가 됩니다. 이미 받은 배송에 다시 눌러도 답은 같습니다.
+
+수선집 후기는 밑단을 줄인 주문 하나에 한 번만 씁니다. 수선한 옷이 든 배송을 모두 받았고 아직 쓰지 않았으면 `repairShop.canReview`가 `true`입니다. 판매자가 취소한 배송은 기다리지 않습니다.
+- `stars`는 1부터 5까지의 정수, `text`는 1자부터 300자까지입니다. 어느 수선집인지는 서버가 주문에서 읽습니다.
+- 내 주문이 아니면 404 `ORDER_NOT_FOUND`, 수선하지 않은 주문이면 409 `NO_REPAIR`, 받기 전이면 409 `NOT_DELIVERED`, 두 번째는 409 `ALREADY_REVIEWED`, 없는 수선집의 후기를 보면 404 `REPAIR_SHOP_NOT_FOUND`
 
 배송 상태는 주문이 아니라 `Shipment`에 있습니다. 한 번에 두 브랜드의 옷을 사면 두 판매자가 따로 보내기 때문입니다.
 
@@ -983,6 +991,7 @@ GET  /me/memories              기억하는 취향            맞춤 추천을 �
 GET  /products/:id             ProductDetail            색 이름이 없는 옷의 색과 재고. 쿠키 없이 부름
 POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
 GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고
+GET  /products/:id/reviews     Page<Review>             파는 옷의 후기. 1시간마다 모두 받아 별점과 의견을 셈. 5번
 ```
 
 ```ts

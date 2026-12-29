@@ -96,7 +96,7 @@ UPDATE users SET role = 'operator' WHERE email = 'operator@example.com';
 가게는 표를 따로 두지 않고 `brands`에 적습니다. 주인은 `owner_id`이고, 크롤링한 옷의 브랜드처럼 주인이 없으면 비어 있습니다.
 
 ## 표
-화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`와 `reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`, `search_counts`는 그림에서 뺐습니다.
+화살표는 앞의 표 한 줄에 뒤의 표 여러 줄이 이어진다는 뜻입니다. `body_profiles`, `reviews`, `repair_reviews`만 하나씩 이어집니다. `sessions`, `guests`, `wishes`, `product_views`, `search_counts`는 그림에서 뺐습니다.
 
 ```mermaid
 flowchart LR
@@ -130,6 +130,7 @@ subgraph D["쿠폰과 수선"]
 coupons["coupons<br/>쿠폰 종류"]
 uc["user_coupons<br/>받은 쿠폰"]
 rs["repair_shops<br/>수선집"]
+rr["repair_reviews<br/>수선집 후기"]
 end
 users-->bp
 users-->bm
@@ -151,6 +152,7 @@ oi-->ret
 coupons-->uc
 uc-->orders
 rs-->orders
+orders-->rr
 users-->uc
 users-->pa
 products-->pa
@@ -177,7 +179,8 @@ users-->mem
 | `memories` | 손님이 "기억해 줘"를 눌러 저장한 취향 하나 |
 | `cart_items` | 장바구니의 한 줄. 주인은 회원이나 `guests` 중 하나입니다 |
 | `coupons`, `user_coupons` | 쿠폰 종류, 손님이 받은 쿠폰 |
-| `repair_shops` | 수선집 하나 |
+| `repair_shops` | 수선집 하나. `stars`는 지어낸 값이라 읽지 않습니다 |
+| `repair_reviews` | 수선집 후기 하나. 쓴 사람과 수선집은 주문에서 읽습니다 |
 | `orders` | 주문 한 번. 금액과 배송지는 주문한 때의 값입니다 |
 | `shipments` | 배송 한 건. 한 주문에 두 브랜드가 있으면 두 줄입니다 |
 | `order_items` | 주문한 옷 하나 |
@@ -186,10 +189,11 @@ users-->mem
 
 재고가 0보다 작아지거나, 파는 값이 원래 값보다 비싸거나, 주문 금액의 합이 안 맞으면 DB가 저장을 거절합니다.
 
-서로 이어진 값이 맞는지 DB가 모두 보지는 못합니다. 아래 네 가지는 쇼핑몰 서버가 확인하고, 그 API를 만들 때 테스트로 넣습니다.
+서로 이어진 값이 맞는지 DB가 모두 보지는 못합니다. 아래 다섯 가지는 쇼핑몰 서버가 확인하고, 그 API를 만들 때 테스트로 넣습니다.
 - 주문한 옷의 브랜드가 `shipments`의 브랜드와 같습니다.
 - 후기는 그 옷을 산 사람만 씁니다.
 - 후기의 상품이 주문한 상품과 같습니다.
+- 수선집 후기는 수선한 옷을 받은 주문에만 씁니다.
 - 행동 기록의 회원이 그 옷을 주문한 회원과 같습니다.
 
 ## 껄룩이와 추천이 쓰는 값

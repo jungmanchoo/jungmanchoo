@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { Logger } from "@nestjs/common";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { noReviews } from "./app.spec-util.js";
 import type { ClerkEvent } from "./contract.js";
 import type { Garment, ReadQuery } from "./garment.js";
 import { load } from "./garments/load.js";
@@ -40,7 +41,7 @@ function turnOf(text = "골라 주세요", over: Partial<Turn> = {}) {
   const asked: ReadQuery["conditions"][] = [];
   const events: ClerkEvent[] = [];
   const turn: Turn = {
-    store: { find: (query, options) => { asked.push(query.conditions); return store.find(query, options); }, byIds: (ids) => store.byIds(ids), storedMeaning: (id) => store.storedMeaning(id) },
+    store: { find: (query, options) => { asked.push(query.conditions); return store.find(query, options); }, byIds: (ids) => store.byIds(ids), storedMeaning: (id) => store.storedMeaning(id), ...noReviews },
     shopper: { kind: "guest" }, page: { path: "/", visibleProductIds: [] }, conversation: { turns: [], shownIds: [], known: [] },
     text, signal: new AbortController().signal, send: (event) => { events.push(event); }, ...over,
   };

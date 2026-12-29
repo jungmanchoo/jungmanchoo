@@ -8,16 +8,14 @@ html.shop.bright[data-range=upper] #stage{mask-image:linear-gradient(#000 calc(1
 html.shop .ease{display:none!important}
 /* 아바타 위에서도 손가락으로 화면을 위아래로 넘길 수 있다. 옆으로 밀면 아바타가 돈다 */
 html.shop #stage{touch-action:pan-y!important}
-
 /* 비교 화면(html.compare)과 웹캠 화면(html.webcam)의 색, 글꼴, 단추를 사이트(src/app/globals.css)와 같게 맞춘다.
    화면마다 안에 적힌 모양을 여기서 덮어쓴다. 비교 화면 안의 아바타 창(html.em)에는 쓰지 않는다. */
-html.site{--ink:#212121;--sun:#ffd54f;--sunlight:#fff3cc;--alert:#c62828;--line:#d6d3d1;--soft:#57534e;--paper:#f1efec}
+html.site{--ink:#212121;--sun:#ffd54f;--sunlight:#fff3cc;--alert:#c62828;--line:#d6d3d1;--soft:#57534e;--paper:#f1efec;--press:#b5543c;--stretch:#dfb04a;--pull:#5b8fa3}
 html.site body{background:#fff;color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 html.site button{min-height:44px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-weight:500;padding:6px 16px}
 html.site button:not(:disabled):hover{border-color:var(--ink)}
 html.site button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff;font-weight:700}
 html.site :is(button,a,summary):focus-visible{outline:3px solid #1d6fd8;outline-offset:2px}
-
 /* 높이는 내용만큼. 사이트 화면이 이 높이에 맞춰 창을 늘린다 */
 html.compare,html.compare body{height:auto;min-height:0}
 /* 가장자리 3px은 추천한 칸의 노란 테두리가 잘리지 않게 두는 자리 */
@@ -34,6 +32,7 @@ html.compare #tabs button{min-height:56px;margin:0;padding:6px 4px;border:0;bord
 html.compare #tabs button[aria-selected=true]{border-color:var(--ink);color:var(--ink);font-weight:700}
 html.compare #pick p{box-sizing:border-box;padding:14px 20px;border-radius:12px;background:var(--sunlight)}html.compare #pick p:empty{display:none}
 html.compare :is(#why strong,#fits button b,.good){color:inherit}html.compare #fits button[aria-pressed=true] b{color:#fff}
+html.guest.compare #why span:not(.h)>strong{margin:0 8px 0 0}
 html.compare #kinds button[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
 html.compare .bad{color:var(--alert)}
 html.compare main{gap:16px;padding:20px 0 0;grid-template-rows:auto auto}
@@ -49,7 +48,6 @@ html.compare main.off{position:absolute;left:0;right:0;top:0;height:0;overflow:h
 @media(max-width:760px){html.compare main{grid-template-columns:repeat(var(--n),minmax(250px,1fr))!important}html.compare h1{font-size:24px}html.compare #tabs button{font-size:16px;line-height:1.3}html.compare section{grid-template-rows:360px auto}}
 /* 비교 화면에서도 아바타 위에서 손가락으로 화면을 넘길 수 있다 */
 html.em:not(.shop) body:not(.plain) #stage{touch-action:pan-y!important}
-
 html.webcam body{background:var(--paper)}
 html.webcam nav a{color:inherit}
 html.webcam #bar a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 16px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:500}
@@ -70,12 +68,10 @@ html.webcam #back{border-radius:16px;background:var(--ink)}
 html.webcam .tag{background:var(--sun);color:var(--ink)}html.webcam .ease{background:var(--ink)}html.webcam .ease.bad{background:var(--alert)}
 html.webcam #bodies{background:#fff;color:var(--ink)}html.webcam #bodies h1{font-weight:900;letter-spacing:-.02em}
 html.webcam #bodies button{border:2px solid var(--line);border-radius:16px}html.webcam #bodies button:hover{border-color:var(--ink)}html.webcam #bodies button[aria-pressed=true]{border-color:var(--ink);background:#fff;color:var(--ink);box-shadow:0 0 0 3px var(--sun)}html.webcam #bodies small{color:var(--soft)}
-
 /* 손님용 차림(html.guest, guest.js가 붙인다). 상품 화면에서 들어왔을 때만 쓴다 */
 html.guest .fold>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;list-style:none;padding:0}
 html.guest .fold>summary::-webkit-details-marker{display:none}
 html.guest .fold>summary::after{content:"";width:8px;height:8px;margin:0 4px 4px;border:solid var(--ink);border-width:0 2px 2px 0;rotate:45deg}html.guest .fold[open]>summary::after{rotate:225deg;margin-bottom:-4px}
-
 html.guest.webcam :is(#pickb,#moveb,#infoBox,#table){display:none!important}
 html.guest.webcam #bar{gap:0;flex-wrap:nowrap;padding:4px;border-radius:14px;background:#fff;box-shadow:0 1px 6px #0002}
 html.guest.webcam #bar button{border:0;border-radius:10px;background:none;font-weight:500}
@@ -94,7 +90,6 @@ html.guest.webcam #answer small{display:block;margin-top:10px;font-size:14px;col
 html.guest.webcam #answer .fold{margin-top:8px;border-top:1px solid var(--line)}
 html.guest.webcam #answer a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:2px solid var(--ink);border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
 html.guest.webcam #info>strong{display:none}html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
-html.em.tidy .ease{display:none!important}
 html.em.bright,html.em.bright body{background:transparent!important}
 html.guest.webcam nav{max-height:calc(100vh - 88px)}
 html.guest.webcam #panel{scrollbar-width:thin;width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
@@ -113,34 +108,10 @@ html.guest.webcam #answer .sizes{margin-right:84px}html.guest.webcam #answer .si
 html.guest.webcam #answer>.fold{margin:0;border:0}html.guest.webcam #answer>.fold>summary{position:absolute;right:12px;top:6px;gap:8px}
 html.guest.webcam #quick{left:8px;bottom:8px;gap:4px;flex-wrap:nowrap}html.guest.webcam #quick button{padding:4px 10px;font-size:14px;white-space:nowrap}
 html.guest.webcam #after{top:126px}}
-
-/* 비교 화면: 상품 상세와 목록처럼. 큰 제목, 밑줄 탭, 테두리 없는 사진 칸과 그 아래 글. 추천한 사이즈의 칸만 햇빛색이다 */
-html.guest.compare #back,html.guest.compare #alone{display:none}
-html.guest.compare header{gap:0 24px}
-html.guest.compare h1{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft)}
-html.guest.compare #reason{flex:1 1 calc(100% - 380px);margin:2px 0 0}html.guest.compare #reason strong{display:block;font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;letter-spacing:-.02em}html.guest.compare #reason span{display:block;margin-top:4px;font-size:17px}html.guest.compare #reason{margin-bottom:12px!important}html.guest.compare #reason .by{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin-top:6px}html.guest.compare #reason .by i{min-width:88px;font-style:normal;color:var(--soft)}html.guest.compare #reason .by b{min-width:34px;font-size:20px;font-weight:900}
-html.guest.compare #go{order:0;align-self:flex-end;gap:8px}
-html.guest.compare #go a{min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#f5f5f4;font-size:16px;font-weight:500}html.guest.compare #go a:hover{background:#e7e5e4}
-html.guest.compare :is(#acts,#feeling,#roomy,#deep){order:3;margin-top:20px}html.guest.compare #acts{flex:0 1 auto;gap:0 24px}html.guest.compare #feeling{order:4;margin-left:auto}html.guest.compare #roomy{order:4}html.guest.compare #deep{order:4}html.guest.compare header:has(#feeling[hidden]) #deep{margin-left:auto}
-html.guest.compare #acts button{min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:17px;font-weight:500}
-html.guest.compare #acts button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}html.guest.compare #acts button:hover{color:var(--ink)}
-html.guest.compare #deep{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:16px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
-html.guest.compare :is(#tabs:not(.none),#pick){order:6}
-html.guest.compare:not(.deep) :is(#pick,.unit,.bar,footer,.now,.text h2,.text ul,.text dl){display:none!important}
-html.guest.compare:not(.deep):not(.roomy) .gap:not(.mend){display:none!important}html.guest.compare.deep :is(.brief,#feeling,#roomy,#why.all .h){display:none!important}html.guest.compare.deep #deep{margin-left:auto}html.guest.compare #pick p{padding:4px 0;background:none;font-weight:500}
 /* 켜고 끄는 단추는 사이트의 Toggle(src/features/shell/ui.tsx)과 같은 크기와 색 */
 html.guest :is(#feeling,#roomy){min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:10px}html.guest :is(#feeling,#roomy)[hidden]{display:none}
 html.guest :is(#feeling,#roomy)::before{content:"";flex:none;width:48px;height:28px;border-radius:999px;background:radial-gradient(circle at 14px 50%,#fff 9.5px,transparent 10.5px),#d6d3d1;transition:background-color .2s}
 html.guest :is(#feeling,#roomy)[aria-pressed=true]::before{background:radial-gradient(circle at 34px 50%,#fff 9.5px,transparent 10.5px),var(--ink)}
-html.guest.compare main{padding-top:14px}
-html.guest.compare :is(section,section.best){grid-template-rows:auto auto;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}
-html.guest.compare .view{height:clamp(340px,min(46vw,var(--screen,900px) - 522px),580px);border-radius:16px;overflow:hidden;background:var(--paper)}html.guest.compare section.best .view{box-shadow:0 0 0 4px var(--sun)}html.guest.compare .view:has(>iframe.on)>span{display:none}
-html.guest.compare :is(.text,.short .text){align-content:start;padding:12px 2px 0;overflow:visible}
-/* 사이즈마다 입은 느낌이 첫 화면에 보이게 아바타 위에 둔다. 글이 두 줄이 되는 칸이 있어도 아바타의 위쪽은 나란하다 */
-html.guest.compare:not(.deep) main{row-gap:12px}html.guest.compare:not(.deep) :is(section,section.best){grid-row:span 2;grid-template-rows:subgrid}html.guest.compare:not(.deep) :is(.text,.short .text){grid-row:1;padding:0 2px}html.guest.compare:not(.deep) .view{grid-row:2}
-html.guest.compare .brief{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}html.guest.compare .brief strong{font-size:22px;font-weight:900;line-height:1.4}
-html.guest.compare .brief em{padding:1px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font-size:14px;font-style:normal;font-weight:700}
-html.guest.compare .brief :is(b,span){flex-basis:100%}html.guest.compare .brief b{margin-top:2px;font-size:16px;font-weight:500}html.guest.compare .brief span{font-size:15px;color:var(--soft)}html.guest.compare .brief :empty{display:none}
 /* 피팅룸 화면도 같은 모양: 밑줄 탭과 흰 칸 */
 html.guest.webcam body{background:var(--paper)}
 html.guest.webcam #bar{gap:0 24px;padding:0 4px;border-radius:0;background:none;box-shadow:none}html.guest.webcam #quick{gap:0 24px;padding:0 4px}
@@ -153,49 +124,74 @@ html.guest.webcam #answer .sizes em{margin-left:6px;padding:1px 8px;border:2px s
 html.guest.webcam #answer>p{font-weight:500}html.guest.webcam #answer #feeling{margin-top:6px}
 html.guest.webcam #answer .fold{margin-top:4px;border:0}html.guest.webcam #answer .fold>summary{font-weight:500}
 @media(max-width:760px){html.guest.webcam #answer{width:auto;padding:8px 14px 6px}html.guest.webcam #answer .sizes :is(button,strong){font-size:19px;min-height:40px;line-height:40px}html.guest.webcam #bar{gap:0 16px;right:auto}html.guest.webcam #bar button{flex:none;font-size:15px}html.guest.webcam #quick{gap:0 16px}html.guest.webcam #quick button{padding:0;font-size:15px}}
-html.guest.compare:not(.answered) :is(#pick,#reason){visibility:hidden}
-@media(max-width:760px){html.guest.compare h1{font-size:15px}html.guest.compare #reason{flex-basis:100%}html.guest.compare #reason span{font-size:16px}
-html.guest.compare #go{margin-top:12px}html.guest.compare :is(#acts,#feeling,#roomy,#deep){margin-top:8px}html.guest.compare #acts{gap:0 18px}html.guest.compare :is(#feeling,#roomy){flex:1 0 40%;margin-left:0;white-space:nowrap}html.guest.compare :is(#feeling,#roomy,#deep){margin-top:0}html.guest.compare :is(header,#go){column-gap:12px}html.guest.compare #go a{white-space:nowrap}
-html.guest.compare:not(.deep) main{grid-template-columns:repeat(var(--n),minmax(164px,1fr))!important;gap:8px 12px;overflow-x:auto;scrollbar-width:none}
-html.guest.compare:not(.deep) .view{height:320px}html.guest.compare .brief b{font-size:15px}html.guest.compare .brief span{font-size:14px}}
 /* 착용감 색마다 무슨 뜻인지 */
 html.guest #hues{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;margin:0;font-size:14px;color:var(--soft)}html.guest #hues:is(:empty,[hidden]){display:none}
 html.guest #hues i{box-sizing:border-box;width:12px;height:12px;margin-right:-4px;border-radius:50%}html.guest #hues .dot{border:2px solid var(--ink);background:#fff}
-html.guest.compare #hues{order:5;flex-basis:100%;justify-content:flex-end}html.guest.compare.deep #hues{display:none}
 html.guest.webcam #answer>#hues{margin:4px 0 0;font-size:14px;font-weight:400}
-/* 웹캠을 켜는 단추 둘은 이 화면의 핵심이라 크게 보여 준다 */
-html.guest.compare #go a{min-height:56px;padding:8px 20px;border:2px solid var(--ink);background:var(--sun);font-size:17px;font-weight:700}html.guest.compare #go a:hover{background:var(--sun)}
-html.guest.compare #acts{flex:1 1 100%;gap:0 22px}
 html.guest.webcam body>#spaceBox{position:fixed;right:12px;bottom:112px;z-index:2;box-sizing:border-box;width:min(180px,46vw);margin:0!important;padding:4px;border:0;border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.webcam body>#spaceBox[hidden],html.waiting body>#spaceBox,html.guest.webcam #spaceBox:has(#spaceMap[height="250"]){display:none}@media(min-width:761px){html.guest.webcam body.mirror:not(.ar)>#spaceBox{right:calc(50% + 12px);bottom:12px}}html.guest.webcam #spaceBox :is(#spaceAt,#spaceSay){display:none}
-html.guest.compare .view .cut{position:absolute;right:8px;bottom:8px;z-index:2;width:min(150px,52%);border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.compare .cut[hidden]{display:none}
-/* 수선 추천: 종합 추천 바로 아래 한 줄 */
-html.guest.compare #mending{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;font-size:17px}html.guest.compare #mending[hidden]{display:none}html.guest.compare #mending i{min-width:76px;font-style:normal;color:var(--soft)}
-html.guest.compare #mending button{min-height:44px;padding:6px 16px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:700}html.guest.compare #mending button[aria-pressed=true]{background:var(--ink);color:#fff}html.guest.compare #mending button:disabled{border-color:var(--line);color:var(--soft)}
 /* 웹캠 화면의 위쪽: 지금 켠 기능은 제목처럼, 다른 기능은 단추로 */
 html.guest.webcam #bar{gap:0 16px;align-items:center}html.guest.webcam #bar :is(#follow,#start){order:2;min-height:44px;padding:6px 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;opacity:1}
 html.guest.webcam #bar :is(#follow,#start):is([aria-pressed=true],.wanted){order:1;padding:6px 14px;border-color:var(--ink);background:var(--sun);font-size:19px;font-weight:900;box-shadow:none}
 #wait{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#f1efecee;color:#1b1d21;font-size:17px}#wait b{font-size:24px}html.waiting :is(#quick,#answer){visibility:hidden}
 @media(max-width:760px){html.guest.webcam #bar{gap:8px}html.guest.webcam #bar :is(#follow,#start),html.guest.webcam #bar :is(#follow,#start):is([aria-pressed=true],.wanted){font-size:13px;padding:4px 8px;line-height:1.25}}
 html.guest.webcam body.ar #back{max-width:calc(100vw - 660px);font-size:clamp(18px,2.2vw,30px)}@media(max-width:900px){html.guest.webcam body.ar #back{max-width:88vw}}
-/* 비교 화면: 단면에 적힌 cm와 같은 꼬리표는 뺀다 */
-html.guest.compare.roomy:not(.deep) .gap:not(.mend){display:none!important}
-html.guest.compare.roomy:not(.deep) .gap.mend{top:12px;bottom:auto}
 html.guest.webcam #quick button{padding:4px 12px;border-radius:10px;background:#ffffffd9}html.guest.webcam #quick{gap:6px}
-html.guest.compare .gap:not(.mend){left:auto;right:12px}
-/* 동작·장소·조명: 이름을 앞에 적고 한 줄씩 */
-html.guest.compare #acts{display:flex;flex-wrap:wrap;gap:2px 36px;flex:1 1 100%!important}html.guest.compare #acts .group{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}html.guest.compare #acts .group i{min-width:32px;font-weight:700;font-style:normal;font-size:15px;color:var(--soft)}html.guest.compare #acts .group button{min-height:40px;font-size:16px}
-html.guest.compare #acts em{margin-left:4px;padding:0 7px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font-size:12px;font-style:normal;font-weight:700}
 html.shop.bright.room #stage{mask-image:none}
-@media(min-width:900px){html.guest.compare #reason{flex:1 1 0!important;min-width:420px}html.guest.compare #go{flex:none;flex-direction:column;align-self:center!important}html.guest.compare #go a{justify-content:center}html.guest.compare #mending{order:1}}
-html.guest.compare #tabs:not(.none){order:4;flex:1 1 100%}html.guest.compare :is(#feeling,#roomy){order:5}html.guest.compare :is(#hues,#pick){order:6}
-/* 세 탭의 순서: 추천 → 탭 → 까닭 → 수선 → 켜고 끄는 단추 → 동작·장소 → 사이즈마다 이름, 아바타, 설명 */
-html.guest.compare #tabs:not(.none){order:1}html.guest.compare #mending{order:3!important;margin:8px 0}html.guest.compare #pick{order:2!important}html.guest.compare #acts{order:4!important}
-html.guest.compare #why.all{display:grid;gap:4px;padding:12px 16px!important;border-radius:12px;background:var(--sunlight)!important}html.guest.compare :is(#cut,#trim){display:none!important}
-html.guest.compare main section,html.guest.compare main section.best{grid-template-rows:auto auto 1fr;align-content:start}
-html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:0 2px 8px}html.guest.compare .cap strong{font-size:24px;font-weight:900}html.guest.compare .cap em{padding:1px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font-size:14px;font-style:normal;font-weight:700}html.guest.compare .cap span{flex-basis:100%;font-size:16px}
-html.guest.compare .text h2,html.guest.compare .gap:not(.mend){display:none!important}html.guest.compare .gap.mend{top:auto!important;bottom:12px;left:12px;right:auto;max-width:44%}
-@media(max-width:760px){html.guest.compare #acts .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}html.guest.compare #acts .group :is(i,button){flex:none;white-space:nowrap}}
-html.guest.compare section.own .view{box-shadow:0 0 0 4px var(--sun)}
-html.guest.compare section .keep{justify-self:start;margin-top:8px;min-height:44px;padding:6px 16px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:700}html.guest.compare section .keep:disabled{border-color:var(--line);color:var(--soft)}
 /* 휴대폰의 3D 피팅룸: 좁은 화면에서도 두 단추가 잘리지 않게 반씩 나눠 두 줄로 적는다 */
 @media(max-width:480px){html.guest.webcam #bar{right:8px;flex-wrap:nowrap}html.guest.webcam #bar :is(#follow,#start),html.guest.webcam #bar :is(#follow,#start):is([aria-pressed=true],.wanted){flex:1 1 0;min-width:0;white-space:normal;word-break:keep-all;font-size:14px}html.guest.webcam #bar :is(#follow,#start) svg{flex:none}html.guest.webcam #quick{left:8px;right:8px;gap:6px;flex-wrap:wrap}html.guest.webcam #quick button{padding:4px 8px;font-size:14px}}
+/* 비교 화면: 상품 상세와 같은 두 칸. 왼쪽은 동작, 아바타, 켜고 끄는 단추. 오른쪽은 추천, 탭, 견준 표, 다음에 할 일 */
+html.guest.compare :is(#back,#alone,#cut,#trim,#kinds [data-k=space],.text h2,.gap:not(.mend)){display:none!important}
+html.guest.compare body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:48px;align-items:start}
+html.guest.compare header{grid-area:1/2/-1/3;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0}
+html.guest.compare h1{flex:none;font-size:24px;letter-spacing:-.025em}
+html.guest.compare #reason{margin:14px 0 0;padding:14px 20px;border-radius:12px;background:var(--sunlight)}html.guest.compare #reason strong{display:block;font-size:26px;font-weight:900;line-height:1.3}html.guest.compare #reason span{display:block;margin-top:4px}
+html.guest.compare #tabs:not([hidden]){order:0;margin-top:12px}html.guest.compare #tabs button{min-height:48px;font-size:16px;line-height:1.3;word-break:keep-all}
+html.guest.compare #chart{width:100%;margin-top:8px;border-collapse:collapse;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}
+html.guest.compare #chart :is(th,td){padding:9px 6px;border-top:1px solid #e7e5e4;font-weight:500}html.guest.compare #chart tr:first-child>*{border-top:0;border-bottom:2px solid var(--ink);font-size:18px;font-weight:900}
+html.guest.compare #chart tr>:first-child{width:28%;padding-left:0;text-align:left;color:var(--soft)}html.guest.compare #chart .best{background:var(--sunlight);font-weight:700}html.guest.compare #chart tr:first-child .best{border-radius:12px 12px 0 0}
+html.guest.compare #because{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--ink);font-weight:700}html.guest.compare #because::after{content:"";width:8px;height:8px;margin:0 4px 4px;border:solid var(--ink);border-width:0 2px 2px 0;rotate:45deg}html.guest.compare #because[aria-expanded=true]::after{rotate:225deg;margin-bottom:-4px}
+html.guest.compare #pick:not([hidden]){order:0;flex:none;margin-top:12px}html.guest.compare #pick p{padding:0;background:none;font-weight:500}html.guest.compare #why.all .h{display:none}
+html.guest.compare[data-tab=all]:not(.because) #why,html.guest.compare:not([data-tab=all]) :is(#chart,#because,#mending,#go){display:none!important}html.guest.compare[data-tab=all].because #pick{margin:0 0 14px}html.guest.compare[data-tab=all]:not(.because) #pick{margin-top:0}
+html.guest.compare #mending{border-top:1px solid var(--line)}html.guest.compare #mending[hidden]{display:none}html.guest.compare #mending div{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+html.guest.compare :is(#mending button,section .keep){min-height:44px;padding:6px 14px;border:2px solid var(--ink);font-size:15px;font-weight:700}html.guest.compare section .keep{justify-self:center;margin-top:8px}html.guest.compare :is(#mending,section) button:disabled{border-color:var(--line);color:var(--soft)}
+html.guest.compare #buy{min-height:52px;margin-top:16px;border:0;background:var(--ink);color:#fff;font-weight:700}html.guest.compare #buy:hover{background:#000}html.guest.compare #buy:disabled{opacity:1;background:#e7e5e4;color:#78716c}html.guest.compare #buy[hidden]{display:none}
+/* 웹캠을 켜는 단추 둘은 이 화면의 핵심이라 크게 보여 준다. 추천한 사이즈를 입어 보는 것이라 종합 추천에만 둔다 */
+html.guest.compare #go{order:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}html.guest.compare #go a{justify-content:center;min-height:56px;padding:6px 8px;border:2px solid var(--ink);background:var(--sun);font-size:15px;font-weight:700;word-break:keep-all}
+/* 왼쪽 칸 */
+html.guest.compare #acts{display:contents}html.guest.compare :is(#quick,main,#switches){grid-column:1;margin:0;background:var(--paper)}
+html.guest.compare #quick{grid-row:1;display:flex;justify-content:center;gap:0 24px;padding:10px 16px 0;border-radius:16px 16px 0 0}
+html.guest.compare :is(#quick,.group) button{flex:none;min-height:40px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:16px;font-weight:500;white-space:nowrap}html.guest.compare :is(#quick,.group) button:is([aria-pressed=true],:hover){color:var(--ink)}html.guest.compare :is(#quick,.group) button[aria-pressed=true]{font-weight:700;box-shadow:inset 0 -3px var(--ink)}
+html.guest.compare :is(#acts,.cap) em{margin-left:6px;padding:0 8px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font-size:13px;font-style:normal;font-weight:700}
+html.guest.compare main:not(.off){grid-row:2;gap:0;padding:12px 8px 0}
+html.guest.compare :is(section,section.best){grid-template-rows:auto auto 1fr;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}html.guest.compare section+section{border-left:2px dashed #a8a29e}
+html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;min-height:34px;padding:0 8px 6px;text-align:center}html.guest.compare .cap strong{font-size:20px;font-weight:900}html.guest.compare .cap span{flex-basis:100%;word-break:keep-all}html.guest.compare .cap b{font-size:17px;font-weight:900}html.guest.compare #chart .fit td{font-weight:900}
+html.guest.compare .view{height:clamp(340px,var(--screen,900px) - 476px,620px);background:none}html.guest.compare .view:has(>iframe.on)>span{display:none}
+html.guest.compare.roomed main:not(.off){gap:0 8px}html.guest.compare.roomed section+section{border:0}html.guest.compare.roomed .view{border-radius:12px;overflow:clip}html.guest.compare.roomed .view:has(.mend:not([hidden])){overflow:visible}html.guest.compare.roomed .now{left:10px;top:10px;padding:2px 10px;background:#ffffffd9;color:var(--ink)}
+html.guest.compare .now{left:8px;top:0;padding:0;background:none;color:var(--soft);font-size:14px;font-weight:500}
+html.guest.compare .view .cut{position:absolute;right:6px;bottom:6px;z-index:2;width:min(130px,48%);border-radius:10px;background:#ffffffd9;pointer-events:none}html.guest.compare .cut[hidden]{display:none}
+/* 고칠 곳은 밑단을 가리지 않게 아바타 아래에 적는다 */html.guest.compare .gap.mend{top:100%;bottom:auto;left:8px;right:8px;padding:6px 0;background:none;text-align:center}html.guest.compare .view:has(.mend:not([hidden])){margin-bottom:52px}html.guest.compare .gap.mend[hidden]{display:none}
+html.guest.compare :is(.text,.short .text){padding:10px 16px 0;font-size:15px}html.guest.compare :is(.text ul,.text dl){font-size:15px}html.guest.compare[data-tab=all] .text>:is(ul,dl){display:none}
+html.guest.compare footer{padding:10px 8px 0;text-align:center;font-size:13px}
+/* 칸이 좁아도 값이 줄을 바꾸지 않게 막대를 이름과 값 아래에 놓는다 */html.guest.compare .text dl{grid-template-columns:auto 1fr;grid-auto-flow:dense;gap:2px 8px}html.guest.compare .text dt{grid-column:1}html.guest.compare .text dd{grid-column:2;text-align:right;word-break:keep-all}html.guest.compare .text dt+dd{grid-column:1/-1;margin-bottom:6px}html.guest.compare .text dd+dd{min-width:0}
+/* 사이즈가 넷 이상이면 아바타 아래에서 다른 사이즈로 바꾼다 */html.guest.compare .text .set{grid-column:1/-1;justify-content:center;gap:0 14px}html.guest.compare .text .set:empty{display:none}html.guest.compare .text .set button{min-height:40px;padding:0;border:0;border-radius:0;background:none;color:var(--soft);font-size:15px;font-weight:500}html.guest.compare .text .set button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}
+html.guest.compare #switches{grid-row:3;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:20px;padding:10px 16px 12px;border-radius:0 0 16px 16px}
+html.guest.compare #switches>button{padding:0 18px 0 10px;border:1.5px solid var(--ink);border-radius:999px;background-color:#fff;font-weight:700}html.guest.compare #switches>button[aria-pressed=false]::before{background-color:#a8a29e}
+/* 착용감 색을 켰을 때만 나오는 색 설명. 누르면 그 색만 끄고 켠다 */
+html.guest.compare #kinds{flex-basis:100%;display:flex;justify-content:center;gap:0 18px}html.guest.compare #kinds[hidden]{display:none}
+html.guest.compare #kinds button{min-height:40px;padding:0;border:0;background:none;color:var(--soft);font-size:15px;font-weight:500;opacity:.55}html.guest.compare #kinds button[aria-pressed=true]{color:var(--ink);opacity:1}
+html.guest.compare #kinds button::before{content:"";display:inline-block;box-sizing:border-box;width:12px;height:12px;margin-right:6px;border-radius:50%;vertical-align:-1px;background:var(--hue,#fff)}html.guest.compare #kinds [data-k=press]{--hue:var(--press)}html.guest.compare #kinds [data-k=stretch]{--hue:var(--stretch)}html.guest.compare #kinds [data-k=pull]{--hue:var(--pull)}html.guest.compare #kinds [data-k=touch]::before{border:2px solid var(--ink)}
+html.guest.compare #scene{grid-area:4/1;margin:4px 0 0;border-bottom:1px solid var(--line)}html.guest.compare #scene[open]{padding-bottom:10px}html.guest.compare .group{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}html.guest.compare .group i{min-width:32px;font-size:15px;font-style:normal;font-weight:700;color:var(--soft)}
+html.guest.compare:not(.answered) :is(#pick,#reason,#chart){visibility:hidden}
+@media(max-width:860px){html.guest.compare body{display:flex;flex-direction:column;align-items:stretch}html.guest.compare :is(header,#acts){display:contents}
+html.guest.compare h1{order:0;font-size:22px}html.guest.compare #reason{order:0;margin:10px 0 12px}html.guest.compare #tabs:not([hidden]){order:0;margin:0 0 12px}html.guest.compare #quick{order:0}html.guest.compare :is(main,#switches){order:1}html.guest.compare #scene{order:2}html.guest.compare :is(#chart,#because,#pick:not([hidden]),#mending,#buy,#go){order:3}
+html.guest.compare #tabs button{font-size:15px}html.guest.compare #switches{gap:8px;padding:8px}html.guest.compare #switches>button{padding:0 12px 0 8px;font-size:14px;gap:8px}
+html.guest.compare main:not(.off){grid-template-columns:repeat(var(--n),minmax(150px,1fr))!important;overflow-x:auto;scrollbar-width:none}html.guest.compare .view{height:340px}html.guest.compare footer{position:sticky;left:0;box-sizing:border-box;width:calc(100vw - 48px);max-width:100%;justify-self:start}html.guest.compare :is(.text,.short .text){padding:10px 8px 0}}
+/* 추천한 사이즈의 테두리. 종합 추천의 둘째 추천과 탭마다의 추천도 같다 */
+html.guest.compare :is(section.best,section.own) .view{box-shadow:0 0 0 4px var(--sun)}html.guest.compare.roomed main:not(.off){gap:0 12px}
+/* 색을 하나만 켰을 때의 세기 눈금 */
+html.guest.compare .bar{top:10px;right:10px;height:110px;padding:6px 8px;font-size:12px}html.guest.compare .bar i{--hue:var(--press);background:linear-gradient(to top,#eee 3%,var(--hue) 50%)}html.guest.compare[data-only=stretch] .bar i{--hue:var(--stretch)}html.guest.compare[data-only=pull] .bar i{--hue:var(--pull)}
+/* 착용감 탭의 좋은 점, 아쉬운 점, 움직일 때 */
+html.compare .nums{grid-column:1/-1;margin-top:4px}html.compare .nums summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--soft);text-decoration:underline;text-underline-offset:4px}
+html.guest.compare .text h3{margin:6px 0 -4px;font-weight:700}html.guest.compare .text ul{padding-left:1em}
+/* 핏 이름이 두 줄이 되는 사이즈가 있어도 그림의 높이가 어긋나지 않게 칸끼리 줄을 맞춘다 */
+html.guest.compare main:not(.off){grid-template-rows:none}html.guest.compare main:not(.off) :is(section,section.best){grid-row:span 4;grid-template-rows:subgrid}html.guest.compare .cap{align-content:end}

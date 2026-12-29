@@ -14,7 +14,7 @@ function hasFinal(word: string): boolean {
   const last = word.match(/[0-9a-z가-힣](?=[^0-9a-z가-힣]*$)/i)?.[0] ?? "";
   return /[가-힣]/.test(last) ? (last.charCodeAt(0) - 0xac00) % 28 > 0 : /[013678lmnr]/i.test(last);
 }
-const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
+export const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 export const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
 export const object = (word: string) => word + (hasFinal(word) ? "을" : "를");
 /** "보통"이라고, "면 100%"라고. %는 퍼센트로 읽어 받침이 없다. */
