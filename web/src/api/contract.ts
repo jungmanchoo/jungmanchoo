@@ -83,8 +83,12 @@ export type CartItem = {
 export type NewCartItem = { productId: string; size: Size; colorName: string; hemCutCm: number };
 export type CartItemChange = Partial<Pick<CartItem, "quantity" | "checked" | "hemCutCm">>;
 
-/** GET /repair-shops. extra는 더 내는 돈 */
-export type RepairShop = { id: string; name: string; stars: number; days: number; extra: number };
+/** GET /repair-shops. extra는 더 내는 돈. 후기가 없으면 starAverage는 null */
+export type RepairShop = { id: string; name: string; starAverage: number | null; reviewCount: number; days: number; extra: number };
+/** GET /repair-shops/:id/reviews의 답은 Page<RepairReview>. 최근 것부터, name은 첫 글자만 남긴 이름 */
+export type RepairReview = { id: string; name: string; stars: number; text: string; mine: boolean; createdAt: string };
+/** POST /repair-reviews. 답은 RepairReview. 밑단을 줄인 주문 하나에 한 번만 쓴다. */
+export type NewRepairReview = { orderId: string; stars: number; text: string };
 /** over는 이 금액부터 쓸 수 있다는 뜻, usable은 지금 주문에 쓸 수 있는지. brand가 있으면 그 가게의 옷에만 쓴다. */
 export type Coupon = { id: string; name: string; brand: string | null; minus: number; over: number; usable: boolean; state: "claimable" | "available" | "used" };
 /** 수선할 옷이 없으면 repairShopId는 null */
@@ -100,7 +104,7 @@ export type OrderItem = { id: string; productId: string; name: string; color: Pr
 /** 두 가게의 옷을 함께 사면 가게마다 따로 보낸다. */
 export type Shipment = { id: string; brand: string; itemIds: string[]; status: "paid" | "preparing" | "shipped" | "delivered"; carrier: string | null; trackingNumber: string | null; /** 판매자가 보내지 못해 이 배송만 취소한 때와 까닭. 손님이 취소한 때는 주문의 canceledAt */ canceledAt: string | null; cancelReason: string | null };
 /** GET /orders, GET /orders/:id. 손님에게는 id 대신 orderNumber를 보여 준다. */
-export type OrderView = { id: string; orderNumber: string; orderedAt: string; canceledAt: string | null; items: OrderItem[]; shipments: Shipment[]; receiver: Receiver | null; goods: number; hems: number; discount: number; shipping: number; total: number; payWay: PayWay };
+export type OrderView = { id: string; orderNumber: string; orderedAt: string; canceledAt: string | null; items: OrderItem[]; shipments: Shipment[]; receiver: Receiver | null; goods: number; hems: number; discount: number; shipping: number; total: number; payWay: PayWay; /** 밑단을 줄인 옷이 없으면 null */ repairShop: { id: string; name: string; canReview: boolean } | null };
 
 /** 줄자로 재서 고칠 수 있는 치수. 키는 손님이 늘 직접 적는다. */
 export type BodyPart = Exclude<keyof Body, "heightCm">;

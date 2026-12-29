@@ -125,6 +125,16 @@ export function useFitting(product: Product, member: Member | null): Fitting | n
   return data ? choose(data, product, member) : null;
 }
 
+/** 비교 화면의 아바타 한 몸. sizes는 사이트의 사이즈를 3D 파일의 사이즈로 잇고, basis는 숫자가 누구 기준인지 적는 말이다. 예: "허리 76cm" */
+export function useAvatar(product: Product | undefined, bodyId: string) {
+  const { data: lists } = useLists();
+  const body = lists?.bodies.find(({ id }) => id === bodyId);
+  if (!lists || !product || !body) return null;
+  const isBottom = product.kind === "pants" || product.kind === "skirt";
+  const cm = girthOf(lists, bodyId, isBottom ? "waist" : "chest");
+  return { sizes: sizesFor(lists, product, bodyId), basis: cm === null ? `키 ${body.heightCm}cm` : `${isBottom ? "허리" : "가슴"} ${Math.round(cm)}cm` };
+}
+
 export type Wearable = { product: Product; fitting: Fitting & { garment: NonNullable<Fitting["garment"]> } };
 
 /** 3D로 만들어 둔 옷 가운데 이 손님의 체형에 입혀 볼 수 있는 옷 모두. hasLists가 false면 서버에 3D가 없다. */

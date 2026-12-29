@@ -2,6 +2,7 @@ import type { Product, Size } from "@/features/catalog/catalog-types";
 import { familyOfColor } from "@/features/catalog/color-family";
 import { kindWords, sorted } from "@/features/catalog/listing";
 import { allProducts, findProduct, reviewsOf } from "@/features/catalog/products";
+import { hemArrived, repairReviewRefusal, type RepairState, reviewsOfShop, sampleRepairReviews, shopView } from "@/features/care/repair-rules";
 import { hasWord, joinedPattern, unfinishedPattern } from "@/features/catalog/search-words";
 import { coupons, HEM_PRICE, repairShops, sellerCouponOf } from "@/features/checkout/order-rules";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -10,7 +11,7 @@ import { reasonOf } from "@/features/seller/seller-types";
 import { useWork } from "@/features/seller/work-store";
 import { fakeNumber, reviewFitNames, reviewKey, shipKey, useLife, type WrittenReview } from "@/features/shell/life-store";
 import { type CartLine, exampleGuest, type Order, slotOf, useShop } from "@/features/shell/shop-store";
-import type { ApiErrorBody, BodyModel, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, ReturnView, ReviewFit, ReviewView, Shipment } from "./contract";
+import type { ApiErrorBody, BodyModel, CartItem, CartItemChange, Coupon, NewCartItem, NewMemory, NewRepairReview, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, Quote, QuoteRequest, RepairReview, ReturnView, ReviewFit, ReviewView, Shipment } from "./contract";
 
 /* NEXT_PUBLIC_API_URL이 비어 있을 때 쇼핑몰 서버와 같은 주소, 같은 모양으로 답하는 연습 서버. 값은 이 브라우저에만 저장한다. */
 
@@ -175,6 +176,37 @@ function shipmentsOf(order: Order): Shipment[] {
   });
 }
 
+const repairReviewsOn = (shopId: string) => reviewsOfShop([...useLife.getState().repairReviews, ...sampleRepairReviews], shopId, myName());
+/** 후기 기능 전에 한 주문에는 수선집이 적혀 있지 않아서, 수선을 맡기지 않은 것으로 본다. */
+const repairShopOf = (order: Order) => (order.lines.some(({ hemCutCm }) => hemCutCm > 0) ? repairShops.find(({ id }) => id === order.repairShopId) : undefined);
+const repairState = (order: Order): RepairState => ({
+  repaired: !!repairShopOf(order),
+  arrived: !order.canceled && hemArrived(shipmentsOf(order), order.lines.filter(({ hemCutCm }) => hemCutCm > 0).map(({ id }) => id)),
+  reviewed: useLife.getState().repairReviews.some(({ orderId }) => orderId === order.id),
+});
+function repairShopView(order: Order): OrderView["repairShop"] {
+  const shop = repairShopOf(order);
+  if (!shop) return null;
+  const { arrived, reviewed } = repairState(order);
+  return { id: shop.id, name: shop.name, canReview: arrived && !reviewed };
+}
+function listRepairReviews(shopId: string, params: URLSearchParams): Page<RepairReview> {
+  if (!repairShops.some(({ id }) => id === shopId)) refuse(404, "REPAIR_SHOP_NOT_FOUND", "없는 수선집이에요.");
+  const found = repairReviewsOn(shopId);
+  const start = Number(params.get("cursor") || 0);
+  const end = start + Math.min(Number(params.get("limit") || 20), 50);
+  return { items: found.slice(start, end), nextCursor: end < found.length ? String(end) : null, total: found.length };
+}
+function writeRepairReview(input: NewRepairReview): RepairReview {
+  const order = myOrders().find(({ id }) => id === input.orderId);
+  const refusal = repairReviewRefusal(input, order && repairState(order));
+  if (refusal) refuse(...refusal);
+  const { id, repairShopId } = order!;
+  const { repairReviews, put } = useLife.getState();
+  put({ repairReviews: [{ orderId: id, shopId: repairShopId!, name: myName() ?? "손님", stars: input.stars, text: input.text.trim(), createdAt: new Date().toISOString() }, ...repairReviews] });
+  return repairReviewsOn(repairShopId!).find((review) => review.id === id)!;
+}
+
 function orderView(order: Order): OrderView {
   const written = new Set(myReviews().map(({ product }) => product.id));
   const items = order.lines.flatMap((line) => {
@@ -185,7 +217,7 @@ function orderView(order: Order): OrderView {
   });
   const goods = items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
   const { hems = 0, discount = 0, receiver = null, payWay = "card" } = order;
-  return { id: order.id, orderNumber: orderNumberOf(order), orderedAt: order.orderedAt, canceledAt: order.canceledAt ?? (order.canceled ? order.orderedAt : null), items, shipments: shipmentsOf(order), receiver, goods, hems, discount, shipping: 0, total: order.total, payWay };
+  return { id: order.id, orderNumber: orderNumberOf(order), orderedAt: order.orderedAt, canceledAt: order.canceledAt ?? (order.canceled ? order.orderedAt : null), items, shipments: shipmentsOf(order), receiver, goods, hems, discount, shipping: 0, total: order.total, payWay, repairShop: repairShopView(order) };
 }
 
 /** 이 손님의 반품 신청. 판매자 화면과 같은 저장소를 쓴다. */
@@ -254,7 +286,7 @@ async function placeOrder(body: OrderRequest): Promise<OrderView> {
   const hemItems = now.items.filter(({ hemCutCm }) => hemCutCm > 0);
   if (hemItems.length) put({ repairs: [...hemItems.map((item) => ({ id: item.id, title: item.product.name, detail: `밑단 ${item.hemCutCm}cm 줄이기`, shop: shop.name, price: HEM_PRICE * item.quantity })), ...repairs] });
   const order: Order = {
-    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined,
+    id: crypto.randomUUID(), orderedAt: new Date().toISOString(), total: now.total, hems: now.hems, discount: now.discount, receiver: body.receiver, payWay: body.payWay, couponId: now.discount > 0 ? (body.couponId ?? undefined) : undefined, repairShopId: hemItems.length ? shop.id : undefined,
     lines: now.items.map(({ id, product, size, colorName, hemCutCm, quantity }) => ({ id, productId: product.id, size, colorName, hemCutCm, quantity, checked: true, paidPrice: product.salePrice })),
   };
   useShop.getState().addOrder(order);
@@ -278,7 +310,12 @@ async function route(method: string, path: string, body: unknown, headers: Recor
       return { status: 200, data: detailOf(known(id)) };
     }
     case "POST products": known(id); if (child === "views") shop.view(id); return { status: 204 };
-    case "GET repair-shops": return { status: 200, data: pageOf(repairShops) };
+    case "GET repair-shops":
+      if (child === "reviews") return { status: 200, data: listRepairReviews(id, searchParams) };
+      return { status: 200, data: pageOf(repairShops.map((one) => shopView(one, repairReviewsOn(one.id)))) };
+    case "POST repair-reviews":
+      if (!shop.account && !shop.member) return refuse(401, "UNAUTHENTICATED", "로그인하고 다시 해 주세요.");
+      return { status: 201, data: writeRepairReview(body as NewRepairReview) };
     case "GET cart": return { status: 200, data: pageOf(cart()) };
     case "POST cart": {
       const item = body as NewCartItem;

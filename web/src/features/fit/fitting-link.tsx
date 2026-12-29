@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { GarmentKind, Product, Size } from "@/features/catalog/catalog-types";
 import type { Garment3d } from "./dress-up";
 import type { Fitting, Wearable } from "./fitting-list";
+import { mendNames } from "./mending";
 
 /** 피팅룸을 열자마자 켤 것. follow는 아바타가 내 동작을 따라 하고, wear는 내 몸에 입힌다. */
 export type CameraStart = "follow" | "wear";
@@ -12,7 +13,7 @@ const kindLabel: Partial<Record<GarmentKind, string>> = { top: "상의", pants: 
 /** 한 몸에 입힌 옷 그대로 피팅룸을 여는 주소. 상의와 하의를 함께 입었으면 하의는 under로, 수선해서 저장한 옷이면 고친 곳을 mend로 넘긴다. */
 export const outfitHref = (productId: string, bodyId: string, top: Garment3d | null, bottom: Garment3d | null, start: CameraStart, mend?: { text: string; isTop: boolean }) => {
   const main = top ?? bottom;
-  return main && `/products/${productId}/fitting?${new URLSearchParams({ body: bodyId, garment: main.garment, size: main.size, camera: top ? "top" : "bottom", ...(top && bottom && { under: bottom.garment, underSize: bottom.size }), ...(mend && { mend: mend.text, mendw: mend.isTop ? "top" : "low" }), start })}`;
+  return main && `/products/${productId}/fitting?${new URLSearchParams({ body: bodyId, garment: main.garment, size: main.size, camera: top ? "top" : "bottom", ...(top && bottom && { under: bottom.garment, underSize: bottom.size }), ...(mend && { mend: mendNames(mend.text), mendw: mend.isTop ? "top" : "low" }), start })}`;
 };
 
 /** 웹캠을 켜는 단추 두 개. 이 서비스의 핵심이라 접어 두지 않고 크게 보여 준다. */
@@ -28,11 +29,7 @@ export function CameraButtons({ hrefOf }: { hrefOf: (start: CameraStart) => stri
   );
 }
 
-/** 카메라에 비친 내 몸에 이 옷을 입혀 보는 화면. 상의인지 하의인지에 따라 3D 화면이 사이즈를 받는 자리가 달라서 함께 넘긴다. */
-export const cameraHref = ({ product, fitting: { body, garment } }: Wearable, size: Size | null, start?: CameraStart) =>
-  `/products/${product.id}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: (size && garment.sizes.get(size)) ?? [...garment.sizes.values()][0], camera: product.kind === "pants" || product.kind === "skirt" ? "bottom" : "top", ...(start && { start }) })}`;
-
-/** 사이즈 비교로 간다. 웹캠을 켜는 3D 피팅룸은 아래쪽의 파란 단추(MoreActions)가 연다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
+/** 사이즈 비교로 간다. 동작과 장소를 바꾸거나 웹캠을 켜는 일은 옷장이 한다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
 export function FittingLink({ product, size, colorName, fitting }: { product: Product; size: Size; colorName: string; fitting: Fitting }) {
   const { body, garment } = fitting;
   const kind = kindLabel[product.kind];

@@ -19,7 +19,7 @@ export type Choice = { productId: string; size: Size; colorName: string; hemCutC
 /** 가진 옷. 주문으로 들어온 옷만 주문을 취소할 때 함께 뺀다. */
 export type Owned = Choice & { fromOrder?: boolean };
 export type CartLine = Choice & { id: string; quantity: number; checked: boolean; /** 주문한 때의 한 벌 값 */ paidPrice?: number };
-export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; canceled?: boolean; canceledAt?: string; /** 판매자가 보내지 못해 취소한 가게와 까닭 */ refused?: { brand: string; lineIds: string[]; reason: string; at: string }[] };
+export type Order = { id: string; orderedAt: string; lines: CartLine[]; total: number; isSample?: boolean; hems?: number; discount?: number; receiver?: Receiver; payWay?: PayWay; couponId?: string; /** 밑단을 줄인 수선집 */ repairShopId?: string; canceled?: boolean; canceledAt?: string; /** 판매자가 보내지 못해 취소한 가게와 까닭 */ refused?: { brand: string; lineIds: string[]; reason: string; at: string }[] };
 /** 주문 가운데 손님도 판매자도 취소하지 않은 옷 */
 export const boughtLines = (orders: Order[]) => orders.filter(({ canceled }) => !canceled).flatMap(({ lines, refused = [] }) => lines.filter(({ id }) => !refused.some(({ lineIds }) => lineIds.includes(id))));
 export type AlertKind = GarmentKind;

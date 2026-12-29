@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairShop, ReturnDecision, ReturnView, ReviewView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
+import type { ApiErrorBody, BodyModel, BodyProfile, BodyProfileInput, CartItem, CartItemChange, ListingCheck, ListingInput, ListingStatus, LoginInput, Me, MeChange, Memory, NewCartItem, NewMemory, NewRepairReview, NewReturn, NewReview, OrderRequest, OrderView, Page, ProductDetail, ProductModel, ProductQuery, Quote, QuoteRequest, RepairReview, RepairShop, ReturnDecision, ReturnView, ReviewView, SellerShipment, SellerShop, ServerListing, Settlement, ShipmentTab, ShopStatus, SignupInput, Stock, Suggestions } from "./contract";
 import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct, keepProducts } from "@/features/catalog/products";
 import { bestFit } from "@/features/fit/fit-rules";
@@ -112,6 +112,8 @@ export const api = {
   changeCartItem: (id: string, change: CartItemChange) => inCart(request("PATCH", `/cart/items/${id}`, change)),
   removeCartItem: (id: string) => inCart(request("DELETE", `/cart/items/${id}`)),
   repairShops: () => request<Page<RepairShop>>("GET", "/repair-shops"),
+  repairReviews: (shopId: string, cursor?: string) => request<Page<RepairReview>>("GET", `/repair-shops/${encodeURIComponent(shopId)}/reviews${queryOf({ limit: 10, cursor })}`),
+  writeRepairReview: (review: NewRepairReview) => request<RepairReview>("POST", "/repair-reviews", review),
   quote: (body: QuoteRequest) => request<Quote>("POST", "/orders/quote", body),
   order: (body: OrderRequest, key: string) => inOrder(request("POST", "/orders", body, { "Idempotency-Key": key })),
   orders: () => keeping(everyItem<OrderView>("/orders"), (orders) => orders.flatMap(({ items }) => items.map(({ product }) => product))),

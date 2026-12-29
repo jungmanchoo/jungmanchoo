@@ -7,8 +7,6 @@ const buttonStyles = {
   dark: "bg-ink text-white hover:bg-black",
   line: "border-2 border-ink bg-white hover:bg-stone-100",
   yellow: "border-2 border-ink bg-sun hover:bg-[#ffcb2e]",
-  /** 3D 피팅룸으로 가는 단추에만 쓴다. */
-  blue: "bg-blue-600 text-white hover:bg-blue-700",
 };
 const buttonBase =
   "press inline-flex min-h-13 items-center justify-center gap-2 rounded-xl px-5 font-bold disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-200 disabled:text-stone-500";

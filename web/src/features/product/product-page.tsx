@@ -18,7 +18,7 @@ import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict, subject } from "@/features/fit/fit-words";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
-import { cameraHref, FittingLink } from "@/features/fit/fitting-link";
+import { FittingLink } from "@/features/fit/fitting-link";
 import { pairWith } from "@/features/fit/dress-up";
 import { type Fitting, isSimilar, useFitting, useLists } from "@/features/fit/fitting-list";
 import { pickScene, rooms } from "@/features/fit/scene";
@@ -294,9 +294,13 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
     if (!size) { setAskedSize(true); sizeBox.current?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     add.mutate(chosen, { onSuccess: () => navigator.vibrate?.(10) });
   };
-  const tryOn = () => { wear(slotOf(kind), chosen); router.push("/closet"); };
+  // 상의를 고르면 겉옷을 벗겨야 고른 옷이 보인다.
+  const tryOn = () => { const slot = slotOf(kind); wear(slot, chosen); if (slot === "top") wear("outer", null); router.push("/closet"); };
   const startJoin = () => { set({ returnTo: `/products/${product.id}` }); router.push("/join"); };
 
+  // 살 수 있고 몸에 맞으면 담기를 진하게, 품절이거나 안 맞으면 입어 보기를 진하게 보여 준다.
+  const canBuy = !isSoldOut && !misfit;
+  const wearTone = canBuy ? "line" : "dark";
   // 넓은 화면에서는 오른쪽 칸에, 휴대폰에서는 화면 아래에 같은 단추를 둔다.
   const actions = (
     <>
@@ -304,10 +308,10 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         ? <ButtonLink href="/cart" tone="yellow" className="pop flex-1 whitespace-nowrap !px-3">장바구니 보기</ButtonLink>
         : isSoldOut && !shows.alerts ? <Button disabled className="flex-1 whitespace-nowrap !px-3">품절</Button>
         : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
-        : <Button tone="line" disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
+        : <Button tone={canBuy ? "dark" : "line"} disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
       {member
-        ? <Button onClick={tryOn} className="flex-1 whitespace-nowrap !px-3">내 옷장으로 가기</Button>
-        : <Button onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
+        ? <Button tone={wearTone} onClick={tryOn} className="flex-1 !px-3 leading-tight"><span><span className="whitespace-nowrap">내 옷장에서</span> <span className="whitespace-nowrap">{avatar?.garment && "3D로 "}입어 보기</span></span></Button>
+        : <Button tone={wearTone} onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
     </>
   );
 
@@ -340,7 +344,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
             <PriceLine product={product} big />
             <button type="button" onClick={() => showPart("reviews")} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg underline-offset-4 hover:underline">
-              <Star size={18} className="fill-sun" /> {reviewCount > 0 && stars !== null && <b>{stars.toFixed(1)}</b>} 후기 {reviewCount}개
+              {reviewCount > 0 ? <><Star size={18} className="fill-sun" /> {stars !== null && <b>{stars.toFixed(1)}</b>} 후기 {reviewCount}개</> : "아직 후기가 없어요"}
             </button>
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
@@ -366,7 +370,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
           <div className="mt-5" data-clerk={`color:${colorName}`}><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
-          <MoreActions product={product} cameraHref={member && avatar?.garment ? cameraHref({ product, fitting: { ...avatar, garment: avatar.garment } }, shownSize) : null} />
+          <MoreActions product={product} />
           <dl className="mt-4 border-t border-stone-300 pt-2">
             {product.note && <Fact label="설명">{product.note}</Fact>}
             {product.fabric && <Fact label="소재">{product.fabric}</Fact>}
