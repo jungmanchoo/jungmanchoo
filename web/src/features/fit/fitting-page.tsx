@@ -39,8 +39,6 @@ function useBuy(productId: string, pick: string | null, colorName: string) {
 const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
 /** 옷장에서 온 웹캠 화면은 아래에 갈아입을 옷이 한눈에 보이게 그만큼 낮춘다. 임시 값 */
 const CHANGE_HEIGHT = "clamp(480px, 100dvh - 390px, 900px)";
-/** 카메라와 아바타를 먼저 불러오고 갈아입을 옷을 받는다. 임시 값 */
-const CHANGE_AFTER_MS = 4000;
 
 /**
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
@@ -57,6 +55,8 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   /** 비교 화면에서 웹캠 화면으로 넘어갔는지. 이때는 상품이 아니라 비교 화면으로 돌아간다 */
   const [isInCamera, setIsInCamera] = useState(false);
+  /** 웹캠 화면의 아바타가 나와서 옷을 갈아입을 수 있는지. 그 전에 누르면 답이 오지 않아 단추가 잠긴다 */
+  const [canDress, setCanDress] = useState(false);
   const watch = useRef<ResizeObserver>(null);
   // 카메라 화면은 상의의 사이즈를 top과 ts로, 하의의 사이즈를 product와 size로 받는다. from이 있어야 하의의 사이즈를 따른다.
   // 옷장과 최근 본 옷을 보고 어울리는 장소와 동작부터 보여 준다. 화면이 다시 열리지 않게 처음 한 번만 고른다.
@@ -93,6 +93,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
     const listen = ({ origin, source, data }: MessageEvent) => {
       if (origin !== window.location.origin || source !== frame.current?.contentWindow) return;
       if (data?.fail) setState("failed");
+      if (data?.canDress) setCanDress(true);
       if (data && "pick" in data) setPick({ size: data.pick });
       if (data?.buy) press();
       if (data?.mends) setMends(data.mends);
@@ -136,12 +137,6 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   };
 
   const canChange = !!camera && isFromCloset && !!member;
-  const [isLater, setIsLater] = useState(false);
-  useEffect(() => {
-    if (!canChange || state !== "ready") return;
-    const timer = window.setTimeout(() => setIsLater(true), CHANGE_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [canChange, state]);
 
   const back = isFromCloset ? { href: "/closet", label: "옷장으로 돌아가기" } : { href: `/products/${productId}`, label: "상품으로 돌아가기" };
   const backStyle = "press -ml-1.5 inline-flex min-h-11 items-center gap-1 font-medium text-stone-600";
@@ -157,7 +152,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
         : <div className="relative">
           {state === "loading" && <BoxLoading className={scene ? "absolute inset-0" : "h-[clamp(560px,70dvh,900px)]"} />}
           {scene && <iframe ref={frame} title={camera ? "피팅룸" : "3D 사이즈 비교"} allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? (canChange ? CHANGE_HEIGHT : CAMERA_HEIGHT) }} className={`relative -mx-[3px] block w-[calc(100%+6px)] max-w-none ${height === null ? "rounded-2xl" : ""}`} src={src} />}
-          {canChange && isLater && <OtherClothes member={member} bodyId={bodyId} first={camera === "top" ? { top: { garment: garmentId, size }, bottom: under } : { top: null, bottom: { garment: garmentId, size } }} frame={frame} />}
+          {canChange && canDress && <OtherClothes member={member} bodyId={bodyId} first={camera === "top" ? { top: { garment: garmentId, size }, bottom: under } : { top: null, bottom: { garment: garmentId, size } }} frame={frame} />}
         </div>}
     </div>
   );
