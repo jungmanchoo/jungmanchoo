@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SERVER } from "@/api/server";
 import { shrink } from "@/features/member/shrink";
 import { useLife } from "@/features/shell/life-store";
 import { MemberOnly, Page } from "@/features/shell/parts";
@@ -15,6 +16,7 @@ function Add() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
+  const [isSaved, setIsSaved] = useState(false);
   const choose = async (file: File) => {
     setProblem("");
     try {
@@ -34,17 +36,19 @@ function Add() {
       setProblem("이 브라우저에 사진을 더 넣을 자리가 없어요. 옷장에서 다른 사진을 뺀 뒤 다시 해 주세요.");
       return;
     }
-    router.push("/closet");
+    // 옷장으로 옮겨 가는 동안 다시 눌러도 또 넣지 않는다.
+    setIsSaved(true);
+    router.push("/closet?list=owned");
   };
   return (
     <Page narrow title="내 옷 등록하기" back={{ href: "/closet", label: "내 옷장" }}>
-      <p className="text-lg">가지고 있는 옷의 사진을 옷장에 넣어 두세요. 사진은 이 브라우저에만 저장하고, 로그아웃하면 지워져요. 아바타에는 입혀 볼 수 없어요.</p>
+      <p className="text-lg">가지고 있는 옷의 사진을 옷장에 넣어 두세요. {SERVER ? "사진은 이 브라우저에만 저장하고, 로그아웃하면 지워져요." : "사진은 이 브라우저에만 저장해요."} 아바타에는 입혀 볼 수 없어요.</p>
       <form className="mt-6 grid max-w-md gap-5" onSubmit={(event) => { event.preventDefault(); save(); }}>
         {photo && <img src={photo} alt="고른 옷 사진" className="h-72 w-full rounded-2xl bg-stone-100 object-contain" />}
         <label className="press inline-flex min-h-13 cursor-pointer items-center justify-center rounded-xl border-2 border-ink bg-white px-5 font-bold focus-within:outline-3 focus-within:outline-offset-2">{photo ? "다른 사진 고르기" : "사진 고르기"}<input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void choose(file); event.target.value = ""; }} /></label>
         {problem && <p role="alert" className="font-bold">{problem}</p>}
         <label htmlFor="cloth-name" className="font-bold">옷 이름<input id="cloth-name" maxLength={16} value={name} onChange={(event) => setName(event.target.value)} className="field mt-2" /></label>
-        <Button type="submit" disabled={!photo || !name.trim()}>옷장에 넣기</Button>
+        <Button type="submit" disabled={!photo || !name.trim() || isSaved}>옷장에 넣기</Button>
       </form>
     </Page>
   );

@@ -76,7 +76,7 @@ function Compare({ product, wearer, color, pair, size }: { product: Product; wea
   const partner = sampleProducts.find((item) => item.id === partnerId)!;
   const partnerFit = bestFit(wearer.body, partner, wearer.preference);
   const shown = (
-    <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
+    <div data-clerk-avoid className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
       <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-stone-400">
         {pair.map((shownSize, index) => {
           const garment = product.sizes.find((item) => item.size === shownSize)!;
@@ -123,7 +123,7 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
     return <FitLines fit={member ? fit : { ...fit, lines: fit.lines.filter(({ label }) => knownParts.includes(label) || (label === "길이" && product.kind !== "pants")) }} />;
   };
   return (
-    <div className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
+    <div data-clerk-avoid className="rounded-2xl bg-[#f1efec] px-4 pb-4 pt-18 sm:px-6">
       {!garment && <>
         <AvatarView bodyId={body.id} wearing={null} label="3D 아바타" group={group} className={wornHeight} />
         {who}
@@ -147,6 +147,16 @@ function AvatarCompare({ product, member, wearer, fitting, pair, size, onPicture
       {garment && product.colors.length > 1 && <p className="mt-2 text-center text-sm text-stone-600">아바타의 옷 색은 고른 색과 다를 수 있어요.</p>}
       {pairOf && <p className="mt-2 text-center text-sm text-stone-600">{pairOf.mine ? "옷장에서 입어 둔 옷과 함께 입혔어요." : "어울려 보이게 다른 옷과 함께 입혔어요."} 배경은 이 옷과 최근 본 옷에 맞춰 골랐어요({rooms[room]}).</p>}
       {member && <p className="mt-2 text-center text-sm text-stone-600">핏은 아바타가 아니라 내 치수로 계산했어요.</p>}
+    </div>
+  );
+}
+
+/** 로그인하지 않은 손님에게는 다른 사람의 몸에 입힌 모습과 핏을 보여 주지 않고 로그인을 안내한다. */
+function LoginToWear({ onLeave }: { onLeave: () => void }) {
+  return (
+    <div className="enter grid h-[clamp(420px,56vw,720px)] place-content-center rounded-2xl bg-[#f1efec] px-6 text-center">
+      <p className="text-xl font-black">로그인하면 나와 비슷한 체형이 입은 모습을 볼 수 있어요</p>
+      <div className="mt-5 flex justify-center gap-2"><ButtonLink href="/join" tone="line" onClick={onLeave}>회원가입</ButtonLink><ButtonLink href="/login" onClick={onLeave}>로그인</ButtonLink></div>
     </div>
   );
 }
@@ -214,7 +224,9 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const cart = useCart().data;
   const add = useAddToCart();
   const leftOf = (of: Size | null) => stock.find((item) => item.size === of && item.colorName === colorName)?.left ?? null;
-  const avatar = useFitting(product, member);
+  const myName = useMyName();
+  const fitted = useFitting(product, member);
+  const avatar = myName ? fitted : null;
   const wearer = member ?? avatar?.guest ?? exampleGuest;
   const best = bestFit(wearer.body, product, wearer.preference);
   const sizes = product.sizes.map((item) => item.size);
@@ -236,14 +248,16 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const pair = sizes.filter((item) => item === shownSize || item === other);
   const [colorName, setColorName] = useState(product.colors[0].name);
   // 카드를 눌러 왔으면 카드에 보이던 그림을 그대로 보여 주고, 다른 길로 왔으면 입은 모습을 먼저 보여 준다.
-  const [shown, setShown] = useKept<ProductView>(place, "shown", openedProduct(product.id)?.view ?? "fit");
+  // 로그인하지 않았으면 입혀 볼 몸이 없으므로 늘 상품 사진을 먼저 보여 준다.
+  const [openedView] = useState<ProductView>(() => openedProduct(product.id)?.view ?? "fit");
+  const [pickedView, setShown] = useKept<ProductView | null>(place, "shown", null);
+  const shown = pickedView ?? (myName ? openedView : "picture");
   // 뒤로 왔을 때도 같은 그림이 보이게 처음 고른 그림을 적어 둔다.
   useEffect(() => { place.shown ??= shown; forgetOpenedView(); }, []);
   const reviews = useReviews(product.id).data;
   // 후기를 받기 전에는 상품에 적힌 수를 보여 준다.
   const reviewCount = reviews?.length ?? product.reviewCount;
   const reserve = useReserveDate(product);
-  const myName = useMyName();
   const [waiting, markWaiting] = useMark(`restock:${product.id}:${size}:${colorName}`);
   const setWaiting = (value: string) => {
     // 알림은 로그인해야 볼 수 있어서 로그인부터 한다.
@@ -311,6 +325,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             </div>
             {shown === "picture"
               ? <ProductPhotos product={product} color={color} onWear={() => setShown("fit")} />
+              : !myName ? <LoginToWear onLeave={() => set({ returnTo: `/products/${product.id}` })} />
               : avatar === undefined ? <BoxLoading className="h-[clamp(420px,56vw,720px)]" />
               : avatar ? <AvatarCompare product={product} member={member} wearer={wearer} fitting={avatar} size={size} pair={pair} onPicture={() => setShown("picture")} />
               : <Compare product={product} wearer={wearer} color={color} size={size} pair={pair} />}
@@ -329,7 +344,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             </button>
           </div>
           <LiveCount key={String(viewerCount === null)} product={product} viewerCount={viewerCount} left={left} size={shownSize} />
-          <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={shown} fitting={avatar} /></div>
+          <div className="mt-4"><Answer member={member} best={best} product={product} hasFitting={onlyFitting} shown={myName ? shown : "picture"} fitting={avatar} /></div>
           {avatar && <FittingLink product={product} size={shownSize} colorName={colorName} fitting={avatar} />}
           <fieldset ref={sizeBox} className="max-lg:order-first max-lg:mb-5 lg:mt-5">
             <legend className="mb-2 font-bold">사이즈</legend>

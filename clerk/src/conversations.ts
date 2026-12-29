@@ -24,7 +24,7 @@ export type Conversation = {
   /** 이번 대화에서 들은 취향. 나중에 한 말이 앞에 온다. 손님이 "기억해 줘"를 누르지 않아도 이 대화에서는 지킨다. */
   heard?: NewMemory[];
   /** 바로 앞 답이 옷 찾기 한 번이었으면 그때 실제로 쓴 조건. "흰색은?"처럼 하나만 바꾸는 말이 이어받는다. 대상(target)은 손님이 말한 것만 담는다. */
-  lastSearch?: { conditions: Conditions; rest: string; byRules: true | "near" };
+  lastSearch?: { conditions: Conditions; rest: string; byRules: true | "near"; /** 맞는 옷이 없어 손님이 말한 조건 하나를 빼고 찾았다. */ loosened?: true };
   /** 바로 앞 말이 종류, 색, 값 없이 막연했으면 그때 찾은 조건. 좁히는 단추가 이어받는다. */
   vague?: Vague;
 };

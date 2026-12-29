@@ -28,6 +28,8 @@ export function say(text: string, form: keyof Forms): string {
 const hasFinal = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0;
 export const subject = (word: string) => word + (hasFinal(word) ? "이" : "가");
 export const topic = (word: string) => word + (hasFinal(word) ? "은" : "는");
+/** 스판이에요, 폴리에스터예요, 면 100%예요 */
+export const statement = (word: string) => word + (hasFinal(word) ? "이에요" : "예요");
 const together = (word: string) => word + (hasFinal(word) ? "과" : "와");
 /** 엠이, 에스가, 엘이, 구십오가, 프리가 */
 export const sizeSubject = (size: Size) => size + (/[LMN013678]\)?$/.test(size) ? "이" : "가");
