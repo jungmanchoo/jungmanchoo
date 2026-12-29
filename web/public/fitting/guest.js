@@ -171,9 +171,9 @@
     addEventListener("pagehide", () => top.removeEventListener("resize", setScreen));
     setScreen();
 
-    // 자주 쓰는 동작만 아바타 위에 두고, 나머지 동작과 장소, 조명은 접어 둔다. 사이트가 이 손님과 옷에 고른 동작부터 보여 주고, 그 동작과 장소에 추천을 붙인다
+    // 동작은 아바타 아래에 그림으로 두고, 장소와 조명은 접어 둔다. 사이트가 이 손님과 옷에 고른 동작부터 보여 주고, 그 동작과 장소에 추천을 붙인다
     const acts = $("acts"), asked = new URLSearchParams(location.search), place = asked.get("place") ?? "", board = document.querySelector("main");
-    const often = ["", "walk", "sit", "stairs"], groups = { 일상: ["walk", "sit", "stairs", "squat", "jump", "spin"], 운동: ["golf", "tennis", "hike", "climb", "swim", "run"], 상황: ["talk", "guest"] };
+    const groups = { 일상: ["", "walk", "sit", "stairs", "squat", "jump", "spin"], 운동: ["golf", "tennis", "hike", "climb", "swim", "run"], 상황: ["talk", "guest"] };
     const places = { fit: "피팅룸", "": "배경 없음", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", climb: "암벽등반", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
     const badge = () => make("em", { textContent: "추천" });
     const row = (name, ...inside) => make("div", { className: "group" }, make("i", { textContent: name }), ...inside);
@@ -195,21 +195,28 @@
       const own = (name) => acts.querySelector(`[data-a="${name}"]`);
       const pick = asked.get("do");
       if (pick) own(pick)?.append(badge());
-      const first = !pick || often.includes(pick) ? often : [...often.slice(0, 3), pick];
+      // 동작은 탭 셋으로 나누고 그림으로 고른다. 추천한 동작이 든 탭을 펴고 시작한다. 그림은 시험용 바지를 입힌 마네킹이라 상품과 다르다
+      const names = Object.keys(groups), first = Math.max(0, names.findIndex((name) => groups[name].includes(pick ?? "")));
+      for (const one of acts.querySelectorAll("[data-a]")) one.prepend(make("img", { src: `./poses/${one.dataset.a || "all"}.webp`, alt: "", width: 84, height: 96 }));
+      const strips = names.map((name, at) => make("div", { className: "strip", hidden: at !== first }, ...groups[name].map(own).filter(Boolean)));
+      const heads = names.map((name, at) => {
+        const head = make("button", { type: "button", textContent: name, onclick: () => { strips.forEach((one, i) => { one.hidden = i !== at; press(heads[i], i === at); }); } });
+        press(head, at === first);
+        return head;
+      });
       acts.replaceChildren(
-        make("div", { id: "quick" }, ...first.map(own).filter(Boolean)),
-        make("details", { id: "scene", className: "fold" }, make("summary", { textContent: `다른 동작 ${acts.querySelectorAll("button").length}개·장소 ${chips.length}곳·조명` }),
-          ...Object.entries(groups).map(([name, list]) => row(name, ...list.filter((one) => !first.includes(one)).map(own).filter(Boolean))), row("장소", ...chips), row("조명", ...lights)));
+        make("div", { id: "moves" }, make("div", { className: "heads" }, ...heads), ...strips),
+        make("details", { id: "scene", className: "fold" }, make("summary", { textContent: `장소 ${chips.length}곳·조명` }), row("장소", ...chips), row("조명", ...lights)));
     };
     root.classList.add("roomed");
-    board.before(acts);
+    board.after(acts);
     watch(acts, { childList: true }, setActs);
 
     // 착용감의 색과 여유 공간은 원래 단추(#kinds)를 대신 눌러 켜고 끈다. 네 가지 색은 켰을 때만 하나씩 고를 수 있다
     const kinds = $("kinds"), hues = [...kinds.querySelectorAll("[data-k]:not([data-k=space])")], space = kinds.querySelector("[data-k=space]"), isOn = (button) => button.getAttribute("aria-pressed") === "true";
     const setKinds = (buttons, on) => { for (const button of buttons) if (isOn(button) !== on) button.click(); };
     const feeling = toggle((on) => setKinds(hues, on), "feeling", "착용감 색 보기"), roomy = toggle((on) => setKinds([space], on), "roomy", "여유 공간 보기");
-    board.after(make("div", { id: "switches" }, feeling, roomy, kinds));
+    acts.after(make("div", { id: "switches" }, feeling, roomy, kinds));
     watch(kinds, { attributes: true, subtree: true, attributeFilter: ["hidden", "aria-pressed"] }, () => {
       const isColored = hues.some(isOn);
       feeling.hidden = roomy.hidden = kinds.hidden;
