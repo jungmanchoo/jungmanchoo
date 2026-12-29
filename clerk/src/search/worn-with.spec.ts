@@ -16,7 +16,7 @@ test.each<[string, Kind]>([
 
 test.each<[string, Kind]>([
   ["셔츠 보여 줘", "pants"], ["결혼식에 어울리는 셔츠", "pants"], ["저한테 어울리는 셔츠 추천해 주세요", "pants"], ["이 날씨에 입을 코트", "pants"], ["5만원 아래로 셔츠 보여 줘", "pants"],
-  ["이거랑 비슷한 느낌의 셔츠", "pants"], ["이거 말고 코트 보여 줘", "pants"], ["셔츠 안에 입을 반팔티", "pants"], ["여기에 있는 셔츠 보여 줘", "pants"], ["안에 기모 있는 코트", "pants"],
+  ["이거랑 비슷한 느낌의 셔츠", "pants"], ["이거 말고 코트 보여 줘", "pants"], ["셔츠 안에 입을 반팔티", "pants"], ["여기에 있는 셔츠 보여 줘", "pants"], ["안에 기모 있는 코트", "pants"], ["출근할 때 걸칠 자켓", "pants"],
 ])("보고 있는 옷과 상관없이 찾는 말이다: %s", (text, base) => expect(isWornWith(text, base)).toBe(false));
 
 test("손님이 말한 자리에 입을 종류만 남긴다", () => {
