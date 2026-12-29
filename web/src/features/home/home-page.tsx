@@ -117,7 +117,7 @@ const pictureOf = (id: string) => sampleProducts.find((product) => product.id ==
 
 const shortcuts = [
   ...(shows.today ? [{ href: "/today", label: "오늘 뭐 입지", icon: CloudSun }] : []), ...(shows.photoSearch ? [{ href: "/photo", label: "사진으로 찾기", icon: Camera }] : []), { href: "/taste", label: "추구미 찾기", icon: Sparkles }, { href: "/styles", label: "스타일 입기", icon: Shirt },
-  { href: "/closet", label: "3D로 입어 보기", icon: ScanFace }, ...(shows.gift ? [{ href: "/gift/knit", label: "선물하기", icon: Gift }] : []),
+  { href: "/closet", label: "내 옷장에서 3D로 입어 보기", icon: ScanFace }, ...(shows.gift ? [{ href: "/gift/knit", label: "선물하기", icon: Gift }] : []),
   // 서버에는 가진 쿠폰을 모아 보는 주소가 없다. 쓸 수 있는 쿠폰은 주문할 때 보인다.
   ...(SERVER ? [] : [{ href: "/me/coupons", label: "쿠폰", icon: Ticket }]),
 ];
@@ -159,7 +159,7 @@ export function HomePage() {
       </div>
       <KindShortcuts />
       <div className="wrap pt-8">
-        <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href} className="flex-1"><Link href={href} className="press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-stone-100 px-4 font-bold hover:bg-stone-200"><Icon size={21} />{label}</Link></li>)}</ul>
+        <ul className="no-bar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">{shortcuts.map(({ href, label, icon: Icon }) => <li key={href} className="flex-1"><Link href={href} className={`press flex min-h-13 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 font-bold ${href === "/closet" ? "bg-wear text-white hover:bg-[#1e40af]" : "bg-stone-100 hover:bg-stone-200"}`}><Icon size={21} />{label}</Link></li>)}</ul>
         <div className="-mt-6"><WallSection title={isPersonal ? `${wearer.name} 님 맞춤 추천` : "인기 상품"} more={isPersonal ? `/list/all?fit=only&gender=${wearer.info.sex}` : "/list/ranking"} query={chosen} wanted={chosenRows} /></div>
         <WallSection title="신상품" more="/list/new" query={newest} beside={{ query: chosen, wanted: chosenRows }} wanted={["trio", "six"]} most={3} />
         <Later place={place} name="colors" height={1390}><ColorPanels products={[...(newest.data?.items ?? []), ...(chosen.data?.items ?? [])]} /></Later>
