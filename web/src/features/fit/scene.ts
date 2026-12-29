@@ -1,4 +1,5 @@
 import type { Product } from "@/features/catalog/catalog-types";
+import type { Taste } from "@/features/today/looks";
 
 /** 아바타 뒤에 세울 장소. 이름은 public/fitting/의 ROOMS와 같다. */
 export const rooms = { fitting: "피팅룸", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", climb: "암벽등반", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
@@ -9,6 +10,8 @@ export const actGroups: [string, Record<string, string>][] = [
   ["운동", { golf: "골프", tennis: "테니스", hike: "산 오르기", climb: "암벽등반", swim: "수영", run: "뛰기" }],
   ["상황", { talk: "면접", guest: "하객 박수" }],
 ];
+/** 동작을 고르면 함께 바뀌는 장소. 여기 없는 동작은 어디서나 할 수 있다. */
+export const placeOf: Partial<Record<string, Room>> = { golf: "golf", tennis: "tennis", hike: "mountain", climb: "climb", swim: "pool", squat: "gym", talk: "interview", guest: "wedding" };
 /** 장소와 그곳에서 할 동작. isDefault는 어울리는 곳을 못 찾아서 처음 보여 주기만 하는 것이다. 추천이라고 적지 않는다 */
 export type Scene = { room: Room; act: string; isDefault?: true };
 
@@ -24,10 +27,21 @@ const rules: [RegExp, Scene][] = [
   [/슬랙스|정장|(?<!스웨트 ?|점프 ?)수트|치노|블라우스|블레이저|(?<!티 ?|스웨트 ?|피케 ?)셔츠(?! ?재킷)|(?<!데님 ?|청 ?|바람막이 ?|나일론 ?|셔츠 ?)(재킷|자켓)/i, { room: "office", act: "walk" }],
 ];
 const outside: Scene = { room: "out", act: "walk", isDefault: true };
-export const sceneOf = ({ brand, name }: Product) => rules.find(([pattern]) => pattern.test(`${brand} ${name}`))?.[1];
+type Named = Pick<Product, "brand" | "name">;
+export const sceneOf = ({ brand, name }: Named) => rules.find(([pattern]) => pattern.test(`${brand} ${name}`))?.[1];
+
+/** 상황에 맞는 옷을 고를 때, 옷의 이름으로는 알 수 없는 장소를 비슷한 장소로 본다. */
+const nearRoom: Partial<Record<Room, Room>> = { climb: "mountain", interview: "office" };
+/** 이 옷이 이 장소에서 입을 옷인지. 이름에서 알 수 없으면 아니라고 본다. */
+export const isFor = (product: Product, room: Room) => sceneOf(product)?.room === (nearRoom[room] ?? room);
+/** 옷을 골라 줄 수 있는 장소. 피팅룸이나 카페처럼 정해진 옷이 없는 곳은 뺀다. */
+export const hasDress = (room: Room) => rules.some(([, { room: own }]) => own === (nearRoom[room] ?? room));
+
+/** 옷으로는 알 수 없을 때 추구미(looks.ts의 tastes)로 고르는 장소와 동작. 차분한 출근길, 느긋한 주말, 눈에 띄는 하루 */
+export const tasteScenes: Record<Taste, Scene> = { neat: { room: "office", act: "walk" }, easy: { room: "cafe", act: "sit" }, bold: { room: "runway", act: "walk" } };
 
 /** 지금 보는 옷을 세 번, 손님이 본 옷과 가진 옷을 한 번씩 세어 가장 많은 장소를 고른다. 같은 쪽 옷을 자주 본 손님에게는 그 장소가 나온다. */
-export function pickScene(now: (Product | null | undefined)[], seen: (Product | null | undefined)[]): Scene {
+export function pickScene(now: (Named | null | undefined)[], seen: (Named | null | undefined)[]): Scene {
   const counts = new Map<Scene, number>();
   for (const [products, weight] of [[now, 3], [seen, 1]] as const) for (const product of products) {
     const scene = product && sceneOf(product);

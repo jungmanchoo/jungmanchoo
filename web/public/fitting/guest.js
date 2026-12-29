@@ -12,6 +12,10 @@
       document.getElementById("spaceBox").classList.add("own");
       document.getElementById("spaceMap").classList.add("small");
     });
+    // 옷장에서 착용감이나 여유를 켜면 둘레 여유(cm)를 몸 옆에 적는다
+    addEventListener("message", ({ origin, source, data }) => {
+      if (origin === location.origin && source === parent && typeof data?.detail === "boolean") root.classList.toggle("detail", data.detail);
+    });
     return;
   }
   root.classList.add("guest");
@@ -100,13 +104,7 @@
       calm();
     });
     feel.addEventListener("toggle", calm);
-    // 착용감은 이 서비스의 핵심이라 옷이 준비되면 한 번 켜 준다. 손님이 끄면 다시 켜지 않는다
-    const starting = setInterval(() => {
-      if (root.classList.contains("waiting") || !window.__t?.A?.phys?.x || feeling.hidden) return;
-      if (![...$("feels").querySelectorAll("[data-f]")].some((button) => !button.disabled)) return;
-      clearInterval(starting);
-      if (!isOn(feeling)) feeling.click();
-    }, 300);
+    // 착용감은 끄고 시작한다. 손님이 "착용감 보기"를 누르면 켠다
     $("spaceMap").classList.add("small");
     const card = make("div", { id: "answer", hidden: true }, head, line, feeling, hues, more);
     // 단면: 몸과 옷 사이에 얼마나 남는지. 접힌 상자에서 꺼내, 비교 화면처럼 아바타를 가리지 않게 오른쪽 아래에 작게 겹친다
