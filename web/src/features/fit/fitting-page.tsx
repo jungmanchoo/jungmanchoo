@@ -45,7 +45,7 @@ const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
  * color는 상품 화면에서 고른 색이고, 저장한 옷과 장바구니에 적는다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
  */
-export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under, mend, color, place, isFromCloset }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null; mend: { text: string; isTop: boolean } | null; color: string; place: Room | null; isFromCloset: boolean }) {
+export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under, mend, color, place, isFromCloset }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null; mend: { text: string; isTop: boolean } | null; color: string; place: Room | "none" | null; isFromCloset: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");

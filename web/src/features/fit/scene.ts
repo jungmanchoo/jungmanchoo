@@ -1,7 +1,7 @@
 import type { Product } from "@/features/catalog/catalog-types";
 
 /** 아바타 뒤에 세울 장소. 이름은 public/fitting/의 ROOMS와 같다. */
-export const rooms = { fitting: "피팅룸", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
+export const rooms = { fitting: "피팅룸", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", climb: "암벽등반", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
 export type Room = keyof typeof rooms;
 /** 아바타의 동작. 이름은 public/fitting/webcam_tryon.html의 것이다. */
 export const actGroups: [string, Record<string, string>][] = [

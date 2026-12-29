@@ -85,10 +85,10 @@ export function ClosetPage() {
   const friend = shows.friends ? friends.find(({ id, shares }) => id === togetherId && shares) : undefined;
   // 아바타는 입은 옷과 본 옷에 어울리는 장소에서 어울리는 동작을 하며 시작한다. 손님이 고르면 웹캠 화면에 다녀와도 그대로 둔다.
   const scene = pickScene(Object.values(wearing).map((choice) => choice && findProduct(choice.productId)), [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id)));
-  const [pickedRoom, setRoom] = useKept<Room | null>(chosen, "room", null);
+  const [pickedRoom, setRoom] = useKept<Room | "none" | null>(chosen, "room", null);
   const [pickedAct, setAct] = useKept<string | null>(chosen, "act", null);
   const [isGlowing, setIsGlowing] = useKept(chosen, "glow", false);
-  const room = pickedRoom ?? scene.room, act = pickedAct ?? scene.act;
+  const room = pickedRoom === "none" ? null : pickedRoom ?? scene.room, act = pickedAct ?? scene.act;
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
   // 찜한 옷이 있으면 처음에 그 목록을 연다. 내 옷을 넣고 왔으면(?list=owned) 가진 옷을 그대로 둔다.
@@ -235,7 +235,7 @@ export function ClosetPage() {
           {camera && <div className="mt-3 lg:hidden">{camera}</div>}
           {fittings && <SceneRows rows={[
             ...actGroups.map(([name, acts]) => ({ name, options: acts, value: act, best: scene.act, onChange: setAct })),
-            { name: "장소", options: rooms, value: room, best: scene.room, onChange: (value) => setRoom(value as Room) },
+            { name: "장소", options: { ...rooms, none: "배경 없음" }, value: room ?? "none", best: scene.room, onChange: (value) => setRoom(value as Room | "none") },
             { name: "조명", options: { off: "기본 조명", on: "빛에 비추기" }, value: isGlowing ? "on" : "off", onChange: (value) => setIsGlowing(value === "on") },
           ]} />}
           <div className="mt-4 flex flex-wrap items-center gap-2">

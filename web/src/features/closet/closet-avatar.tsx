@@ -17,7 +17,7 @@ const reasonOf = ({ why, choice, sizes }: Dressed["missing"][number]) => ({
 })[why];
 
 /** 옷장에서 고른 옷을 함께 입은 3D 아바타. 입히지 못한 옷은 빼고 보여 주고, 까닭을 아래에 적는다. */
-export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, label, isMe = false, group, className }: { lists: Lists; member: Member; outfit: Outfit; pose: Pose; room: Room; isGlowing: boolean; label: string; isMe?: boolean; group: RefObject<AvatarGroup>; className: string }) {
+export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, label, isMe = false, group, className }: { lists: Lists; member: Member; outfit: Outfit; pose: Pose; room: Room | null; isGlowing: boolean; label: string; isMe?: boolean; group: RefObject<AvatarGroup>; className: string }) {
   const dressed = dressUp(lists, member, outfit);
   if (!dressed) return <p className={`grid place-items-center px-4 text-center ${className}`}>아직 비슷한 체형의 3D 아바타가 없어요.</p>;
   const { body, top, bottom, shown, missing } = dressed;
@@ -41,10 +41,10 @@ export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, lab
 }
 
 /** 지금 입은 옷 그대로 웹캠을 켜는 단추. 3D로 입힌 옷이 없으면 나오지 않는다. */
-export function ClosetCamera({ lists, member, outfit, room }: { lists: Lists; member: Member; outfit: Outfit; room: Room }) {
+export function ClosetCamera({ lists, member, outfit, room }: { lists: Lists; member: Member; outfit: Outfit; room: Room | null }) {
   const dressed = dressUp(lists, member, outfit);
   if (!dressed?.shown.length) return null;
   const { body, top, bottom, shown } = dressed;
   const mended = shown.find(({ choice }) => choice.mend);
-  return <CameraButtons hrefOf={(start) => `${outfitHref(shown[0].product.id, body.id, top, bottom, start, mended && { text: mendText(mended.choice), isTop: slotOf(mended.product.kind) !== "bottom" })}&from=closet&place=${room}`} />;
+  return <CameraButtons hrefOf={(start) => `${outfitHref(shown[0].product.id, body.id, top, bottom, start, mended && { text: mendText(mended.choice), isTop: slotOf(mended.product.kind) !== "bottom" })}&from=closet&place=${room ?? "none"}`} />;
 }
