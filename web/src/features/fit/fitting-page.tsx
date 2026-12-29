@@ -79,7 +79,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
   const mendedSize = canPick ? bestMended(member!.body, product!, member!.preference, ({ size }) => mends[fileOf(size) ?? ""]) : null;
   const mine = canPick ? JSON.stringify({
     size: mySize, after: mendedSize && fileOf(mendedSize), basis: avatar.basis, isGuessed: guessesGirth(member!),
-    sizes: Object.fromEntries(product!.sizes.flatMap((garment) => { const file = fileOf(garment.size); return file ? [[file, myFit(member!.body, garment, member!.preference)]] : []; })),
+    sizes: Object.fromEntries(product!.sizes.flatMap((garment) => { const file = fileOf(garment.size) ?? (garment === best.garment ? garment.size : null); return file ? [[file, myFit(member!.body, garment, member!.preference)]] : []; })),
   }) : null;
   const press = useEffectEvent(() => { if (!buy.isOff) buy.run(); });
   const canOpen = !!bodyId && !!garmentId;
