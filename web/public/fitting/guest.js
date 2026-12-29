@@ -346,7 +346,7 @@
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
       const [size] = sizes, { byFeel, slip } = why.dataset;
       tell(`추천 사이즈는 ${size}`, why.dataset.only || (!byFeel ? "" : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
-        : slip ? `${byFeel} 사이즈는 덜 조이지만 ${slip}cm 더 흘러내려요` : `편한 옷이 좋으면 ${byFeel} 사이즈도 괜찮아요`));
+        : slip ? `${byFeel} 사이즈는 덜 조이지만 ${slip}cm 더 흘러내려요` : `덜 조이게 입으려면 ${byFeel} 사이즈도 괜찮아요`));
     };
     /** 카드의 글에서 표에 넣을 값만 뽑는다. 부위마다 남는 cm, 움직일 때 가장 조이는 곳, 흘러내리는 정도 */
     const factsOf = (lines) => {
@@ -387,9 +387,9 @@
         if (!view.querySelector(".cut")) view.append(make("canvas", { className: "cut", hidden: true }));
         const { size, fit, feelFit, feel, mend } = card.dataset, isMended = $("trim").getAttribute("aria-pressed") === "true" && mode === "all" && !!mend;
         const words = mode === "size" ? fit : [mode === "feel" ? feelFit : fit, !isMended && feel].filter(Boolean).join(" · ");
-        const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
-        const badge = isMended ? (isOut(mend) ? ask : "수선하면 맞아요") : card.classList.contains("best") ? "추천" : mode === "all" && size === $("why").dataset.also ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : "착용감 추천") : "", said = [size, words, badge].join("|");
-        card.classList.toggle("own", isOwn || badge === "편한 옷 추천");
+        const own = mode === "size" ? $("why").dataset.bySize : mode === "feel" ? $("why").dataset.byFeel || $("why").dataset.bySize : "", isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
+        const badge = isMended ? (isOut(mend) ? ask : size === $("why").dataset.bySize ? "추천" : !$("why").dataset.bySize && size === $("why").dataset.mendSize ? "수선하면 추천" : "수선 후 모습") : card.classList.contains("best") ? "추천" : mode === "all" && size === $("why").dataset.also ? "덜 조이게 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "추천") : "", said = [size, words, badge].join("|");
+        card.classList.toggle("own", isOwn || badge === "덜 조이게 추천");
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
         let extra = card.querySelector(".keep");
