@@ -1,6 +1,6 @@
-import { MirrorPage } from "@/features/today/mirror-page";
+import { redirect } from "next/navigation";
 
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { product } = await searchParams;
-  return <MirrorPage productId={typeof product === "string" ? product : null} />;
+/** 옛 주소. 3D 피팅룸이 하던 일은 옷장이 한다. */
+export default function Page() {
+  redirect("/closet?list=wearable");
 }

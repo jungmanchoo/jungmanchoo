@@ -29,11 +29,7 @@ export function CameraButtons({ hrefOf }: { hrefOf: (start: CameraStart) => stri
   );
 }
 
-/** 카메라에 비친 내 몸에 이 옷을 입혀 보는 화면. 상의인지 하의인지에 따라 3D 화면이 사이즈를 받는 자리가 달라서 함께 넘긴다. */
-export const cameraHref = ({ product, fitting: { body, garment } }: Wearable, size: Size | null, start?: CameraStart) =>
-  `/products/${product.id}/fitting?${new URLSearchParams({ body: body.id, garment: garment.id, size: (size && garment.sizes.get(size)) ?? [...garment.sizes.values()][0], camera: product.kind === "pants" || product.kind === "skirt" ? "bottom" : "top", ...(start && { start }) })}`;
-
-/** 사이즈 비교로 간다. 웹캠을 켜는 3D 피팅룸은 아래쪽의 파란 단추(MoreActions)가 연다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
+/** 사이즈 비교로 간다. 동작과 장소를 바꾸거나 웹캠을 켜는 일은 옷장이 한다. 한 사이즈만 입혀 둔 옷은 견줄 것이 없어서 "비교"라고 하지 않고 그 사이즈를 적는다. */
 export function FittingLink({ product, size, colorName, fitting }: { product: Product; size: Size; colorName: string; fitting: Fitting }) {
   const { body, garment } = fitting;
   const kind = kindLabel[product.kind];

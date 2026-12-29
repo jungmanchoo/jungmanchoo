@@ -22,7 +22,6 @@ import { useNewShop } from "./new-shop";
 // 우리가 파는 옷이 아니므로 사진 위에 상품 이름, 값, 할인율을 적지 않는다.
 import fittingRoom from "./scenes/fitting-room.webp"; // 7679863
 import fittingRoomPhone from "./scenes/fitting-room-phone.webp";
-import hungShirt from "./scenes/hung-shirt.webp"; // 7671168
 import jacketRow from "./scenes/jacket-row.webp"; // 7679725
 import lightRack from "./scenes/light-rack.webp"; // 5706273
 import openCloset from "./scenes/open-closet.webp"; // 5864264
@@ -111,14 +110,6 @@ function Garments({ products }: { products: Product[] }) {
   );
 }
 
-/** 옷이 비친 전신 거울. 점선은 핏을 잴 때 보는 자리다. 우리 옷 사진이 없으면 다른 옷 사진을 비춘다. */
-const ArchMirror = ({ product }: { product?: Product }) => (
-  <div className="absolute bottom-12 left-1/2 aspect-[4/5] h-[262px] -translate-x-1/2 overflow-hidden rounded-t-full border-8 border-[#6b4320] bg-[linear-gradient(115deg,#fff_30%,#eef1f2_30%_44%,#fff_44%)] shadow-2xl sm:bottom-4 sm:left-auto sm:right-[8%] sm:h-[90%] sm:translate-x-0">
-    {!product ? <img src={hungShirt.src} alt="" className="absolute inset-0 size-full object-cover object-top" /> : <><Garment product={product} className="absolute inset-x-[8%] top-[22%] h-[70%] w-[84%] items-start object-top" />
-      {[["어깨", "top-[38%]"], ["가슴", "top-[54%]"]].map(([name, top]) => <span key={name} className={`absolute inset-x-[10%] flex items-center justify-center before:absolute before:inset-x-0 before:border-t-3 before:border-dashed before:border-sun ${top}`}><b className="relative rounded-full bg-sun px-3 py-0.5 text-[15px]">{name}</b></span>)}</>}
-  </div>
-);
-
 const Clerk = ({ says }: { says: string }) => (
   <><Snow />
     <div className="pointer-events-none absolute bottom-6 right-8 w-[200px] sm:right-0 sm:w-[clamp(250px,29vw,390px)]">
@@ -168,7 +159,6 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const newest = mixBrands(products.filter((product) => product !== pick && hasPhoto(product))).slice(0, 3);
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
 
-  const upper = newest.find(({ kind }) => kind === "top" || kind === "outer");
   const ofWearer = wearer && pick && isForSex(pick, wearer.info.sex) && pickFit?.wearable ? { name: wearer.name, pick, fit: pickFit } : null;
 
   // 끝까지 보는 손님이 드물어서, 이 가게만의 기능과 세일, 신상품만 둔다. 카테고리로 가는 장은 위쪽 메뉴와 겹쳐서 두지 않는다.
@@ -176,7 +166,6 @@ export function Banner({ products, member, personalized, place }: { products: Pr
     { key: "fit", color: "bg-stone-800 text-white", label: "핏 확인", go: name && !member ? "/join" : pick ? `/products/${pick.id}` : "/list/all",
       title: ofWearer ? <>{ofWearer.name} 님께 맞는<br /><span className="line-clamp-1 sm:line-clamp-2">{ofWearer.pick.name}</span></> : <>사기 전에<br />내 몸에 입혀 보세요</>, note: ofWearer ? [shownBrand(ofWearer.pick), fitLabel(ofWearer.fit)].filter(Boolean).join(", ") : "체형을 넣으면 옷마다 맞는지 알려 줘요",
       backdrop: <Photo src={fittingRoom.src} phoneSrc={fittingRoomPhone.src} className="object-center" />, children: ofWearer && <FitCard product={ofWearer.pick} fit={ofWearer.fit} /> },
-    { key: "mirror", color: "bg-linear-to-b from-sun from-78% to-[#e9b52a] to-78%", label: "3D 피팅룸", go: "/mirror", title: <>거울 앞에 선 것처럼<br />입어 보세요</>, note: "옷을 바꿔 가며 볼 수 있어요", children: <ArchMirror product={upper} /> },
     { key: "clerk", color: "bg-[#0b1028] text-white", label: "AI 점원 껄룩이", go: () => callClerk(), title: <>어떤 옷을 찾는지<br />껄룩이에게 말해요</>, note: "말로 부탁하면 옷을 찾아 와요",
       backdrop: <Photo src={snowNight.src} className="object-[60%_50%] sm:object-[50%_78%]" />, children: <Clerk says="세일하는 아우터 찾아 줘" /> },
     ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 아우터</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 아우터만 모아 보기",

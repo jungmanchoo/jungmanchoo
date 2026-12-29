@@ -50,7 +50,6 @@
   // ---------- 웹캠 화면 ----------
   function webcam() {
     const isCamera = () => document.body.classList.contains("mirror");
-    const close = () => { $("panel").hidden = true; };
 
     // 위: 지금 켠 기능의 이름과, 다른 웹캠 기능으로 바꾸는 단추. 이름은 상품 화면과 옷장의 단추와 같다.
     // 아바타 혼자 움직이는 모습은 비교 화면에서 보므로 여기에는 단추를 두지 않는다
@@ -75,36 +74,10 @@
       waits[1].observe($("say"), { childList: true, characterData: true, subtree: true });
     }
 
-    // 아래: 자주 쓰는 동작. 나머지 동작과 옷은 단추를 눌러야 나온다
-    const quick = make("div", { id: "quick" });
-    quick.setAttribute("role", "group");
-    quick.setAttribute("aria-label", "동작과 옷");
-    const moves = ["stand", "walk", "sit"].map((name) => {
-      const own = $("poses").querySelector(`[data-p=${name}]`);
-      const button = make("button", { type: "button", textContent: own.textContent, onclick: () => { if (own.getAttribute("aria-pressed") !== "true") own.click(); } });
-      button.className = "move";
-      quick.append(button);
-      return [own, button];
-    });
-    const moreMoves = make("button", { type: "button", textContent: "장소·동작·조명", onclick: () => $("moveb").click() });
-    const moreClothes = make("button", { type: "button", textContent: "입어 볼 수 있는 다른 옷", onclick: () => $("pickb").click() });
-    quick.append(moreMoves, moreClothes);
-    document.body.append(quick);
-
-    // 접어 둔 것: 다른 동작, 장소, 조명, 조이는 곳
-    const fold = (title, ...inside) => make("details", { className: "fold" }, make("summary", { textContent: title }), ...inside);
-    const light = $("glow").parentElement;
-    for (const heading of $("moves").querySelectorAll("b.h")) heading.remove();
-    const other = fold("다른 동작", $("poses"));
+    // 동작, 장소, 조명과 다른 옷 고르기는 옷장이 한다. 여기서는 원래 단추를 숨긴다
+    for (const id of ["home", "moveb", "pickb", "panel"]) $(id).classList.add("moved");
     const feel = $("feelBox");
     feel.open = false;
-    feel.className = "fold";
-    feel.querySelector("summary").textContent = "조이는 곳을 색으로 보기";
-    $("moves").prepend(other, fold("장소", $("rooms")), fold("조명", light), feel);
-    const title = make("b");
-    $("panel").prepend(make("div", { id: "panelTop" }, title, make("button", { type: "button", textContent: "닫기", onclick: close })));
-    $("home").textContent = "다른 체형으로 보기";
-    $("items").before($("home"));
 
     // 오른쪽 위: 이 사이즈가 맞는지
     const head = make("div", { className: "sizes" }), line = make("p"), body = make("div"), link = make("a", { textContent: "사이즈 비교" });
@@ -175,19 +148,11 @@
     watch($("items"), { childList: true }, answer);
     watch($("info"), { childList: true }, answer);
 
+    // 카메라를 켜면 내 모습을 가리지 않게 접는다
     let wasCamera = false;
-    const show = () => {
-      for (const [own, button] of moves) press(button, own.getAttribute("aria-pressed") === "true");
-      const open = !$("panel").hidden, isClothes = open && !$("items").hidden;
-      press(moreMoves, open && !isClothes);
-      press(moreClothes, isClothes);
-      const name = isClothes ? "입어 볼 수 있는 다른 옷" : "장소·동작·조명";
-      if (title.textContent !== name) title.textContent = name;
-      if ($("home").hidden === isClothes) $("home").hidden = !isClothes;
-      // 카메라를 켜면 내 모습을 가리지 않게 접는다
+    watch(document.body, { attributes: true, attributeFilter: ["class"] }, () => {
       if (isCamera() !== wasCamera) { wasCamera = isCamera(); if (wasCamera) more.open = false; }
-    };
-    watch(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "hidden", "aria-pressed"] }, show);
+    });
   }
 
   // ---------- 비교 화면 ----------

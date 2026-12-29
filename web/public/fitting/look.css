@@ -92,6 +92,8 @@ html.guest.webcam #answer a{display:flex;align-items:center;justify-content:cent
 html.guest.webcam #info>strong{display:none}html.guest.webcam #info{max-width:none;margin:0;padding:0 0 8px;border:0;border-radius:0}
 html.em.bright,html.em.bright body{background:transparent!important}
 html.guest.webcam nav{max-height:calc(100vh - 88px)}
+/* 옷장으로 옮긴 것: 체형 고르기, 동작·장소·조명, 다른 옷 */
+html.guest.webcam .moved{display:none!important}
 html.guest.webcam #panel{scrollbar-width:thin;width:min(340px,92vw);border:0;box-shadow:0 1px 6px #0002;gap:4px}
 html.guest.webcam #panelTop{display:flex;align-items:center;justify-content:space-between;font-size:18px}html.guest.webcam #panelTop button{border:0;padding:6px 4px;text-decoration:underline}
 html.guest.webcam #moves{gap:0}html.guest.webcam #moves .fold{border-top:1px solid var(--line);padding-bottom:4px}html.guest.webcam #moves .fold[open]{padding-bottom:14px}
