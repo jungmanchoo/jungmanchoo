@@ -291,7 +291,8 @@ export function ClerkCompanion() {
       const wide = isWide ? deskSize.wide + 24 : viewWidth();
       const clear = floor() - deskSize.tall - 20;
       // 견주는 그림을 남기려고 왼쪽을 피하지만, 오른쪽에서 끝내 가려질 것이면 누를 수 있게 왼쪽에 선다.
-      const keepsPicture = canLift(element, clear);
+      // clear에는 여유가 20px 들어 있어서, 12px까지는 넘어도 말풍선에 닿지 않는다.
+      const keepsPicture = canLift(element, clear + 12);
       const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide || (keepsPicture && comparedAt(clear)));
       const before = element.getBoundingClientRect();
       const isSeen = before.top >= top && before.bottom <= innerHeight - 8 && (!isHidden(before, "right") || !isHidden(before, "left"));
