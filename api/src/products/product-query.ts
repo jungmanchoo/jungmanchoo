@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { ColorFamily, GarmentGender, GarmentKind } from "../generated/prisma/enums.js";
 import { limitSchema, readCursor, textSchema } from "../page.js";
 import { counts } from "./product.js";
-import { joinedPattern, splitWord, synonymsOf } from "./search-words.js";
+import { joinedPattern, splitWord, synonymsOf, unfinishedPattern } from "./search-words.js";
 
 export const kindNames: Record<GarmentKind, string> = { top: "상의", outer: "아우터", pants: "바지", skirt: "스커트", dress: "원피스" };
 /** 검색할 때 찾는 말. 메뉴와 다르게 부르는 이름도 알아듣는다. 화면의 표(web/src/features/catalog/listing.ts)와 같게 둔다. */
@@ -105,12 +105,13 @@ export function matching({ q, kind, gender, brand, color, minPrice, maxPrice, on
   return Prisma.sql`SELECT p.id, (${sortKeys[sort]})::float8 AS key FROM products p JOIN brands b ON b.id = p.brand_id WHERE ${Prisma.join(where, " AND ")}`;
 }
 
-/** 적는 동안 보여 줄 옷 이름. 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서이고, 같으면 인기순이다. unfinished(unfinishedPattern)가 있으면 그것에 맞는 이름만 찾는다. */
+/** 적는 동안 보여 줄 옷 이름. 적은 말로 시작하는 이름, 적은 말이 든 이름, 뜻이 같은 말이 든 이름 순서이고, 같으면 인기순이다. unfinished(unfinishedPattern)가 있으면 그것에 맞거나, 앞 낱말이 모두 있고 마지막 낱말이 이어질 수 있는 이름만 찾는다. */
 export function suggestedNames(q: string, count: number, unfinished?: string) {
   const name = Prisma.sql`lower(p.name)`;
   const at = Prisma.sql`least(nullif(strpos(${name}, lower(${q.trim()})), 0), nullif(regexp_instr(${name}, ${joinedPattern(q)}), 0))`;
-  const words = Prisma.join(wordsOf(q).map((word) => hasWord(name, word)), " AND ");
-  const found = unfinished ? Prisma.sql`${name} ~ ${unfinished}` : Prisma.sql`(${at} IS NOT NULL OR (${words}))`;
+  const words = wordsOf(q).map((word) => hasWord(name, word));
+  if (unfinished) words.splice(-1, 1, Prisma.sql`${name} ~ ${unfinishedPattern(wordsOf(q).at(-1)!)}`);
+  const found = Prisma.sql`(${unfinished ? Prisma.sql`${name} ~ ${unfinished}` : Prisma.sql`${at} IS NOT NULL`} OR (${Prisma.join(words, " AND ")}))`;
   // 누르면 이름을 그대로 검색하므로, 검색할 수 없는 탭은 띄어쓰기로 바꾸고 너무 긴 이름은 뺀다.
   const products = Prisma.sql`(SELECT id, brand_id, kind, status, trim(regexp_replace(name, '\\s+', ' ', 'g')) AS name FROM products)`;
   const canSearch = Prisma.sql`length(p.name) <= 100 AND cardinality(string_to_array(p.name, ' ')) <= ${MAX_WORDS}`;

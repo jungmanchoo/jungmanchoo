@@ -2,7 +2,7 @@
 import { Eye, Gift, ScanFace, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { ProductDetail } from "@/api/contract";
+import type { ProductDetail, ReviewFit, ReviewView } from "@/api/contract";
 import type { Product } from "@/features/catalog/catalog-types";
 import { ProductRow } from "@/features/catalog/product-card";
 import { useProductList, useReviews } from "@/api/queries";
@@ -36,23 +36,34 @@ export function LiveCount({ product, viewerCount, left, size }: { product: Produ
   );
 }
 
-export function MoreActions({ product, mirrorHref }: { product: Product; mirrorHref: string }) {
-  const cell = "press flex min-h-13 items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold hover:bg-stone-200";
+/** cameraHref가 있으면 이 옷을 입힌 채로 3D 피팅룸을 연다. 아직 3D가 없는 옷이면 입어 볼 수 있는 옷 목록으로 간다. */
+export function MoreActions({ product, cameraHref }: { product: Product; cameraHref: string | null }) {
+  const cell = "press flex min-h-14 items-center justify-center gap-2.5 rounded-xl px-4 py-2.5 font-bold";
 
   return (
     <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 text-[15px] sm:text-base">
       {shows.gift && (
-        <Link href={`/gift/${product.id}`} className={cell}>
+        <Link href={`/gift/${product.id}`} className={`${cell} bg-stone-100 hover:bg-stone-200`}>
           <Gift size={19} />
           선물하기
         </Link>
       )}
-      <Link href={mirrorHref} className={cell}>
-        <ScanFace size={19} />
-        3D 피팅룸
+      <Link href={cameraHref ?? `/mirror?product=${product.id}`} className={`${cell} bg-blue-600 text-white hover:bg-blue-700`}>
+        <ScanFace size={24} className="shrink-0" />
+        <span>3D 피팅룸{cameraHref && <span className="block text-[15px] font-normal">웹캠으로 아바타를 움직이거나 직접 입어 봐요</span>}</span>
       </Link>
     </div>
   );
+}
+
+const fitQuotes: Record<ReviewFit, string> = { small: "작다고", right: "맞는다고", large: "크다고" };
+
+/** 후기에서 가장 많이 고른 사이즈 의견. 예: "50명 중 38명이 사이즈가 맞는다고 했어요. " 고른 사람이 없으면 비운다. */
+function sizeWords(reviews: ReviewView[]): string {
+  const fits = reviews.flatMap(({ fit }) => fit ?? []);
+  const countOf = (fit: ReviewFit) => fits.filter((item) => item === fit).length;
+  const [most] = (["right", "small", "large"] as const).toSorted((a, b) => countOf(b) - countOf(a));
+  return fits.length > 0 ? `${fits.length}명 중 ${countOf(most)}명이 사이즈가 ${fitQuotes[most]} 했어요. ` : "";
 }
 
 export function ReviewList({ product, similarBodies, member }: { product: Product; similarBodies: ProductDetail["similarBodies"]; member: Member | null }) {
@@ -65,7 +76,7 @@ export function ReviewList({ product, similarBodies, member }: { product: Produc
   return (
     <>
       <h2 className="text-2xl font-black">후기 {reviews.length}</h2>
-      {reviews.length > 1 && <div className="mt-4 rounded-2xl bg-sunlight p-5"><p className="flex items-center gap-2 font-black"><Sparkles size={19} />후기 요약</p><p className="mt-1 text-lg wrap-anywhere">{reviews[0].text.split(/\. |\n/)[0].replace(/\.$/, "")}라는 말이 있어요. 별점은 평균 {(reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length).toFixed(1)}점이에요.</p></div>}
+      {reviews.length > 1 && <div className="mt-4 rounded-2xl bg-sunlight p-5"><p className="flex items-center gap-2 font-black"><Sparkles size={19} />후기 요약</p><p className="mt-1 text-lg">{sizeWords(reviews)}별점은 평균 {(reviews.reduce((sum, { stars }) => sum + stars, 0) / reviews.length).toFixed(1)}점이에요.</p></div>}
       {member && similarBodies && <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-stone-300 p-5"><span className="flex-1 text-lg">나와 비슷한 몸 {similarBodies.total}명 중 <b>{similarBodies.count}명이 {similarBodies.size} 사이즈</b>를 골랐어요</span><span className="flex w-28"><Bar percent={(similarBodies.count / similarBodies.total) * 100} /></span></div>}
       {showLooklog && posts.length > 0 && <ul className="diary mt-6 grid grid-cols-2 items-start gap-5 rounded-2xl p-5 pt-7 sm:grid-cols-3">{posts.map((post) => <li key={post.id}><PostCard post={post} /></li>)}</ul>}
       {reviews.length === 0 ? <p className="mt-4 rounded-xl bg-stone-100 px-5 py-8 text-center">새로 들어온 옷이라 아직 후기가 없어요.</p> : <>

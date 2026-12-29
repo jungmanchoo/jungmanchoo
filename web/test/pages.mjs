@@ -1,4 +1,4 @@
-// 빌드한 앱을 켜고 /screens에 있는 모든 화면을 Chrome으로 열어 봅니다. 먼저 pnpm build를 합니다.
+// 빌드한 앱을 켜고 /screens에 있는 모든 화면과, 로그인한 뒤에 껄룩이가 다시 답하는지를 Chrome으로 봅니다. 먼저 pnpm build를 합니다.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
@@ -9,7 +9,8 @@ import { chromium } from "playwright-core";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 
-test("모든 화면이 오류 없이 내용을 보여 준다", { timeout: 600_000 }, async (t) => {
+/** 빌드한 앱과 Chrome을 켠다. 테스트가 끝나면 둘 다 끈다. */
+async function openApp(t) {
   const server = `${web}.next/standalone/server.js`;
   assert.ok(existsSync(server), "빌드가 없습니다. 먼저 pnpm build를 실행합니다.");
   // standalone 서버는 정적 파일을 옮겨 주어야 내보냅니다. Dockerfile과 같은 자리에 둡니다.
@@ -32,7 +33,11 @@ test("모든 화면이 오류 없이 내용을 보여 준다", { timeout: 600_00
   const context = await browser.newContext();
   // 바깥 서버(글꼴)가 느리거나 끊겨도 결과가 달라지지 않게 빈 답을 줍니다.
   await context.route((url) => url.origin !== base, (route) => route.fulfill({ contentType: "text/css", body: "" }));
+  return { base, context };
+}
 
+test("모든 화면이 오류 없이 내용을 보여 준다", { timeout: 600_000 }, async (t) => {
+  const { base, context } = await openApp(t);
   const first = await context.newPage();
   await first.goto(`${base}/screens`);
   await first.getByRole("button", { name: "손님과 가게 채우기" }).click();
@@ -78,4 +83,43 @@ test("모든 화면이 오류 없이 내용을 보여 준다", { timeout: 600_00
   }
   t.diagnostic(`화면 주소 ${paths.length}개를 열었습니다`);
   assert.equal(broken.length, 0, `깨진 화면 ${broken.length}개:\n${broken.join("\n")}`);
+});
+
+// 상품 화면에서 묻고, 필요하면 다른 화면으로 옮긴 뒤 로그인한다.
+async function askAndLogin(page, base, move = async () => {}) {
+  const clerk = page.getByRole("complementary", { name: "점원 껄룩이" });
+  await page.goto(`${base}/products/slacks`);
+  await clerk.getByRole("button", { name: "껄룩이에게 말하기" }).press("Enter");
+  await clerk.getByLabel("껄룩이에게 할 말").fill("저한테 맞아요?");
+  await clerk.getByLabel("껄룩이에게 할 말").press("Enter");
+  await clerk.getByRole("button", { name: "내 치수 알려 주기" }).waitFor();
+  await move(clerk);
+  await page.getByRole("link", { name: "로그인", exact: true }).first().click();
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  return clerk;
+}
+
+test("상품 화면에서 묻고 로그인하면 껄룩이가 그 상품을 두고 다시 답한다", { timeout: 60_000 }, async (t) => {
+  const { base, context } = await openApp(t);
+  const page = await context.newPage();
+  const clerk = await askAndLogin(page, base);
+  await page.waitForURL(`${base}/products/slacks`);
+  // 어느 상품인지 알고 답했을 때만 담는 단추가 나온다.
+  await clerk.getByRole("button", { name: /담기$/ }).waitFor({ timeout: 10_000 });
+});
+
+test("물은 화면이 아닌 곳으로 돌아오면 못 한 답만 걷어 내고 다시 묻지 않는다", { timeout: 60_000 }, async (t) => {
+  const { base, context } = await openApp(t);
+  const page = await context.newPage();
+  const clerk = await askAndLogin(page, base, async (clerk) => {
+    await clerk.getByRole("button", { name: "말풍선 닫기" }).click();
+    await page.getByRole("link", { name: /^장바구니/ }).first().click();
+    await page.waitForURL(`${base}/cart`);
+  });
+  await page.waitForURL(`${base}/cart`);
+  // 다시 묻는다면 돌아오자마자 말풍선이 열린다.
+  await page.waitForTimeout(1500);
+  assert.equal(await clerk.getByLabel("껄룩이에게 할 말").count(), 0, "다시 물었습니다.");
+  await clerk.getByRole("button", { name: "껄룩이에게 말하기" }).press("Enter");
+  await clerk.getByText("어서 오세요! 어떤 옷 찾으세요?").waitFor({ timeout: 10_000 });
 });

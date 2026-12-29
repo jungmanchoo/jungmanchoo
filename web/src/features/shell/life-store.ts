@@ -11,7 +11,8 @@ import { type Choice, type Member, sampleMember, type Slot } from "./shop-store"
 
 export type Outfit = Partial<Record<Slot, Choice>>;
 export type Look = { id: string; name: string; outfit: Outfit };
-export type PhotoCloth = { id: string; name: string; productId: string };
+/** 손님이 사진으로 넣은 옷. photo는 작게 줄인 JPG(data URL)이고 이 브라우저에만 둔다. */
+export type PhotoCloth = { id: string; name: string; photo: string };
 /** 룩로그에 붙일 종이 모양 */
 export type Paper = "magazine" | "polaroid" | "note" | "stamp" | "news";
 /** 룩로그에서 먼저 보일 모습 */
@@ -107,10 +108,11 @@ export const useLife = create<LifeState>()(
       reset: () => set(empty()),
     }),
     {
-      name: "takealook-life-v6", storage: createJSONStorage(() => localStorage), version: 1,
-      // 예시 룩이 이미 적힌 브라우저에서도 뺀다.
+      name: "takealook-life-v6", storage: createJSONStorage(() => localStorage), version: 2,
+      // 예시 룩과, 예시 그림으로 넣었던 옷이 이미 적힌 브라우저에서도 뺀다.
       migrate: (saved) => {
-        const state = saved as LifeState;
+        const before = saved as LifeState;
+        const state = { ...before, photoClothes: before.photoClothes.filter(({ photo }) => !!photo) };
         return SERVER ? { ...state, looks: state.looks.filter(({ id }) => id !== sampleLook.id) } : state;
       },
     },
@@ -142,3 +144,14 @@ export const tradeKey = (id: string) => `trade:${id}`;
 export const tradeResults = { ok: "정상 거래로 처리했어요.", hold: "거래를 보류하고 손님과 판매자에게 알렸어요." } as const;
 /** 운영자가 보류한 주문. 확인이 끝날 때까지 판매자가 보낼 수 없다. */
 export const isHeld = (marks: Record<string, string>, orderId: string) => marks[tradeKey(orderId)] === tradeResults.hold;
+
+// 탭을 두 개 열어 두면 먼저 연 탭이 옛 값을 통째로 덮어쓴다. 다른 탭이 적은 값을 읽어 와서 맞춘다.
+// 조명처럼 잇달아 바뀌는 값은 멈춘 뒤에 한 번만 읽는다.
+if (typeof window !== "undefined") {
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("storage", ({ key }) => {
+    if (key !== useLife.persist.getOptions().name) return;
+    clearTimeout(waiting);
+    waiting = setTimeout(() => void useLife.persist.rehydrate(), 200);
+  });
+}
