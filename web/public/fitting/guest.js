@@ -251,13 +251,13 @@
       press(feeling, isColored);
       press(roomy, isOn(space));
     });
-    // 여유 공간은 세 탭 모두 켜고 시작한다. 색은 치수별에서만 끄고 시작하고, 색 단추는 늘 보인다
+    // 여유 공간을 켜면 옷이 비쳐서, 끄고 시작한다. 손님이 켜면 탭을 바꿔도 그대로 둔다. 색은 치수별에서만 끄고 시작하고, 색 단추는 늘 보인다
+    press(space, false); // fit_compare.html도 손님 화면에서는 꺼 두고 시작한다
     watch($("tabs"), { attributes: true, subtree: true, attributeFilter: ["aria-selected"] }, () => {
       const now = $("tabs").querySelector("[aria-selected=true]")?.dataset.m ?? "all";
       if (root.dataset.tab === now) return;
       root.dataset.tab = now;
       setKinds(hues, now !== "size");
-      setKinds([space], true);
     });
 
     addEventListener("message", ({ origin, source, data }) => {
