@@ -20,19 +20,13 @@ import { useCutOut } from "./cutout";
 import { useNewShop } from "./new-shop";
 // 사진은 모두 Pexels에서 받았다(Pexels 라이선스). 뒤의 번호를 https://www.pexels.com/photo/번호/ 에 넣으면 원본이 나온다.
 // 우리가 파는 옷이 아니므로 사진 위에 상품 이름, 값, 할인율을 적지 않는다.
-import beigeCoats from "./scenes/beige-coats.webp"; // 7671163
 import fittingRoom from "./scenes/fitting-room.webp"; // 7679863
 import fittingRoomPhone from "./scenes/fitting-room-phone.webp";
-import fullRack from "./scenes/full-rack.webp"; // 7679444
 import jacketRow from "./scenes/jacket-row.webp"; // 7679725
-import jeansRow from "./scenes/jeans-row.webp"; // 16390580
-import knitStack from "./scenes/knit-stack.webp"; // 5603269, 좌우를 뒤집음
 import lightRack from "./scenes/light-rack.webp"; // 5706273
 import openCloset from "./scenes/open-closet.webp"; // 5864264
 import phonePhoto from "./scenes/phone-photo.webp"; // 9788971
-import sewingTools from "./scenes/sewing-tools.webp"; // 15049214
 import shirtRack from "./scenes/shirt-rack.webp"; // 6347888
-import snowField from "./scenes/snow-field.webp"; // 10590277, 좌우를 뒤집음
 import snowNight from "./scenes/snow-night.webp"; // 30577910
 import snowyCrossing from "./scenes/snowy-crossing.webp"; // 11081157
 
@@ -101,29 +95,19 @@ function Garment({ product, className }: { product: Product; className: string }
 }
 
 /** 배경 위에 크게 놓는 우리 옷 */
-function Garments({ products, isRanked }: { products: Product[]; isRanked?: boolean }) {
-  // 사진이 없는 옷을 빼기 전에 번호를 매겨야 랭킹 목록의 순위와 같다. 순위를 매길 때는 1위를 가운데에 둔다.
-  const row = products.map((product, index) => ({ product, rank: index + 1 })).filter(({ product }) => hasPhoto(product)).slice(0, 3);
-  const shown = isRanked && row.length === 3 ? [row[1], row[0], row[2]] : row;
+function Garments({ products }: { products: Product[] }) {
   return (
     <div className="absolute inset-x-0 bottom-14 flex h-[270px] items-end justify-center sm:bottom-[5%] sm:left-[39%] sm:h-[90%]">
-      {shown.map(({ product, rank }, index) => (
+      {products.filter(hasPhoto).slice(0, 3).map((product, index) => (
         <Link key={product.id} href={`/products/${product.id}`} className={`relative -mx-[4%] flex h-full w-[41%] flex-col items-center only:w-3/4 ${index === 1 ? "-top-3 z-1" : ""}`}>
           <span className="relative min-h-0 w-full flex-1"><Garment product={product} className="absolute inset-0 size-full items-end object-bottom" /></span>
           <span className="relative mt-2 max-w-[78%] rounded-lg bg-white px-2 py-1 text-center text-[13px] leading-tight text-ink sm:px-3 sm:text-[15px]">
-            {isRanked && <b className="absolute -left-6 -top-6 grid size-8 place-items-center rounded-full bg-ink text-base font-black tabular-nums text-white sm:-left-8 sm:-top-8 sm:size-11 sm:text-lg">{rank}</b>}
             {shownBrand(product) && <span className="block truncate">{shownBrand(product)}</span>}<b className="whitespace-nowrap font-black tabular-nums">{product.salePercent > 0 && <span className="text-alert">{product.salePercent}% </span>}<span className="max-sm:block">{won(product.salePrice)}</span></b>
           </span>
         </Link>
       ))}
     </div>
   );
-}
-
-/** 이 장이 가까워졌을 때 옷을 받아 온다. */
-function PopularGarments({ kind }: { kind?: "pants" }) {
-  const { data } = useProductList({ kind, sort: "popular", limit: 3 });
-  return <Garments products={data?.items ?? []} isRanked={!kind} />;
 }
 
 const Clerk = ({ says }: { says: string }) => (
@@ -177,34 +161,40 @@ export function Banner({ products, member, personalized, place }: { products: Pr
 
   const ofWearer = wearer && pick && isForSex(pick, wearer.info.sex) && pickFit?.wearable ? { name: wearer.name, pick, fit: pickFit } : null;
 
+  // 끝까지 보는 손님이 드물어서, 이 가게만의 기능과 세일, 신상품만 둔다. 카테고리로 가는 장은 위쪽 메뉴와 겹쳐서 두지 않는다.
   const scenes: Scene[] = [
     { key: "fit", color: "bg-stone-800 text-white", label: "핏 확인", go: name && !member ? "/join" : pick ? `/products/${pick.id}` : "/list/all",
       title: ofWearer ? <>{ofWearer.name} 님께 맞는<br /><span className="line-clamp-1 sm:line-clamp-2">{ofWearer.pick.name}</span></> : <>사기 전에<br />내 몸에 입혀 보세요</>, note: ofWearer ? [shownBrand(ofWearer.pick), fitLabel(ofWearer.fit)].filter(Boolean).join(", ") : "체형을 넣으면 옷마다 맞는지 알려 줘요",
       backdrop: <Photo src={fittingRoom.src} phoneSrc={fittingRoomPhone.src} className="object-center" />, children: ofWearer && <FitCard product={ofWearer.pick} fit={ofWearer.fit} /> },
-    ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 아우터</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 아우터만 모아 보기",
-      ...(isReal ? { color: "bg-linear-to-b from-[#8fc3e8] to-[#d9edf8] to-75% text-[#12324a]", backdrop: <Ground path="M0 385C300 325 620 405 900 365S1300 330 1440 370V480H0Z" color="#fff" />, children: <><Snow /><Garments products={sale} /></> } : onPhoto(jacketRow.src, "object-[50%_45%]")) }] : []),
     { key: "clerk", color: "bg-[#0b1028] text-white", label: "AI 점원 껄룩이", go: () => callClerk(), title: <>어떤 옷을 찾는지<br />껄룩이에게 말해요</>, note: "말로 부탁하면 옷을 찾아 와요",
       backdrop: <Photo src={snowNight.src} className="object-[60%_50%] sm:object-[50%_78%]" />, children: <Clerk says="세일하는 아우터 찾아 줘" /> },
+    ...(sale.length > 0 ? [{ key: "sale", label: "겨울 아우터 세일", go: "/list/sale?kind=outer", title: <>눈 오는 날<br />꺼내 입는 아우터</>, note: isReal ? `아우터 최대 ${sale[0].salePercent}% 할인` : "세일하는 아우터만 모아 보기",
+      ...(isReal ? { color: "bg-linear-to-b from-[#8fc3e8] to-[#d9edf8] to-75% text-[#12324a]", backdrop: <Ground path="M0 385C300 325 620 405 900 365S1300 330 1440 370V480H0Z" color="#fff" />, children: <><Snow /><Garments products={sale} /></> } : onPhoto(jacketRow.src, "object-[50%_45%]")) }] : []),
     ...(newest.length > 0 || !isReal ? [{ key: "new", label: "신상품", go: "/list/new", title: <>옷장에 새로<br />걸어 둘 옷</>, note: "새로 들어온 옷을 먼저 만나 보세요",
       ...(isReal ? { color: "bg-linear-to-b from-[#f5d3ba] from-82% to-[#dba985] to-82% text-[#4a2413]", backdrop: <Glow />, children: <Garments products={newest} /> } : onPhoto(lightRack.src, "object-[82%_50%] sm:object-[50%_72%]")) }] : []),
-    { key: "outer", color: "bg-[#2b6470] text-white", label: "아우터", go: "/list/outer", title: <>바람 부는 날엔<br />단단히 여며 입어요</>, note: "아우터만 모아 보기", backdrop: <Photo src={snowField.src} className="object-[68%_50%] sm:object-[50%_62%]" />, children: <Snow /> },
     ...(shows.today ? [{ key: "today", color: "bg-[#2f4a5a] text-white", label: "오늘 뭐 입지", go: "/today", title: <>나가기 전에<br />옷부터 골라 드려요</>, note: "날씨와 가는 곳만 고르세요", backdrop: <Photo src={snowyCrossing.src} className="object-[84%_50%] sm:object-[50%_52%]" /> }] : []),
-    { key: "ranking", label: "랭킹", go: "/list/ranking", title: <>지금 많이<br />찾는 옷이에요</>, note: "인기 순서대로 모았어요",
-      ...(isReal ? { color: "bg-linear-to-b from-[#bfe3cb] from-82% to-[#8fc4a2] to-82% text-[#173d27]", backdrop: <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_45%,#fffc_0_16%,#fff6_16%_27%,transparent_27%)] max-sm:bg-[radial-gradient(circle_at_50%_66%,#fffc_0_22%,#fff6_22%_36%,transparent_36%)]" />, children: <PopularGarments /> } : onPhoto(fullRack.src, "object-[50%_40%]")) },
     ...(shows.photoSearch ? [{ key: "photo", color: "bg-[#5c6b4c] text-white", label: "사진으로 찾기", go: "/photo", title: <>마음에 든 옷차림<br />사진으로 찾아요</>, note: "찍어 둔 사진을 넣어 보세요", backdrop: <Photo src={phonePhoto.src} className="object-[54%_50%] sm:origin-left sm:scale-125 sm:object-[50%_40%]" /> }] : []),
-    { key: "top", color: "bg-[#5a3a2c] text-white", label: "상의", go: "/list/top", title: <>포근하게<br />겹쳐 입는 계절</>, note: "상의만 모아 보기", backdrop: <Photo src={knitStack.src} className="object-[82%_50%] sm:object-[50%_40%]" /> },
-    { key: "beige", color: "bg-[#6f6c67] text-white", label: "색으로 고르기", go: "/list/all?color=beige", title: <>톤을 맞춰 입는<br />베이지</>, note: "베이지색 옷만 모아 보기", backdrop: <Photo src={beigeCoats.src} className="object-[88%_50%] sm:object-[50%_60%]" /> },
-    { key: "pants", label: "바지", go: "/list/pants", title: <>바지는<br />길이부터 봐요</>, note: "인기 바지부터 모아 보기",
-      ...(isReal ? { color: "bg-linear-to-b from-[#d6ccf2] from-82% to-[#a897d6] to-82% text-[#2c1f57]", backdrop: <Glow />, children: <PopularGarments kind="pants" /> } : onPhoto(jeansRow.src, "object-[70%_50%] sm:object-[50%_60%]")) },
     { key: "closet", color: "bg-[#4a4038] text-white", label: "내 옷장", go: "/closet", title: <>가진 옷과 새 옷을<br />같이 입어 보세요</>, note: "가진 옷도 옷장에 넣을 수 있어요", backdrop: <Photo src={openCloset.src} className="object-[75%_50%] sm:object-[50%_60%]" /> },
-    { key: "care", color: "bg-[#0b6fa8] text-white", label: "수선", go: "/care", title: <>길면 줄이고<br />크면 고쳐 입어요</>, note: "밑단, 허리, 소매를 맡길 수 있어요", backdrop: <Photo src={sewingTools.src} className="object-[78%_50%] sm:object-[50%_40%]" /> },
-    { key: "night", color: "bg-linear-to-b from-[#3b2a6b] via-[#b45c93] via-62% to-[#ffb59a] text-white", label: "껄룩이에게 묻기", go: () => callClerk(), title: <>늦은 밤에도<br />껄룩이는 깨어 있어요</>, note: "옷을 보다가 궁금하면 불러 주세요",
-      backdrop: <><div className="absolute right-6 top-50 size-24 rounded-full bg-[#ffe9a8] shadow-[0_0_70px_#ffe9a8aa] sm:right-[26%] sm:top-9 sm:size-36" /><Ground path="M0 420C360 350 700 440 1000 380S1330 370 1440 400V480H0Z" color="#fff4ee" /></>, children: <Clerk says="이 바지 나한테 맞을까?" /> },
     ...(showsNewShop ? [{ key: "shop", label: "신규 입점", go: "/list/new", title: <>새 가게가<br />들어왔어요</>, note: "새 가게의 옷을 만나 보세요", ...onPhoto(shirtRack.src, "object-[20%_50%] sm:object-[50%_60%]") }] : []),
   ];
   const count = scenes.length;
-  // 끝에서 처음으로 돌아갈 때는 사이의 장을 훑고 지나가지 않게 바로 옮긴다.
-  const go = (next: number) => track.current?.scrollTo({ left: track.current.clientWidth * ((next + count) % count), behavior: next < 0 || next >= count ? "instant" : "smooth" });
+  // 마지막 장 뒤에 첫 장을 한 번 더 두어, 끝에서 처음으로도 옆으로 한 장만 밀려 보인다. 다 밀리면 눈에 띄지 않게 진짜 첫 장으로 옮긴다.
+  const isGoingBack = useRef(false);
+  const at = (list: HTMLElement) => list.scrollLeft / list.clientWidth;
+  const go = (next: number) => {
+    const list = track.current;
+    if (!list) return;
+    isGoingBack.current = next < 0;
+    if (next < 0) list.scrollLeft = list.clientWidth * count;
+    else if (next < count - 1 && at(list) > count - 1) list.scrollLeft = 0;
+    list.scrollTo({ left: list.clientWidth * (next < 0 ? count - 1 : next), behavior: "smooth" });
+  };
+  const follow = (list: HTMLElement) => {
+    const isAtCopy = at(list) > count - 0.01;
+    if (!isAtCopy) isGoingBack.current = false;
+    else if (!isGoingBack.current) list.scrollLeft = 0;
+    setIndex(Math.round(at(list)) % count);
+  };
   // 첫 장의 사진이 먼저 나오게, 앞뒤 장은 화면을 다 받은 뒤에 받기 시작한다.
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -220,9 +210,10 @@ export function Banner({ products, member, personalized, place }: { products: Pr
 
   return (
     <section ref={box} aria-label="추천 소식" className="relative h-[520px] sm:h-[360px] lg:h-[480px]">
-      <ul ref={track} onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))} className="no-bar flex h-full snap-x snap-mandatory overflow-x-auto">
+      <ul ref={track} onScroll={(event) => follow(event.currentTarget)} className="no-bar flex h-full snap-x snap-mandatory overflow-x-auto">
         {/* 사진과 옷은 보이는 장과 그 앞뒤 장에서만 받는다. 장이 늘어도 첫 화면이 느려지지 않는다. */}
         {scenes.map((scene, at) => <Slide key={scene.key} scene={scene} isCurrent={at === index} isNear={at === index || (loaded && [1, count - 1].includes((at - index + count) % count))} />)}
+        <Slide scene={scenes[0]} isCurrent={false} isNear={loaded && (index === 0 || index === count - 1)} />
       </ul>
       {/* 휴대폰에서는 아래를 돌아다니는 껄룩이가 가리지 않게 위에 놓고, 밀어서 넘기므로 앞뒤 단추는 화면 읽기 프로그램에만 남긴다. */}
       <div className="wrap pointer-events-none absolute inset-x-0 top-4 sm:bottom-3 sm:top-auto lg:bottom-5">
