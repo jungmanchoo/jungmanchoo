@@ -12,6 +12,7 @@ import { fitCall, followUp, hintedSearch, questionCall, reviewCall, reviewedSear
 import { narrowCall, narrowOffers } from "./search/narrow.js";
 import { asksMany, asksSize, missedIn, wantedOf } from "./search/own-words.js";
 import { plainCall } from "./search/plain.js";
+import { isWornWith } from "./search/worn-with.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
 import { isForOther, brief, measureSize, namesOther, notStated, type Result, runTool, saidBefore, tools, type Turn, workingWords } from "./tools.js";
 
@@ -101,6 +102,7 @@ export class Clerk {
       if (event.type === "products") conversation.shownIds = jobs.show(event.productIds);
     } };
     const { looking, visible } = await this.seen(request);
+    turn.looking = looking;
     // 대화는 새 말과 함께 쓰는 값이라, 끊긴 답이 뒤늦게 고치지 못하게 고치기 전마다 확인한다.
     signal.throwIfAborted();
     conversation.known.push(...[...(looking ? [looking] : []), ...visible].map((one) => JSON.stringify(brief(one))));
@@ -270,6 +272,7 @@ export class Clerk {
       const isKnown = typeof raw.goesWith === "string" && [turn.page.productId, ...turn.page.visibleProductIds, ...(turn.earlier ?? []), ...turn.conversation.shownIds].includes(raw.goesWith);
       const base = name === "find_clothes" && !isKnown && jobs.matching(wantedOf(readConditions(raw).conditions).kinds);
       if (base) raw.goesWith = base.id;
+      else if (name === "find_clothes" && !isKnown && !turn.prepared && turn.looking && !asksMany(turn.text) && !wantedOf(readConditions(raw).conditions).kinds.includes(turn.looking.kind) && isWornWith(turn.text, turn.looking.kind)) raw.goesWith = turn.looking.id;
       return undefined;
     }
     const before = [...firsts.keys()].filter((one) => one < at).sort((a, b) => b - a)[0];
