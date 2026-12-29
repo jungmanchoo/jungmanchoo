@@ -195,9 +195,10 @@
       const own = (name) => acts.querySelector(`[data-a="${name}"]`);
       const pick = asked.get("do");
       if (pick) own(pick)?.append(badge());
-      // 동작은 탭 셋으로 나누고 그림으로 고른다. 추천한 동작이 든 탭을 펴고 시작한다. 그림은 시험용 바지를 입힌 마네킹이라 상품과 다르다
+      // 동작은 탭 셋으로 나누고 그림으로 고른다. 추천한 동작이 든 탭을 펴고 시작한다. 그림은 시험용 바지를 입힌 마네킹이라 상품과 다르다.
+      // fit_compare.html이 단추의 첫 글자를 동작 이름으로 읽어서, 그림은 이름 뒤에 넣고 보이는 순서만 바꾼다(look.css)
       const names = Object.keys(groups), first = Math.max(0, names.findIndex((name) => groups[name].includes(pick ?? "")));
-      for (const one of acts.querySelectorAll("[data-a]")) one.prepend(make("img", { src: `./poses/${one.dataset.a || "all"}.webp`, alt: "", width: 84, height: 96 }));
+      for (const one of acts.querySelectorAll("[data-a]")) one.append(make("img", { src: `./poses/${one.dataset.a || "all"}.webp`, alt: "", width: 84, height: 96 }));
       const strips = names.map((name, at) => make("div", { className: "strip", hidden: at !== first }, ...groups[name].map(own).filter(Boolean)));
       const heads = names.map((name, at) => {
         const head = make("button", { type: "button", textContent: name, onclick: () => { strips.forEach((one, i) => { one.hidden = i !== at; press(heads[i], i === at); }); } });
