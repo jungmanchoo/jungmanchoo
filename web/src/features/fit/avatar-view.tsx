@@ -15,6 +15,13 @@ export type Pose = string;
 /** 이만큼 기다려도 안 나오면 못 불러온 것으로 본다. 느린 컴퓨터에서 8초쯤 걸려서 넉넉히 잡은 임시 값 */
 const WAIT_MS = 45_000;
 
+/** 전에 본 모습. 같은 옷과 장소를 다시 열면 3D가 준비되는 동안 먼저 보여 준다. 이 탭을 닫으면 사라진다. */
+const SHOTS = "avatar-shots", SHOT_MAX = 16;
+/** 옷이 몸에 내려앉은 다음에 찍는다. 임시 값 */
+const SHOT_AFTER_MS = 2500;
+const shotsKept = (): [string, string][] => { try { return JSON.parse(sessionStorage.getItem(SHOTS) ?? "[]"); } catch { return []; } };
+const keepShot = (key: string, picture: string) => { try { sessionStorage.setItem(SHOTS, JSON.stringify([[key, picture], ...shotsKept().filter(([old]) => old !== key)].slice(0, SHOT_MAX))); } catch { /* 저장할 자리가 없으면 사진 없이 연다 */ } };
+
 const send = (frame: HTMLIFrameElement | null, message: object) => frame?.contentWindow?.postMessage(message, window.location.origin);
 
 const feelOf = (hasFeel: boolean, hasSpace: boolean) => ({ kind: hasFeel ? "many" : "", kinds: hasFeel ? ["press", "stretch", "pull", "touch"] : [], slice: hasFeel, space: hasSpace, detail: hasFeel || hasSpace });
@@ -77,6 +84,17 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlo
   }, [src, tries, group]);
 
   const isOpen = state === "ready" || state === "changing";
+  const shotKey = `${now} ${room ?? ""} ${isGlowing}`;
+  const [picture, setPicture] = useState<string>();
+  // 서버에서 그릴 때는 저장한 사진을 읽을 수 없어서, 화면이 열린 다음에 찾는다.
+  useEffect(() => { if (state === "loading") setPicture(shotsKept().find(([key]) => key === shotKey)?.[1]); }, [state, shotKey]);
+  useEffect(() => {
+    if (state !== "ready") return;
+    const timer = setTimeout(() => send(frame.current, { shot: shotKey }), SHOT_AFTER_MS);
+    const listen = ({ origin, source, data }: MessageEvent) => { if (origin === window.location.origin && source === frame.current?.contentWindow && data?.picture) keepShot(data.shot, data.picture); };
+    window.addEventListener("message", listen);
+    return () => { clearTimeout(timer); window.removeEventListener("message", listen); };
+  }, [state, shotKey]);
   useEffect(() => {
     const { wearing } = latest.current;
     if (!isOpen || !wearing || worn.current === now) return;
@@ -109,7 +127,8 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlo
         ? <div role="alert" className="grid h-full place-content-center justify-items-center gap-3 text-center"><p>3D 아바타를 불러오지 못했어요.</p><Button tone="line" onClick={() => { setState("loading"); setTries((count) => count + 1); }}>다시 불러오기</Button></div>
         : <>
           <iframe key={`${src} ${tries}`} ref={frame} src={src} title={label} className={`size-full transition-opacity duration-300 ${state === "ready" ? "" : state === "changing" ? "opacity-40" : "opacity-0"}`} />
-          {state !== "ready" && <p role="status" className="pointer-events-none absolute inset-0 grid animate-pulse place-items-center text-center text-stone-600 motion-reduce:animate-none">{state === "loading" ? "3D 아바타를 불러오는 중" : "갈아입는 중"}</p>}
+          {state === "loading" && picture && <img src={picture} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />}
+          {state !== "ready" && <p role="status" className={state === "loading" && picture ? "sr-only" : "pointer-events-none absolute inset-0 grid animate-pulse place-items-center text-center text-stone-600 motion-reduce:animate-none"}>{state === "loading" ? "3D 아바타를 불러오는 중" : "갈아입는 중"}</p>}
         </>}
     </div>
   );
