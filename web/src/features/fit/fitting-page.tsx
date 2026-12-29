@@ -15,6 +15,7 @@ import { guessesGirth } from "./body";
 import { bestFit } from "./fit-rules";
 import { fileSize, useAvatar } from "./fitting-list";
 import type { CameraStart } from "./fitting-link";
+import { OtherClothes } from "./other-clothes";
 import { bestMended, type Mends, myFit, splitMend } from "./mending";
 import { pickScene, type Scene } from "./scene";
 
@@ -36,11 +37,16 @@ function useBuy(productId: string, pick: string | null, colorName: string) {
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
 const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
+/** 옷장에서 온 웹캠 화면은 아래에 갈아입을 옷이 한눈에 보이게 그만큼 낮춘다. 임시 값 */
+const CHANGE_HEIGHT = "clamp(480px, 100dvh - 390px, 900px)";
+/** 카메라와 아바타를 먼저 불러오고 갈아입을 옷을 받는다. 임시 값 */
+const CHANGE_AFTER_MS = 4000;
 
 /**
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
  * camera가 있으면 비교를 건너뛰고 피팅룸을 연다. 열자마자 카메라를 켠다. 값은 옷이 상의인지 하의인지고, start가 없으면 아바타가 내 동작을 따라 하는 화면부터 켠다. under는 상의와 함께 입은 하의다.
  * 옷장에서 왔으면(isFromCloset) 옷장으로 돌아가고, 장소는 옷장에서 고른 place를 쓴다.
+ * 이때는 화면 아래에서 다른 옷으로 바로 갈아입을 수 있다(other-clothes.tsx).
  * mend는 옷장에 수선해서 저장한 옷의 고친 곳이다. 비교 화면에서 "수선 후 옷장에 저장"을 누르면 룩북에 넣고 옷장에서 입혀 둔다.
  * color는 상품 화면에서 고른 색이고, 저장한 옷과 장바구니에 적는다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
@@ -129,6 +135,14 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
     watch.current.observe(page.body);
   };
 
+  const canChange = !!camera && isFromCloset && !!member;
+  const [isLater, setIsLater] = useState(false);
+  useEffect(() => {
+    if (!canChange || state !== "ready") return;
+    const timer = window.setTimeout(() => setIsLater(true), CHANGE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [canChange, state]);
+
   const back = isFromCloset ? { href: "/closet", label: "옷장으로 돌아가기" } : { href: `/products/${productId}`, label: "상품으로 돌아가기" };
   const backStyle = "press -ml-1.5 inline-flex min-h-11 items-center gap-1 font-medium text-stone-600";
   return (
@@ -142,7 +156,8 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
         ? <Empty title={canOpen ? "3D를 불러오지 못했어요" : "어느 옷을 볼지 알 수 없어요"}><ButtonLink href={back.href}>{back.label}</ButtonLink></Empty>
         : <div className="relative">
           {state === "loading" && <BoxLoading className={scene ? "absolute inset-0" : "h-[clamp(560px,70dvh,900px)]"} />}
-          {scene && <iframe ref={frame} title={camera ? "피팅룸" : "3D 사이즈 비교"} allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? CAMERA_HEIGHT }} className={`relative -mx-[3px] block w-[calc(100%+6px)] max-w-none ${height === null ? "rounded-2xl" : ""}`} src={src} />}
+          {scene && <iframe ref={frame} title={camera ? "피팅룸" : "3D 사이즈 비교"} allow="camera; fullscreen" onLoad={fitHeight} style={{ height: height ?? (canChange ? CHANGE_HEIGHT : CAMERA_HEIGHT) }} className={`relative -mx-[3px] block w-[calc(100%+6px)] max-w-none ${height === null ? "rounded-2xl" : ""}`} src={src} />}
+          {canChange && isLater && <OtherClothes member={member} bodyId={bodyId} first={camera === "top" ? { top: { garment: garmentId, size }, bottom: under } : { top: null, bottom: { garment: garmentId, size } }} frame={frame} />}
         </div>}
     </div>
   );
