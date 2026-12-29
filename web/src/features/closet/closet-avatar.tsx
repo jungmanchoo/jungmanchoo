@@ -23,21 +23,24 @@ export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, lab
   if (!dressed) return <p className={`grid place-items-center px-4 text-center ${className}`}>아직 비슷한 체형의 3D 아바타가 없어요.</p>;
   const { body, top, bottom, shown, missing } = dressed;
   const mended = shown.find(({ choice }) => choice.mend);
+  // 옆에 적는 핏은 손님의 치수로 계산한다. 아바타의 체형이 다르면 아바타로 잰 숫자를 함께 보여 주지 않는다.
+  const isLikeMe = isSimilar(dressed, member);
   const notes = !isMe ? [] : [
     shown.some(({ choice }) => choice.hemCutCm > 0) && "줄인 밑단은 아바타에 보이지 않아요.",
     mended && "허리와 품을 고친 모습은 옷장 아바타에 보이지 않아요. 웹캠 화면에서 볼 수 있어요.",
     // 3D 목록에는 어느 색으로 만들었는지 적혀 있지 않다.
     shown.some(({ product }) => product.colors.length > 1) && "아바타의 옷 색은 고른 색과 다를 수 있어요.",
+    hasFeel && !isLikeMe && shown.length > 0 && `색은 내 체형이 아니라 키 ${body.heightCm}cm 아바타로 계산했어요.`,
     (hasFeel || hasSpace) && shown.length > 0 && "착용감과 여유는 3D로 계산한 값이라 실제로 입었을 때와 다를 수 있어요.",
   ].filter((note) => typeof note === "string");
   return (
     <div className="min-w-0">
       <div className="relative">
-        <AvatarView bodyId={body.id} wearing={top ? { ...top, lower: bottom } : bottom} pose={pose} room={room} isGlowing={isGlowing} label={label} group={group} className={className} onShown={onShown} hasFeel={hasFeel && shown.length > 0} hasSpace={hasSpace && shown.length > 0} />
-        {isMe && (hasFeel || hasSpace) && shown.length > 0 && <FeelPanel group={group} />}
+        <AvatarView bodyId={body.id} wearing={top ? { ...top, lower: bottom } : bottom} pose={pose} room={room} isGlowing={isGlowing} label={label} group={group} className={className} onShown={onShown} hasFeel={hasFeel && shown.length > 0} hasSpace={hasSpace && shown.length > 0} hidesNumbers={isMe && !isLikeMe} />
+        {isMe && isLikeMe && (hasFeel || hasSpace) && shown.length > 0 && <FeelPanel group={group} />}
       </div>
       <div className="px-3 py-2.5 text-center text-sm">
-        <p><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isMe && isSimilar(dressed, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>
+        <p><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isMe && isLikeMe ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>
         {missing.map((item) => <p key={item.product.id} className="mt-1"><b>{item.product.name}</b><br />{reasonOf(item)}.</p>)}
         {notes.map((note) => <p key={note} className="mt-1 text-stone-600">{note}</p>)}
       </div>

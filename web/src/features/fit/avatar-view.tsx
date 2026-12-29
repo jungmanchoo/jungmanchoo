@@ -24,7 +24,7 @@ const keepShot = (key: string, picture: string) => { try { sessionStorage.setIte
 
 const send = (frame: HTMLIFrameElement | null, message: object) => frame?.contentWindow?.postMessage(message, window.location.origin);
 
-const feelOf = (hasFeel: boolean, hasSpace: boolean) => ({ kind: hasFeel ? "many" : "", kinds: hasFeel ? ["press", "stretch", "pull", "touch"] : [], slice: hasFeel, space: hasSpace, detail: hasFeel || hasSpace });
+const feelOf = (hasFeel: boolean, hasSpace: boolean, hidesNumbers: boolean) => ({ kind: hasFeel ? "many" : "", kinds: hasFeel ? ["press", "stretch", "pull", "touch"] : [], slice: hasFeel, space: hasSpace, detail: (hasFeel || hasSpace) && !hidesNumbers });
 
 /** 처음 여는 주소. 옷이 없으면 기본옷을 입은 몸을 보여 준다(bare). */
 const addressOf = (bodyId: string, wearing: Wearing | null) => `/fitting/webcam_tryon.html?${new URLSearchParams({
@@ -36,7 +36,7 @@ const addressOf = (bodyId: string, wearing: Wearing | null) => `/fitting/webcam_
  * 3D 아바타 하나. 그리는 일은 public/fitting/webcam_tryon.html이 하고, 여기서는 그 화면을 배경 없이(shop) 끼워 넣는다.
  * wearing이 null이면 옷 없이 몸만 보여 준다. 같은 몸이 옷만 바꿔 입을 때는 화면을 새로 열지 않아서 빠르고, 돌려 둔 방향이 그대로다.
  */
-export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlowing = false, label, group, className, onPairFail, onShown, hasFeel = false, hasSpace = false }: { /** 착용감의 색과 치수, 단면을 보여 준다 */ hasFeel?: boolean; /** 옷을 비치게 해서 몸과 옷 사이의 여유를 보여 준다 */ hasSpace?: boolean; /** 아바타가 나왔거나 못 불러왔을 때 부른다 */ onShown?: () => void; /** 함께 입힌 옷 때문에 못 불러왔을 수 있을 때 부른다. 부르는 쪽이 그 옷을 빼면 화면을 새로 연다 */ onPairFail?: () => void; /** 뒤에 세울 3D 장소. 없으면 배경을 비워 둔다 */ room?: Room | null; /** 뒤에서 빛을 비춘 모습 */ isGlowing?: boolean; bodyId: string; wearing: Wearing | null; pose?: Pose; label: string; group: RefObject<AvatarGroup>; className: string }) {
+export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlowing = false, label, group, className, onPairFail, onShown, hasFeel = false, hasSpace = false, hidesNumbers = false }: { /** 아바타가 손님과 다른 체형이면 둘레 숫자를 숨긴다. 옆에 적은 손님의 핏과 다른 말을 하기 때문이다 */ hidesNumbers?: boolean; /** 착용감의 색과 치수, 단면을 보여 준다 */ hasFeel?: boolean; /** 옷을 비치게 해서 몸과 옷 사이의 여유를 보여 준다 */ hasSpace?: boolean; /** 아바타가 나왔거나 못 불러왔을 때 부른다 */ onShown?: () => void; /** 함께 입힌 옷 때문에 못 불러왔을 수 있을 때 부른다. 부르는 쪽이 그 옷을 빼면 화면을 새로 연다 */ onPairFail?: () => void; /** 뒤에 세울 3D 장소. 없으면 배경을 비워 둔다 */ room?: Room | null; /** 뒤에서 빛을 비춘 모습 */ isGlowing?: boolean; bodyId: string; wearing: Wearing | null; pose?: Pose; label: string; group: RefObject<AvatarGroup>; className: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "changing" | "failed">("loading");
   const [tries, setTries] = useState(0);
@@ -49,8 +49,8 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlo
   const { src } = opened;
   /** 화면이 지금 입고 있는 옷 */
   const worn = useRef(src);
-  const latest = useRef({ wearing, pose, room, isGlowing, now, onPairFail, onShown, hasFeel, hasSpace });
-  useEffect(() => { latest.current = { wearing, pose, room, isGlowing, now, onPairFail, onShown, hasFeel, hasSpace }; });
+  const latest = useRef({ wearing, pose, room, isGlowing, now, onPairFail, onShown, hasFeel, hasSpace, hidesNumbers });
+  useEffect(() => { latest.current = { wearing, pose, room, isGlowing, now, onPairFail, onShown, hasFeel, hasSpace, hidesNumbers }; });
 
   useEffect(() => {
     const own = frame.current;
@@ -70,7 +70,7 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlo
       }
       if (data.ready) {
         clearTimeout(late.current);
-        send(own, { room: latest.current.room ?? "", act: latest.current.pose, glow: latest.current.isGlowing, ...feelOf(latest.current.hasFeel, latest.current.hasSpace), ...all.turned });
+        send(own, { room: latest.current.room ?? "", act: latest.current.pose, glow: latest.current.isGlowing, ...feelOf(latest.current.hasFeel, latest.current.hasSpace, latest.current.hidesNumbers), ...all.turned });
         setState("ready");
         latest.current.onShown?.();
       }
@@ -110,7 +110,7 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlo
 
   useEffect(() => { if (isOpen) send(frame.current, { glow: isGlowing }); }, [isGlowing, isOpen]);
 
-  useEffect(() => { if (isOpen) send(frame.current, feelOf(hasFeel, hasSpace)); }, [hasFeel, hasSpace, isOpen]);
+  useEffect(() => { if (isOpen) send(frame.current, feelOf(hasFeel, hasSpace, hidesNumbers)); }, [hasFeel, hasSpace, hidesNumbers, isOpen]);
 
   // 화면 밖에 있는 동안은 그리기를 쉰다.
   useEffect(() => {
