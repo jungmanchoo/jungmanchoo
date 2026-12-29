@@ -12,6 +12,7 @@ import { GarmentStore } from "./garments/store.js";
 import { Limits } from "./limits.js";
 import { followUp } from "./search/known.js";
 import type { Shopper } from "./shopper.js";
+import { exampleShoppers } from "./shopper-examples.js";
 
 /* 옷을 찾은 다음에 하나만 바꾸는 말은 AI 없이 답하고, 조금이라도 분명하지 않으면 AI에게 넘긴다. */
 
@@ -48,6 +49,13 @@ describe("하나만 바꾸는 말", () => {
     const atLeast = { ...last, conditions: { minPrice: 20_000 } };
     expect(argsOf("3만원 이상으로", atLeast)).toMatchObject({ minPrice: 30_000 });
     expect(argsOf("3만원 이하로", atLeast)).toBeUndefined();
+  });
+
+  test("조건을 풀고 찾은 다음에는 색과 옷 종류만 바꾸고, 값은 AI에게 넘긴다", () => {
+    const loosened = { ...last, loosened: true as const };
+    for (const text of ["5만원 이하로", "10만원까지"]) expect(ask(text, loosened), text).toBeNull();
+    expect(argsOf("흰색은?", loosened)).toMatchObject({ colors: ["white"] });
+    expect(argsOf("치마는?", loosened)).toMatchObject({ kinds: ["skirt"] });
   });
 
   test("그중에 싼 것은 앞의 검색이 없어도 보여 준 옷에서 고르고, 보여 준 옷이 없으면 AI에게 넘긴다", () => {
@@ -91,7 +99,7 @@ const refused = [
   // 가리키는 말, 보여 준 옷을 묻는 말
   "그거 흰색은?", "이거 흰색 있어?", "저건?", "두 번째 거 흰색", "그 치마는?", "흰 거", "흰 거로", "검은 거는?", "하얀 건?", "흰색 거는?", "흰색 있어?", "흰색도 있어?", "흰색은 있어요?", "치마 있어?", "치마도", "치마도 보여 줘", "흰색도", "다른 색은?", "다른 거", "다른 치마", "비슷한 치마",
   // 좁히는 말, 아직 읽지 못하는 말
-  "더 긴 거", "더 넓은 거", "연청은?", "진청으로", "반팔은?", "긴팔로", "점퍼는?", "짧은 치마", "긴 치마는?", "미니 스커트", "플리츠 치마", "주름치마는?", "마이는?", "블레이저로", "와이드 바지", "통 넓은 바지", "후리스는?", "골덴은?", "가죽은?", "린넨 바지",
+  "더 긴 거", "더 넓은 거", "연청은?", "진청으로", "반팔은?", "긴팔로", "점퍼는?", "짧은 치마", "긴 치마는?", "미니 스커트", "플리츠 치마", "주름치마는?", "마이는?", "블레이저로", "재킷은?", "자켓은?", "잠바로", "와이드 바지", "통 넓은 바지", "후리스는?", "골덴은?", "가죽은?", "린넨 바지",
   // 값
   "5만원", "5만원 정도", "3만원대", "5만원 넘는 거", "오만원 이하", "50000원 이하", "50,000원 이하", "5만원 이하인 것만", "5만원 이하만", "0만원 이하", "0원 이하", "5만원 이하 있어?", "5만원 이하로 살 수 있어?", "만원 이하", "5만원보다 싼 거", "비싼 거", "가격대 낮춰 줘",
   // 옷을 새로 찾는 말, 다른 일, 다른 질문
@@ -224,6 +232,20 @@ describe("서버에서", () => {
     expect(clerk.state.heard).toEqual([]);
   });
 
+  test("후기로 찾은 다음에는 후기 조건을 아는 AI가 답한다", async () => {
+    const say = talk();
+    expect(shownIn(await say("후기 좋은 바지"))).not.toEqual([]);
+    expect(clerk.state.heard).toEqual([]);
+    expect(await asksAi(say)).toBe(true);
+  });
+
+  test("색을 풀고 찾은 다음에 값을 바꾸면, 뺀 색을 아는 AI가 답한다", async () => {
+    const say = talk();
+    expect(saidIn(await say("보라색 코트"))[0]).toContain("보라색 조건에 맞는 옷이 없어서 그 조건은 뺐어요.");
+    expect(await asksAi(say, "50만원 이하로")).toBe(true);
+    expect(JSON.stringify(clerk.state.heard.at(-1))).toContain("보라색 코트");
+  });
+
   test("같은 대화 번호라도 다른 손님은 앞의 조건을 이어받지 않는다", async () => {
     const say = talk();
     await say("검은색 바지", { who: "body" });
@@ -242,14 +264,14 @@ describe("대상", () => {
   let store: GarmentStore;
   beforeAll(async () => {
     db = await PGlite.create({ extensions: { vector } });
-    await load(db, null, [made("m-coat", "남성", "gray"), made("w-coat", "여성", "black")]);
+    await load(db, null, [made("m-coat", "남성", "gray"), made("w-coat", "여성", "black"), made("k-coat", "키즈", "red")]);
     store = new GarmentStore(db, null);
   }, 120_000);
   afterAll(() => db.close());
 
   /** AI를 부르면 실패하는 서버에 말한다. */
-  function start() {
-    const clerk = new Clerk({ chat: async () => { throw new Error("AI를 부름"); }, see: async () => "" }, store, []);
+  function start(chat: () => Promise<ReturnType<typeof calling>> = async () => { throw new Error("AI를 부름"); }) {
+    const clerk = new Clerk({ chat, see: async () => "" }, store, []);
     const conversation: Conversation = { turns: [], shownIds: [], known: [] };
     return { conversation, say: async (text: string, shopper: Shopper, signal = new AbortController(), stopAt?: ClerkEvent["type"]) => {
       const events: ClerkEvent[] = [];
@@ -270,6 +292,24 @@ describe("대상", () => {
     expect(saidIn(none)).toEqual(["검은색 조건에 맞는 옷이 없어서 그 조건은 뺐어요. 남성, 코트 조건으로 1벌 골라 왔어요."]);
     expect(shownIn(none)).toEqual(["m-coat"]);
     expect(shownIn(await say("아우터는?", { ...member, sex: "female" }))).toEqual(["m-coat"]);
+  });
+
+  test("다른 성별이나 아이의 옷을 찾은 다음의 \"그중에\"는 손님 치수에 견주지 않는다", async () => {
+    const measured: Shopper = { ...member, bodyProfile: exampleShoppers.body.body.bodyProfile as typeof member.bodyProfile };
+    const byAi = async () => calling(["find_clothes", { among: "previous" }]);
+    for (const [first, id] of [["여자 코트", "w-coat"], ["키즈 코트", "k-coat"]] as const) {
+      for (const [next, chat] of [["그중에 더 싼 거", undefined], ["그중에 예쁜 거", byAi]] as const) {
+        const { say } = start(chat);
+        expect(saidIn(await say(first, measured))[0], first).not.toContain("치수");
+        const events = await say(next, measured);
+        expect(shownIn(events), `${first} ${next}`).toEqual([id]);
+        expect(saidIn(events)[0], `${first} ${next}`).not.toContain("치수");
+      }
+    }
+    // 손님이 입을 옷이면 전처럼 견준다.
+    const { say } = start();
+    await say("코트", measured);
+    expect(saidIn(await say("그중에 더 싼 거", measured))[0]).toContain("치수");
   });
 
   test("맞춤 추천을 끄면 그 말부터 성별을 쓰지 않는다", async () => {

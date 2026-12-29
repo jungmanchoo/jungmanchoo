@@ -218,13 +218,15 @@ function looser(conditions: Conditions): Attempt[] {
   ].filter((one) => one !== undefined);
 }
 
+/** 이 대화에서 손님이 마지막으로 말한 대상 */
+const namedTarget = ({ conversation, text }: Turn) => [...wordsIn(conversation.turns), text].map((one) => readQuery(one).conditions.target).findLast(Boolean);
 /** 다음 말이 이어받을 검색. 성별은 다음 말에서 다시 확인해야 맞춤 추천을 끄면 바로 빠지므로, 대상은 손님이 말한 것만 남긴다. */
-function carried(conditions: Conditions, rest: string, { conversation, shopper, text, prepared }: Turn): Turn["searched"] {
-  const named = [...wordsIn(conversation.turns), text].map((one) => readQuery(one).conditions.target).findLast(Boolean);
+function carried({ conditions, dropped }: Attempt, rest: string, turn: Turn): Turn["searched"] {
+  const named = namedTarget(turn);
   const { target, ...others } = conditions;
   // AI가 손님이 말한 대상을 빠뜨렸거나, 손님의 성별이 아닌 대상을 스스로 넣었으면 누가 입을지 알 수 없다.
-  if (named ? target !== named : target !== undefined && target !== wearerOf(shopper)) return undefined;
-  return { conditions: named ? conditions : others, rest, byRules: prepared?.byRules ?? true };
+  if (named ? target !== named : target !== undefined && target !== wearerOf(turn.shopper)) return undefined;
+  return { conditions: named ? conditions : others, rest, byRules: turn.prepared?.byRules ?? true, ...(dropped ? { loosened: true } : {}) };
 }
 
 async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Result> {
@@ -260,8 +262,10 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   const profile = shopper.kind === "member" && shopper.personalized ? shopper.bodyProfile : null;
   const fits = profile ? (garment: Garment) => bestOf(fitSizes(profile.body, garment, profile.preference))?.wearable === true : undefined;
   const onlyFitting = raw.fitsMe === true;
+  /** "여자 바지" 다음의 "그중에 더 싼 거"는 대상을 다시 말하지 않으므로 앞에서 말한 대상으로 본다. */
+  const isOwn = (target: Conditions["target"]) => isForShopper(target ?? (options.among === conversation.shownIds ? namedTarget(turn) : undefined), shopper, turn.text);
   /** 맞는 옷만 달라고 하지 않았으면, 손님이 입을 옷을 찾을 때 맞는 옷을 앞에 놓는다. */
-  const putsFirst = (target: Conditions["target"]) => !onlyFitting && fits !== undefined && isForShopper(target, shopper, turn.text);
+  const putsFirst = (target: Conditions["target"]) => !onlyFitting && fits !== undefined && isOwn(target);
   const options = {
     count: SHOWN,
     among: amongOf(raw.among, turn),
@@ -290,7 +294,7 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
       });
     }
     const first = putsFirst(asked.conditions.target) ? fits : undefined;
-    const order = tastes.length > 0 && !options.cheapestFirst && isForShopper(asked.conditions.target, shopper, turn.text) ? arrangeBy(tastes, SHOWN, first) : undefined;
+    const order = tastes.length > 0 && !options.cheapestFirst && isOwn(asked.conditions.target) ? arrangeBy(tastes, SHOWN, first) : undefined;
     why = order?.why ?? (() => "");
     return store.find(asked, first || order ? { ...options, first, arrange: order?.arrange, reach } : options);
   };
@@ -333,9 +337,9 @@ async function findClothes(raw: Record<string, unknown>, turn: Turn): Promise<Re
   // 하나도 없으면 풀어 본 조건이 아니라 손님이 말한 조건을 말한다.
   if (found.length === 0) used = { conditions: isGuessedSex ? unsexed : query.conditions };
 
-  // 다른 방법으로 찾았거나, AI나 단추가 남은 말을 쓴 검색은 조건만으로 다시 만들 수 없어 이어받지 않는다.
-  const isOrdinary = !base && !similarTo && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto && !turn.prepared?.isGuess && (!query.rest || byRules !== undefined);
-  const carry = () => { if (isOrdinary) turn.searched = carried(used.conditions, query.rest, turn); };
+  // 다른 방법이나 후기로 찾았거나, AI나 단추가 남은 말을 쓴 검색은 조건만으로 다시 만들 수 없어 이어받지 않는다.
+  const isOrdinary = !base && !similarTo && !wish && !options.among && !onlyFitting && !options.cheapestFirst && !turn.hasPhoto && !turn.prepared?.isGuess && (!query.rest || byRules !== undefined);
+  const carry = () => { if (isOrdinary) turn.searched = carried(used, query.rest, turn); };
   const words = soughtWords({ conditions: used.conditions, rest: wished }, base, similarTo);
   const place = !options.among ? "" : options.among === conversation.shownIds ? "보여 드린 옷 가운데 " : "화면에 있는 옷 가운데 ";
   const unfitted = onlyFitting && !profile ? `${whyNotMeasured(shopper)} 몸에 맞는지는 거르지 못했어요. ` : "";

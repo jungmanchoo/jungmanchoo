@@ -244,15 +244,15 @@ const only = (words: string) => new RegExp(`^${opening}(${words})${ending}$`);
 /** "흰 거", "검은 거"는 보여 준 옷 하나를 가리킬 수 있고, "연청"은 색 계열보다 좁은 말이다. */
 const notColorNouns = ["흰", "하얀", "까만", "검은", "파란", "빨간", "노란", "진청", "중청", "연청"];
 const onlyColor = only(`(?:${longestFirst(Object.values(colorWords).flat().filter((word) => !notColorNouns.includes(word))).join("|")})색?`);
-/** "반팔은?"은 보던 셔츠의 반팔일 수 있고, "점퍼"는 패딩이 아닌 것도 부른다. "짧은 치마", "마이"처럼 옷에 붙지 않는 종류는 넓은 종류로 바뀌어 버린다. */
-const garmentChanges = garmentWords.filter((word) => !["반팔", "반소매", "긴팔", "점퍼"].includes(word) && (readQuery(word).conditions.types ?? []).every((type) => types.includes(type)));
+/** "반팔은?"은 보던 셔츠의 반팔일 수 있고, "점퍼"는 패딩이 아닌 것도 부른다. "짧은 치마", "마이"처럼 옷에 붙지 않는 종류는 넓은 종류로 바뀌어 버리고, "재킷"은 아우터 전체로 읽어 보던 코트가 다시 나온다. */
+const garmentChanges = garmentWords.filter((word) => !["반팔", "반소매", "긴팔", "점퍼", "재킷", "자켓", "잠바"].includes(word) && (readQuery(word).conditions.types ?? []).every((type) => types.includes(type)));
 const onlyGarment = only(garmentChanges.join("|"));
 const onlyPrice = only("\\d+(?:\\.\\d+)? ?[만천](?: ?\\d ?천)? ?원? ?(?:이하|미만|안쪽|안으로|까지|밑|아래|이상|부터)");
 const cheaperOfShown = new RegExp(`^${opening}그 ?중(?:에서?)? ?(?:더|제일|가장) ?(?:싼|저렴한) ?(?:거|것|게|걸(?:로)?|옷)(?:요|[은는]요?| ?(?:뭐야|뭐예요|있어요?|보여 ?줘요?|보여 ?주세요))?$`);
 
 type Search = NonNullable<Conversation["lastSearch"]>;
 /** 앞의 조건에서 색, 옷 종류, 값의 한쪽 가운데 하나만 바꾼다. 바꾸는 말이 아니면 null */
-function changed(said: string, { conditions, rest, byRules }: Search): Pick<Search, "conditions" | "rest"> | null {
+function changed(said: string, { conditions, rest, byRules, loosened }: Search): Pick<Search, "conditions" | "rest"> | null {
   const color = said.match(onlyColor)?.[1];
   if (color) {
     const colors = readQuery(color).conditions.colors!;
@@ -268,7 +268,8 @@ function changed(said: string, { conditions, rest, byRules }: Search): Pick<Sear
     const { season: _, ...kept } = conditions;
     return { conditions: { ...kept, kinds, types }, rest: garment };
   }
-  if (!onlyPrice.test(said)) return null;
+  // "빨간색 치마 3만원 이하"가 없어 색을 뺐으면, "5만원 이하로"는 빨간색을 다시 찾는 말일 때가 많다.
+  if (loosened || !onlyPrice.test(said)) return null;
   const { minPrice, maxPrice } = readQuery(said).conditions;
   // 다른 쪽 값이 있으면 그것도 그대로인지 알 수 없다. 0원은 값으로 읽지 않는다.
   if (maxPrice ? conditions.minPrice !== undefined : !minPrice || conditions.maxPrice !== undefined) return null;
