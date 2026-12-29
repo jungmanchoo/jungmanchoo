@@ -71,12 +71,12 @@ export function ClosetPage() {
   const room = pickScene(Object.values(wearing).map((choice) => choice && findProduct(choice.productId)), [...recent, ...owned.map(({ productId }) => productId)].map((id) => findProduct(id))).room;
   const [selected, setSelected] = useState<Slot>(wearing.bottom ? "bottom" : wearing.top ? "top" : wearing.outer ? "outer" : "bottom");
   const wornCount = Object.values(wearing).filter(Boolean).length;
-  // 찜한 옷이 있으면 처음에 그 목록을 연다.
+  // 찜한 옷이 있으면 처음에 그 목록을 연다. 내 옷을 넣고 왔으면(?list=owned) 가진 옷을 그대로 둔다.
   const opened = useRef(false);
   useEffect(() => {
     if (!wishes || opened.current) return;
     opened.current = true;
-    if (wishes.length > 0) setList("wishes");
+    if (wishes.length > 0 && new URLSearchParams(window.location.search).get("list") !== "owned") setList("wishes");
   }, [wishes]);
 
   // 여러 벌을 담다가 하나가 품절이면 멈춘다. 다시 눌러도 앞에서 담은 옷을 또 담지 않게 적어 둔다.
@@ -240,7 +240,7 @@ export function ClosetPage() {
             )}
             {owned.some((item) => item.fromOrder && sameChoice(item, choice)) && <Link href="/me/orders" className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-4">주문 내역에서 반품하기</Link>}
           </>}
-          {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
+          {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}, 이 수선은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>
             {buyable.length > 0 ? "입은 옷 장바구니에 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}

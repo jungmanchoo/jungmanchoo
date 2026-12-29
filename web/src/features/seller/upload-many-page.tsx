@@ -27,7 +27,7 @@ function AskCard({ item, onAnswer }: { item: BatchItem; onAnswer: (change: Parti
         <p>{draft.name}</p>
         {item.answer ? <><b className="text-lg">{item.answer}</b><br /><button type="button" className="min-h-11 underline underline-offset-4" onClick={undo}>되돌리기</button></> : <>
           <b className="text-lg">{{ size: odd && `${odd.size} ${odd.label}, ${odd.value}cm가 맞나요?`, fabric: "무슨 옷감인가요?", photos: "사진 두 장이 같은 옷인가요?", price: "얼마에 파나요?" }[item.ask!]}</b>
-          <p>{{ size: odd && `${odd.nearSize}는 ${odd.nearValue}cm예요.`, fabric: "넣은 자료에 옷감이 없었어요.", photos: "색이 조금 달라 보여요.", price: "가격이 비어 있어요." }[item.ask!]}</p>
+          <p>{{ size: odd && `${odd.nearSize} 사이즈는 ${odd.nearValue}cm예요.`, fabric: "넣은 자료에 옷감이 없었어요.", photos: "색이 조금 달라 보여요.", price: "가격이 비어 있어요." }[item.ask!]}</p>
           <div className="mt-2 flex flex-wrap justify-end gap-2">
             {item.ask === "size" && odd && <><Button tone="line" onClick={() => onAnswer({ confirmed: [`${odd.size}.${odd.key}`] }, `${odd.value}cm로 두었어요.`)}>{odd.value}cm가 맞아요</Button>{odd.fix !== null && <Button onClick={() => onAnswer(setSize(String(odd.fix)), `${odd.size} ${odd.label}, ${odd.fix}cm로 고쳤어요.`)}>{odd.fix}cm로 고치기</Button>}</>}
             {item.ask === "fabric" && ["면", "폴리에스터"].map((fabric) => <Button key={fabric} tone="line" onClick={() => onAnswer({ fabric: `${fabric} 100%` }, `옷감을 ${fabric}로 적었어요.`.replace("면로", "면으로"))}>{fabric}</Button>)}

@@ -184,5 +184,5 @@ export function betweenSizes(product: Product, a: Size, b: Size, colorName?: str
   const best = bestFit(member.body, product, member.preference);
   const pick = best.wearable && [a, b].find((size) => size === best.garment.size);
   if (!pick) return null;
-  return { text: `${a}랑 ${b} 중에 고민되세요? ${member.name} 님은 ${sizeSubject(pick)} 더 잘 맞아요.`, offers: buyOffers(product, colorName) };
+  return { text: `${a} 사이즈와 ${b} 사이즈 중에 고민되세요? ${member.name} 님은 ${sizeSubject(pick)} 더 잘 맞아요.`, offers: buyOffers(product, colorName) };
 }

@@ -149,11 +149,11 @@ export const useShop = create<ShopState>()(
       reset: () => set(empty),
     }),
     {
-      name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage), version: 1,
-      // 예시 옷이 이미 적힌 브라우저에서도 뺀다.
+      name: "takealook-shop-v2", storage: createJSONStorage(() => localStorage), version: 2,
+      // 예시 옷과, 전에 "내 옷 등록하기"에서 그림으로 넣은 옷이 이미 적힌 브라우저에서도 뺀다. 서버에 연결하면 산 옷은 서버의 주문에서 온다.
       migrate: (saved) => {
         const state = saved as ShopState;
-        return SERVER ? { ...state, owned: state.owned.filter((item) => !sampleOwned.some((sample) => sameChoice(sample, item))) } : state;
+        return { ...state, owned: SERVER ? [] : state.owned.filter((item) => item.fromOrder || sampleOwned.some((sample) => sameChoice(sample, item))) };
       },
     },
   ),

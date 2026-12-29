@@ -90,7 +90,10 @@ const resize=()=>{R.setSize(wide(),innerHeight,false);view.aspect=wide()/innerHe
 const PULL={value:0},PULLT={get value(){return PULL.value===1?1:A?.feelT?(A.feelT.mode==="touch"?3:2):0}},EMBED=new URLSearchParams(location.search).has("embed"),PLAIN=EMBED&&new URLSearchParams(location.search).has("plain"),/* 상품 화면의 "입은 모습"에 들어간 창: 방을 그리지 않고, 옆으로만 돌고, 화면을 내리는 것을 막지 않는다 */SHOP=EMBED&&new URLSearchParams(location.search).has("shop");if(SHOP){/* 키 185cm 체형까지 머리와 발이 다 보이는 자리 */view.position.set(0,.94,3.35);orbit.target.set(0,.89,0);orbit.update();orbit.enableZoom=orbit.enablePan=false;orbit.minPolarAngle=orbit.maxPolarAngle=orbit.getPolarAngle()}let room=null,roomName="fit",feelKind="press";
 // 동작마다 어울리는 장소와, 그 장면이 잘 보이는 자리(보는 곳, 바라보는 점)
 const PLACE={golf:"golf",tennis:"tennis",climb:"climb",hike:"mountain",swim:"under",squat:"gym",guest:"wedding",talk:"interview"},LOOKAT={hike:[[-.35,1.25,3.9],[.05,.98,0]],swim:[[.35,.95,3.7],[.12,1.12,-.1]],climb:[[1.9,1.75,3.0],[0,1.35,-.2]],guest:[[-1.0,1.5,3.7],[-.95,.95,-.6]],tennis:[[.75,1.6,3.9],[-.55,.95,-.5]],talk:[[3.7,1.5,1.0],[0,.8,.72]]};
-const made={},roomOf=n=>made[n]??=SCENES[n]?makeScene(n):makeRoom(n);
+/* 사이트에 끼운 창에서 아바타를 멀리서 볼 때(lens.free가 아닐 때): 아바타보다 앞에 있는 배경은 CUT으로 잘라 가리지 않게 하고, 산길은 비탈에 카메라가 묻히지 않게 평평한 길(level)로 바꾼다. 바닥은 자르지 않는다 */
+const CUT=new T.Plane(new T.Vector3(0,0,-1),1e3);let isFlat=false;R.localClippingEnabled=EMBED;
+const made={},roomOf=n=>{const k=isFlat&&n==="mountain"?"level":n;if(made[k])return made[k];const g=made[k]=SCENES[n]?makeScene(n,isFlat):makeRoom(n);if(EMBED)g.traverse(o=>{if(o.isMesh&&new T.Box3().setFromObject(o).max.y>.1)o.material.clippingPlanes=[CUT]});return g};
+function clearFront(){const far=EMBED&&!arOn&&!!chosen&&!lens.free;if(far!==isFlat){isFlat=far;if(roomName==="mountain"){const lit=!!UI.glow.value;if(lit)$("glow").click();setRoom(roomName);if(lit)$("glow").click()}}if(!far){CUT.constant=1e3;return}CUT.normal.subVectors(orbit.target,view.position).setY(0).normalize();/* 몸의 뒤 45cm까지 비운다 */CUT.constant=-.45-CUT.normal.dot(orbit.target)}
 let chosen="";/* 사이트가 고른 장소. 동작에 정해진 장소가 없을 때 여기에 선다 */function setRoom(n){roomName=n;if(room)scene.remove(room);room=roomOf(n);room.position.y=-SOLE;room.visible=!arOn&&(!SHOP||!!chosen);scene.add(room);light();const b=document.getElementById("rooms");if(b)for(const c of b.children)if(c.dataset.r)c.setAttribute("aria-pressed",c.dataset.r===n)}
 function light(){if(arOn)return;const q=ROOMS[roomName];amb.color.set(q.sky);amb.groundColor.set(q.ground);amb.intensity=q.amb;sun.color.set(q.sun);sun.intensity=q.sunI;sun.position.set(...q.at)}
 // 내 몸에 입힐 때: 카메라에 찍힌 방의 밝기와 색을 옷에도 입힌다
@@ -979,7 +982,7 @@ function dressMe(c){const q=imgD=nowAt();if(!wearMe||!q||!lm||step===0||!A.phys?
 let drawn=-1,drawnP=-1,drawnZ=1,last=performance.now(),fps=60,tick=0,frame0=false,resting=false,restN=0;
 // 벽이나 신랑신부 쪽으로 돌아서는 동작은 도는 과정을 건너뛰고 그 방향으로 바로 세운다
 let yawNow=0;const extras=new Extras();scene.add(extras.g);
-function company(dt){look(dt);const on=source==="walk"&&!arOn&&!EMBED&&roomName===PLACE[act];if(room){const w=on&&act==="guest";room.position.x=w?-1.6:0;room.position.z=w?.325:0;room.rotation.y=on&&act==="tennis"?34*Math.PI/180:0}extras.g.visible=on;room?.userData.flow?.(act==="hike"||act==="swim"?hop:0);if(on){extras.set(act,sel.g);extras.step(dt)}}
+function company(dt){look(dt);clearFront();const on=source==="walk"&&!arOn&&!EMBED&&roomName===PLACE[act];if(room){const w=on&&act==="guest";room.position.x=w?-1.6:0;room.position.z=w?.325:0;room.rotation.y=on&&act==="tennis"?34*Math.PI/180:0}extras.g.visible=on;room?.userData.flow?.(act==="hike"||act==="swim"?hop:0);if(on){extras.set(act,sel.g);extras.step(dt)}}
 function turned(){const y=SPORT[act]?.yaw??0;if(y===yawNow)return;yawNow=y;eased.last=eased.from=null;A.fresh=true;if(A.phys)A.phys.fresh=true}
 function frame(now){requestAnimationFrame(frame);if(frame0)return;/* 비교 화면에서 안 보이는 쪽은 옷을 다 입힌 뒤 쉰다 */if(resting){if(A?.phys?.x&&++restN>40)return}else restN=0;const dt=Math.min(.1,(now-last)/1000);last=now;fps+=((1/Math.max(dt,.001))-fps)*.05;if(!A)return;
   if(tuner)tuneBefore(now);

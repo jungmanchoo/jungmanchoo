@@ -144,3 +144,14 @@ export const tradeKey = (id: string) => `trade:${id}`;
 export const tradeResults = { ok: "정상 거래로 처리했어요.", hold: "거래를 보류하고 손님과 판매자에게 알렸어요." } as const;
 /** 운영자가 보류한 주문. 확인이 끝날 때까지 판매자가 보낼 수 없다. */
 export const isHeld = (marks: Record<string, string>, orderId: string) => marks[tradeKey(orderId)] === tradeResults.hold;
+
+// 탭을 두 개 열어 두면 먼저 연 탭이 옛 값을 통째로 덮어쓴다. 다른 탭이 적은 값을 읽어 와서 맞춘다.
+// 조명처럼 잇달아 바뀌는 값은 멈춘 뒤에 한 번만 읽는다.
+if (typeof window !== "undefined") {
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("storage", ({ key }) => {
+    if (key !== useLife.persist.getOptions().name) return;
+    clearTimeout(waiting);
+    waiting = setTimeout(() => void useLife.persist.rehydrate(), 200);
+  });
+}
