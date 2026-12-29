@@ -165,7 +165,7 @@ html.guest.compare :is(#quick,.group) button{flex:none;min-height:40px;padding:0
 html.guest.compare :is(#acts,.cap) em{margin-left:6px;padding:0 8px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font-size:13px;font-style:normal;font-weight:700}
 html.guest.compare main:not(.off){grid-row:2;gap:0;padding:12px 8px 0}
 html.guest.compare :is(section,section.best){grid-template-rows:auto auto 1fr;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}html.guest.compare section+section{border-left:2px dashed #a8a29e}
-html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;min-height:34px;padding:0 8px 6px;text-align:center}html.guest.compare .cap strong{font-size:20px;font-weight:900}html.guest.compare .cap span{flex-basis:100%}
+html.guest.compare .cap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;min-height:34px;padding:0 8px 6px;text-align:center}html.guest.compare .cap strong{font-size:20px;font-weight:900}html.guest.compare .cap span{flex-basis:100%;word-break:keep-all}html.guest.compare .cap b{font-size:17px;font-weight:900}html.guest.compare #chart .fit td{font-weight:900}
 html.guest.compare .view{height:clamp(340px,var(--screen,900px) - 476px,620px);background:none}html.guest.compare .view:has(>iframe.on)>span{display:none}
 html.guest.compare.roomed main:not(.off){gap:0 8px}html.guest.compare.roomed section+section{border:0}html.guest.compare.roomed .view{border-radius:12px;overflow:clip}html.guest.compare.roomed .view:has(.mend:not([hidden])){overflow:visible}html.guest.compare.roomed .now{left:10px;top:10px;padding:2px 10px;background:#ffffffd9;color:var(--ink)}
 html.guest.compare .now{left:8px;top:0;padding:0;background:none;color:var(--soft);font-size:14px;font-weight:500}
@@ -188,7 +188,7 @@ html.guest.compare h1{order:0;font-size:22px}html.guest.compare #reason{order:0;
 html.guest.compare #tabs button{font-size:15px}html.guest.compare #switches{gap:8px;padding:8px}html.guest.compare #switches>button{padding:0 12px 0 8px;font-size:14px;gap:8px}
 html.guest.compare main:not(.off){grid-template-columns:repeat(var(--n),minmax(150px,1fr))!important;overflow-x:auto;scrollbar-width:none}html.guest.compare .view{height:340px}html.guest.compare footer{position:sticky;left:0;box-sizing:border-box;width:calc(100vw - 48px);max-width:100%;justify-self:start}html.guest.compare :is(.text,.short .text){padding:10px 8px 0}}
 /* 추천한 사이즈의 테두리. 종합 추천의 둘째 추천과 탭마다의 추천도 같다 */
-html.guest.compare :is(section.best,section.own) .view{box-shadow:0 0 0 4px var(--sun)}html.guest.compare.roomed main:not(.off){gap:0 12px}
+html.guest.compare section.own .view,html.guest.compare:not([data-tab=all]) section.best .view{box-shadow:0 0 0 4px var(--sun)}html.guest.compare.roomed main:not(.off){gap:0 12px}
 /* 색을 하나만 켰을 때의 세기 눈금 */
 html.guest.compare .bar{top:10px;right:10px;height:110px;padding:6px 8px;font-size:12px}html.guest.compare .bar i{--hue:var(--press);background:linear-gradient(to top,#eee 3%,var(--hue) 50%)}html.guest.compare[data-only=stretch] .bar i{--hue:var(--stretch)}html.guest.compare[data-only=pull] .bar i{--hue:var(--pull)}
 /* 착용감 탭의 좋은 점, 아쉬운 점, 움직일 때 */
