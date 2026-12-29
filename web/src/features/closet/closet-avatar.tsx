@@ -1,6 +1,6 @@
 "use client";
 import { Rotate3d } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { FeelPanel } from "./feel-panel";
 import { type AvatarGroup, AvatarView, type Pose } from "@/features/fit/avatar-view";
 import { type Dressed, dressUp } from "@/features/fit/dress-up";
@@ -18,7 +18,7 @@ const reasonOf = ({ why, choice, sizes }: Dressed["missing"][number]) => ({
 })[why];
 
 /** 옷장에서 고른 옷을 함께 입은 3D 아바타. 입히지 못한 옷은 빼고 보여 주고, 까닭을 아래에 적는다. */
-export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, label, isMe = false, group, className, onShown, hasFeel = false, hasSpace = false }: { hasFeel?: boolean; hasSpace?: boolean; onShown?: () => void; lists: Lists; member: Member; outfit: Outfit; pose: Pose; room: Room | null; isGlowing: boolean; label: string; isMe?: boolean; group: RefObject<AvatarGroup>; className: string }) {
+export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, label, isMe = false, group, className, onShown, hasFeel = false, hasSpace = false, children }: { /** 아바타와 설명 글 사이에 놓을 단추. 아바타 위에 겹치면 얼굴을 가린다 */ children?: ReactNode; hasFeel?: boolean; hasSpace?: boolean; onShown?: () => void; lists: Lists; member: Member; outfit: Outfit; pose: Pose; room: Room | null; isGlowing: boolean; label: string; isMe?: boolean; group: RefObject<AvatarGroup>; className: string }) {
   const dressed = dressUp(lists, member, outfit);
   if (!dressed) return <p className={`grid place-items-center px-4 text-center ${className}`}>아직 비슷한 체형의 3D 아바타가 없어요.</p>;
   const { body, top, bottom, shown, missing } = dressed;
@@ -36,6 +36,7 @@ export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, lab
         <AvatarView bodyId={body.id} wearing={top ? { ...top, lower: bottom } : bottom} pose={pose} room={room} isGlowing={isGlowing} label={label} group={group} className={className} onShown={onShown} hasFeel={hasFeel && shown.length > 0} hasSpace={hasSpace && shown.length > 0} />
         {isMe && (hasFeel || hasSpace) && shown.length > 0 && <FeelPanel group={group} />}
       </div>
+      {children}
       <div className="px-3 py-2.5 text-center text-sm">
         <p><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{isMe && isSimilar(dressed, member) ? `나와 비슷한 체형(키 ${body.heightCm}cm)` : `키 ${body.heightCm}cm 아바타`}</p>
         {missing.map((item) => <p key={item.product.id} className="mt-1"><b>{item.product.name}</b><br />{reasonOf(item)}.</p>)}

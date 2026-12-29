@@ -249,12 +249,13 @@ export function ClosetPage() {
             {/* 아래에 붙는 설명 글까지 배경이 늘어나면 바닥이 발보다 내려간다. */}
             <div aria-hidden className={`absolute inset-x-0 top-0 ${stageHeight}`} style={{ background: backdrops[backdrop].background }} />
                         {!fittings ? <div className={stageHeight} /> : <div className={friend ? "grid grid-cols-2" : ""}>
-              <ClosetAvatar isMe hasFeel={hasFeel} hasSpace={hasSpace} onShown={() => setIsShown(true)} lists={fittings} member={member} outfit={wearing} pose={act} room={room} isGlowing={isGlowing} label="고른 옷을 입은 3D 아바타" group={group} className={stageHeight} />
+              <ClosetAvatar isMe hasFeel={hasFeel} hasSpace={hasSpace} onShown={() => setIsShown(true)} lists={fittings} member={member} outfit={wearing} pose={act} room={room} isGlowing={isGlowing} label="고른 옷을 입은 3D 아바타" group={group} className={stageHeight}>
+                <div className="flex flex-wrap justify-center gap-2 px-3 pt-3">
+                  {wornCount > 0 && <><StageSwitch isOn={hasFeel} onChange={setHasFeel}>착용감</StageSwitch><StageSwitch isOn={hasSpace} onChange={setHasSpace}>여유</StageSwitch></>}
+                  <button type="button" aria-label="빛에 비추기" title="빛에 비추기" aria-pressed={isGlowing} onClick={() => setIsGlowing(!isGlowing)} className="grid size-11 place-items-center rounded-full border-2 border-ink bg-white aria-pressed:bg-sun"><Lightbulb aria-hidden size={20} /></button>
+                </div>
+              </ClosetAvatar>
               {friend && <ClosetAvatar lists={fittings} member={friend.member} outfit={refit(friend.member, wearing)} pose={act} room={room} isGlowing={isGlowing} label={`${subject(friend.member.name)} 같은 옷을 입은 3D 아바타`} group={group} className={stageHeight} />}
-            </div>}
-            {fittings && <div className="absolute inset-x-3 top-3 z-2 flex flex-wrap justify-end gap-2">
-              {wornCount > 0 && <><StageSwitch isOn={hasFeel} onChange={setHasFeel}>착용감</StageSwitch><StageSwitch isOn={hasSpace} onChange={setHasSpace}>여유</StageSwitch></>}
-              <button type="button" aria-label="빛에 비추기" title="빛에 비추기" aria-pressed={isGlowing} onClick={() => setIsGlowing(!isGlowing)} className="grid size-11 place-items-center rounded-full border-2 border-ink bg-white aria-pressed:bg-sun"><Lightbulb aria-hidden size={20} /></button>
             </div>}
           </div> : <Magnifier>
           <div className="relative" style={{ background: backdrops[backdrop].background }}>
