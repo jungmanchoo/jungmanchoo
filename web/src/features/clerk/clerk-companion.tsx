@@ -58,6 +58,12 @@ function comparedAt(top: number) {
   const rect = document.querySelector("[data-clerk-avoid]")?.getBoundingClientRect();
   return !!rect && rect.bottom > top && rect.top < innerHeight;
 }
+/** 화면을 넘겨서 이 높이 위로 올릴 수 있는지. 따라오는 칸(sticky) 안의 것은 칸이 멈추는 자리보다 더 올라가지 않는다. */
+function canLift(element: HTMLElement, clear: number) {
+  let box: HTMLElement | null = element;
+  while (box && getComputedStyle(box).position !== "sticky") box = box.parentElement;
+  return !box || element.getBoundingClientRect().bottom - box.getBoundingClientRect().top + parseFloat(getComputedStyle(box).top) <= clear;
+}
 /** 업무 모드의 말풍선과 껄룩이가 그 구석에서 가리는 단추와 글 칸의 수 */
 function hiddenButtons(side: Side, top: number) {
   const wide = deskSize.wide + 16;
@@ -284,7 +290,9 @@ export function ClerkCompanion() {
       const top = 84;
       const wide = isWide ? deskSize.wide + 24 : viewWidth();
       const clear = floor() - deskSize.tall - 20;
-      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide || comparedAt(clear));
+      // 견주는 그림을 남기려고 왼쪽을 피하지만, 오른쪽에서 끝내 가려질 것이면 누를 수 있게 왼쪽에 선다.
+      const keepsPicture = canLift(element, clear);
+      const isHidden = (rect: DOMRect, side: Side) => rect.bottom > clear && (side === "right" ? rect.right > viewWidth() - wide : rect.left < wide || (keepsPicture && comparedAt(clear)));
       const before = element.getBoundingClientRect();
       const isSeen = before.top >= top && before.bottom <= innerHeight - 8 && (!isHidden(before, "right") || !isHidden(before, "left"));
       // 다 들어갈 자리가 없으면 윗부분부터 보여 준다.
