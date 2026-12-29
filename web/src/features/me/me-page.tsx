@@ -8,6 +8,7 @@ import { useCancelOrder, useForget, useLogout, useMe, useMemories, useMyReviews,
 import { SERVER } from "@/api/server";
 import { ItemReturn } from "./item-return";
 import { RepairReviewSheet } from "@/features/care/repair-review-sheets";
+import { useRepairs } from "@/features/care/use-repairs";
 import { ProductPicture } from "@/features/catalog/product-card";
 import { PostCard } from "@/features/community/community-page";
 import { showLooklog } from "@/features/community/looklog";
@@ -35,7 +36,8 @@ function Hub({ member }: { member: Member }) {
   const logout = useLogout();
   const me = useMe().data;
   const hasBody = useShop((state) => !!state.member);
-  const { taste, friends, repairs, gifts, marks, posts } = useLife();
+  const { taste, friends, gifts, marks, posts } = useLife();
+  const { repairs } = useRepairs();
   const myReviews = useMyReviews().data;
   const questions = useWork((state) => state.questions).filter((item) => item.isMine);
   const row = (href: string, Icon: typeof Bell, title: string, note?: ReactNode) => <LinkRow key={href} href={href} icon={<Icon size={23} />} title={title} note={note} />;
@@ -48,7 +50,7 @@ function Hub({ member }: { member: Member }) {
         <Link href="/taste" className="press-card flex items-center gap-4 rounded-2xl bg-[#ffdce5] p-5"><Sparkles size={44} /><span><b className="block text-xl font-black">내 추구미</b>{taste ? tastes[taste as Taste].name : "다섯 번 골라 찾아보기"}</span></Link>
       </div>
       <div className="mt-8 grid gap-x-12 md:grid-cols-2">
-        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", `${repairs.length}건`), shows.gift && row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
+        <Part title="쇼핑">{[row("/me/orders", Package, "주문 내역", orders && `${orders.length}건`), row("/me/repairs", Scissors, "수선 / 맞춤 제작", repairs && `${repairs.length}건`), shows.gift && row("/me/gifts", Gift, "선물", `${gifts.length}건`), row("/me/coupons", Ticket, "쿠폰", !SERVER && `${[...coupons.map(({ id }) => id), ...(marks.sellerCoupon && marks.gotSellerCoupon ? ["seller"] : [])].filter((id) => !marks[`usedCoupon:${id}`]).length}장`), row("/me/pay", CreditCard, "결제 정보")]}</Part>
         <div className="max-md:mt-10"><Part title="내 기록">{[row("/closet", Shirt, "내 옷장"), row("/me/reviews", Star, "내가 쓴 후기", myReviews && `${myReviews.length}개`), showLooklog && row("/me/posts", BookImage, "내 룩로그", `${posts.filter((post) => isMine(post, member)).length}개`), shows.askSeller && row("/me/questions", MessageCircle, "내 질문", `${questions.length}개`), shows.friends && row("/me/friends", Users, "친구", `${friends.length}명`), row("/me/memories", Brain, "껄룩이가 기억하는 취향"), shows.alerts && row("/alerts", Bell, "알림"), me?.shop && row("/seller", Store, "판매자 센터", me.shop.name), me?.role === "operator" && row("/ops", Store, "운영자 센터")]}</Part></div>
       </div>
     </Page>
@@ -179,7 +181,8 @@ function Pay() {
 }
 
 function Repairs() {
-  const repairs = useLife((state) => state.repairs);
+  const { repairs, error, retry } = useRepairs();
+  if (!repairs) return <Page title="수선 / 맞춤 제작" back={home}>{error ? <LoadFailed what="맡긴 옷을" error={error} onRetry={retry} /> : <BoxLoading />}</Page>;
   return (
     <Page title="수선 / 맞춤 제작" back={home} action={<ButtonLink href="/care">새로 맡기기</ButtonLink>}>
       {repairs.length === 0 ? <Empty title="맡긴 옷이 없어요"><ButtonLink href="/care" tone="line">수선 맡기기</ButtonLink></Empty> : <ul className="border-t-2 border-ink">{repairs.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 py-4"><span><b className="block text-lg">{item.title}</b>{item.detail}, {item.shop}</span><span className="flex items-center gap-3"><b>{won(item.price)}</b><Tag tone="sun">맡겼어요</Tag></span></li>)}</ul>}
