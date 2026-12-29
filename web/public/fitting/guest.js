@@ -369,10 +369,10 @@
       const isMine = !!mine && mine.size !== (sizes[0] ?? null);
       const after = isTrimmed() && mended(), waistCm = (why.dataset.mend ?? "").match(/허리 줄임 ([\d.]+)cm/)?.[1];
       if (after && after !== before()) return tell(`수선하면 종합 추천은 ${after}`, `${waistCm ? `허리를 ${waistCm}cm 줄이면 ${after} 사이즈가 가장 잘 맞아요. ` : ""}수선은 따로 맡겨야 해요`);
-      if (isMine) return tell(mine.size ? `종합 추천 사이즈는 ${mine.size}` : "맞는 사이즈가 없어요", mine.size ? "내 치수에 가장 잘 맞아요" : "내 치수로 확인했어요");
-      if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
-      const [size] = sizes, { byFeel, slip } = why.dataset;
-      tell(`종합 추천 사이즈는 ${size}`, why.dataset.only || (!byFeel ? "" : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
+      if (isMine && !mine.size) return tell("맞는 사이즈가 없어요", "내 치수로 확인했어요");
+      if (!isMine && !sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
+      const size = isMine ? mine.size : sizes[0], { byFeel, slip } = why.dataset;
+      tell(`종합 추천 사이즈는 ${size}`, (!mine && why.dataset.only) || (!byFeel ? (mine ? "내 치수에 가장 잘 맞아요" : "") : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
         : slip ? `${byFeel} 사이즈는 덜 조이지만 ${slip}cm 더 흘러내려요` : `편한 옷이 좋으면 ${byFeel} 사이즈도 괜찮아요`));
     };
     /** 카드의 글에서 표에 넣을 값만 뽑는다. 부위마다 남는 cm, 움직일 때 가장 조이는 곳, 흘러내리는 정도 */
