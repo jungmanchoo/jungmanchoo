@@ -142,6 +142,7 @@ html.shop.bright.room #stage{mask-image:none}
 /* 휴대폰의 3D 피팅룸: 좁은 화면에서도 두 단추가 잘리지 않게 반씩 나눠 두 줄로 적는다 */
 @media(max-width:480px){html.guest.webcam #bar{right:8px;flex-wrap:nowrap}html.guest.webcam #bar :is(#follow,#start),html.guest.webcam #bar :is(#follow,#start):is([aria-pressed=true],.wanted){flex:1 1 0;min-width:0;white-space:normal;word-break:keep-all;font-size:14px}html.guest.webcam #bar :is(#follow,#start) svg{flex:none}html.guest.webcam #quick{left:8px;right:8px;gap:6px;flex-wrap:wrap}html.guest.webcam #quick button{padding:4px 8px;font-size:14px}}
 /* 비교 화면: 상품 상세와 같은 두 칸. 왼쪽은 동작, 아바타, 켜고 끄는 단추. 오른쪽은 추천, 탭, 견준 표, 다음에 할 일 */
+/* 바깥 사이트가 창 높이를 내용에 맞춘다. 스크롤 막대가 한 번 생기면 폭이 줄어 내용이 짧아지고, 그 높이에 맞춰져 막대가 남으므로 자리를 두지 않는다 */html.guest.compare{scrollbar-width:none}
 html.guest.compare :is(#back,#alone,#cut,#trim,#kinds [data-k=space],.text h2,.gap:not(.mend)){display:none!important}
 html.guest.compare body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:48px;align-items:start}
 html.guest.compare header{grid-area:1/2/-1/3;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0}
