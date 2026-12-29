@@ -14,7 +14,11 @@ export function readObstacles(top: number, bottom: number, page: Document = docu
     // 넘기는 목록에서 잘려 나간 것과 접어 둔 것은 그 자리를 짚어도 나오지 않는다.
     const x = (Math.max(left, 0) + Math.min(right, clientWidth)) / 2;
     const y = (Math.max(from, 0, top - moved.y) + Math.min(to, clientHeight, bottom - moved.y)) / 2;
-    if (page.elementsFromPoint(x, y).some((seen) => item.contains(seen))) found.push({ left: left + moved.x, right: right + moved.x, cost });
+    // 아바타 위의 핏 숫자처럼 누를 수 없게 한 것(pointer-events: none)은 보여도 짚이지 않아서, 숨겼는지만 본다.
+    const isSeen = page.defaultView!.getComputedStyle(item).pointerEvents === "none"
+      ? item.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      : page.elementsFromPoint(x, y).some((seen) => item.contains(seen));
+    if (isSeen) found.push({ left: left + moved.x, right: right + moved.x, cost });
   };
 
   for (const item of page.querySelectorAll("button, input, select, textarea, summary, a")) {
