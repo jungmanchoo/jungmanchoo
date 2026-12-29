@@ -75,7 +75,7 @@ function ActPicker({ value, best, onChange }: { value: string; best?: string; on
   );
 }
 
-/** 아바타 오른쪽 위에서 켜고 끄는 단추 */
+/** 아바타 왼쪽 위에서 켜고 끄는 단추 */
 /** 아바타 칸이 좁으면(휴대폰) 스위치 그림을 빼고, 켜면 전구 단추처럼 노랗게 칠한다. 그림까지 넣으면 아바타의 팔을 가린다. */
 const StageSwitch = ({ isOn, onChange, children }: { isOn: boolean; onChange: (isOn: boolean) => void; children: string }) => (
   <button type="button" role="switch" aria-checked={isOn} onClick={() => onChange(!isOn)} className="group inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-ink bg-white px-3 text-[15px] font-bold @max-[420px]:aria-checked:bg-sun"><span aria-hidden className="relative h-5 w-9 shrink-0 rounded-full bg-stone-400 group-aria-checked:bg-ink @max-[420px]:hidden"><i className="absolute left-0.5 top-0.5 size-4 rounded-full bg-white transition-transform group-aria-checked:translate-x-4" /></span>{children}</button>
