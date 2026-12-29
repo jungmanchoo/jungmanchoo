@@ -17,7 +17,7 @@ export const placeOf: Partial<Record<string, Room>> = { golf: "golf", tennis: "t
 export type Scene = { room: Room; act: string; isDefault?: true };
 
 /** 장소마다 먼저 보여 줄 동작 */
-const sceneAt = Object.fromEntries(([["golf", "golf"], ["tennis", "tennis"], ["pool", "swim"], ["mountain", "hike"], ["climb", "climb"], ["gym", "squat"], ["wedding", "guest"], ["interview", "talk"], ["office", "walk"], ["cafe", "sit"], ["out", "walk"], ["runway", "walk"]] as [Room, string][]).map(([room, act]) => [room, { room, act }])) as Record<Room, Scene>;
+const sceneAt = Object.fromEntries(([["golf", "golf"], ["tennis", "tennis"], ["pool", "swim"], ["mountain", "hike"], ["climb", "climb"], ["gym", "squat"], ["wedding", "guest"], ["interview", "talk"], ["office", "sit"], ["cafe", "sit"], ["out", "walk"], ["runway", "walk"]] as [Room, string][]).map(([room, act]) => [room, { room, act }])) as Record<Room, Scene>;
 
 /** 상품의 이름과 브랜드로 어디에서 입을 옷인지 짐작한다. 위에서부터 처음 맞는 것을 쓴다. 우리가 정한 규칙이고, 손님에게 물어본 것이 아니다. */
 const rules: [RegExp, Scene][] = [
@@ -43,7 +43,7 @@ export const isFor = (product: Product, room: Room) => productRooms[product.id]?
 export const hasDress = (room: Room) => Object.values(productRooms).some((own) => own.includes(room)) || rules.some(([, { room: own }]) => own === (nearRoom[room] ?? room));
 
 /** 옷으로는 알 수 없을 때 추구미(looks.ts의 tastes)로 고르는 장소와 동작. 차분한 출근길, 느긋한 주말, 눈에 띄는 하루 */
-export const tasteScenes: Record<Taste, Scene> = { neat: { room: "office", act: "walk" }, easy: { room: "cafe", act: "sit" }, bold: { room: "runway", act: "walk" } };
+export const tasteScenes: Record<Taste, Scene> = { neat: { room: "office", act: "sit" }, easy: { room: "cafe", act: "sit" }, bold: { room: "runway", act: "walk" } };
 
 /** 지금 보는 옷을 세 번, 손님이 본 옷과 가진 옷을 한 번씩 세어 가장 많은 장소를 고른다. 같은 쪽 옷을 자주 본 손님에게는 그 장소가 나온다. */
 export function pickScene(now: (Named | null | undefined)[], seen: (Named | null | undefined)[]): Scene {

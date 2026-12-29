@@ -67,9 +67,10 @@ function ActPicker({ value, best, onChange }: { value: string; best?: string; on
   const now = opened ?? actGroups.find(([, acts]) => value in acts)?.[0] ?? actGroups[0][0];
   return (
     <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><h2 className="font-bold">동작</h2><div role="group" aria-label="동작의 종류" className="flex gap-2">{actGroups.map(([name]) => (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><h2 className="font-bold">입고 뭐 할 거예요?</h2><div role="group" aria-label="동작의 종류" className="flex gap-2">{actGroups.map(([name]) => (
         <button key={name} type="button" aria-pressed={name === now} onClick={() => setOpened(name)} className="min-h-11 rounded-full border-2 border-stone-300 px-4 font-medium aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-white">{name}</button>
       ))}</div></div>
+      <p className="mt-1 text-sm text-stone-600">착용감을 켜고 움직여 보면 어디가 조이는지 볼 수 있어요.</p>
       <SceneRow name={now} options={actGroups.find(([name]) => name === now)![1]} value={value} best={best} onChange={onChange} />
     </div>
   );
