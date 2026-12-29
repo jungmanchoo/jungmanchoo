@@ -303,7 +303,7 @@
       buy.textContent = data.buy.text ?? "";
     });
     // 수선: 고치면 몸에 맞는 옷이면 처음부터 알려 주고, 고친 모습을 켜 보고 옷장에 넣을 수 있다
-    const mendText = make("span"), after = make("button", { type: "button", id: "after", textContent: "모든 사이즈 수선 후 보기", onclick: () => $("trim").click() });
+    const mendText = make("span"), after = make("button", { type: "button", id: "after", textContent: "수선한 모습 보기", onclick: () => $("trim").click() });
     const keepText = "수선 후 옷장에 저장", plain = (mend) => mend.replace(/ → [\d.]+cm/g, "");
     const save = (button, size, mend) => { button.disabled = true; button.textContent = "저장하는 중"; button.dataset.size = size; parent.postMessage({ keep: { size, mend: plain(mend) } }, location.origin); };
     const keep = make("button", { type: "button", id: "keep", className: "keep", textContent: keepText, onclick: () => save(keep, $("why").dataset.mendSize, $("why").dataset.mend) });
@@ -317,7 +317,13 @@
       }
     });
     /** 옷을 늘려야 하는 수선은 시접이 남아 있어야 할 수 있어서 맞는다고 하지 않는다 */
-    const isOut = (mend = "") => mend.includes("늘림"), ask = "늘릴 수 있는지 수선집에 확인";
+    const isOut = (mend = "") => mend.includes("늘림"), ask = "수선집 확인 필요";
+    /** "허리 줄임 6cm, 바지 기장 줄임 5cm"를 문장으로 바꾼다. 예: "M 사이즈는 허리를 6cm, 바지 기장을 5cm 줄이면 잘 맞아요" */
+    const mendLine = (size, mend = "") => {
+      const parts = [...plain(mend).matchAll(/([^,]+?) (늘림|줄임) ([\d.]+)cm/g)].map(([, part, way, cm]) => [way, `${josa(part.trim(), "을", "를")} ${cm}cm`]);
+      const say = (way) => parts.filter(([own]) => own === way).map(([, text]) => text).join(", "), out = say("늘림"), less = say("줄임");
+      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} 줄이면`].filter(Boolean).join(", ")} 잘 맞아요${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
+    };
     const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
     $("name").after(reason);
@@ -331,18 +337,19 @@
     const explain = () => {
       const why = $("why"), heads = [...why.querySelectorAll(".h")];
       if (!why.classList.contains("all") || !heads.length) return;
-      const mendSaid = `${why.dataset.mendSize} 사이즈: ${why.dataset.mend}${isOut(why.dataset.mend) ? `. ${ask}하세요` : ""}`;
+      const mendSaid = mendLine(why.dataset.mendSize, why.dataset.mend);
       if (mendText.textContent !== mendSaid) {
         // 다른 옷이나 사이즈로 바뀌면 다시 저장할 수 있다
-        if (plain(mendSaid) !== plain(mendText.textContent)) { keep.textContent = keepText; keep.disabled = false; }
+        keep.textContent = keepText;
+        keep.disabled = false;
         mendText.textContent = mendSaid;
       }
       const bySize = why.querySelector(".r")?.textContent ?? "";
       const sizes = heads.flatMap((head) => [...head.querySelectorAll("strong")].map((size) => size.textContent));
       if (!sizes.length) return tell(heads[0].textContent.replace("추천하지 않는 옷", "마음에 드는 핏으로 고르세요"), bySize.split(". ")[0]);
-      const [size] = sizes, byFeel = why.querySelectorAll(".r")[1]?.textContent ?? "", looser = byFeel.match(/착용감으로 보면 (\S+) 가장 덜/)?.[1], slips = byFeel.match(/([\d.]+)cm 더 흘러내려요/)?.[1];
-      tell(`종합 추천 ${size}`, why.dataset.only || (slips ? `${josa(looser, "이", "가")} 덜 조이지만, ${slips}cm 더 흘러내려서 ${josa(size, "을", "를")} 골랐어요`
-        : looser ? `덜 조이는 옷이 좋으면 ${josa(looser, "을", "를")} 고르세요` : byFeel.includes("착용감으로 봐도") ? "치수로 봐도 착용감으로 봐도 같은 사이즈예요" : ""));
+      const [size] = sizes, { byFeel, slip } = why.dataset;
+      tell(`종합 추천 ${size}`, why.dataset.only || (!byFeel ? "" : byFeel === size ? "치수와 착용감이 모두 잘 맞아요"
+        : slip ? `${byFeel} 사이즈는 덜 조이지만 ${slip}cm 더 흘러내려요` : `편한 옷이 좋으면 ${byFeel} 사이즈도 괜찮아요`));
     };
     /** 카드의 글에서 표에 넣을 값만 뽑는다. 부위마다 남는 cm, 움직일 때 가장 조이는 곳, 흘러내리는 정도 */
     const factsOf = (lines) => {
@@ -352,9 +359,9 @@
         const found = line.match(/^(\S+): 몸보다 ([\d.]+)cm (커요|작아요)$/);
         return found ? [[`${found[1]}둘레 여유`, Number(found[2]) < 0.5 ? "딱 맞음" : `${Math.round(found[2])}cm${found[3] === "커요" ? "" : " 작음"}`]] : [];
       });
-      const tightest = /^가장 덜 조여요/m.test(all) ? "가장 적음" : /거의 없어요/.test(all) ? "거의 없음" : where ? where[4]?.endsWith("보다 덜") ? "중간" : `${where[1] ?? where[2]} 때 ${where[3]}` : null;
+      const tightest = /^가장 덜 조여요/m.test(all) ? "가장 덜 조임" : /거의 없어요/.test(all) ? "거의 없음" : where ? where[4]?.endsWith("보다 덜") ? "중간" : `${where[1] ? `${where[1]} 때` : "계단에서"} ${where[3]} 조임` : null;
       if (tightest) facts.push(["조임", tightest]);
-      if (slip) facts.push(["흘러내림", `${slip}cm 더`]);
+      if (slip) facts.push(["흘러내림", `+${slip}cm`]);
       else if (/가장 덜 흘러내려요/.test(all)) facts.push(["흘러내림", "가장 적음"]);
       return new Map(facts);
     };
