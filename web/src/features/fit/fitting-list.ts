@@ -146,4 +146,4 @@ export function useWearables(member: Member) {
 export const SIMILAR_CM = 5;
 export const isSimilar = ({ body }: Pick<Fitting, "body">, member: Member | null) => !!member && Math.abs(body.heightCm - member.info.heightCm) <= SIMILAR_CM;
 
-export { sizesFor, useLists };
+export { fileSize, sizesFor, useLists };

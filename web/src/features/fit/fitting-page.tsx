@@ -1,17 +1,35 @@
 "use client";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { useProduct } from "@/api/queries";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useAddToCart, useProduct } from "@/api/queries";
 import { findProduct } from "@/features/catalog/products";
 import { useLife } from "@/features/shell/life-store";
 import { slotOf, useShop } from "@/features/shell/shop-store";
 import { BoxLoading } from "@/features/shell/loading";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 import type { Garment3d } from "./dress-up";
+import { fileSize } from "./fitting-list";
 import type { CameraStart } from "./fitting-link";
 import { splitMend } from "./mending";
 import { pickScene, type Scene } from "./scene";
+
+/** 비교 화면이 추천한 사이즈를 담는 단추. 단추는 안쪽 화면(guest.js)에 있고, 글과 하는 일은 여기서 정한다. colorName은 상품 화면에서 고른 색이다. */
+function useBuy(productId: string, pick: string | null, colorName: string) {
+  const router = useRouter();
+  const add = useAddToCart();
+  const { data } = useProduct(productId);
+  const size = pick && data?.product.sizes.find((garment) => fileSize(garment.size, [pick]))?.size;
+  if (!data || !size) return { text: null, isOff: true, run: () => {} };
+  const { colors } = data.product;
+  const color = colors.find(({ name }) => name === colorName) ?? (colors.length === 1 ? colors[0] : null);
+  // 어느 색을 살지 모르면 대신 고르지 않고 상품 화면에서 고르게 한다.
+  if (!color) return { text: "상품에서 색 고르기", isOff: false, run: () => router.push(`/products/${productId}`) };
+  if (data.stock.find((item) => item.size === size && item.colorName === color.name)?.left === 0) return { text: `${pick} 품절`, isOff: true, run: () => {} };
+  if (add.isSuccess) return { text: "장바구니 보기", isOff: false, run: () => router.push("/cart") };
+  return { text: add.isError ? "담지 못했어요. 다시 담기" : `${pick} 장바구니에 담기`, isOff: add.isPending, run: () => add.mutate({ productId, size, colorName: color.name, hemCutCm: 0 }) };
+}
 
 /** 웹캠 화면은 창을 꽉 채워 그리므로 높이를 정해 준다. 사이트의 위쪽 메뉴와 돌아가기 줄을 뺀 만큼이고, 아주 긴 창에서는 더 늘리지 않는다. */
 const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
@@ -20,7 +38,7 @@ const CAMERA_HEIGHT = "clamp(560px, 100dvh - 240px, 900px)";
  * 사이즈 비교와 웹캠 화면. 그리는 일은 public/fitting/의 두 화면이 하고, 여기서는 사이트의 메뉴 아래에 끼워 넣는다.
  * camera가 있으면 비교를 건너뛰고 피팅룸을 연다. 열자마자 카메라를 켠다. 값은 옷이 상의인지 하의인지고, start가 없으면(3D 피팅룸) 아바타가 내 동작을 따라 하는 화면부터 켠다. under는 상의와 함께 입은 하의다.
  * mend는 옷장에 수선해서 저장한 옷의 고친 곳이다. 비교 화면에서 "수선 후 옷장에 저장"을 누르면 룩북에 넣고 옷장에서 입혀 둔다.
- * color는 상품 화면에서 고른 색이고, 저장한 옷에 적는다.
+ * color는 상품 화면에서 고른 색이고, 저장한 옷과 장바구니에 적는다.
  * 비교 화면은 내용만큼 길어져서, 안쪽에 따로 스크롤이 생기지 않는다.
  */
 export function FittingPage({ productId, bodyId, garmentId, size, camera, start, under, mend, color }: { productId: string; bodyId: string; garmentId: string; size: string; camera: "top" | "bottom" | null; start: CameraStart | null; under: Garment3d | null; mend: { text: string; isTop: boolean } | null; color: string }) {
@@ -41,11 +59,17 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
     : `/fitting/fit_compare.html?${new URLSearchParams({ body: bodyId, product: garmentId, size, item: productId, ...spot, ...(scene && { do: scene.act }) })}`;
   const wear = useShop((state) => state.wear);
   const { looks, put } = useLife();
+  // 안쪽 화면이 새로 열리면 같은 사이즈를 다시 알려 온다. 그때도 단추를 다시 그리게 객체로 둔다.
+  const [pick, setPick] = useState<{ size: string | null }>({ size: null });
+  const buy = useBuy(productId, pick.size, color);
+  const press = useEffectEvent(() => { if (!buy.isOff) buy.run(); });
   const canOpen = !!bodyId && !!garmentId;
   useEffect(() => {
     const listen = ({ origin, source, data }: MessageEvent) => {
       if (origin !== window.location.origin || source !== frame.current?.contentWindow) return;
       if (data?.fail) setState("failed");
+      if (data && "pick" in data) setPick({ size: data.pick });
+      if (data?.buy) press();
       // 3D 파일의 사이즈 "M"은 사이트에서 "M(30)"일 수 있다.
       const garment = product?.sizes.find(({ size }) => size === data?.keep?.size || size.replace(/\(.*\)$/, "") === data?.keep?.size);
       if (!product || !garment || typeof data.keep.mend !== "string") return;
@@ -68,6 +92,7 @@ export function FittingPage({ productId, bodyId, garmentId, size, camera, start,
     return () => window.removeEventListener("message", listen);
   }, [product, productId, color, wear, looks, put]);
   useEffect(() => () => watch.current?.disconnect(), []);
+  useEffect(() => { frame.current?.contentWindow?.postMessage({ buy: { text: buy.text, isOff: buy.isOff } }, window.location.origin); }, [pick, buy.text, buy.isOff]);
 
   // 안에서 비교 화면과 웹캠 화면을 오갈 때마다 불린다.
   const fitHeight = () => {
