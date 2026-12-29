@@ -13,7 +13,7 @@ const wears = "[^.?!]{0,8}(?:입|걸[치칠쳐]|받쳐|뭐|뭘|무엇|어울|매
 const places: { said: RegExp; kinds: Kind[] }[] = [
   { said: new RegExp(`(?<![가-힣])겉에${wears}`), kinds: ["outer"] },
   { said: new RegExp(`(?<![가-힣])(?:안|속)에${wears}`), kinds: ["top"] },
-  { said: new RegExp(`(?<![가-힣])(?:밑|아래)(?:에|엔|에는|는)(?![가-힣])${wears}|(?<![가-힣])아래쪽`), kinds: ["pants", "skirt"] },
+  { said: new RegExp(`(?<![가-힣])(?:밑|아래)(?:에|엔|에는|는)(?![가-힣])${wears}|(?<![가-힣])아래(?:쪽|가|를|도|만)`), kinds: ["pants", "skirt"] },
   { said: new RegExp(`(?<![가-힣])위(?:에|엔|에는|는)(?![가-힣])${wears}|(?<![가-힣])위쪽`), kinds: ["top", "outer"] },
 ];
 /** 자리를 가리키지는 않지만 겉옷에만 쓰는 말. "졸업식 때 걸칠 코트"처럼 보고 있는 옷과 상관없을 때도 쓴다. */

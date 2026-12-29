@@ -24,6 +24,12 @@ export function onlyKind(text: string): Kind[] | undefined {
   const kinds = [...new Set(heads.map(({ kind }) => kind))];
   return kinds.length === 1 ? kinds : undefined;
 }
+/** 비슷한 색도 함께 찾아 달라는 말 */
+const nearColor = /비슷|어두운|밝은|이나|또는|같은|톤|무채색/;
+/** "하늘색"이라고 했는데 AI가 남색까지 넣었으면 손님이 말한 색만 남긴다. */
+export function keepColors(conditions: Conditions, { colors }: Conditions, words: string) {
+  if (colors && conditions.colors && colors.every((color) => conditions.colors!.includes(color)) && !nearColor.test(words)) conditions.colors = colors;
+}
 const namedIn = (words: string) => wantedOf(readQuery(words).conditions);
 /** 옷 하나의 이야기가 끝나고 다음 옷으로 넘어가는 말. "니트랑", "이하로,", "보여 주고" */
 const joins = /(?:이랑|랑|와|과|고|,)$/;

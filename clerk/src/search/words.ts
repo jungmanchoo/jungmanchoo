@@ -68,8 +68,8 @@ export const sameWords: string[][] = [
   ["하이넥", "터틀넥", "목폴라", "폴라티", "폴라", "모크넥", "turtle neck", "turtleneck", "high neck", "mock neck"], ["헨리넥", "henley"], ["브이넥", "v neck"], ["라운드넥", "크루넥", "crew neck"],
   ["민소매", "소매없는", "나시", "슬리브리스", "sleeveless"], ["래글런", "나그랑", "raglan"], ["하프집업", "반집업", "half zip"], ["집업", "지퍼", "zip up", "zip"],
   // 모양
-  ["부츠컷", "나팔", "나팔바지", "플레어", "bootcut", "flare"], ["스트레이트", "일자", "일자로", "straight"], ["와이드", "wide"], ["크롭", "crop"], ["오버핏", "오버사이즈", "oversize"],
-  ["플리츠", "pleat"], ["프릴", "러플", "frill", "ruffle"], ["퀼팅", "누빔", "quilt"], ["워싱", "워시드", "wash"], ["자수", "embroider"],
+  ["부츠컷", "나팔", "나팔바지", "플레어", "bootcut", "flare"], ["스트레이트", "일자", "일자로", "straight"], ["와이드", "wide"], ["크롭", "숏", "짧은", "crop", "short"], ["롱", "긴 기장", "long"], ["오버핏", "오버사이즈", "oversize"],
+  ["하늘색", "스카이", "sky"], ["플리츠", "pleat"], ["프릴", "러플", "frill", "ruffle"], ["퀼팅", "누빔", "quilt"], ["워싱", "워시드", "wash"], ["자수", "embroider"],
   // 옷 이름
   ["더플", "떡볶이", "duffle"], ["보머", "항공점퍼", "항공잠바", "항공", "bomber", "ma 1"], ["야상", "필드자켓", "필드재킷", "field jacket", "m65"], ["아노락", "anorak"], ["트레이닝", "추리닝", "츄리닝", "조거", "sweatpants"], ["패딩", "padded", "puffer"],
 ];

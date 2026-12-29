@@ -15,7 +15,7 @@ import { readQuery } from "./search/read-query.js";
 import { clausesOf, isAskedNow, readTastes } from "./search/read-tastes.js";
 import { opinionsIn } from "./search/opinions.js";
 import type { Vague } from "./search/narrow.js";
-import { onlyKind, missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
+import { keepColors, onlyKind, missedIn, ownWords, type Wanted, wantedOf } from "./search/own-words.js";
 import { orderWords, rank, readReviewWish, withoutWish } from "./search/review-wish.js";
 import { colorWords, garmentWords, longestFirst, reviewTopics, targetWords } from "./search/words.js";
 import { kindsForPlace, wrap } from "./search/worn-with.js";
@@ -111,7 +111,7 @@ export const tools: Tool[] = [
     target: { type: "string", enum: targets },
     season: { type: "string", enum: seasons, description: "손님이 계절을 말했을 때" },
     rest: { type: "string", description: "조건으로 나타낼 수 없는 말. 손님이 쓴 낱말을 맨 앞에 그대로 적고, 상품 이름에 쓰일 다른 이름이 있으면 나란히 적는다. 예: 야상이면 '야상, 필드 자켓, field jacket'. 느낌과 상황은 상품 설명에 나올 말로 푼다. 예: 면접이면 '단정하고 격식 있는, 무늬 없는, 긴바지'. 손님이 말하지 않은 계절이나 종류는 덧붙이지 않는다" },
-    among: { type: "string", enum: ["all", "previous", "earlier", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), earlier는 더 앞에서 보여 준 옷까지('처음에 보여 준 코트 중에'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
+    among: { type: "string", enum: ["all", "previous", "earlier", "visible"], description: "previous는 바로 앞에 보여 준 옷 가운데('그중에'), earlier는 더 앞에서 보여 준 옷까지('처음에 보여 준 코트 중에', '아까 그거 다시 보여 줘'), visible은 지금 화면에 보이는 옷 가운데('여기 있는 거')" },
     goesWith: { type: "string", description: "이 상품 번호의 옷과 함께 입을 옷을 찾을 때. 어울리는 색과 느낌은 colors와 rest에 직접 고른다." },
     cheapestFirst: { type: "boolean", description: "싼 것부터 보여 달라고 할 때" },
     fitsMe: { type: "boolean", description: "손님이 자기 몸에 맞는 것만 보여 달라고 할 때" },
@@ -188,6 +188,8 @@ const saysOtherKind = new RegExp(`(?<![이가]\\s?)다른\\s?(?:(?:${lookWords})
 const saysKidsClothes = new RegExp(`(?:^|\\s)(?:아이|아기|애기|유아|키즈|아동)들?(?:(?:이|가|에게|한테)?\\s*(?:입힐|입을|입는|입혀)|용?\\s*(?:(?:${lookWords})\\s*)*(?:${clothesWords})(?!\\s*(?:이랑|랑|와|과|하고|같은|처럼)))`);
 /** "아이 옷 갈아입힐 때 편한 상의", "아이 옷 사면서 제가 입을 바지"는 어른 옷이다. "어때요"의 "때"는 보지 않는다. */
 const saysGrownUp = new RegExp(`(?<!어)때|제가|내가|저도|나도|${oneOf([...targetWords.남성, ...targetWords.여성])}`);
+/** "아빠가 입으실", "여자친구 선물"처럼 그 사람이 입을 옷. "엄마랑 놀러 갈 때 입을"과 "아빠 생신에 제가 입을"은 아니다. 아이도 함께 말하면 애매해서 두지 않는다. */
+const wearsIt = new RegExp(`^(?!.*(?:제가|내가|저도|나도|아이|아기|애기)).*(?:${oneOf([...targetWords.남성, ...targetWords.여성])})(?:친구)?(?![가-힣]*(?:랑|하고|처럼|보다)|[와과])[^.?!]*(?:입으실|입힐|입을|선물|드릴)`);
 /** 아이가 입을 옷이 분명한 말. 잘못 읽으면 어른 옷이 하나도 안 나오므로 애매하면 아니라고 본다. */
 const wantsKidsClothes = (text: string) => saysKidsClothes.test(text) && !saysGrownUp.test(text) && !saysOther.test(text) && !refusesKind.test(text);
 /**
@@ -286,6 +288,11 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
   // "바지"라고 했는데 모델이 종류를 빠뜨리면 윗옷도 나온다.
   if (said.kinds && !query.conditions.kinds && !query.conditions.types && !saysOther.test(words) && !refusesKind.test(words)) query.conditions.kinds = said.kinds;
   if (said.types && !base && !query.conditions.kinds && !query.conditions.types && !saysOther.test(words) && !refusesKind.test(words)) query.conditions.kinds = onlyKind(words);
+  // "이 코트에 맞는 바지"에서 AI가 윗옷까지 넣으면 손님이 말한 종류만 남긴다.
+  if (base && others.length > 0 && query.conditions.kinds?.some((kind) => !others.includes(kind)) && others.every((kind) => query.conditions.kinds!.includes(kind)) && !refusesKind.test(words)) query.conditions.kinds = others;
+  // "아빠 등산 가실 때 입을 점퍼"에서 AI가 대상을 빠뜨리면 여성 옷이 나온다.
+  if (!base && !query.conditions.target && said.target !== "키즈" && wearsIt.test(words)) query.conditions.target = said.target;
+  if (!base && !turn.hasPhoto) keepColors(query.conditions, said, words);
   if (base?.target === "키즈") query.conditions.target = "키즈";
   // "아이 입힐 겨울 바지"라고 했는데 모델이 대상을 빠뜨리면 어른 옷만 나온다.
   if (!query.conditions.target && wantsKidsClothes(turn.text)) query.conditions.target = "키즈";
@@ -432,6 +439,8 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
     why(),
     wish && ranked && !options.cheapestFirst && orderWords(wish, reviews!.get(found[0]!.id)!),
     options.cheapestFirst && (!wish ? " 싼 것부터 보여 드릴게요." : ranked ? " 그런 후기가 달린 옷만 골라 싼 것부터 보여 드릴게요." : " 후기는 빼고 싼 것부터 보여 드릴게요."),
+    // "아까 카고 중에 제일 싼 거 얼마였어?"는 옷이 아니라 값을 묻는 말이다.
+    options.cheapestFirst && /얼마|가격/.test(turn.text) && ` 가장 싼 옷은 ${won(found[0]!.price)}이에요.`,
   ].filter(Boolean).join("");
   // 화면은 옷을 바로 앞의 말 아래에 붙인다.
   send({ type: "say", text });
@@ -573,6 +582,15 @@ async function readProduct(raw: Record<string, unknown>, turn: Turn): Promise<Re
   if (!garment) return unclear;
   if (turn.prepared?.sizePart) return readSizes(garment, turn.prepared.sizePart, turn);
   const field = readable.find((one) => one === raw.field) ?? "other";
+  // 이름, 브랜드, 가격은 facts에 없어도 모든 옷에 있다. "적혀 있지 않아요"라고 하면 거짓말이 된다.
+  const asksBasic = field === "other" && typeof raw.about === "string" ? raw.about : "";
+  const basic = garment.brand && /브랜드|상표|메이커/.test(asksBasic) ? `브랜드는 ${quoted(garment.brand)} 적혀 있어요.` : /가격|얼마/.test(asksBasic) ? `가격은 ${won(garment.price)}이에요.` : "";
+  if (basic) {
+    const text = `${ownerOf(garment, turn)}${basic}`;
+    learn(turn, text);
+    turn.send({ type: "say", text });
+    return { content: text, ends: true };
+  }
   const about = typeof raw.about === "string" && raw.about.trim() ? raw.about.trim().slice(0, 20) : factNames.other;
   // 쇼핑몰에 달린 후기가 먼저다. 예시 옷은 옷에 적힌 후기를 쓴다.
   const reviews = field === "reviews" ? await turn.store.reviewsOf(garment.id) : null;
