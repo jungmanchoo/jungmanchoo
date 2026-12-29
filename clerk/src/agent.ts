@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { type ClerkEvent, type ClerkOffer, type ClerkRequest, isRecord } from "./contract.js";
+import { cartNote, isAboutCart } from "./cart-answers.js";
 import { type Conversation, MAX_LISTS } from "./conversations.js";
 import type { Garment, Kind } from "./garment.js";
 import { compareCall, compareLabel } from "./compare.js";
@@ -16,7 +17,7 @@ import { asksMany, asksSize, missedIn, wantedOf } from "./search/own-words.js";
 import { plainCall } from "./search/plain.js";
 import { isWornWith } from "./search/worn-with.js";
 import { type Shopper, type Taste, wearerOf } from "./shopper.js";
-import { isForOther, brief, measureSize, namesOther, notStated, type Result, runTool, saidBefore, tools, type Turn, workingWords } from "./tools.js";
+import { isForOther, isKnownId, brief, cartTool, measureSize, namesOther, notStated, type Result, runTool, saidBefore, tools, type Turn, workingWords } from "./tools.js";
 
 /** 한 답에 AI를 부르는 횟수. 사진을 읽는 것과 빈 답 뒤에 다시 묻는 것도 센다. OpenAI SDK가 연결 오류로 한 번 다시 보내는 것은 세지 않는다. */
 const MAX_CALLS = 3;
@@ -114,12 +115,19 @@ export class Clerk {
     const messages: Message[] = [{ role: "user", content: text }];
     const before = conversation.turns.flat();
     const guest = [...before, ...messages].flatMap(({ role, content }) => (role === "user" && typeof content === "string" ? [content] : []));
-    const plain = request.imageUrls.length > 0 ? null : plainCall(text, page.productId, looking, shopper);
+    // 규칙은 장바구니를 모른다. "담은 바지에 어울리는 셔츠"를 셔츠 찾기로만 읽는다.
+    const aboutCart = isAboutCart(request.text);
+    const plain = request.imageUrls.length > 0 || aboutCart ? null : plainCall(text, page.productId, looking, shopper);
     // 글이 정해진 단추, 어느 옷인지 분명한 상품 질문과 사이즈 질문, 분명한 첫 말은 AI에게 묻지 않는다. AI가 부른 것처럼 돌려야 맞는 옷이 없고 줄 단추도 없을 때 AI가 이어받고, 다음 말에서도 앞의 대화를 알아듣는다.
     // 이어지는 말은 하나만 바꾸는 말(followUp)만 코드가 답한다. 나머지는 분명해 보여도 앞에서 말한 색이나 값을 알아야 해서 AI가 먼저다.
     turn.prepared = request.imageUrls.length > 0 ? undefined : narrowCall(text, vague, shopper) ?? compareCall(text, conversation) ?? await recallCall(turn) ?? fixedCall(text, looking, shopper)
       ?? (looking ? fitCall(text, looking, conversation) ?? questionCall(text, looking, conversation) ?? reviewCall(text, looking, conversation) : null)
-      ?? (!page.productId ? followUp(text, conversation, lastSearch, shopper) ?? (conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) ?? reviewedSearch(text, shopper) : null) : null) ?? undefined;
+      ?? (!page.productId && !aboutCart ? followUp(text, conversation, lastSearch, shopper) ?? (conversation.turns.length === 0 ? plain ?? hintedSearch(text, shopper) ?? reviewedSearch(text, shopper) : null) : null) ?? undefined;
+    const offered = [...tools];
+    if (!turn.prepared && (aboutCart || page.path === "/cart")) {
+      system.content += `\n\n${await cartNote(turn)}`;
+      offered.push(cartTool);
+    }
     let askedAgain = false;
     const { unkept } = turn.prepared ?? {};
     while ((said.length === 0 || jobs.left.length > 0) && (turn.prepared || trace.calls < MAX_CALLS)) {
@@ -129,7 +137,7 @@ export class Clerk {
       trace.by = !turn.prepared ? "AI" : turn.prepared.isGuess ? "AI 대신 규칙" : turn.prepared.byRules ? "규칙" : "단추";
       if (!turn.prepared) trace.calls++;
       try {
-        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], tools, said.length > 0 || plain ? AbortSignal.any([signal, AbortSignal.timeout(said.length > 0 ? FOLLOW_WAIT_MS : PLAIN_WAIT_MS)]) : signal);
+        answer = turn.prepared ? asCall(turn.prepared) : await this.ai.chat([system, ...before, ...messages], offered, said.length > 0 || plain ? AbortSignal.any([signal, AbortSignal.timeout(said.length > 0 ? FOLLOW_WAIT_MS : PLAIN_WAIT_MS)]) : signal);
       } catch (error) {
         // 화면이 끊겼거나, 새로 말했거나, 60초가 지났으면 대신 답하지 않는다.
         signal.throwIfAborted();
@@ -176,7 +184,9 @@ export class Clerk {
     if (turn.isComparable && jobs.hasShown() && !jobs.hasCompared && offers.length < FEW_OFFERS) offers.push({ kind: "say", label: compareLabel });
     sendOffers();
     if (turn.missed?.length && !jobs.hasShown()) send({ type: "notFound", conditions: turn.missed });
-    return unkept ? null : [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
+    // 담은 옷과 재고는 곧 바뀌어서, 그것만 답한 말은 대화에 남기지 않는다.
+    const isCartOnly = called.length > 0 && called.every((call) => call.type === "function" && call.function.name === "answer_cart" && readArguments(call)?.about !== "match");
+    return unkept || isCartOnly ? null : [...messages.map(forMemory), { role: "assistant", content: said.join(" ") }];
   }
 
   /**
@@ -280,7 +290,7 @@ export class Clerk {
     const field = name === "find_clothes" ? "goesWith" : "productId";
     if (raw[field] !== FOUND) {
       // 어울리는 옷을 찾으라고 했는데 AI가 옷 번호를 빠뜨리거나 틀리면, 무엇에 어울리는지 여기서 채운다.
-      const isKnown = typeof raw.goesWith === "string" && [turn.page.productId, ...turn.page.visibleProductIds, ...(turn.earlier ?? []), ...turn.conversation.shownIds, ...(turn.conversation.shownLists ?? []).flat()].includes(raw.goesWith);
+      const isKnown = isKnownId(raw.goesWith, turn);
       const base = name === "find_clothes" && !isKnown && jobs.matching(wantedOf(readConditions(raw).conditions).kinds);
       if (base) raw.goesWith = base.id;
       else if (name === "find_clothes" && !isKnown && !turn.prepared && turn.looking && !asksMany(turn.text) && !wantedOf(readConditions(raw).conditions).kinds.includes(turn.looking.kind) && isWornWith(turn.text, turn.looking.kind)) raw.goesWith = turn.looking.id;

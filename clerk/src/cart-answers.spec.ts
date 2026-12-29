@@ -1,7 +1,7 @@
 import type { RequestListener } from "node:http";
 import { Logger } from "@nestjs/common";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { heardText, saidIn, saying, shownIn, startClerk } from "./app.spec-util.js";
+import { calling, heardText, saidIn, saying, shownIn, startClerk } from "./app.spec-util.js";
 
 /* 장바구니를 묻는 단추. 글은 화면의 screen-questions.ts가 보여 주는 것과 같아야 한다. */
 const FIT = "담은 옷 저한테 다 맞아요?";
@@ -178,4 +178,38 @@ test("치수와 재고의 답은 대화에 남기지 않고, 어울리는 옷은
   expect(JSON.stringify(logged.map((spy) => spy.mock.calls))).not.toContain("who=");
   expect(clerk.cart.asked.at(-1)!.cookie).toBe("who=body");
   for (const spy of logged) spy.mockRestore();
+});
+
+test("단추와 다르게 물으면 담은 옷을 AI에게 알려 주고, AI가 고른 옷으로 답한다", async () => {
+  put({ id: "knit", size: "S" }, { id: "slacks", hemCutCm: 4 });
+  clerk.state.script = [calling(["measure_size", { productId: "knit", size: "M" }])];
+  expect(await said("담은 니트 한 치수 큰 건 어때요?")).toContain("라운드 니트 치수로 재 봤어요.");
+  expect(String(clerk.state.heard[0]![0]!.content)).toContain('"inCart":{"size":"S","color":"블랙"}');
+
+  clerk.state.script = [calling(["find_clothes", { goesWith: "slacks", kinds: ["top"], rest: "단정한" }])];
+  expect(await said("담은 바지에 어울리는 윗옷 있어요?")).toContain("일자 슬랙스에 어울리는");
+  clerk.state.script = [calling(["answer_cart", { about: "list" }])];
+  expect(await said("장바구니에 뭐 있어요?")).toBe("장바구니에는 라운드 니트 블랙 S, 일자 슬랙스 블랙 M이 담겨 있어요. 빼거나 바꾸기와 합친 금액은 장바구니 화면에 있어요.");
+  clerk.state.script = [calling(["answer_cart", { about: "stock" }])];
+  expect(await said("담은 것 중에 품절 임박한 거 있나요?")).toBe("담은 옷의 재고는 알 수 없어요.");
+});
+
+test("장바구니를 묻지 않으면 읽지 않고, 못 읽었거나 비었으면 AI에게 그렇다고 한다", async () => {
+  put({ id: "knit" });
+  for (const text of ["니트 찾아 줘", "장바구니에 담아 줘", "이거 담아 주세요"]) {
+    clerk.state.script = [saying("네, 어떤 옷일까요?")];
+    await said(text);
+  }
+  expect(clerk.cart.asked).toHaveLength(0);
+  clerk.state.script = [calling(["answer_cart", { about: "list" }]), saying("무엇을 찾으세요?")];
+  expect(await said("장바구니에 담아 줘")).not.toContain("담겨 있어요");
+
+  put();
+  clerk.state.script = [saying("아직 담은 옷이 없어요.")];
+  expect(await said("담은 셔츠 한 치수 큰 건 어때요?")).toBe("아직 담은 옷이 없어요.");
+  expect(heardText(clerk.state)).toContain("장바구니는 비어 있다");
+  clerk.cart.answer = answering(500, {});
+  clerk.state.script = [saying("장바구니를 불러오지 못했어요.")];
+  await said("담은 셔츠 한 치수 큰 건 어때요?");
+  expect(heardText(clerk.state)).toContain("장바구니를 불러오지 못했다");
 });

@@ -3,9 +3,9 @@ import { bandNote, findSize, guessNote, measureNote, partNames, problemOf, subje
 import type { BodyProfile, Color, Garment } from "./garment.js";
 import type { CartLine } from "./shop-cart.js";
 import { wearerOf } from "./shopper.js";
-import { findClothes, profileOrReply, type Result, tell, type Turn } from "./tools.js";
+import { brief, findClothes, profileOrReply, type Result, tell, type Turn } from "./tools.js";
 
-/* 장바구니에 담은 옷을 묻는 단추의 답. AI의 도구 목록에는 없고, AI를 부르지 않는다. */
+/* 장바구니에 담은 옷을 묻는 말의 답. 화면의 단추는 AI를 부르지 않고, 다르게 물으면 담은 옷을 AI에게 알려 주고 도구로 고르게 한다. */
 
 /** 한 묶음에서 이름을 말하는 옷의 수. 나머지는 센다. */
 const NAMED = 3;
@@ -15,11 +15,46 @@ const neutral: Color[] = ["black", "white", "gray", "beige", "navy"];
 
 const named = (names: string[]) => (names.length > NAMED ? `${names.slice(0, NAMED).join(", ")} 외 ${names.length - NAMED}벌` : names.join(", "));
 
+/** "장바구니에 담아 줘"는 담아 달라는 말이다. */
+const namesCart = /장바구니(?!에\s?(?:담아|넣어)\s?(?:줘|주|달))|(?<!스)카트|담(?:은|긴|겨|았)|담아\s?(?:둔|두었|뒀|놓|놨)/;
+export const isAboutCart = (text: string) => namesCart.test(text);
+
+/** AI에게 알려 줄 담은 옷의 수 */
+const MAX_TOLD = 20;
+
+/** 담은 옷을 AI에게 알려 주는 글. 담은 옷의 번호로 도구를 부를 수 있게 대화에도 적어 둔다. */
+export async function cartNote(turn: Turn): Promise<string> {
+  const { conversation, store, signal } = turn;
+  const lines = turn.cart ? await turn.cart() : null;
+  signal.throwIfAborted();
+  if (!lines) return "장바구니를 불러오지 못했다. 담은 옷을 물으면 잠시 뒤에 다시 물어봐 달라고 한다.";
+  conversation.cartIds = [...new Set(lines.map(({ productId }) => productId))];
+  if (lines.length === 0) return "손님의 장바구니는 비어 있다.";
+  const garments = new Map((await store.byIds(conversation.cartIds)).map((garment) => [garment.id, garment]));
+  signal.throwIfAborted();
+  const told = lines.slice(0, MAX_TOLD).map(({ productId, name, size, colorName }) => {
+    const garment = garments.get(productId);
+    return JSON.stringify({ ...(garment ? brief(garment) : { id: productId, name }), inCart: { size, color: colorName } });
+  });
+  conversation.known.push(...told);
+  return `손님이 장바구니에 담은 옷:
+${told.join("\n")}
+- "담은 셔츠"처럼 담은 옷 하나를 물으면 이름을 되묻지 않고, 그 번호로 물은 것에 맞는 도구 하나만 부른다. 사이즈는 measure_size, 상품 정보는 read_product, 함께 입을 옷은 goesWith를 넣은 find_clothes다.
+- "한 치수 큰 거"는 sizes에서 inCart의 size 바로 다음 것을 measure_size의 size에 적는다.
+- 담은 옷의 이름과 가격은 위에 있으니, "제일 비싼 거"는 도구 없이 옷 이름과 가격으로 답한다.
+- 다 합친 금액은 말하지 않는다. 수선비와 할인까지 계산한 금액이 장바구니 화면에 있다고 말한다. 담은 옷을 빼거나 바꾸는 일도 장바구니 화면에서 손님이 한다고 말한다.`;
+}
+
+/** "셔츠 빼 줘"나 "다 합쳐서 얼마예요?"에도 AI가 목록을 고를 때가 있어, 어디서 하는지를 늘 함께 말한다. */
+const listWords = (lines: CartLine[]) =>
+  `장바구니에는 ${subject(named(lines.map(({ name, colorName, size, quantity }) => `${name} ${colorName} ${size}${quantity > 1 ? ` ${quantity}벌` : ""}`)))} 담겨 있어요. 빼거나 바꾸기와 합친 금액은 장바구니 화면에 있어요.`;
+
 export async function answerCart(about: unknown, turn: Turn): Promise<Result> {
   const lines = turn.cart ? await turn.cart() : null;
   turn.signal.throwIfAborted();
   if (!lines) return tell(turn, "장바구니를 불러오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.");
   if (lines.length === 0) return tell(turn, "장바구니에 담은 옷이 없어요.");
+  if (about === "list") return tell(turn, listWords(lines));
   if (about === "match") return matchAnswer(lines, turn);
   if (about === "stock") return tell(turn, stockWords(lines));
   const able = profileOrReply(turn.shopper);

@@ -138,6 +138,11 @@ export const tools: Tool[] = [
   }, ["field", "about"]),
 ];
 
+/** 장바구니를 묻는 말에만 더한다. 늘 두면 다른 말에도 토큰이 든다. */
+export const cartTool: Tool = define("answer_cart", "장바구니에 담은 옷 전체를 묻는 말에 손님에게 바로 답한다.", {
+  about: { type: "string", enum: ["list", "fit", "stock", "match"], description: "list 무엇을 담았는지만 물을 때, fit 담은 사이즈가 다 맞는지, stock 남은 수와 품절, match 담은 옷과 어울리는 옷(어느 옷인지 말하지 않았을 때)" },
+}, ["about"]);
+
 export const workingWords: Record<string, string> = { find_clothes: "옷을 찾아보고 있어요", measure_size: "사이즈를 재 보고 있어요", read_product: "상품 정보를 읽고 있어요", compare_clothes: "옷을 견줘 보고 있어요", answer_cart: "장바구니를 보고 있어요", recall_shown: "앞에서 본 옷을 찾고 있어요" };
 
 export async function runTool(name: string, raw: Record<string, unknown>, turn: Turn): Promise<Result> {
@@ -146,8 +151,8 @@ export async function runTool(name: string, raw: Record<string, unknown>, turn: 
   if (name === "measure_size") return measureSize(raw, turn);
   if (name === "read_product") return readProduct(raw, turn);
   if (name === "compare_clothes") return compareClothes(raw, turn);
-  // 장바구니는 화면의 단추로만 읽는다. AI의 도구 목록에 없고, AI가 지어 부르면 없는 도구다.
-  if (name === "answer_cart" && turn.prepared?.name === name) return answerCart(raw.about, turn);
+  // 장바구니를 묻는 말에만 AI에게 알려 주는 도구다. 알려 주지 않았는데 AI가 지어 부르면 없는 도구다.
+  if (name === "answer_cart" && (turn.prepared?.name === name || turn.conversation.cartIds)) return answerCart(raw.about, turn);
   if (name === "recall_shown" && turn.prepared?.name === name) return recallShown(raw, turn);
   return { content: `${name}이라는 도구는 없음`, unfinished: true };
 }
@@ -156,11 +161,13 @@ export async function runTool(name: string, raw: Record<string, unknown>, turn: 
 export const brief = ({ id, name, brand, kind, type, price, colorNames, colors: families, material, description, sizes }: Garment) =>
   ({ id, name, brand, kind, type, material, about: description.slice(0, 80), price: won(price), colors: colorNames.length > 0 ? colorNames : families, sizes: sizes.map(({ size }) => size) });
 
-/** 화면에 있거나 이 대화에서 보여 준 옷만 고를 수 있다. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
-async function chosen(raw: unknown, { page, conversation, earlier, store }: Turn): Promise<Garment | null> {
-  const id = typeof raw === "string" && raw !== "" ? raw : page.productId;
-  if (!id || ![page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds, ...(conversation.shownLists ?? []).flat()].includes(id)) return null;
-  return (await store.byIds([id]))[0] ?? null;
+/** 화면에 있거나, 이 대화에서 보여 줬거나, 장바구니에 담은 옷인지. AI가 번호를 지어내도 엉뚱한 옷을 말하지 않는다. */
+export const isKnownId = (id: unknown, { page, conversation, earlier }: Turn): id is string =>
+  typeof id === "string" && [page.productId, ...page.visibleProductIds, ...(earlier ?? []), ...conversation.shownIds, ...(conversation.shownLists ?? []).flat(), ...(conversation.cartIds ?? [])].includes(id);
+
+async function chosen(raw: unknown, turn: Turn): Promise<Garment | null> {
+  const id = typeof raw === "string" && raw !== "" ? raw : turn.page.productId;
+  return isKnownId(id, turn) ? (await turn.store.byIds([id]))[0] ?? null : null;
 }
 const unclear: Result = { content: "어느 옷인지 알 수 없음. 손님에게 어떤 옷인지 물어볼 것", unfinished: true };
 
@@ -269,7 +276,7 @@ function carried({ conditions, dropped }: Attempt, rest: string, turn: Turn): Tu
   return { conditions: named ? conditions : others, rest, byRules: turn.prepared?.byRules ?? true, ...(dropped ? { loosened: true } : {}) };
 }
 
-/** outfit은 코드가 장바구니의 옷에 어울리는 옷을 찾을 때만 준다. 화면에 없는 옷이라 goesWith로는 받지 않는다. */
+/** outfit은 코드가 장바구니의 옷에 어울리는 옷을 찾을 때만 준다. */
 export async function findClothes(raw: Record<string, unknown>, turn: Turn, outfit?: { base: Garment; except: string[] }): Promise<Result> {
   const { store, shopper, page, conversation, signal, send } = turn;
   const { similarTo, byRules } = turn.prepared ?? {};

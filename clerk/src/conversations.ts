@@ -19,6 +19,8 @@ export type Conversation = {
   lastShown?: string[];
   /** lastShown을 남이 입을 옷으로 찾았음. 몇 마디 뒤에 견줘도 손님의 치수를 쓰지 않는다. */
   isLastForOther?: boolean;
+  /** AI에게 알려 준, 장바구니에 담은 옷. 다음 말에서도 번호로 가리킬 수 있다. */
+  cartIds?: string[];
   /** 도구가 알려 준 사실. AI의 말이 여기에 없는 치수나 가격을 담고 있으면 내보내지 않는다. */
   known: string[];
   /** 이번 대화에서 들은 취향. 나중에 한 말이 앞에 온다. 손님이 "기억해 줘"를 누르지 않아도 이 대화에서는 지킨다. */
