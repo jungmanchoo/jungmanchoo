@@ -329,7 +329,7 @@ export async function findClothes(raw: Record<string, unknown>, turn: Turn, outf
     signal,
     meaning,
     // 어울리는 옷과 사진은 AI가 고른 느낌으로 찾으므로 가까운 옷까지 모두 본다.
-    onlyClose: !like && !base && !turn.hasPhoto,
+    onlyClose: like || base || turn.hasPhoto ? undefined : words,
   };
   // 느낌이나 쓸 곳을 말했으면 가까운 옷 안에서만 옮긴다. 맞기만 하고 상관없는 옷이 찾던 옷을 밀어내지 않게 한다.
   const reach = like || (query.rest && byRules !== true) ? SHOWN * 2 : undefined;

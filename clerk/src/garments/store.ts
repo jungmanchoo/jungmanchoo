@@ -9,7 +9,7 @@ import type { ReviewDigest } from "./reviews.js";
 
 const CANDIDATES = 40;
 const MAX_MEANINGS = 200;
-export type FindOptions = { count: number; /** 손님의 말이 적힌 옷이 있으면 상관없는 옷으로 자리를 채우지 않는다. */ onlyClose?: boolean; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; /** 이 옷을 앞에 놓는다. 빼지는 않는다. 값 순서에서는 쓰지 않는다. */ first?: (garment: Garment) => boolean; /** 보여 줄 만큼 자르기 전에 순서를 다시 정한다. first 다음에 하고, 값 순서에서는 쓰지 않는다. */ arrange?: (found: Garment[]) => Garment[]; /** first와 arrange로 옮길 옷을 찾을 가까운 옷의 수. 없으면 조건에 맞는 옷을 모두 본다. */ reach?: number; cheapestFirst?: boolean; signal?: AbortSignal; /** 이미 아는 뜻. null이면 낱말로만 찾고, 없으면 rest의 뜻을 AI에게 묻는다. */ meaning?: number[] | null };
+export type FindOptions = { count: number; /** 손님이 한 말. 이 말이 적힌 옷이 있으면 상관없는 옷으로 자리를 채우지 않는다. */ onlyClose?: string; among?: string[]; except?: string[]; keep?: (garment: Garment) => boolean; /** 이 옷을 앞에 놓는다. 빼지는 않는다. 값 순서에서는 쓰지 않는다. */ first?: (garment: Garment) => boolean; /** 보여 줄 만큼 자르기 전에 순서를 다시 정한다. first 다음에 하고, 값 순서에서는 쓰지 않는다. */ arrange?: (found: Garment[]) => Garment[]; /** first와 arrange로 옮길 옷을 찾을 가까운 옷의 수. 없으면 조건에 맞는 옷을 모두 본다. */ reach?: number; cheapestFirst?: boolean; signal?: AbortSignal; /** 이미 아는 뜻. null이면 낱말로만 찾고, 없으면 rest의 뜻을 AI에게 묻는다. */ meaning?: number[] | null };
 
 export class GarmentStore {
   private readonly logger = new Logger(GarmentStore.name);
@@ -26,7 +26,7 @@ export class GarmentStore {
     const meaning = known === undefined ? await this.meaningOf(rest, signal) : known;
     const [words, near] = await Promise.all([byWords(this.db, widen(rest), filter, CANDIDATES), meaning ? byMeaning(this.db, meaning, filter, CANDIDATES) : []]);
     const mixed = mix([{ hits: words, weight: 1 }, { hits: near, weight: 1 }], CANDIDATES * 2).map(({ id }) => id);
-    const close = !onlyClose ? null : closeTo(rest, await this.byIds(mixed), near);
+    const close = onlyClose === undefined ? null : closeTo(rest, await this.byIds(mixed), near, onlyClose);
     const ranked = close ?? mixed;
 
     // keep, 값 순서, reach 없는 first와 arrange는 자르기 전에 조건에 맞는 옷을 모두 봐야 한다.

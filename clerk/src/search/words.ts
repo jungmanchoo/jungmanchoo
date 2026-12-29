@@ -60,7 +60,7 @@ export const sameWords: string[][] = [
   // 소재
   ["플리스", "후리스", "후리쓰", "fleece"], ["코듀로이", "골덴", "고르덴", "corduroy"], ["울", "모직", "wool"], ["가죽", "레더", "leather"], ["스웨이드", "세무", "suede"],
   ["린넨", "리넨", "linen"], ["데님", "denim"], ["실크", "silk"], ["캐시미어", "cashmere"], ["벨벳", "벨로아", "velvet", "velour"], ["와플", "waffle"], ["메쉬", "망사", "mesh"],
-  ["보아", "뽀글이", "덤블", "쉐르파", "sherpa", "boa"], ["시어링", "양털", "shearling"], ["방수", "고어텍스", "waterproof", "gore tex"],
+  ["보아", "뽀글이", "양털", "덤블", "쉐르파", "시어링", "sherpa", "boa", "shearling"], ["방수", "고어텍스", "waterproof", "gore tex"],
   // 무늬
   ["스트라이프", "줄무늬", "단가라", "stripe"], ["체크", "check", "gingham", "plaid"], ["도트", "땡땡이", "물방울", "dot"], ["꽃무늬", "플라워", "플로럴", "floral", "flower"],
   ["호피", "레오파드", "leopard"], ["페어아일", "노르딕", "fair isle", "nordic"], ["꽈배기", "케이블", "cable"],

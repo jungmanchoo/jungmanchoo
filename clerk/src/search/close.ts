@@ -33,10 +33,12 @@ const isIn = (word: string, spaced: string, joined: string) =>
   /^[0-9a-z]/.test(word) ? new RegExp(`(?<![a-z])${word}`).test(spaced) : word.length === 1 ? new RegExp(`(?<![가-힣])${word}(?![가-힣])`).test(spaced) : joined.includes(word.replaceAll(" ", ""));
 
 /**
- * garments 가운데 손님의 말이 적힌 옷과, 뜻이 그만큼 가까운 옷을 받은 순서대로 돌려준다. 말이 적힌 옷이 하나도 없으면 null이고, 그때는 가까운 옷을 모두 보여 준다.
+ * rest는 AI가 고른 말이고 said는 손님이 한 말이다. garments 가운데 손님의 말이 적힌 옷과, 뜻이 그만큼 가까운 옷을 받은 순서대로 돌려준다. 말이 적힌 옷이 하나도 없으면 null이고, 그때는 가까운 옷을 모두 보여 준다.
  */
-export function closeTo(rest: string, garments: Garment[], near: Hit[]): string[] | null {
-  const names = namesIn(rest);
+export function closeTo(rest: string, garments: Garment[], near: Hit[], said: string): string[] | null {
+  // "뽀글이"에 AI가 덧붙인 fleece만 보고 자르면, 안감이 fleece인 패딩만 남고 뽀글이 재킷이 빠진다.
+  const own = plain(said).replaceAll(" ", "");
+  const names = namesIn(rest).filter((words) => words.every((same) => same.some((word) => own.includes(word.replaceAll(" ", "")))));
   if (names.length === 0) return null;
   const written = garments.filter(({ name, type, material, description }) => {
     const spaced = plain(`${name} ${type} ${material} ${description}`);
