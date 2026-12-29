@@ -334,7 +334,9 @@
     const mendLine = (size, mend = "") => {
       const parts = [...plain(mend).matchAll(/([^,]+?) (늘림|줄임) ([\d.]+)cm/g)].map(([, part, way, cm]) => [way, `${josa(part.trim(), "을", "를")} ${cm}cm`]);
       const say = (way) => parts.filter(([own]) => own === way).map(([, text]) => text).join(", "), out = say("늘림"), less = say("줄임");
-      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} 줄이면`].filter(Boolean).join(", ")} 잘 맞아요${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
+      // 밑단은 6cm까지만 줄일 수 있어서, 더 긴 바지는 줄여도 길다
+      const left = mend.match(/그래도 (\d+)cm 길어요/)?.[1];
+      return `${size} 사이즈는 ${[out && `${out} ${less ? "늘리고" : "늘리면"}`, less && `${less} ${left ? "줄여도" : "줄이면"}`].filter(Boolean).join(", ")} ${left ? `기장이 ${left}cm 길어요` : "잘 맞아요"}${out ? ". 늘릴 수 있는지는 수선집에 물어보세요" : ""}`;
     };
     const mending = make("details", { id: "mending", className: "fold", hidden: true, open: true }, make("summary", { textContent: "수선 추천" }), mendText, make("div", {}, after, keep));
     watch($("trim"), { attributes: true, attributeFilter: ["aria-pressed"] }, () => press(after, $("trim").getAttribute("aria-pressed") === "true"));
@@ -416,7 +418,7 @@
         const words = mode === "size" ? fit : [mode === "feel" ? feelFit : fit, !isMended && feel].filter(Boolean).join(" · ");
         const own = mode === "size" ? bestSize() : mode === "feel" ? $("why").dataset.byFeel || bestSize() : "", isBest = mode === "all" && (mine || isTrimmed()) ? bestSize() === size : card.classList.contains("best"), isOwn = !!own && own === size && !$("fits").querySelector("[aria-pressed=true]");
         // 고치면 맞는 사이즈에는 모두 "수선하면 추천"을 붙인다. 테두리는 그중 종합 추천인 사이즈에만 둔다
-        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
+        const badge = isMended ? (isOut(mend) ? ask : isBest && size === before() ? "종합 추천" : isBest && mine ? "수선하면 종합 추천" : mend.includes("길어요") ? "줄여도 조금 길어요" : "수선하면 추천") : isBest ? "종합 추천" : mode === "all" && size === $("why").dataset.also && $("why").dataset.bySize === bestSize() ? "편한 옷 추천" : isOwn ? (mode === "size" ? "치수 추천" : $("why").dataset.byFeel ? "착용감 추천" : "종합 추천") : "", said = [size, words, badge].join("|");
         card.classList.toggle("own", isOwn || badge === "편한 옷 추천" || mode === "all" && isBest);
         // 추천하지 않은 사이즈도 고친 모습을 보고 저장할 수 있다. 추천한 사이즈는 위의 단추로 저장한다
         const canKeep = isMended && size !== $("why").dataset.mendSize;
