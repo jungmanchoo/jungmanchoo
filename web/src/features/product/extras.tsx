@@ -57,13 +57,20 @@ export function MoreActions({ product, cameraHref }: { product: Product; cameraH
 }
 
 const fitQuotes: Record<ReviewFit, string> = { small: "작다고", right: "맞는다고", large: "크다고" };
+const fitEnds: Record<ReviewFit, string> = { small: "작아요", right: "맞아요", large: "커요" };
 
-/** 후기에서 가장 많이 고른 사이즈 의견. 예: "50명 중 38명이 사이즈가 맞는다고 했어요. " 고른 사람이 없으면 비운다. */
+/**
+ * 후기에서 고른 사이즈 의견. 예: "50명 중 38명이 사이즈가 맞는다고 했어요. " 고른 사람이 없으면 비운다.
+ * 절반을 넘는 의견이 없으면 고른 의견을 모두 적는다. 예: "사이즈는 26명 중 맞아요 9명, 작아요 9명, 커요 8명이에요. "
+ */
 function sizeWords(reviews: ReviewView[]): string {
   const fits = reviews.flatMap(({ fit }) => fit ?? []);
   const countOf = (fit: ReviewFit) => fits.filter((item) => item === fit).length;
-  const [most] = (["right", "small", "large"] as const).toSorted((a, b) => countOf(b) - countOf(a));
-  return fits.length > 0 ? `${fits.length}명 중 ${countOf(most)}명이 사이즈가 ${fitQuotes[most]} 했어요. ` : "";
+  const order = (["right", "small", "large"] as const).toSorted((a, b) => countOf(b) - countOf(a));
+  const [most] = order;
+  if (fits.length === 0) return "";
+  if (countOf(most) * 2 > fits.length) return `${fits.length}명 중 ${countOf(most)}명이 사이즈가 ${fitQuotes[most]} 했어요. `;
+  return `사이즈는 ${fits.length}명 중 ${order.filter((fit) => countOf(fit) > 0).map((fit) => `${fitEnds[fit]} ${countOf(fit)}명`).join(", ")}이에요. `;
 }
 
 export function ReviewList({ product, similarBodies, member }: { product: Product; similarBodies: ProductDetail["similarBodies"]; member: Member | null }) {
