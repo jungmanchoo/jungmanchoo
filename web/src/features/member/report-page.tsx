@@ -7,7 +7,7 @@ import { type BasicInfo, type Body, type FitPreference, guessesGirth, stepCm } f
 import type { GarmentKind } from "@/features/catalog/catalog-types";
 import { kindNames, kinds } from "@/features/catalog/listing";
 import { ProductRow } from "@/features/catalog/product-card";
-import { useProducts } from "@/features/catalog/products";
+import { isForSex, useProducts } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { type BodyType, bodyTypeOf } from "@/features/fit/body-type";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
@@ -87,7 +87,7 @@ function Report({ member: saved }: { member: Member }) {
     const sizes = sampleProducts.filter((product) => product.kind === kind).map((product) => bestFit(body, product, preference)).filter(({ wearable }) => wearable).map(({ garment }) => garment.size);
     return sizes.sort((a, b) => sizes.filter((size) => size === b).length - sizes.filter((size) => size === a).length)[0] ?? "없음";
   };
-  const wearable = products.filter((product) => bestFit(body, product, preference).wearable);
+  const wearable = products.filter((product) => isForSex(product, info.sex) && bestFit(body, product, preference).wearable);
   // 한 브랜드만 몰리지 않게 브랜드마다 한 벌씩 먼저 보여 준다.
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
   // 몸과 기본옷이 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
@@ -131,7 +131,7 @@ function Report({ member: saved }: { member: Member }) {
         <BodyPhotos measure={measureBody} editing={editing} />
       </Part>
       <Part title="지금 바로 맞는 옷"><ProductRow products={fitting} /></Part>
-      <div className="mt-8 flex justify-end"><ButtonLink href="/list/all?fit=only">내 몸에 맞는 옷 보기</ButtonLink></div>
+      <div className="mt-8 flex justify-end"><ButtonLink href={`/list/all?fit=only&gender=${info.sex}`}>내 몸에 맞는 옷 보기</ButtonLink></div>
     </Page>
   );
 }
