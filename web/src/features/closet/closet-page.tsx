@@ -106,7 +106,7 @@ export function ClosetPage() {
   // 허리나 품을 고치기로 한 것만 다르면 같은 옷이다
   const isOwned = (choice: Choice) => owned.some((item) => sameChoice(item, { ...choice, mend: undefined }));
   const onSale = slots.map((slot) => wearing[slot]!).filter((choice) => canBuy(choice.productId));
-  const isNew = onSale.some((choice) => !isOwned(choice));
+  const isNew = slots.some((slot) => !isOwned(wearing[slot]!));
   // 새 옷이 있으면 가진 옷은 빼고 담는다. 모두 가진 옷이면 한 벌 더 살 수 있다.
   const buyable = isNew ? onSale.filter((choice) => !isOwned(choice)) : onSale;
   const buy = async () => {
@@ -218,7 +218,7 @@ export function ClosetPage() {
           {!choice || !product || !fit || !current ? <p className="rounded-xl bg-stone-100 px-5 py-10 text-center text-lg">옷을 누르면 {fittings ? "아바타가" : "마네킹이"} 입어요.</p> : <>
             {slots.length > 1 && <Choices hideLegend legend="살펴볼 옷" value={current} onChange={setSelected} options={slots.map((slot) => ({ value: slot, label: slotNames[slot] }))} />}
             <div className="mt-4 flex items-start justify-between gap-2">
-              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? "가진 옷" : won(product.salePrice)}</p>{choice.mend && <p className="mt-1 font-bold">수선: {choice.mend}</p>}</div>
+              <div><p className="text-stone-600">{product.brand}</p><h2 className="text-2xl font-black"><Link href={`/products/${product.id}`} className="hover:underline hover:underline-offset-4">{product.name}</Link></h2><p className="text-lg">{isOwned(choice) ? `가진 옷${canBuy(product.id) ? `, ${won(product.salePrice)}` : ""}` : won(product.salePrice)}</p>{choice.mend && <p className="mt-1 font-bold">수선: {choice.mend}</p>}</div>
               <button type="button" aria-label={`${product.name} 벗기`} onClick={() => wear(current, null)} className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-ink"><X size={20} /></button>
             </div>
             <div className="mt-4"><Choices legend="사이즈" value={choice.size} onChange={(size: Size) => change({ size, hemCutCm: 0, mend: undefined })} options={product.sizes.map(({ size }) => ({ value: size, label: size }))} /></div>
@@ -246,7 +246,7 @@ export function ClosetPage() {
           {buyable.some(({ mend }) => mend) && <p className="mt-5 rounded-xl bg-sunlight px-4 py-3">{buyable.flatMap(({ mend }) => mend ?? []).join(", ")}, 이 수선은 장바구니에 담기지 않아요. 옷을 산 뒤 <b>수선 / 맞춤 제작</b>에서 맡길 수 있어요.</p>}
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <Button className="mt-6 w-full" disabled={buyable.length === 0 || add.isPending} onClick={() => void buy()}>
-            {buyable.length > 0 ? isNew ? "입은 옷 장바구니에 담기" : "한 벌 더 담기" : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
+            {buyable.length > 0 ? isNew ? "입은 옷 장바구니에 담기" : `${buyable.length > 1 ? `${buyable.length}벌` : "한 벌"} 더 담기` : slots.length > 0 && slots.every((slot) => isOwned(wearing[slot]!)) ? "이미 가진 옷" : "입은 옷 장바구니에 담기"}
           </Button>
         </section>
       </div>
