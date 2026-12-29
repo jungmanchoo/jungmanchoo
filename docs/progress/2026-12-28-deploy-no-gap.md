@@ -30,3 +30,9 @@
 ## 확인하지 못한 것
 - 앱 서버에서는 아직 실행하지 않았습니다. 설치하고, 지금 컨테이너 옆에 앞단을 켜고, `tailscale serve`를 옮긴 뒤 0.5초마다 물어 실패가 0인지 봅니다.
 - 서버를 통째로 다시 켰을 때는 컨테이너를 `docker restart`하는 것으로 대신 확인했습니다.
+
+## 12월 29일
+- 준호가 앱 서버에 설치하는 것을 발표(12월 30일) 뒤로 미루기로 정했습니다. 그때까지 이 PR은 합치지 않습니다.
+- 공유 DB에서 `api`와 `clerk` 계정의 접속 수를 15에서 20으로 먼저 바꿨습니다. (`pg_roles`의 `rolconnlimit`로 확인)
+- `develop`을 합쳐 #416과 겹친 `README.md`와 `deploy.test.sh`의 충돌을 풀었습니다. `bash deploy/deploy.test.sh`와 `bash deploy/db.test.sh`가 통과했습니다.
+- 앱 서버에서 바꿔 켤 때는 `clerk`를 `api`보다 먼저 바꿉니다. 지금 켜진 `clerk`는 `http://api:4000`으로 `api`를 부르는데, `api`가 `api-a`로 바뀌면 그 이름이 없어집니다.
