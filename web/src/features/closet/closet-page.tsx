@@ -76,8 +76,9 @@ function ActPicker({ value, best, onChange }: { value: string; best?: string; on
 }
 
 /** 아바타 오른쪽 위에서 켜고 끄는 단추 */
+/** 아바타 칸이 좁으면(휴대폰) 스위치 그림을 빼고, 켜면 전구 단추처럼 노랗게 칠한다. 그림까지 넣으면 아바타의 팔을 가린다. */
 const StageSwitch = ({ isOn, onChange, children }: { isOn: boolean; onChange: (isOn: boolean) => void; children: string }) => (
-  <button type="button" role="switch" aria-checked={isOn} onClick={() => onChange(!isOn)} className="group inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-ink bg-white px-3 text-[15px] font-bold"><span aria-hidden className="relative h-5 w-9 shrink-0 rounded-full bg-stone-400 group-aria-checked:bg-ink"><i className="absolute left-0.5 top-0.5 size-4 rounded-full bg-white transition-transform group-aria-checked:translate-x-4" /></span>{children}</button>
+  <button type="button" role="switch" aria-checked={isOn} onClick={() => onChange(!isOn)} className="group inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-ink bg-white px-3 text-[15px] font-bold @max-[420px]:aria-checked:bg-sun"><span aria-hidden className="relative h-5 w-9 shrink-0 rounded-full bg-stone-400 group-aria-checked:bg-ink @max-[420px]:hidden"><i className="absolute left-0.5 top-0.5 size-4 rounded-full bg-white transition-transform group-aria-checked:translate-x-4" /></span>{children}</button>
 );
 
 export function ClosetPage() {
@@ -245,7 +246,7 @@ export function ClosetPage() {
 
         <section aria-label="입은 모습" className="order-1 min-w-0 lg:order-2">
           {/* 돋보기는 그림을 한 벌 더 그려서 키우므로 3D에는 쓰지 않는다. */}
-          {fittings || isFittingsPending ? <div className="relative overflow-hidden rounded-2xl bg-stone-100">
+          {fittings || isFittingsPending ? <div className="@container relative overflow-hidden rounded-2xl bg-stone-100">
             {/* 아래에 붙는 설명 글까지 배경이 늘어나면 바닥이 발보다 내려간다. */}
             <div aria-hidden className={`absolute inset-x-0 top-0 ${stageHeight}`} style={{ background: backdrops[backdrop].background }} />
                         {!fittings ? <div className={stageHeight} /> : <div className={friend ? "grid grid-cols-2" : ""}>
