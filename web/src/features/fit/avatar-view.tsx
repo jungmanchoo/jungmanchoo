@@ -9,7 +9,8 @@ export type AvatarGroup = { frames: Set<HTMLIFrameElement>; turned: { view: numb
 
 /** 하의는 lower에 함께 넣는다. 하의만 입으면 그 하의가 wearing이다. */
 export type Wearing = Garment3d & { lower?: Garment3d | null };
-export type Pose = "stand" | "walk" | "sit";
+/** 동작의 이름. 고를 수 있는 것은 scene.ts의 actGroups에 있다. */
+export type Pose = string;
 
 /** 이만큼 기다려도 안 나오면 못 불러온 것으로 본다. 느린 컴퓨터에서 8초쯤 걸려서 넉넉히 잡은 임시 값 */
 const WAIT_MS = 45_000;
@@ -26,7 +27,7 @@ const addressOf = (bodyId: string, wearing: Wearing | null) => `/fitting/webcam_
  * 3D 아바타 하나. 그리는 일은 public/fitting/webcam_tryon.html이 하고, 여기서는 그 화면을 배경 없이(shop) 끼워 넣는다.
  * wearing이 null이면 옷 없이 몸만 보여 준다. 같은 몸이 옷만 바꿔 입을 때는 화면을 새로 열지 않아서 빠르고, 돌려 둔 방향이 그대로다.
  */
-export function AvatarView({ bodyId, wearing, pose = "stand", room = null, label, group, className, onPairFail }: { /** 함께 입힌 옷 때문에 못 불러왔을 수 있을 때 부른다. 부르는 쪽이 그 옷을 빼면 화면을 새로 연다 */ onPairFail?: () => void; /** 뒤에 세울 3D 장소. 없으면 배경을 비워 둔다 */ room?: Room | null; bodyId: string; wearing: Wearing | null; pose?: Pose; label: string; group: RefObject<AvatarGroup>; className: string }) {
+export function AvatarView({ bodyId, wearing, pose = "stand", room = null, isGlowing = false, label, group, className, onPairFail }: { /** 함께 입힌 옷 때문에 못 불러왔을 수 있을 때 부른다. 부르는 쪽이 그 옷을 빼면 화면을 새로 연다 */ onPairFail?: () => void; /** 뒤에 세울 3D 장소. 없으면 배경을 비워 둔다 */ room?: Room | null; /** 뒤에서 빛을 비춘 모습 */ isGlowing?: boolean; bodyId: string; wearing: Wearing | null; pose?: Pose; label: string; group: RefObject<AvatarGroup>; className: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "changing" | "failed">("loading");
   const [tries, setTries] = useState(0);
@@ -39,8 +40,8 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, label
   const { src } = opened;
   /** 화면이 지금 입고 있는 옷 */
   const worn = useRef(src);
-  const latest = useRef({ wearing, pose, room, now, onPairFail });
-  useEffect(() => { latest.current = { wearing, pose, room, now, onPairFail }; });
+  const latest = useRef({ wearing, pose, room, isGlowing, now, onPairFail });
+  useEffect(() => { latest.current = { wearing, pose, room, isGlowing, now, onPairFail }; });
 
   useEffect(() => {
     const own = frame.current;
@@ -60,7 +61,7 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, label
       }
       if (data.ready) {
         clearTimeout(late.current);
-        send(own, { room: latest.current.room ?? "", act: latest.current.pose, kind: "", space: false, ...all.turned });
+        send(own, { room: latest.current.room ?? "", act: latest.current.pose, glow: latest.current.isGlowing, kind: "", space: false, ...all.turned });
         setState("ready");
       }
       if (data.view && data.look) {
@@ -85,6 +86,8 @@ export function AvatarView({ bodyId, wearing, pose = "stand", room = null, label
   useEffect(() => { if (isOpen) send(frame.current, { act: pose }); }, [pose, isOpen]);
 
   useEffect(() => { if (isOpen) send(frame.current, { room: room ?? "" }); }, [room, isOpen]);
+
+  useEffect(() => { if (isOpen) send(frame.current, { glow: isGlowing }); }, [isGlowing, isOpen]);
 
   // 화면 밖에 있는 동안은 그리기를 쉰다.
   useEffect(() => {

@@ -24,7 +24,6 @@ import beigeCoats from "./scenes/beige-coats.webp"; // 7671163
 import fittingRoom from "./scenes/fitting-room.webp"; // 7679863
 import fittingRoomPhone from "./scenes/fitting-room-phone.webp";
 import fullRack from "./scenes/full-rack.webp"; // 7679444
-import hungShirt from "./scenes/hung-shirt.webp"; // 7671168
 import jacketRow from "./scenes/jacket-row.webp"; // 7679725
 import jeansRow from "./scenes/jeans-row.webp"; // 16390580
 import knitStack from "./scenes/knit-stack.webp"; // 5603269, 좌우를 뒤집음
@@ -127,14 +126,6 @@ function PopularGarments({ kind }: { kind?: "pants" }) {
   return <Garments products={data?.items ?? []} isRanked={!kind} />;
 }
 
-/** 옷이 비친 전신 거울. 점선은 핏을 잴 때 보는 자리다. 우리 옷 사진이 없으면 다른 옷 사진을 비춘다. */
-const ArchMirror = ({ product }: { product?: Product }) => (
-  <div className="absolute bottom-12 left-1/2 aspect-[4/5] h-[262px] -translate-x-1/2 overflow-hidden rounded-t-full border-8 border-[#6b4320] bg-[linear-gradient(115deg,#fff_30%,#eef1f2_30%_44%,#fff_44%)] shadow-2xl sm:bottom-4 sm:left-auto sm:right-[8%] sm:h-[90%] sm:translate-x-0">
-    {!product ? <img src={hungShirt.src} alt="" className="absolute inset-0 size-full object-cover object-top" /> : <><Garment product={product} className="absolute inset-x-[8%] top-[22%] h-[70%] w-[84%] items-start object-top" />
-      {[["어깨", "top-[38%]"], ["가슴", "top-[54%]"]].map(([name, top]) => <span key={name} className={`absolute inset-x-[10%] flex items-center justify-center before:absolute before:inset-x-0 before:border-t-3 before:border-dashed before:border-sun ${top}`}><b className="relative rounded-full bg-sun px-3 py-0.5 text-[15px]">{name}</b></span>)}</>}
-  </div>
-);
-
 const Clerk = ({ says }: { says: string }) => (
   <><Snow />
     <div className="pointer-events-none absolute bottom-6 right-8 w-[200px] sm:right-0 sm:w-[clamp(250px,29vw,390px)]">
@@ -184,7 +175,6 @@ export function Banner({ products, member, personalized, place }: { products: Pr
   const newest = mixBrands(products.filter((product) => product !== pick && hasPhoto(product))).slice(0, 3);
   const showsNewShop = useNewShop()?.place === "홈 맨 위 배너";
 
-  const upper = newest.find(({ kind }) => kind === "top" || kind === "outer");
   const ofWearer = wearer && pick && isForSex(pick, wearer.info.sex) && pickFit?.wearable ? { name: wearer.name, pick, fit: pickFit } : null;
 
   const scenes: Scene[] = [
@@ -203,7 +193,6 @@ export function Banner({ products, member, personalized, place }: { products: Pr
       ...(isReal ? { color: "bg-linear-to-b from-[#bfe3cb] from-82% to-[#8fc4a2] to-82% text-[#173d27]", backdrop: <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_45%,#fffc_0_16%,#fff6_16%_27%,transparent_27%)] max-sm:bg-[radial-gradient(circle_at_50%_66%,#fffc_0_22%,#fff6_22%_36%,transparent_36%)]" />, children: <PopularGarments /> } : onPhoto(fullRack.src, "object-[50%_40%]")) },
     ...(shows.photoSearch ? [{ key: "photo", color: "bg-[#5c6b4c] text-white", label: "사진으로 찾기", go: "/photo", title: <>마음에 든 옷차림<br />사진으로 찾아요</>, note: "찍어 둔 사진을 넣어 보세요", backdrop: <Photo src={phonePhoto.src} className="object-[54%_50%] sm:origin-left sm:scale-125 sm:object-[50%_40%]" /> }] : []),
     { key: "top", color: "bg-[#5a3a2c] text-white", label: "상의", go: "/list/top", title: <>포근하게<br />겹쳐 입는 계절</>, note: "상의만 모아 보기", backdrop: <Photo src={knitStack.src} className="object-[82%_50%] sm:object-[50%_40%]" /> },
-    { key: "mirror", color: "bg-linear-to-b from-sun from-78% to-[#e9b52a] to-78%", label: "3D 피팅룸", go: "/mirror", title: <>거울 앞에 선 것처럼<br />입어 보세요</>, note: "옷을 바꿔 가며 볼 수 있어요", children: <ArchMirror product={upper} /> },
     { key: "beige", color: "bg-[#6f6c67] text-white", label: "색으로 고르기", go: "/list/all?color=beige", title: <>톤을 맞춰 입는<br />베이지</>, note: "베이지색 옷만 모아 보기", backdrop: <Photo src={beigeCoats.src} className="object-[88%_50%] sm:object-[50%_60%]" /> },
     { key: "pants", label: "바지", go: "/list/pants", title: <>바지는<br />길이부터 봐요</>, note: "인기 바지부터 모아 보기",
       ...(isReal ? { color: "bg-linear-to-b from-[#d6ccf2] from-82% to-[#a897d6] to-82% text-[#2c1f57]", backdrop: <Glow />, children: <PopularGarments kind="pants" /> } : onPhoto(jeansRow.src, "object-[70%_50%] sm:object-[50%_60%]")) },

@@ -3,7 +3,13 @@ import type { Product } from "@/features/catalog/catalog-types";
 /** 아바타 뒤에 세울 장소. 이름은 public/fitting/의 ROOMS와 같다. */
 export const rooms = { fitting: "피팅룸", office: "사무실", cafe: "저녁 카페", out: "맑은 야외", golf: "골프장", tennis: "테니스장", gym: "헬스장", pool: "수영장", mountain: "산길", wedding: "결혼식장", interview: "면접장", runway: "런웨이" };
 export type Room = keyof typeof rooms;
-/** 장소와 그곳에서 할 동작. 동작의 이름은 public/fitting/fit_compare.html의 것이다. */
+/** 아바타의 동작. 이름은 public/fitting/webcam_tryon.html의 것이다. */
+export const actGroups: [string, Record<string, string>][] = [
+  ["일상", { stand: "서기", walk: "걷기", sit: "앉기", stairs: "계단", squat: "스쿼트", jump: "점프", spin: "빙글 돌기" }],
+  ["운동", { golf: "골프", tennis: "테니스", hike: "산 오르기", climb: "암벽등반", swim: "수영", run: "뛰기" }],
+  ["상황", { talk: "면접", guest: "하객 박수" }],
+];
+/** 장소와 그곳에서 할 동작 */
 export type Scene = { room: Room; act: string };
 
 /** 상품의 이름과 브랜드로 어디에서 입을 옷인지 짐작한다. 위에서부터 처음 맞는 것을 쓴다. 우리가 정한 규칙이고, 손님에게 물어본 것이 아니다. */
@@ -18,7 +24,7 @@ const rules: [RegExp, Scene][] = [
   [/슬랙스|정장|(?<!스웨트 ?|점프 ?)수트|치노|블라우스|블레이저|(?<!티 ?|스웨트 ?|피케 ?)셔츠(?! ?재킷)|(?<!데님 ?|청 ?|바람막이 ?|나일론 ?|셔츠 ?)(재킷|자켓)/i, { room: "office", act: "walk" }],
 ];
 const outside: Scene = { room: "out", act: "walk" };
-const sceneOf = ({ brand, name }: Product) => rules.find(([pattern]) => pattern.test(`${brand} ${name}`))?.[1];
+export const sceneOf = ({ brand, name }: Product) => rules.find(([pattern]) => pattern.test(`${brand} ${name}`))?.[1];
 
 /** 지금 보는 옷을 세 번, 손님이 본 옷과 가진 옷을 한 번씩 세어 가장 많은 장소를 고른다. 같은 쪽 옷을 자주 본 손님에게는 그 장소가 나온다. */
 export function pickScene(now: (Product | null | undefined)[], seen: (Product | null | undefined)[]): Scene {
