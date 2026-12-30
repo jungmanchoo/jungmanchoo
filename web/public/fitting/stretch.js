@@ -1,0 +1,17 @@
+// 상품 이름과 소재 글에서 손으로 끝까지 당겼을 때 늘어나는 정도(%)를 구한다. 집에 있는 옷 5벌을 줄자로 잰 값이 기준이다
+// from: "상품" 숫자나 없음이 적혀 있음, "잰 값" 짠 방식과 섬유가 잰 옷과 같음, "비슷한 옷" 가까운 옷의 값을 빌림, "가정" 잰 적이 없음
+// 잰 옷에서는 폴리우레탄이 2%여도 19%여도 똑같이 40% 늘었다. 그래서 함량에 곱하지 않고, 짠 방식(니트인지 엮은 천인지)과 2% 이상 들었는지로 나눈다
+export const MEASURED={shirt:5,/* 면 100% 셔츠 */woven:40,/* 면 98, 폴리우레탄 2 바지와 나일론 81, 폴리우레탄 19 바지 */knit:50,/* 아크릴 50, 면 50 니트 */sport:60/* 폴리에스터 100% 운동복 */};
+/** 겉감의 섬유만 읽는다. 안감, 배색, 주머니의 섬유는 옷이 늘어나는 정도와 상관없다 */
+const outerOf=t=>t.split(/안감|배색|주머니|벨트|충전재/)[0],pct=(t,names)=>+(t.match(new RegExp(`(?:${names})\\s*(\\d+(?:\\.\\d+)?)`))?.[1]??0);
+export function stretchOf({name="",note="",kind=""}){const t=`${name} ${note}`,body=outerOf(note),pu=pct(body,"폴리우레탄|스판덱스|스판|엘라스탄|엘라스틴"),poly=pct(body,"폴리에스터|폴리에스테르");
+  if(/신축성\s*없음/.test(t))return{pct:MEASURED.shirt,from:"상품"};
+  if(/신축성\s*(?:많음|있음)/.test(t)&&!pu)return{pct:kind==="top"?MEASURED.sport:MEASURED.woven,from:"비슷한 옷"};
+  const woven=/셔츠/.test(name.replace(/티\s*셔츠|스[웨웻]\s*셔츠/g,""))||/재킷|자켓|블라우스|코트/.test(name),knit=!woven&&(kind==="top"||/니트|플리스|fleece|스[웨웻]트?|sweat|저지|조거\s*트레이닝/i.test(name));
+  if(knit)return poly===100?{pct:MEASURED.sport,from:"잰 값"}:{pct:MEASURED.knit,from:/니트|스웨터/.test(name)?"잰 값":"비슷한 옷"};
+  if(pu>=2)return{pct:MEASURED.woven,from:"잰 값"};
+  if(pu>0)return{pct:MEASURED.woven/2,from:"가정"};
+  return{pct:MEASURED.shirt,from:woven&&/면\s*100/.test(body)?"잰 값":body.match(/\d+\s*%/)?"비슷한 옷":"가정"}}
+/** 천의 뻣뻣함(N/m). 손으로 끝까지 당기는 힘은 옷감 시험의 표준 힘(353N/m)의 두 배로 본다. 착용감 엔진(comfort/fabric.json)과 같은 가정이다
+ * 엔진 안에서 천 조각을 그 힘으로 당겨 보니 비스듬한 실도 함께 버텨 1.4배 뻣뻣했다. 그만큼 나눠, 당겼을 때 잰 값만큼 늘어나게 맞췄다 */
+export const pullOf=hand=>353*2/(hand/100)/1.4;

@@ -1,0 +1,70 @@
+// 직접 잰 옷 5벌이 잰 값대로 나오는지, 소재 글을 잘못 읽지 않는지, 엔진 안에서 당겼을 때 잰 값만큼 늘어나는지 본다
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { pullOf, stretchOf } from "../public/fitting/stretch.js";
+
+const real = globalThis.fetch;
+globalThis.fetch = async (u) => ({ arrayBuffer: async () => readFileSync(new URL(u)) });
+const { World } = await import("../public/fitting/physics.js");
+globalThis.fetch = real;
+
+const MEASURED = [
+  [{ name: "옥스포드 셔츠", note: "면 100%", kind: "top" }, 5],
+  [{ name: "치노 팬츠", note: "면 98% 폴리우레탄 2%", kind: "pants" }, 40],
+  [{ name: "등산 팬츠", note: "나일론 81% 폴리우레탄 19%", kind: "pants" }, 40],
+  [{ name: "라운드 니트", note: "아크릴 50% 면 50%", kind: "top" }, 50],
+  [{ name: "운동 티셔츠", note: "폴리에스터 100%", kind: "top" }, 60],
+];
+
+/** 천 조각의 윗변을 잡고 아랫변을 폭 1m당 force(N)로 당겨 늘어난 정도(%)를 잰다. lean이면 삼각형을 정삼각형으로 짠다 */
+function pull(stretch, lean, force = 706) {
+  const C = 4, R = 6, cell = 0.025, high = lean ? cell * 0.8660254 : cell, at = [], tri = [];
+  for (let r = 0; r <= R; r++) for (let c = 0; c <= C; c++) at.push((c + (lean && r % 2 ? 0.5 : 0)) * cell, -r * high, 0);
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const a = r * (C + 1) + c, b = a + 1, d = a + C + 1, e = d + 1;
+    if (lean ? r % 2 : !((r + c) % 2)) tri.push(a, d, e, a, e, b); else tri.push(a, d, b, b, d, e);
+  }
+  const far = new Float32Array([5, 5, 5, 5.1, 5, 5, 5, 5.1, 5]);
+  const world = new World({ rest: far, bi: new Uint16Array(12), bw: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), ix: [0, 1, 2], off: new Float32Array(3), bones: 1 });
+  const rest = new Float32Array(at), held = new Uint8Array(rest.length / 3).fill(1, 0, C + 1);
+  // 계산이 빨리 멈추게 천을 무겁게 하고 흔들림을 빨리 줄인다. 늘어난 정도에는 거의 영향이 없다
+  const cloth = world.add({ at: rest, rest, tri, gsm: 6000, f: { stretch, bend: 0.3, kind: "jersey" }, held, self: 0, drag: 0, damp: 6 });
+  const wide = (C + (lean ? 0.5 : 0)) * cell, last = R * (C + 1), still = new Float32Array(16);
+  for (let c = 0; c <= C; c++) cloth.w[last + c] = ((C + 1) * 9.81) / (force * wide);
+  still[0] = still[5] = still[10] = still[15] = 1;
+  world.pose(still);
+  cloth.S = 100;
+  for (let i = 0; i < 600; i++) { world.unit = 1e-12; world.step(still, 1 / 60); }
+  let down = 0;
+  for (let c = 0; c <= C; c++) down -= cloth.x[3 * (last + c) + 1] / (C + 1);
+  return (down / (R * high) - 1) * 100;
+}
+
+test("직접 잰 옷 5벌은 잰 값을 쓴다", () => {
+  for (const [item, want] of MEASURED) assert.deepEqual(stretchOf(item), { pct: want, from: "잰 값" }, item.name);
+});
+
+test("재지 않은 옷은 잰 값이라고 하지 않는다", () => {
+  assert.equal(stretchOf({ name: "청바지", note: "", kind: "pants" }).from, "가정");
+  assert.equal(stretchOf({ name: "맨투맨", note: "면 55%, 폴리에스터 45%", kind: "top" }).from, "비슷한 옷");
+});
+
+test("안감에 든 폴리우레탄은 세지 않는다", () => {
+  assert.equal(stretchOf({ name: "치노 팬츠", note: "겉감: 면 100% / 안감: 폴리에스터 95%, 폴리우레탄 5%", kind: "pants" }).pct, 5);
+});
+
+test("상품에 신축성이 없다고 적혀 있으면 그대로 따른다", () => {
+  assert.deepEqual(stretchOf({ name: "슬랙스", note: "신축성 없음", kind: "pants" }), { pct: 5, from: "상품" });
+});
+
+test("잘 늘어나는 천일수록 덜 뻣뻣하다", () => {
+  assert.ok(pullOf(5) > pullOf(40) && pullOf(40) > pullOf(60));
+});
+
+test("엔진 안에서 당기면 잰 값에 가깝게 늘어난다", () => {
+  for (const [item, want] of MEASURED) {
+    const got = (pull(want, false) + pull(want, true)) / 2;
+    assert.ok(Math.abs(got - want) <= 6, `${item.name}: 잰 값 ${want}%, 엔진 ${got.toFixed(1)}%`);
+  }
+});
