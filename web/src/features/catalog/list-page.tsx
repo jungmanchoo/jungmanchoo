@@ -14,6 +14,7 @@ import { RangeBar } from "@/features/shell/range-bar";
 import { Button, Empty, Sheet, Toggle } from "@/features/shell/ui";
 import { guessesGirth } from "@/features/fit/body";
 import { ClerkPanic } from "@/features/clerk/clerk-face";
+import { FittableList } from "@/features/fit/fittable-list";
 import { NewShopStrip, useNewShop } from "@/features/home/new-shop";
 import type { GarmentKind } from "./catalog-types";
 import { colorFamilies } from "./color-family";
@@ -35,6 +36,7 @@ const pick = <T extends string>(value: string | null, options: object): T | unde
 /** 새로 찾을 때마다 새 화면으로 시작해서, 뒤로 가면 앞서 찾은 목록의 보던 자리로 돌아간다. */
 export function ListPage({ name }: { name: string }) {
   const q = useSearchParams().get("q") ?? "";
+  if (name === "3d") return <FittableList />;
   return <List key={`${name} ${q}`} name={name} q={q} />;
 }
 
