@@ -58,6 +58,18 @@ test("상품에 신축성이 없다고 적혀 있으면 그대로 따른다", ()
   assert.deepEqual(stretchOf({ name: "슬랙스", note: "신축성 없음", kind: "pants" }), { pct: 5, from: "상품" });
 });
 
+test("쇼핑몰이 적은 신축성을 혼용률보다 먼저 쓴다", () => {
+  const poly = (words) => stretchOf({ name: "플리스 팬츠", note: `폴리에스터 100%. 신축성 ${words}`, kind: "pants" });
+  assert.deepEqual(poly("없음"), { pct: 5, from: "상품" });
+  assert.deepEqual(poly("약간"), { pct: 25, from: "상품" });
+  assert.deepEqual(poly("좋음"), { pct: 50, from: "상품" });
+  assert.deepEqual(stretchOf({ name: "클라이밍 팬츠", note: "나일론 100%. 신축성: 있음", kind: "pants" }), { pct: 40, from: "상품" });
+});
+
+test("플리스는 폴리에스터 100%여도 운동복의 잰 값을 쓰지 않는다", () => {
+  assert.deepEqual(stretchOf({ name: "플리스 하프넥", note: "폴리에스터 100%", kind: "top" }), { pct: 50, from: "비슷한 옷" });
+});
+
 test("잘 늘어나는 천일수록 덜 뻣뻣하다", () => {
   assert.ok(pullOf(5) > pullOf(40) && pullOf(40) > pullOf(60));
 });
