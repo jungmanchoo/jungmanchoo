@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { pullOf, stretchOf } from "../public/fitting/stretch.js";
+import { giveOf, pullOf, stretchOf } from "../public/fitting/stretch.js";
 
 const real = globalThis.fetch;
 globalThis.fetch = async (u) => ({ arrayBuffer: async () => readFileSync(new URL(u)) });
@@ -68,6 +68,24 @@ test("쇼핑몰이 적은 신축성을 혼용률보다 먼저 쓴다", () => {
 
 test("플리스는 폴리에스터 100%여도 운동복의 잰 값을 쓰지 않는다", () => {
   assert.deepEqual(stretchOf({ name: "플리스 하프넥", note: "폴리에스터 100%", kind: "top" }), { pct: 50, from: "비슷한 옷" });
+});
+
+test("셔츠나 코트라는 글자가 든 니트를 셔츠나 코트로 읽지 않는다", () => {
+  for (const name of ["크로스코트 테니스 긴팔", "오버핏 스웨트셔츠", "맨투맨 스웻 셔츠", "피케 셔츠", "폴로 셔츠", "라운드 티셔츠"])
+    assert.deepEqual(stretchOf({ name, note: "면 100%", kind: "top" }), { pct: 50, from: "비슷한 옷" }, name);
+  for (const name of ["옥스포드 셔츠", "울 롱 코트", "트위드 재킷"]) assert.equal(stretchOf({ name, note: "면 100%", kind: "top" }).pct, 5, name);
+});
+
+test("섬유가 다르면 잰 값이라고 하지 않는다", () => {
+  assert.equal(stretchOf({ name: "브이넥 니트", note: "울 100%", kind: "top" }).from, "비슷한 옷");
+  assert.equal(stretchOf({ name: "슬랙스", note: "폴리에스터 95% 폴리우레탄 5%", kind: "pants" }).from, "비슷한 옷");
+});
+
+test("앉으면 끼는지 볼 때는 손으로 끝까지 당긴 값을 쓰지 않는다", () => {
+  assert.equal(giveOf({ name: "레귤러 데님", note: "면 100%" }, 2), 0);
+  assert.equal(giveOf({ name: "슬랙스", note: "" }, 4), 0);
+  assert.equal(giveOf({ name: "치노 팬츠", note: "면 98% 폴리우레탄 2%" }, 4), 4);
+  assert.equal(giveOf({ name: "슬랙스", note: "신축성 없음" }, 4), 1);
 });
 
 test("잘 늘어나는 천일수록 덜 뻣뻣하다", () => {
