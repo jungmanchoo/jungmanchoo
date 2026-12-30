@@ -1,7 +1,7 @@
 // 상의를 그리기 전에 톱니를 펴는 계산을 본다
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Smooth } from "../public/fitting/smooth.js";
+import { Calm, Smooth } from "../public/fitting/smooth.js";
 
 // 1cm 간격의 9x9 천. 가운데 점 하나만 1cm 튀어나오게 한다
 const N = 9, at = [], tri = [], id = (r, c) => r * N + c;
@@ -31,4 +31,17 @@ test("평평한 천과 완만한 주름은 그대로 둔다", () => {
   for (let i = 0; i < N * N; i++) wave[3 * i + 2] = 0.004 * Math.sin(wave[3 * i] * 60);
   const kept = make(1).step(wave);
   for (let r = 2; r < N - 2; r++) for (let c = 2; c < N - 2; c++) assert.ok(Math.abs(kept[3 * id(r, c) + 2] - wave[3 * id(r, c) + 2]) < 0.0015);
+});
+
+test("바지의 잔물결은 없애고, 통째로 옮긴 거리는 그대로 둔다", () => {
+  const n = 41, tri = [], home = new Float32Array(6 * n), x = new Float32Array(6 * n);
+  for (let i = 0; i < n; i++) for (const r of [0, 1]) {
+    const k = 3 * (2 * i + r);
+    home[k] = 0.02 * r; home[k + 1] = 0.02 * i;
+    x[k] = home[k] + 0.05; x[k + 1] = home[k + 1]; x[k + 2] = i % 2 ? 0.01 : -0.01;
+  }
+  for (let i = 0; i < n - 1; i++) tri.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  const out = new Calm(tri, 2 * n).step(x, home), mid = 3 * n - (3 * n) % 6;
+  assert.ok(Math.abs(out[mid] - home[mid] - 0.05) < 1e-4);
+  assert.ok(Math.abs(out[mid + 2]) < 0.001);
 });

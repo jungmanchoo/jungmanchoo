@@ -10,6 +10,7 @@ import { usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { ButtonLink, Empty } from "@/features/shell/ui";
 import { useWearables } from "./fitting-list";
+import { Stage } from "./stage";
 
 /**
  * 3D로 입어 볼 수 있는 옷만 모은 목록(/list/3d). 여기서 연 상품에는 "아직 3D로 입혀 볼 수 없어요"가 나오지 않는다.
@@ -27,6 +28,7 @@ export function FittableList() {
   return (
     <div className="wrap pt-8 lg:pt-10">
       <h1 className="title">3D로 입어 보기</h1>
+      <Stage items={items} />
       {made.length > 1 && <div role="group" aria-label="종류" className="no-bar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {[null, ...made].map((item) => (
           <button key={item ?? "all"} type="button" aria-pressed={kind === item} onClick={() => setKind(item)}

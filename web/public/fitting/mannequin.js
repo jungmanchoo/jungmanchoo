@@ -2,7 +2,8 @@
 // 화면에 그리는 모양만 바꾼다(dollP, dollN). 치수, 옷, 착용감을 재는 몸(position)은 그대로다.
 import * as T from "three";
 export const DOLL=document.documentElement.classList.contains("bright");
-export const COLOR=new T.Color("#e6ddd1");
+/** 촬영장(studio)에서는 옷만 눈에 들어오게 흰 마네킹을 쓴다 */
+export const COLOR=new T.Color(document.documentElement.classList.contains("studio")?"#e9e8e6":"#e6ddd1");
 const smooth=T.MathUtils.smoothstep,FLAT=/upperarm|lowerarm|wrist|finger|metacarpal/,HEAD=/^(head|eye|jaw|tongue|special|oris|levator|orbicularis|risorius|temporalis|oculi)/;
 
 /** 몸의 점마다 옮길 거리와 새 방향을 만든다. from: 이 높이부터 위의 몸통을 매끈하게 한다(옷이 덮은 곳은 그대로), soft: 치마나 맨몸일 때 골반도 매끈하게 */
