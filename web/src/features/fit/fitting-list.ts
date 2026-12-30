@@ -134,9 +134,9 @@ export type Wearable = { product: Product; fitting: Fitting & { garment: NonNull
 export const canWear3d = (lists: Lists, product: Product, member: Member) => lists.bodies.some((body) => body.sex === member.info.sex && sizesFor(lists, product, body.id).size > 0);
 
 /** 3D로 만들어 둔 옷 가운데 이 손님의 체형에 입혀 볼 수 있는 옷 모두. hasLists가 false면 서버에 3D가 없다. enabled가 false인 동안은 상품을 받지 않고 기다린다. */
-export function useWearables(member: Member, enabled = true) {
+export function useWearables(member: Member | null, enabled = true) {
   const { data: lists, isPending } = useLists();
-  const ids = lists ? Object.keys(lists.products).filter((id) => lists.products[id].bodies.some((made) => lists.bodies.some((body) => body.id === made && body.sex === member.info.sex))) : [];
+  const ids = lists ? Object.keys(lists.products).filter((id) => lists.products[id].bodies.some((made) => lists.bodies.some((body) => body.id === made && (!member || body.sex === member.info.sex)))) : [];
   const answers = useQueries({ queries: ids.map((id) => ({ queryKey: ["product", id], queryFn: () => api.product(id), enabled })) });
   const items = answers.flatMap(({ data }): Wearable[] => {
     if (!data || !lists) return [];
