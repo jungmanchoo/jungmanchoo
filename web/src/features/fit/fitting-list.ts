@@ -4,13 +4,14 @@ import { api, ApiError } from "@/api/client";
 import type { Garment, Product, Size } from "@/features/catalog/catalog-types";
 import { exampleGuest, type Member } from "@/features/shell/shop-store";
 import type { Sex } from "./body";
+import { farFrom, girthsOf, type Girths, isNear, type Part } from "./body-gap";
 
 /*
  * 서버의 3D 폴더(/photos/3d/)에 있는 목록을 읽어, 이 상품을 누구에게 어느 사이즈로 입혀 두었는지 알려 준다.
  * 목록에 옷이나 체형이 늘면 코드를 고치지 않아도 따라간다. 파일의 모양은 web/README.md에 있다.
  */
-export type PresetBody = { id: string; sex: Sex; heightCm: number };
-type Part = "waist" | "hip" | "chest";
+/** girths는 이 체형에 입혀 둔 옷에 적힌 몸 둘레(cm). 적힌 옷이 없는 부위는 빠져 있다. */
+export type PresetBody = { id: string; sex: Sex; heightCm: number; girths: Girths };
 export type Lists = {
   bodies: PresetBody[];
   products: Record<string, { garment: string; bodies: string[] }>;
@@ -25,7 +26,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const areTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 
 /** 손으로 적는 파일이라 모양을 확인한다. 다르면 3D만 나오지 않고 상품 화면은 그대로 열린다. */
-const isList = (data: unknown): data is Pick<Lists, "bodies" | "products"> => isRecord(data)
+const isList = (data: unknown): data is { bodies: Omit<PresetBody, "girths">[]; products: Lists["products"] } => isRecord(data)
   && Array.isArray(data.bodies) && data.bodies.every((body) => isRecord(body) && typeof body.id === "string" && typeof body.sex === "string" && typeof body.heightCm === "number")
   && isRecord(data.products) && Object.values(data.products).every((made) => isRecord(made) && typeof made.garment === "string" && areTexts(made.bodies));
 
@@ -40,20 +41,12 @@ const load = async (): Promise<Lists | null> => {
   if (!isList(list) || !isRecord(made) || !isRecord(made.items)) return null;
   const skirts = isRecord(setting) && Array.isArray(setting.skirts) ? setting.skirts.filter((skirt) => isRecord(skirt) && typeof skirt.id === "string" && areTexts(skirt.g) && areTexts(skirt.sizes)) : [];
   const kinds = Object.fromEntries((Array.isArray(made.products) ? made.products : []).filter(isRecord).map(({ id, kind }) => [String(id), kind]));
-  return { ...list, items: made.items as Lists["items"], skirts, kinds };
+  const items = made.items as Lists["items"];
+  return { ...list, bodies: list.bodies.map((body) => ({ ...body, girths: girthsOf(items, body.id) })), items, skirts, kinds };
 };
 
 /** 사이트의 사이즈 "M(30)"은 3D 목록에 "M"으로 적혀 있다. */
 const fileSize = (size: Size, made: string[]) => [size, size.replace(/\(.*\)$/, "")].find((name) => made.includes(name));
-
-/** 준비한 체형의 몸 둘레. 그 체형에 입혀 둔 옷에 함께 적혀 있다. 없으면 모르는 값이다. */
-const girthOf = ({ items }: Lists, bodyId: string, part: Part) => {
-  for (const [name, item] of Object.entries(items)) {
-    const cm = item?.fit?.[part]?.body;
-    if (name.startsWith(`${bodyId}/`) && typeof cm === "number") return cm;
-  }
-  return null;
-};
 
 /** 이 체형에 입혀 둔 사이즈. 사이트의 사이즈를 3D 파일의 사이즈로 잇는다. 없으면 비어 있다. */
 const sizesFor = (lists: Lists, product: Product, bodyId: string) => {
@@ -93,15 +86,15 @@ export type Fitting = {
 
 function choose(lists: Lists, product: Product, member: Member | null): Fitting | null {
   const made = lists.products[product.id];
-  const { sex, heightCm } = (member ?? exampleGuest).info;
-  // 성별이 같은 체형을 먼저, 그 안에서 키가 가까운 체형을 먼저 둔다.
-  const near = lists.bodies.toSorted((a, b) => Number(b.sex === sex) - Number(a.sex === sex) || Math.abs(a.heightCm - heightCm) - Math.abs(b.heightCm - heightCm));
+  const like = member ?? exampleGuest, { sex } = like.info;
+  // 성별이 같은 체형을 먼저, 그 안에서 키와 둘레가 가까운 체형을 먼저 둔다.
+  const near = lists.bodies.toSorted((a, b) => Number(b.sex === sex) - Number(a.sex === sex) || farFrom(a, like) - farFrom(b, like));
   // 체형을 넣은 손님에게 다른 성별의 몸을 보여 주지 않는다. 체형을 모르는 손님에게는 이 옷을 입혀 둔 몸이면 누구든 보여 준다.
   const usable = member ? near.filter((body) => body.sex === sex) : near;
   const wearing = usable.find(({ id }) => sizesFor(lists, product, id).size > 0);
   const body = wearing ?? usable[0];
   if (!body) return null;
-  const [waist, hip, chest] = (["waist", "hip", "chest"] as const).map((part) => girthOf(lists, body.id, part));
+  const { waist, hip, chest } = body.girths;
   return {
     body,
     garment: wearing ? {
@@ -112,7 +105,7 @@ function choose(lists: Lists, product: Product, member: Member | null): Fitting 
       ...exampleGuest, info: { ...exampleGuest.info, sex: body.sex, heightCm: body.heightCm },
       body: { ...exampleGuest.body, heightCm: body.heightCm, waistGirthCm: waist ?? exampleGuest.body.waistGirthCm, hipGirthCm: hip ?? exampleGuest.body.hipGirthCm, chestGirthCm: chest ?? exampleGuest.body.chestGirthCm },
     },
-    knownParts: [waist !== null && "허리", hip !== null && "엉덩이", chest !== null && "가슴"].filter((name) => name !== false),
+    knownParts: [waist !== undefined && "허리", hip !== undefined && "엉덩이", chest !== undefined && "가슴"].filter((name) => name !== false),
   };
 }
 
@@ -131,8 +124,8 @@ export function useAvatar(product: Product | undefined, bodyId: string) {
   const body = lists?.bodies.find(({ id }) => id === bodyId);
   if (!lists || !product || !body) return null;
   const isBottom = product.kind === "pants" || product.kind === "skirt";
-  const cm = girthOf(lists, bodyId, isBottom ? "waist" : "chest");
-  return { sizes: sizesFor(lists, product, bodyId), basis: cm === null ? `키 ${body.heightCm}cm` : `${isBottom ? "허리" : "가슴"} ${Math.round(cm)}cm` };
+  const cm = body.girths[isBottom ? "waist" : "chest"];
+  return { sizes: sizesFor(lists, product, bodyId), basis: cm === undefined ? `키 ${body.heightCm}cm` : `${isBottom ? "허리" : "가슴"} ${Math.round(cm)}cm` };
 }
 
 export type Wearable = { product: Product; fitting: Fitting & { garment: NonNullable<Fitting["garment"]> } };
@@ -155,8 +148,6 @@ export function useWearables(member: Member, enabled = true) {
   return { items, hasLists: !!lists, isPending: isPending || answers.some((answer) => answer.isPending), error: failed[0]?.error, retry: () => failed.forEach((answer) => void answer.refetch()) };
 }
 
-/** 키 차이가 이보다 크면 "비슷한 체형"이라고 하지 않는다. 임시 값 (cm) */
-export const SIMILAR_CM = 5;
-export const isSimilar = ({ body }: Pick<Fitting, "body">, member: Member | null) => !!member && Math.abs(body.heightCm - member.info.heightCm) <= SIMILAR_CM;
+export const isSimilar = ({ body }: Pick<Fitting, "body">, member: Member | null) => !!member && isNear(body, member);
 
 export { fileSize, sizesFor, useLists };

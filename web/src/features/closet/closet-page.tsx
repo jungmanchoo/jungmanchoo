@@ -198,7 +198,7 @@ export function ClosetPage() {
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="title">{member.name} 님의 옷장</h1><div className="flex flex-wrap gap-2"><ButtonLink href="/closet/add" tone="line" className="!min-h-11">입던 옷 추가하기</ButtonLink><ButtonLink href="/care" tone="line" className="!min-h-11">수선 / 맞춤 제작</ButtonLink></div></div>
       {!photoAsked && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sunlight px-5 py-4">
-          <p className="max-w-2xl"><b>{fittings ? "적어 주신 키와 비슷한 아바타예요." : "적어 주신 키와 몸무게로 만든 마네킹이에요."}</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> {fittings && "사이즈를 "}더 정확하게 맞춰 드려요.</p>
+          <p className="max-w-2xl"><b>{fittings ? "적어 주신 치수와 가장 가까운 아바타예요." : "적어 주신 키와 몸무게로 만든 마네킹이에요."}</b> <Link href="/report" className="font-bold underline underline-offset-4">사진을 올리면</Link> {fittings && "사이즈를 "}더 정확하게 맞춰 드려요.</p>
           <Button tone="line" onClick={() => set({ photoAsked: true })}>나중에 할게요</Button>
         </div>
       )}

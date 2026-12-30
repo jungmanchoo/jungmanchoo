@@ -2,6 +2,7 @@ import type { Product, Size } from "@/features/catalog/catalog-types";
 import { findProduct } from "@/features/catalog/products";
 import type { Outfit } from "@/features/shell/life-store";
 import type { Choice, Member } from "@/features/shell/shop-store";
+import { farFrom } from "./body-gap";
 import { type Lists, type PresetBody, sizesFor } from "./fitting-list";
 
 /** 3D로 만든 옷 한 벌과 그 사이즈. 이름은 3D 파일의 것이다. */
@@ -36,10 +37,9 @@ export function pairWith(lists: Lists, bodyId: string, garment: string, wearing:
   return null;
 }
 
-/** 고른 옷을 한 몸에 함께 입힌다. 성별이 같은 체형 가운데 가장 많이 입을 수 있는 몸을, 같으면 키가 가까운 몸을 고른다. */
+/** 고른 옷을 한 몸에 함께 입힌다. 성별이 같은 체형 가운데 가장 많이 입을 수 있는 몸을, 같으면 키와 둘레가 가까운 몸을 고른다. */
 export function dressUp(lists: Lists, member: Member, outfit: Outfit): Dressed | null {
-  const { sex, heightCm } = member.info;
-  const bodies = lists.bodies.filter((body) => body.sex === sex).toSorted((a, b) => Math.abs(a.heightCm - heightCm) - Math.abs(b.heightCm - heightCm));
+  const bodies = lists.bodies.filter((body) => body.sex === member.info.sex).toSorted((a, b) => farFrom(a, member) - farFrom(b, member));
   // 3D 화면은 윗옷을 한 벌만 입힌다. 상의와 아우터를 같이 고르면 겉에 보이는 아우터를 입힌다.
   const pieces = (["outer", "top", "bottom"] as const).flatMap((slot) => {
     const choice = outfit[slot];
