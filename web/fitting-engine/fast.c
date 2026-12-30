@@ -20,7 +20,7 @@ EXPORT(fast_init) void fast_init(i32 id){Cloth*c=C+id;Z[id].x=alloc(16*c->n);Z[i
   for(i32 g=0;g<c->ne/4;g++){i32*e=c->e+8*g,m=0;for(i32 a=0;a<8;a++)for(i32 b=a+1;b<8;b++)m|=e[a]==e[b];Z[id].mix[g]=m;}}
 EXPORT(cloth_fast) void cloth_fast(i32 id,f32 dt,i32 S,f32 g){Cloth*c=C+id;const f32 h=dt/S,ih=1.f/h;const i32 n=c->n;c->idt=1.f/dt;f32*w=c->w,*x3=c->x,*v3=c->v;
   if(c->leash&&c->pin)for(i32 i=0;i<n;i++){f32 L=c->leash[i];if(L<=0||w[i]==0)continue;f32*p=x3+3*i,*o=c->pin+3*i,e[3];for(i32 k=0;k<3;k++)e[k]=o[k]-p[k];f32 d=DOT(e,e);if(d<=L*L)continue;d=sq(d);f32 u=(1-L/d)*.6f;for(i32 k=0;k<3;k++){p[k]+=e[k]*u;v3[3*i+k]*=.6f;}c->near[i]=-1;}
-  contacts(c);pairs(c);memset(c->hit,0,n);
+  contacts(c);pairs(c);if(c->side)walls(c);memset(c->hit,0,n);
   f32*x=Z[id].x,*v=Z[id].v,*q=Z[id].q,*hw=Z[id].hw;unsigned char*mix=Z[id].mix;
   for(i32 i=0;i<n;i++){x[4*i]=x3[3*i];x[4*i+1]=x3[3*i+1];x[4*i+2]=x3[3*i+2];x[4*i+3]=w[i];v[4*i]=v3[3*i];v[4*i+1]=v3[3*i+1];v[4*i+2]=v3[3*i+2];v[4*i+3]=0;}
   const f32 as=ih*ih/c->ks,ac=ih*ih/c->kc,ab=ih*ih/c->kb*(S>1?.25f:1.f),keep=1.f/(1.f+c->damp*h);const V4 xyz=wasm_i32x4_const(-1,-1,-1,0),As=S1(as),Ac=S1(ac),eps=S1(1e-9f),zero=S1(0),one=S1(1),Lm=S1(c->lim);
@@ -50,5 +50,6 @@ EXPORT(cloth_fast) void cloth_fast(i32 id,f32 dt,i32 S,f32 g){Cloth*c=C+id;const
     for(i32 i=0;i<n;i++){f32 gp=c->cg[i];f32*p=x+4*i;if(gp>1e8f||p[3]==0)continue;f32*n1=c->cn+3*i,*n2=c->ce+3*i,*o=c->cp+3*i,*m=c->cv+3*i,r[3],n_[3];for(i32 k=0;k<3;k++){n_[k]=n1[k]*left+n2[k]*(1-left);r[k]=p[k]-(o[k]-m[k]*left);}
       /* 법선 길이로 나누기 전에 먼저 본다: 떨어져 있는 점은 여기서 끝난다 */f32 rn=DOT(r,n_),nn=DOT(n_,n_);if(rn>=0&&rn*rn>=gp*gp*nn)continue;f32 l=1.f/(sq(nn)+1e-9f),d=rn*l-gp;if(d>=0||d<-.06f)continue;n_[0]*=l;n_[1]*=l;n_[2]*=l;
       f32 mv=DOT(m,n_)/S,push=MIN(-d,.004f),out=MIN(-d,.004f+MAX(mv,0.f));for(i32 k=0;k<3;k++)p[k]+=n_[k]*out;c->hit[i]=1;f32 z[3];for(i32 k=0;k<3;k++)z[k]=p[k]-q[4*i+k]-m[k]/S;f32 zn=DOT(z,n_);for(i32 k=0;k<3;k++)z[k]-=zn*n_[k];f32 zl=sq(DOT(z,z))+1e-12f,f=MIN(1.f,(c->mk?c->mk[i]:c->mu)*push/zl);for(i32 k=0;k<3;k++)p[k]-=z[k]*f;}
+    if(c->side)for(i32 i=0;i<n;i++)if(w[i])wall(c,i,x+4*i);
     const V4 I4=S1(ih);for(i32 i=0;i<n;i++){V4 U=MUL(wasm_v128_and(SUB(LD(x+4*i),LD(q+4*i)),xyz),I4);if(w[i]==0){ST(v+4*i,U);continue;}f32 k=keep,l=dot3(U,U);if(l>64.f)k*=8.f/sq(l);if(c->cg[i]<1e8f){V4 z=MUL(wasm_f32x4_make(c->cv[3*i],c->cv[3*i+1],c->cv[3*i+2],0),S1(c->idt));U=ADD(z,MUL(SUB(U,z),S1(k)));}else U=MUL(U,S1(k));ST(v+4*i,U);}}
   for(i32 i=0;i<n;i++)for(i32 k=0;k<3;k++){x3[3*i+k]=x[4*i+k];v3[3*i+k]=v[4*i+k];}}
