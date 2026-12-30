@@ -1,25 +1,30 @@
 // 원단 숫자와 털·장면 그리기. 옷 화면(webcam_tryon.html)과 원단 만져 보기(fabric.html)가 같이 쓴다.
 import * as T from "three";
+import{stretchOf,giveOf}from"./stretch.js";
 
-// stretch: 손으로 당겼을 때 늘어나는 정도(%), bend: 뻣뻣함 0~1, damp: 1/60초마다 남는 속도, gsm: 무게, fuzz: 털 길이(cm)
+// stretch: 손으로 당겼을 때 늘어나는 정도(%). hand가 없는 천(바꿔 보기, 치마, 원피스)은 재지 않은 값이라 뻣뻣함을 전부터 쓰던 식으로 구한다. 상품은 stretch.js가 정하고, 여기 값은 "다른 원단으로 바꿔 보기"에만 쓴다. bend: 뻣뻣함 0~1, damp: 1/60초마다 남는 속도, gsm: 무게, fuzz: 털 길이(cm)
 // air 통풍 · rough 까슬함은 0~5. 상품에 적힌 값이 없을 때 쓰는 소재별 가정값이다(실험값 아님)
 export const KIND={
   denim:  {ko:"데님",        stretch:2, bend:.95,damp:.80,gsm:440,fuzz:0,  air:2,rough:2},
   suit:   {ko:"정장 원단",   stretch:4, bend:.45,damp:.88,gsm:230,fuzz:0,  air:3,rough:1},
   jersey: {ko:"면 티셔츠",   stretch:22,bend:.12,damp:.90,gsm:180,fuzz:0,  air:4,rough:1},
   sweat:  {ko:"맨투맨 원단", stretch:18,bend:.40,damp:.84,gsm:340,fuzz:0,  air:2,rough:1},
-  knit:   {ko:"니트",        stretch:35,bend:.22,damp:.86,gsm:350,fuzz:.22,air:3,rough:3},
+  knit:   {ko:"니트",        stretch:35,bend:.22,damp:.86,gsm:300,fuzz:.22,air:3,rough:3},
   angora: {ko:"앙골라 니트", stretch:38,bend:.15,damp:.87,gsm:300,fuzz:1.1,air:3,rough:1},
   fur:    {ko:"부츠 털(양털)",stretch:4, bend:.80,damp:.80,gsm:800,fuzz:2.2,air:1,rough:1}};
 
+/** 상품에 말로 적힌 뻣뻣함을 0~1로 바꾼다(가정) */
+export const BEND={부드러움:.15,보통:.4,빳빳함:.9};
+/** p.fabric: 상품마다 따로 적은 {stretch, bend, gsm, from}. from이 "예시"면 시연하려고 채운 값이라 상품에 적힌 값으로 보여 주지 않는다 */
 export function fabricOf(p,item){
-  const t=`${p.name} ${p.note||""}`,pu=+(t.match(/(?:폴리우레탄|스판|엘라스탄)\s*(\d+)/)?.[1]??0),oz=t.match(/\d+\s*oz/);
-  const k=/앙골라/.test(t)?"angora":/니트|스웨터/.test(t)?"knit":/맨투맨|스웻/.test(t)?"sweat":/데님|진\b|청바지|부츠컷/.test(t)?"denim":p.kind==="top"?"jersey":"suit",f={...KIND[k],kind:k,known:[]};
+  const t=`${p.name} ${p.note||""}`,pull=stretchOf(p);
+  const k=/앙골라/.test(t)?"angora":/니트|스웨터/.test(t)?"knit":/맨투맨|스웻/.test(t)?"sweat":/데님|진(?=\s|$)|청바지|부츠컷/.test(t)?"denim":p.kind==="top"?"jersey":"suit",f={...KIND[k],kind:k,known:[],hand:true};
+  const own=p.fabric??{};if(own.gsm&&!item?.cloth?.gsm){f.gsm=own.gsm;if(own.from!=="예시")f.known.push("무게")}
   if(item?.cloth?.gsm){f.gsm=item.cloth.gsm;f.known.push("무게")}
   if(item?.cloth?.stretch){f.stretch=item.cloth.stretch*100;f.known.push("신축성")}
-  else if(/신축성\s*없음/.test(t)){f.stretch=2;f.known.push("신축성")}
-  else if(pu)f.stretch=Math.min(48,f.stretch+pu*2);
-  f.bend=Math.min(1,f.bend*Math.sqrt(f.gsm/KIND[k].gsm));return f}
+  else{f.stretch=pull.pct;f.from=pull.from}/* 쇼핑몰이 말로 적은 것을 숫자로 바꾼 값도 짐작이라 known에 넣지 않는다. 화면에 "약"이 붙는다 */
+  f.give=giveOf(p,KIND[k].stretch,item?.cloth?.stretch&&item.cloth.stretch*100);
+  f.bend=BEND[own.bend]??Math.min(1,f.bend*Math.sqrt(f.gsm/KIND[k].gsm));return f}
 
 // 털: 같은 옷을 조금씩 부풀려 여러 겹 겹쳐 그린다. 바깥 겹일수록 털이 성기게 남는다
 export const FUR_VERT="attribute vec2 hair;varying vec2 vHair;\n",
