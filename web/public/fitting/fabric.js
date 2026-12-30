@@ -40,6 +40,7 @@ export const ROOMS={
   office:{ko:"사무실",  wall:"#c9d0d6",floor:"#7c838a",sky:"#f1f6ff",ground:"#8b9298",sun:"#f2f7ff",sunI:1.7,amb:1.9,at:[0,4,1.5]},
   cafe:  {ko:"저녁 카페",wall:"#5b4334",floor:"#3a2a20",sky:"#ffc98f",ground:"#3c2a1e",sun:"#ffb46b",sunI:2.3,amb:.75,at:[2.2,2.4,1.6]},
   out:   {ko:"맑은 야외",wall:"#a9cdec",floor:"#b9b4a6",sky:"#cfe6ff",ground:"#a79f8c",sun:"#fff7e2",sunI:3.4,amb:1.5,at:[2.6,4,2.2],open:true}};
+/* 사무실도 상품 사진의 색에 가까운 조명으로 비춘다 */Object.assign(ROOMS.office,BRIGHT_LIGHT);
 // 상품 화면과 옷장에 끼워 넣은 아바타(guest.js가 bright를 붙인다)는 커튼과 마루 없이 밝은 무채색에 세운다. 비교 화면과 웹캠 화면은 피팅룸을 그리되 조명만 밝게 한다
 if(document.documentElement.classList.contains("shop"))ROOMS.fitting={...ROOMS.fit,...BRIGHT_LIGHT};// 상품 화면과 옷장에서 배경으로 고르는 원래 피팅룸
 if(document.documentElement.classList.contains("bright"))Object.assign(ROOMS.fit,document.documentElement.classList.contains("shop")?{wall:"#f1efec",floor:"#eae7e2",curtain:null,plain:true}:{},BRIGHT_LIGHT);
