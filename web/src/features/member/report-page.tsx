@@ -11,7 +11,7 @@ import { isForSex } from "@/features/catalog/products";
 import { sampleProducts } from "@/features/catalog/sample-products";
 import { type BodyType, bodyTypeOf } from "@/features/fit/body-type";
 import { bestFit, preferenceNames } from "@/features/fit/fit-rules";
-import { SIMILAR_CM } from "@/features/fit/fitting-list";
+import { isNear } from "@/features/fit/body-gap";
 import { WornView } from "@/features/fit/worn-view";
 import { bestChoice, MemberOnly, Page, Part, Worn } from "@/features/shell/parts";
 import type { Member } from "@/features/shell/shop-store";
@@ -92,8 +92,9 @@ function Report({ member: saved }: { member: Member }) {
   const fitting = wearable.filter((product, index) => wearable.findIndex(({ brand }) => brand === product.brand) === index).slice(0, 8);
   // 몸과 기본옷이 든 파일은 옷 파일 자리에 넣고 몸 파일 주소는 비운다. WornView는 파일 하나만 받을 수 있다.
   const body3d = bodyModel.data && { status: "ready" as const, reason: null, presetId: bodyModel.data.presetId, presetBody: bodyModel.data.presetBody, files: { bodyUrl: null, garmentUrl: bodyModel.data.bodyUrl, pressureUrl: null } };
-  // 키와 상관없이 가장 가까운 몸을 보여 주므로, 키가 많이 다르면 비슷하다고 하지 않는다.
-  const similar = !!bodyModel.data && Math.abs(bodyModel.data.presetBody.heightCm - saved.info.heightCm) <= SIMILAR_CM;
+  // 가장 가까운 몸을 보여 주므로, 키나 둘레가 많이 다르면 비슷하다고 하지 않는다.
+  const preset = bodyModel.data?.presetBody;
+  const similar = !!preset && isNear({ heightCm: preset.heightCm, girths: { waist: preset.waistGirthCm, hip: preset.hipGirthCm, chest: preset.chestGirthCm } }, saved);
   const shownType = bodyModel.data ? bodyTypeOf(saved.info.sex, bodyModel.data.presetBody).nearest : undefined;
   return (
     <Page title={`${member.name} 님의 체형 리포트`} back={{ href: "/me", label: "마이페이지" }}>
