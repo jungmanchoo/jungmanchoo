@@ -7,7 +7,7 @@ const edges=tri=>{const s=new Set();for(let i=0;i<tri.length;i+=3)for(let k=0;k<
 // 이어서 푸는 변끼리 점을 나눠 갖지 않게 순서를 살짝 바꾼다. 앞 계산이 끝나기를 기다리지 않아 빨라진다(맥에서 20 -> 10ms). 위에서 아래로 푸는 큰 순서는 그대로다
 const spread=(L,win=10)=>{const out=[],wait=[],busy=[];let i=0;const free=q=>{for(const b of busy)for(const v of b)if(q.includes(v))return false;return true};while(i<L.length||wait.length){let p=null;for(let k=0;k<wait.length;k++)if(free(wait[k])){p=wait.splice(k,1)[0];break}while(!p&&i<L.length&&wait.length<120){const q=L[i++];if(free(q))p=q;else wait.push(q)}p??=wait.shift();out.push(p);busy.push(p);if(busy.length>win)busy.shift()}return out};
 // 원단 숫자 -> 물리값. k: 당기는 힘(N/m), B: 굽힘 강성(N m), mu: 마찰
-export const mat=f=>({k:Math.min(2500,pullOf(f.stretch)),B:2e-6*Math.pow(60,f.bend),mu:f.kind==="suit"||f.kind==="lace"?.25:.42,lim:1+Math.max(.03,f.stretch/100)});
+export const mat=f=>({k:Math.min(2500,f.hand?pullOf(f.stretch):110/(f.stretch/100)),B:2e-6*Math.pow(60,f.bend),mu:f.kind==="suit"||f.kind==="lace"?.25:.42,lim:1+Math.max(.03,f.stretch/100)});
 const BUDGET=15,FINE=.0022,CATCH=.021,MOST=12,SHARE=.5; // 한 장면 계산 시간(ms), 가장 거친 한 단계(초). 이보다 거칠면 살이 비친다
 export class World{
   // 몸: rest 쉬는 자세 위치, bi/bw 뼈 번호와 비율, ix 삼각형, off<0 이면 충돌에서 뺌, bones 뼈 수

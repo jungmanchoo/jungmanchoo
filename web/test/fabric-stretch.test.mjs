@@ -29,7 +29,7 @@ function pull(stretch, lean, force = 706) {
   const world = new World({ rest: far, bi: new Uint16Array(12), bw: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), ix: [0, 1, 2], off: new Float32Array(3), bones: 1 });
   const rest = new Float32Array(at), held = new Uint8Array(rest.length / 3).fill(1, 0, C + 1);
   // 계산이 빨리 멈추게 천을 무겁게 하고 흔들림을 빨리 줄인다. 늘어난 정도에는 거의 영향이 없다
-  const cloth = world.add({ at: rest, rest, tri, gsm: 6000, f: { stretch, bend: 0.3, kind: "jersey" }, held, self: 0, drag: 0, damp: 6 });
+  const cloth = world.add({ at: rest, rest, tri, gsm: 6000, f: { stretch, bend: 0.3, kind: "jersey", hand: true }, held, self: 0, drag: 0, damp: 6 });
   const wide = (C + (lean ? 0.5 : 0)) * cell, last = R * (C + 1), still = new Float32Array(16);
   for (let c = 0; c <= C; c++) cloth.w[last + c] = ((C + 1) * 9.81) / (force * wide);
   still[0] = still[5] = still[10] = still[15] = 1;
@@ -88,6 +88,13 @@ test("앉으면 끼는지 볼 때는 손으로 끝까지 당긴 값을 쓰지 �
   assert.equal(giveOf({ name: "슬랙스", note: "신축성 없음" }, 4), 1);
 });
 
+test("상품에 따로 적힌 신축성을 글보다 먼저 쓰고, 예시 값은 예시라고 답한다", () => {
+  const item = { name: "치노 팬츠", note: "면 98% 폴리우레탄 2%", kind: "pants" };
+  assert.deepEqual(stretchOf({ ...item, fabric: { stretch: "없음" } }), { pct: 5, from: "상품" });
+  assert.deepEqual(stretchOf({ ...item, fabric: { stretch: "약간", from: "예시" } }), { pct: 20, from: "예시" });
+  assert.equal(stretchOf({ ...item, fabric: { gsm: 165, from: "예시" } }).pct, 40);
+});
+
 test("잘 늘어나는 천일수록 덜 뻣뻣하다", () => {
   assert.ok(pullOf(5) > pullOf(40) && pullOf(40) > pullOf(60));
 });
@@ -97,4 +104,24 @@ test("엔진 안에서 당기면 잰 값에 가깝게 늘어난다", () => {
     const got = (pull(want, false) + pull(want, true)) / 2;
     assert.ok(Math.abs(got - want) <= 6, `${item.name}: 잰 값 ${want}%, 엔진 ${got.toFixed(1)}%`);
   }
+});
+
+test("소재를 다르게 적어도 폴리우레탄 2%를 읽는다", () => {
+  for (const note of ["면 98%, 폴리우레탄(스판) 2%", "면: 98%, 폴리우레탄: 2%", "2% 폴리우레탄, 98% 면", "98% 면 2% 폴리우레탄", "cotton 98%, spandex 2%", "안감: 폴리에스터 100% / 겉감: 면 98%, 폴리우레탄 2%"])
+    assert.deepEqual(stretchOf({ name: "치노 팬츠", note, kind: "pants" }), { pct: 40, from: "잰 값" }, note);
+});
+
+test("신축성이 거의 없다고 풀어 적은 것도 읽는다", () => {
+  for (const words of ["신축성 거의 없음", "신축성이 없는 원단"])
+    assert.deepEqual(stretchOf({ name: "라운드 티셔츠", note: `폴리에스터 100%. ${words}`, kind: "top" }), { pct: 5, from: "상품" }, words);
+});
+
+test("엮은 겉옷과 털을 운동복으로 읽지 않는다", () => {
+  const poly = (name, kind) => stretchOf({ name, note: "폴리에스터 100%", kind }).pct;
+  assert.equal(poly("바람막이", "top"), 5);
+  assert.equal(poly("경량 패딩", "top"), 5);
+  assert.equal(poly("스웨이드 팬츠", "pants"), 5);
+  assert.equal(poly("퍼 맨투맨", "top"), 50);
+  assert.equal(poly("후리스 집업", "top"), 50);
+  assert.equal(poly("트레이닝 팬츠", "pants"), 60);
 });
