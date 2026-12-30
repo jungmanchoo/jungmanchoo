@@ -18,10 +18,17 @@ test("키와 둘레가 모두 5cm 안일 때만 비슷한 체형이다", () => {
   assert.equal(isNear({ ...alike, girths: { ...alike.girths, waist: 74 } }, guest), false);
 });
 
-test("둘레를 모르는 부위는 빼고, 하나도 모르면 키만 본다", () => {
-  assert.equal(isNear({ heightCm: 165, girths: { waist: 79 } }, guest), true);
-  assert.equal(isNear({ heightCm: 165, girths: {} }, guest), true);
-  assert.equal(farFrom({ heightCm: 169, girths: {} }, guest), 4);
+test("둘레를 모르는 체형은 비슷하다고 하지 않고, 둘레를 아는 비슷한 몸보다 뒤에 둔다", () => {
+  const unknown = { heightCm: 165, girths: {} };
+  assert.equal(isNear(unknown, guest), false);
+  assert.equal(isNear({ heightCm: 165, girths: { waist: 79 } }, guest), false);
+  assert.ok(farFrom(alike, guest) < farFrom(unknown, guest));
+});
+
+test("둘레가 더 가까워도 키가 15cm 다른 몸은 고르지 않는다", () => {
+  const same = { heightCm: 165, girths: { waist: 70, hip: 88, chest: 82 } };
+  const tall = { heightCm: 180, girths: { waist: 81, hip: 99, chest: 93 } };
+  assert.ok(farFrom(same, guest) < farFrom(tall, guest));
 });
 
 test("체형의 둘레는 그 체형이 입은 옷에 적힌 값의 가운데 값이다", () => {

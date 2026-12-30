@@ -35,7 +35,7 @@ export function WornView({ model, instead, className, captioned = true, ...view 
       <Suspense fallback={instead}>
         <WornModel files={model.files} className={className} {...view} />
         {/* 손님의 몸이 아니므로 누구에게 입혔는지 적는다. */}
-        {captioned && <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{`비슷한 체형(키 ${model.presetBody.heightCm}cm)에 입힌 모습`}</p>}
+        {captioned && <p className="mt-1 text-center text-sm text-stone-600"><Rotate3d aria-hidden size={16} className="mr-1 inline align-[-3px]" />{`키 ${model.presetBody.heightCm}cm 체형에 입힌 모습`}</p>}
       </Suspense>
     </IfBroken>
   );
