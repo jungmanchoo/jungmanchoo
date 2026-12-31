@@ -77,6 +77,13 @@ test("모든 behavior에 Gate가 붙어 있다", () => {
   assert.equal(gates, behaviors);
 });
 
+test("서버로 가는 behavior는 모두 손님의 주소를 넘긴다", () => {
+  // 앞단(front.conf)은 CloudFront-Viewer-Address가 없으면 400으로 막는다. 이 정책이 없으면 화면의 CSS와 JS가 열리지 않는다.
+  const toServer = stack.split(/(?=TargetOriginId: )/).filter((part) => part.startsWith("TargetOriginId: server\n"));
+  assert.equal(toServer.length, 2);
+  for (const part of toServer) assert.match(part, /^ +OriginRequestPolicyId: 33f36d7e-f396-46d9-90e0-52428a34d9dc /m);
+});
+
 test("서버는 CloudFront의 그룹에서 온 것만, DB는 서버에서 온 것만 받는다", () => {
   // 127.0.0.1/32는 DB가 밖으로 나가지 못하게 막는 줄이다.
   assert.doesNotMatch(stack, /CidrIp: (?!127\.0\.0\.1\/32\})|CidrIpv6|SourcePrefixListId/);

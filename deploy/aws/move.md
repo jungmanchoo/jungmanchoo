@@ -126,6 +126,15 @@ unset "${!PG@}"
 
 팀원이 `public`과 `clerk` 말고 다른 schema를 만들었거나 권한을 따로 주었으면 여기서 다르다고 나옵니다. 옮길지 준호가 정합니다.
 
+견준 다음에 상품 사진의 주소에서 서버 이름을 뺍니다. 옛 서버의 주소가 적혀 있어 그대로 두면 새 사이트에서 사진이 나오지 않습니다. `/photos/`로 시작하면 옛 서버에서도 열리므로, 돌아갈 때 되돌리지 않습니다. 새 DB에서만 하고, `new.env`의 `PGUSER`와 `PGPASSWORD`를 `api`의 것으로 바꾼 파일(`api-new.env`)로 접속합니다.
+
+```bash
+docker run --rm -i --log-driver none --env-file /root/move/api-new.env -v /etc/jungmanchoo/rds.pem:/etc/jungmanchoo/rds.pem:ro postgres:18 psql -v ON_ERROR_STOP=1 <<'SQL'
+UPDATE product_images SET url = regexp_replace(url, '^https?://[^/]+/photos/', '/photos/') WHERE url ~ '^https?://[^/]+/photos/';
+SELECT count(*) FROM product_images WHERE url LIKE 'http%';   -- 0이어야 합니다
+SQL
+```
+
 ## 사진 옮기기
 앱 서버의 `/srv/jungmanchoo/photos`를 준호의 컴퓨터로 받아 S3에 올립니다. 앱 서버에는 AWS의 열쇠를 두지 않습니다. 서버가 줄여 둔 파일은 새 서버가 다시 만들므로 뺍니다.
 
@@ -140,7 +149,7 @@ aws s3 ls --recursive --summarize s3://버킷/original/photos/ | tail -2   # 개
 | 번호 | 확인 | 기대값 |
 |---|---|---|
 | 1 | 비밀번호 없이 `/`, `/api/products`, `/clerk/health`, `/photos/`의 사진과 3D 파일 | 모두 401 |
-| 2 | 비밀번호를 넣고 같은 주소 | 200. 3D 파일에 `Content-Encoding: gzip` |
+| 2 | 비밀번호를 넣고 같은 주소. 화면은 브라우저의 네트워크 탭까지 | 200. 3D 파일에 `Content-Encoding: gzip`. CSS, JS, 사진에 실패한 것이 없음 |
 | 3 | 휴대폰 데이터로 새 서버의 IP에 80 포트로 접속 | 답이 없음 |
 | 4 | 로그인, 상품, 장바구니, 3D로 입어 보기 | 앱 서버에서와 같음 |
 | 5 | 껄룩이에게 묻기 | 답이 나눠서 나옴. 한꺼번에 나오면 어딘가에서 모으는 것 |
