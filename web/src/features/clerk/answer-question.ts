@@ -3,6 +3,7 @@ import { reviewsOf } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit, guessesLength, isShorts, knowsLength, MAX_HEM_CUT_CM, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, statement } from "@/features/fit/fit-words";
+import { sitAdvice } from "@/features/fit/sit-fit";
 import type { Member } from "@/features/shell/shop-store";
 import type { QuestionGroup } from "./clerk-types";
 
@@ -46,7 +47,7 @@ export function answerQuestion(question: string, product: Product, member: Membe
   const who = member ? `${member.name} 님` : "마네킹";
   if (topic === "size") {
     if (!fit.known) return { known: true, text: `이 옷은 치수를 다 알지 못해서 ${UNKNOWN_FIT}.`, basis: { label: "상품 정보", value: "사이즈표" } };
-    const text = fit.wearable ? `${who}은 ${sizeSubject(size)} 맞아요. ${fitReason(fit)}` : `맞는 사이즈가 없어요. 가장 가까운 ${size}도 ${problemOf(fit)}.`;
+    const text = fit.wearable ? `${who}은 ${sizeSubject(size)} 맞아요. ${[fitReason(fit), sitAdvice(wearer.body, product, fit.garment, wearer.preference)].filter(Boolean).join(" ")}` : `맞는 사이즈가 없어요. 가장 가까운 ${size}도 ${problemOf(fit)}.`;
     return { known: true, text, basis: { label: "치수 계산", value: `${who} 치수와 ${size} 사이즈표를 비교했어요` } };
   }
   if (topic === "hem" && isLongPants && !knowsLength(fit)) return { known: true, text: `네, ${MAX_HEM_CUT_CM}cm까지 줄일 수 있어요. 이 바지는 치수를 다 알지 못해서 얼마나 줄이면 좋은지는 말씀드리기 어려워요.`, basis: { label: "수선 안내", value: "밑단 줄이기" } };
