@@ -4,8 +4,10 @@
 
 ## 배포되는 순서
 1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 폴더의 내용이 올라가 있는 이미지와 같으면 올리지 않아서, 그 서버는 다시 켜지지 않습니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
-2. 앱 서버가 1분마다 새 이미지를 확인해서 바꿔 켭니다. 합친 뒤 10분 안에 반영됩니다.
-3. 새 버전이 90초 안에 켜지지 않으면 이전 버전으로 되돌립니다. 그동안 화면이 최대 2분쯤 멈출 수 있습니다.
+2. 앱 서버가 1분마다 새 이미지를 확인합니다. 새 버전을 옛 버전 옆에 켜고, 켜지면 앞단의 nginx(`front`)가 요청을 새 버전으로 넘깁니다. 옛 버전은 하던 요청이 끝난 뒤에 끕니다(75초까지 기다립니다). 그동안 화면은 끊기지 않습니다. 합친 뒤 10분 안에 반영됩니다.
+3. 새 버전이 90초 안에 켜지지 않으면 새 버전만 지웁니다. 옛 버전은 끄지 않으므로 계속 답합니다.
+
+표를 바꾸면 옛 `api`도 새 표를 잠깐 함께 씁니다. 서버마다 컨테이너 이름은 `jungmanchoo-api-a-1`과 `jungmanchoo-api-b-1`이 번갈아 쓰이고, 평소에는 하나만 켜져 있습니다.
 
 **공유 DB의 표도 함께 바뀝니다.** `api/prisma/migrations/`에 파일이 더해졌으면 새 `api`를 켜기 전에 백업하고 표를 바꿉니다. 실패하면 새 `api`를 켜지 않고 지금 `api`가 계속 답합니다. 칸을 지우거나 이름을 바꾸는 것처럼 값이 사라지거나 지금 `api`가 멈출 수 있는 변경은 자동으로 하지 않습니다. 그런 PR은 합치기 전에 준호에게 알립니다. 무엇을 걸러 내는지는 [`api/prisma/risky.mjs`](../api/prisma/risky.mjs)에, 멈췄을 때 할 일은 [`api/prisma/README.md`](../api/prisma/README.md)의 "자동으로 반영하지 못했을 때"에 있습니다.
 
@@ -32,17 +34,33 @@
 | 지금 백업하기 | `sudo systemctl start jungmanchoo-backup` |
 | 팀원 계정 만들기, 지우기 | `sudo /srv/jungmanchoo/accounts.sh add 이름`, `remove 이름` |
 
-- 배포하는 중에 서버가 꺼지면 그 버전은 실패한 것으로 기록하고 이전 버전을 켭니다. 다시 올리려면 `retry`를 씁니다.
+- 새 버전이 다 켜지기 전에 서버나 배포가 꺼지면 그 버전은 실패한 것으로 기록하고 옛 버전을 그대로 둡니다. 다시 올리려면 `retry`를 씁니다.
 - DB가 꺼졌거나 `clerk.env`가 틀려서 실패했으면, 원인을 고친 뒤 `retry`를 씁니다. 그 폴더가 바뀔 때까지 새 이미지가 올라오지 않아서, 다른 PR을 합쳐도 다시 시도하지 않습니다.
 - Dockerfile의 `node:22-slim` 같은 바탕 이미지의 보안 수정은 그 폴더가 바뀔 때 함께 들어옵니다. 바로 넣으려면 폴더의 파일을 하나 고친 PR을 합칩니다.
-- 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 처음에 한 번 실패하면 그 뒤로는 1분마다 "실패한 새 버전을 건너뜁니다"만 로그에 남습니다.
+- 한 번도 정상으로 켜진 적이 없는 서버는 `restart`로 켜지지 않습니다. 고친 뒤 `retry`를 쓰면 1분 안에 다시 켭니다. 한 번 실패하면 그 뒤로는 1분마다 "실패한 새 버전을 건너뜁니다"만 로그에 남습니다.
 - `clerk.env`를 고쳤으면 바로 `restart clerk`를 실행합니다. 파일이 없으면 껄룩이만 켜지지 않지만, `KEY = 값`처럼 이름 뒤에 빈칸이 있으면 `web`과 `api`의 배포까지 멈춥니다.
 - 배포와 백업의 결과는 팀 워크스페이스 kjg-t1의 "배포" 화면에 나옵니다. 실패하면 준호에게 kjg-t1 알림이 가고, 같은 실패는 하루에 한 번만 알립니다. 앱 서버가 꺼졌거나 타이머가 멈추면 알림은 없고, 화면에 "소식 없음"으로 나옵니다. kjg-t1은 DB 서버에서 돌아서, DB 서버가 꺼지면 둘 다 볼 수 없습니다. 켜진 뒤에 몇 번이고 꺼졌다 켜지는 서버는 알리지 못합니다. 알림이 없어도 `docker ps`에 `healthy`가 아닌 것이 있거나 `/var/backups/jungmanchoo`의 가장 새 파일이 26시간보다 오래됐으면 로그를 확인합니다.
 - `/var/log/jungmanchoo`의 기록은 앱 서버의 다른 계정도 써 넣을 수 있습니다. 정확한 기록은 `sudo journalctl -u jungmanchoo-deploy`로 봅니다.
+- 로그에 "둘 다 켜 둡니다"가 나오면 요청이 새 버전으로 넘어갔는지 확인하지 못한 것입니다. 화면은 계속 답하고, 1분마다 다시 시도합니다. 이때 `rollback`을 쓰면 넘기다 만 새 버전만 버립니다. 계속 나오면 `sudo docker logs jungmanchoo-front-1`을 봅니다.
+- `front`의 오류 기록에는 손님의 주소가 남아서 `/var/log/jungmanchoo`에 두지 않습니다. 관리자가 `sudo journalctl CONTAINER_TAG=jungmanchoo-front`로 봅니다.
 - 팀원이 나가면 Tailscale 공유를 끊고, 정책에서 빼고, 앱 서버와 DB 서버의 계정을 지웁니다.
 
+### 앞단 설정 바꾸기
+`front/default.conf`를 고쳤으면 설치한 뒤 다시 읽게 합니다. 끊기지 않습니다.
+
+```bash
+sudo docker exec jungmanchoo-front-1 nginx -t  # 틀린 곳이 있으면 여기서 멈춥니다
+sudo docker exec jungmanchoo-front-1 nginx -s reload
+```
+
+`compose.yml`의 `front`를 고쳤으면 `front`를 다시 만들어야 합니다. 이때는 화면이 몇 초 끊깁니다. `deploy.sh`는 켜져 있는 `front`를 다시 만들지 않습니다.
+
+```bash
+sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --wait front
+```
+
 ### 발표할 때 자동 배포 끄기
-서버가 새 버전으로 바뀌는 동안은 화면이 잠깐 끊깁니다. 발표하는 동안에는 자동 배포를 끕니다.
+발표하는 동안 화면이 새 버전으로 바뀌지 않게 자동 배포를 끕니다.
 
 ```bash
 # 끄기
@@ -67,7 +85,7 @@ sudo mkdir -p /etc/systemd/system/jungmanchoo-deploy.service.d
 printf '[Service]\nEnvironment="SERVICES=web api"\n' | sudo tee /etc/systemd/system/jungmanchoo-deploy.service.d/no-clerk.conf
 sudo systemctl daemon-reload
 sudo flock /srv/jungmanchoo/state/lock true  # 돌고 있는 배포가 껄룩이를 다시 켜지 않게, 끝날 때까지 기다립니다
-sudo docker stop jungmanchoo-clerk-1
+sudo docker stop $(sudo docker ps -q --filter name=jungmanchoo-clerk-)
 
 # 다시 켜기. 1분 안에 켜집니다
 sudo rm /etc/systemd/system/jungmanchoo-deploy.service.d/no-clerk.conf
@@ -84,13 +102,13 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `web`은 서버 안의 300 포트, `api`는 400 포트, `clerk`는 500 포트로 열리고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `front`가 서버 안의 301 포트로 `web`을, 401 포트로 `api`를, 501 포트로 `clerk`를 열고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
 
 ```bash
 sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --force-recreate photos
-sudo tailscale serve --bg --https=443 http://127.0.0.1:300
-sudo tailscale serve --bg --https=443 --set-path=/api http://127.0.0.1:400
-sudo tailscale serve --bg --https=443 --set-path=/clerk http://127.0.0.1:500
+sudo tailscale serve --bg --https=443 http://127.0.0.1:301
+sudo tailscale serve --bg --https=443 --set-path=/api http://127.0.0.1:401
+sudo tailscale serve --bg --https=443 --set-path=/clerk http://127.0.0.1:501
 sudo tailscale serve --bg --https=443 --set-path=/photos/ http://127.0.0.1:600
 ```
 
@@ -115,9 +133,10 @@ sudo /srv/jungmanchoo/deploy.sh restart api
 | `PORT` | `4100` |
 | `WEB_ORIGIN` | `api.env`와 같은 값 |
 | `DATABASE_URL` | 공유 DB의 `clerk` 계정 주소 |
-| `SHOP_API_URL` | `http://api:4000` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_EXTRA_BODY` | 말하는 AI |
 | `EMBED_BASE_URL`, `EMBED_API_KEY`, `EMBED_MODEL` | 뜻으로 옷을 찾는 모델. 옷을 넣을 때와 같아야 합니다 |
+
+`SHOP_API_URL`은 적지 않습니다. `compose.yml`이 `front`를 거치는 주소로 정합니다.
 
 `/etc/jungmanchoo/alert.env`에는 `ALERT_URL=받는 주소`와 `ALERT_TOKEN=비밀 값` 두 줄을 적습니다. 비밀 값은 kjg-t1 서버의 `DEPLOY_REPORT_TOKEN`과 같아야 합니다. `sudo chmod 600`으로 관리자만 읽게 하고, 둘 다 채팅이나 레포에 올리지 않습니다. 이 파일이 없으면 결과만 보내지 않고 배포와 백업은 그대로 되지만, 1분마다 "보내지 못했습니다"가 로그에 쌓이니 설치하기 전에 적습니다. 설치한 뒤에는 `sudo SERVICE_RESULT=test /srv/jungmanchoo/alert.sh deploy`로 시험 삼아 보내 봅니다. "배포" 화면에 `실패 (test)`가 나오고, 1분 뒤 다음 배포 확인이 끝나면 정상으로 돌아옵니다. 서버에 `jq`와 `curl`이 있어야 합니다.
 

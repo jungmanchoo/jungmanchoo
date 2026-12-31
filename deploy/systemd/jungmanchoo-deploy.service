@@ -9,7 +9,8 @@ Wants=network-online.target
 Type=oneshot
 ExecStart=/srv/jungmanchoo/deploy.sh
 ExecStopPost=-/srv/jungmanchoo/alert.sh deploy
-TimeoutStartSec=15min
+# 셋을 차례로 받고, 켜고(90초까지), 하던 요청을 기다린다(75초까지).
+TimeoutStartSec=20min
 SyslogIdentifier=jungmanchoo-deploy
 # 1분마다 도는 시작과 끝 기록은 남기지 않고, 배포 기록과 오류만 남긴다.
 SyslogLevel=notice
