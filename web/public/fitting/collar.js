@@ -52,11 +52,3 @@ export class Collar{
           const crest=t.clone().addScaledVector(up,.004*size).addScaledVector(out,.003*size),A=crest.clone().addScaledVector(out,.012*size).addScaledVector(up,-.004*size);for(let r=6;r<16;r++){const f=(r-6)/9,g=1-f;put(r,i,crest.clone().multiplyScalar(g*g).addScaledVector(A,2*f*g).addScaledVector(z,f*f))}}}}
     const g=this.mesh.geometry;g.attributes.position.needsUpdate=true;g.computeVertexNormals()}
 }
-/** 재킷처럼 접힌 깃(피팅 서버가 옷과 함께 만든다). 물리 계산에 맡기면 옷 속으로 가라앉으므로, 바로 밑의 천 조각에 붙여 같은 높이로 떠 있게 한다. from: 깃의 첫 점 번호 */
-export class Lapel{
-  constructor(S,geo,from){this.S=S;const P=geo.attributes.position,ix=geo.index.array,tri=[],a=V(),b=V(),c=V(),n=V(),q=V();for(let i=0;i<ix.length;i+=3)if(ix[i]<from&&ix[i+1]<from&&ix[i+2]<from&&P.getY(ix[i])>.6)tri.push([ix[i],ix[i+1],ix[i+2]]);
-    const mid=tri.map(t=>[0,1,2].map(m=>(P.getComponent(t[0],m)+P.getComponent(t[1],m)+P.getComponent(t[2],m))/3));this.on=[];
-    for(let i=from;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);let d=9,k=0;mid.forEach((m,j)=>{const e=(m[0]-x)**2+(m[1]-y)**2+(m[2]-z)**2;if(e<d){d=e;k=j}});const t=tri[k];a.fromBufferAttribute(P,t[0]);b.fromBufferAttribute(P,t[1]).sub(a);c.fromBufferAttribute(P,t[2]).sub(a);n.crossVectors(b,c).normalize();q.set(x,y,z).sub(a);
-      const h=q.dot(n);q.addScaledVector(n,-h);const bb=b.dot(b),bc=b.dot(c),cc=c.dot(c),qb=q.dot(b),qc=q.dot(c),D=bb*cc-bc*bc||1e-12;this.on.push([i,...t.map(v=>S.map[v]),(qb*cc-qc*bc)/D,(qc*bb-qb*bc)/D,h])}}
-  /** F: 화면용 점마다 더할 거리 */
-  fair(F,size){const{x,skin,map}=this.S,a=V(),b=V(),c=V(),n=V();for(const[i,p,q,r,u,v,h]of this.on){a.set(x[3*p],x[3*p+1],x[3*p+2]);b.set(x[3*q],x[3*q+1],x[3*q+2]).sub(a);c.set(x[3*r],x[3*r+1],x[3*r+2]).sub(a);n.crossVectors(b,c).normalize();const k=map[i];for(let m=0;m<3;m++){const e=["x","y","z"][m];F[3*i+m]=a[e]+b[e]*u+c[e]*v+n[e]*h*size-skin[3*k+m]}}}}

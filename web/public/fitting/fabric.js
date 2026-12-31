@@ -10,21 +10,32 @@ export const KIND={
   jersey: {ko:"면 티셔츠",   stretch:22,bend:.12,damp:.90,gsm:180,fuzz:0,  air:4,rough:1},
   sweat:  {ko:"맨투맨 원단", stretch:18,bend:.40,damp:.84,gsm:340,fuzz:0,  air:2,rough:1},
   knit:   {ko:"니트",        stretch:35,bend:.22,damp:.86,gsm:300,fuzz:.22,air:3,rough:3},
+  shirting:{ko:"셔츠 원단",   stretch:5, bend:.42,damp:.86,gsm:140,fuzz:0,  air:4,rough:1},
+  canvas: {ko:"작업복 원단", stretch:3, bend:.88,damp:.80,gsm:340,fuzz:0,  air:2,rough:3},
+  cord:   {ko:"코듀로이",    stretch:4, bend:.72,damp:.82,gsm:330,fuzz:0,  air:2,rough:2},
+  wool:   {ko:"울 재킷 원단",stretch:4, bend:.78,damp:.82,gsm:380,fuzz:0,  air:2,rough:3},
   angora: {ko:"앙골라 니트", stretch:38,bend:.15,damp:.87,gsm:300,fuzz:1.1,air:3,rough:1},
   fur:    {ko:"부츠 털(양털)",stretch:4, bend:.80,damp:.80,gsm:800,fuzz:2.2,air:1,rough:1}};
 
+/** 비스듬히 볼 때 가장자리가 보송하게 밝아지는 정도(가정). 잔털이 있는 천일수록 크다 */
+export const SOFT_EDGE={wool:.55,angora:.6,fur:.6,knit:.45,cord:.4,sweat:.25,suit:.12,jersey:.1};
+/** 상의의 종류. 이름만으로 정한다 */
+const TEE=/티\s*셔츠|t-?shirts?|\btee\b|맨투맨|스[웨웻]트?\s*셔츠|sweat|피케|폴로|카라티/gi,JACKET=/재킷|자켓|블레이저|블루종|코트|점퍼|jacket|blazer|blouson|coat|jumper/i,SHIRT=/셔츠|남방|shirt/i;
+const topKind=(name,cloth)=>{const n=name.replace(TEE,""),denim=/데님|청\s*(?:재킷|자켓|셔츠|남방)|denim/i.test(n),cord=/코듀로이|corduroy|골덴/i.test(n);
+  if(JACKET.test(n))return denim?"denim":cord?"cord":/울|모\s*\d|wool|캐시미어|cashmere/i.test(cloth)?"wool":/정장|수트|suit/i.test(n)?"suit":"canvas";
+  if(SHIRT.test(n))return denim||cord?"cord":"shirting";return"jersey"};
 /** 상품에 말로 적힌 뻣뻣함을 0~1로 바꾼다(가정) */
 export const BEND={부드러움:.15,보통:.4,빳빳함:.9};
 /** p.fabric: 상품마다 따로 적은 {stretch, bend, gsm, from}. from이 "예시"면 시연하려고 채운 값이라 상품에 적힌 값으로 보여 주지 않는다 */
 export function fabricOf(p,item){
   const t=`${p.name} ${p.note||""}`,pull=stretchOf(p);
-  const k=/앙골라/.test(t)?"angora":/니트|스웨터/.test(t)?"knit":/맨투맨|스웻/.test(t)?"sweat":/데님|진(?=\s|$)|청바지|부츠컷/.test(t)?"denim":p.kind==="top"?"jersey":"suit",f={...KIND[k],kind:k,known:[],hand:true};
+  const k=/앙골라/.test(t)?"angora":/니트|스웨터/.test(t)?"knit":/맨투맨|스웻/.test(t)?"sweat":p.kind!=="top"&&/데님|진(?=\s|$)|청바지|부츠컷|denim|jean/i.test(t)?"denim":p.kind==="top"?topKind(p.name,t):"suit",f={...KIND[k],kind:k,known:[],hand:true};
   const own=p.fabric??{};if(own.gsm&&!item?.cloth?.gsm){f.gsm=own.gsm;if(own.from!=="예시")f.known.push("무게")}
   if(item?.cloth?.gsm){f.gsm=item.cloth.gsm;f.known.push("무게")}
   if(item?.cloth?.stretch){f.stretch=item.cloth.stretch*100;f.known.push("신축성")}
   else{f.stretch=pull.pct;f.from=pull.from}/* 쇼핑몰이 말로 적은 것을 숫자로 바꾼 값도 짐작이라 known에 넣지 않는다. 화면에 "약"이 붙는다 */
   f.give=giveOf(p,KIND[k].stretch,item?.cloth?.stretch&&item.cloth.stretch*100);
-  f.bend=BEND[own.bend]??Math.min(1,f.bend*Math.sqrt(f.gsm/KIND[k].gsm));return f}
+  /* 안감을 댄 옷은 더 빳빳하다(가정) */f.bend=BEND[own.bend]??Math.min(1,f.bend*Math.sqrt(f.gsm/KIND[k].gsm)*(p.kind==="top"&&/안감|lining/i.test(p.note??"")?1.15:1));return f}
 
 // 털: 같은 옷을 조금씩 부풀려 여러 겹 겹쳐 그린다. 바깥 겹일수록 털이 성기게 남는다
 export const FUR_VERT="attribute vec2 hair;varying vec2 vHair;\n",
