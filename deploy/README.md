@@ -215,6 +215,6 @@ sudo ./db/compare.sh 옛.env 새.env
 ```bash
 bash deploy/deploy.test.sh
 bash deploy/db.test.sh
-node --test deploy/aws/gate.test.mjs
+node --test deploy/aws/gate.test.mjs deploy/aws/logs.test.mjs
 python3 deploy/aws/photos_test.py
 ```

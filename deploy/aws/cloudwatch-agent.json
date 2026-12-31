@@ -1,0 +1,73 @@
+{
+  "agent": {
+    "metrics_collection_interval": 300
+  },
+  "metrics": {
+    "namespace": "jungmanchoo",
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "aggregation_dimensions": [
+      [
+        "InstanceId"
+      ]
+    ],
+    "metrics_collected": {
+      "disk": {
+        "resources": [
+          "/"
+        ],
+        "measurement": [
+          "used_percent"
+        ],
+        "drop_device": true,
+        "drop_original_metrics": [
+          "used_percent"
+        ]
+      },
+      "mem": {
+        "measurement": [
+          "mem_used_percent"
+        ]
+      }
+    }
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-web.log",
+            "log_group_name": "/jungmanchoo/web",
+            "log_stream_name": "{instance_id}"
+          },
+          {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-api.log",
+            "log_group_name": "/jungmanchoo/api",
+            "log_stream_name": "{instance_id}"
+          },
+          {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-clerk.log",
+            "log_group_name": "/jungmanchoo/clerk",
+            "log_stream_name": "{instance_id}"
+          },
+          {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-deploy.log",
+            "log_group_name": "/jungmanchoo/deploy",
+            "log_stream_name": "{instance_id}"
+          },
+          {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-backup.log",
+            "log_group_name": "/jungmanchoo/backup",
+            "log_stream_name": "{instance_id}"
+          },
+          {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-small.log",
+            "log_group_name": "/jungmanchoo/small",
+            "log_stream_name": "{instance_id}"
+          }
+        ]
+      }
+    }
+  }
+}

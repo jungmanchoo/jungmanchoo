@@ -19,10 +19,16 @@ Parameters:
     Type: String
     Default: ""
     Description: Certificate for SiteName in us-east-1.
+  AlertEmail:
+    Type: String
+    Default: ""
+    AllowedPattern: ^([^@ ]+@[^@ ]+\.[^@ ]+)?$
+    Description: Address that gets alarm and budget mail. Empty creates neither.
 
 Conditions:
   HasGroup: !Not [!Equals [!Ref CloudFrontGroupId, ""]]
   HasName: !Not [!Equals [!Ref SiteName, ""]]
+  HasAlerts: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Rules:
   NameNeedsCertificate:
@@ -113,6 +119,20 @@ Resources:
               - {Effect: Allow, Action: "s3:ListBucket", Resource: !GetAtt Photos.Arn}
               - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Photos.Arn}/*"}
               - {Effect: Allow, Action: ["s3:PutObject", "s3:DeleteObject"], Resource: !Sub "${Photos.Arn}/small/*"}
+              # CloudWatch agent. 그룹은 스택이 만들어서 그룹을 만들거나 보관 기간을 바꾸는 권한은 주지 않는다.
+              - Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:PutLogEvents"]
+                Resource:
+                  - !GetAtt WebLogs.Arn
+                  - !GetAtt ApiLogs.Arn
+                  - !GetAtt ClerkLogs.Arn
+                  - !GetAtt DeployLogs.Arn
+                  - !GetAtt BackupLogs.Arn
+                  - !GetAtt SmallLogs.Arn
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition: {StringEquals: {"cloudwatch:namespace": !Ref "AWS::StackName"}}
   ServerProfile:
     Type: AWS::IAM::InstanceProfile
     Properties: {Roles: [!Ref ServerRole]}
@@ -383,6 +403,143 @@ Resources:
                 Resource: !GetAtt Photos.Arn
                 Condition: {StringLike: {"s3:prefix": "original/photos/3d/*"}}
               - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Photos.Arn}/original/photos/3d/*"}
+
+  # 로그. cloudwatch-agent.json이 /var/log/jungmanchoo의 파일을 여기로 보낸다.
+  WebLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/web", RetentionInDays: 14}
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/api", RetentionInDays: 14}
+  ClerkLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/clerk", RetentionInDays: 14}
+  DeployLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/deploy", RetentionInDays: 14}
+  BackupLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/backup", RetentionInDays: 14}
+  SmallLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/small", RetentionInDays: 14}
+
+  # 알림. AlertEmail을 적을 때만 만든다. 지표 disk_used_percent와 mem_used_percent는 agent가 보낸다.
+  Alerts:
+    Type: AWS::SNS::Topic
+    Condition: HasAlerts
+    Properties:
+      Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]
+  DiskAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: Root disk is above 80 percent
+      Namespace: !Ref AWS::StackName
+      MetricName: disk_used_percent
+      Dimensions: [{Name: InstanceId, Value: !Ref Server}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Alerts]
+  MemoryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: Memory is above 90 percent for 15 minutes
+      Namespace: !Ref AWS::StackName
+      MetricName: mem_used_percent
+      Dimensions: [{Name: InstanceId, Value: !Ref Server}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 90
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Alerts]
+  # 서버가 꺼지거나 agent가 죽으면 위의 두 알림은 조용하다. 디스크 지표가 끊긴 것을 따로 본다.
+  SilentAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: No disk metric for 30 minutes (server or agent is down)
+      Namespace: !Ref AWS::StackName
+      MetricName: disk_used_percent
+      Dimensions: [{Name: InstanceId, Value: !Ref Server}]
+      Statistic: SampleCount
+      Period: 300
+      EvaluationPeriods: 6
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Alerts]
+  StatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: EC2 status check failed
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{Name: InstanceId, Value: !Ref Server}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Alerts]
+  DbStorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: RDS free storage is under 4 GB
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{Name: DBInstanceIdentifier, Value: !Ref Db}]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 4294967296
+      ComparisonOperator: LessThanThreshold
+      AlarmActions: [!Ref Alerts]
+  # 줄 앞에는 rsyslog가 붙인 시각과 "jungmanchoo-small[번호]: "가 있다. 그 바로 뒤가 FAIL인 줄만 센다.
+  SmallFailures:
+    Type: AWS::Logs::MetricFilter
+    Condition: HasAlerts
+    Properties:
+      LogGroupName: !Ref SmallLogs
+      FilterPattern: '"]: FAIL "'
+      MetricTransformations: [{MetricNamespace: !Ref "AWS::StackName", MetricName: small_failures, MetricValue: "1"}]
+  SmallAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: The job that makes small photos failed
+      Namespace: !Ref AWS::StackName
+      MetricName: small_failures
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  # 계정 전체의 한 달 비용. 크레딧을 빼고 세지 않으면 크레딧이 남은 동안에는 0달러라 알리지 않는다.
+  # 이름을 정하지 않는다. 받는 주소를 바꾸면 새로 만들고 지우는데, 이름이 같으면 실패한다.
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlerts
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 100, Unit: USD}
+        CostTypes: {IncludeCredit: false, IncludeRefund: false}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
 
 Outputs:
   VpcId: {Value: !Ref Vpc}
