@@ -20,7 +20,7 @@ let tab="size";const Z={},fixed=new Set(),own_=()=>tab==="follow"||tab==="wear",
 const ease=(g,id,z,k)=>D.items[`${g}/${id}_${z}`]?.fit?.[k]?.ease,sizesOf=(g,id,k)=>(by(id).by[g]??[]).map(z=>[z,ease(g,id,z,k)]).filter(q=>q[1]!=null).sort((a,b)=>a[1]-b[1]);
 // 추천 기준은 상품 화면과 같다(fit-rule.js). 맞는 것이 없으면 작지 않은 것 중 가장 작은 것, 모두 작으면 가장 큰 것을 입힌다
 const bad=(g,z)=>misfit(D.items[`${g}/${LOW}_${z}`]?.fit),nearest=g=>{const L=sizesOf(g,LOW,"waist").map(q=>q[0]);return L.find(z=>!bad(g,z)?.small)??L.at(-1)};
-const LOW=SAME.bottom,small=e=>e<-.5,label=(g,z)=>C.advice?.[`${g}/${LOW}`]?.sizes?.[z]?.label??"",/* 엔진이 아직 견주지 않은 사이즈는 허리가 6.5cm 넘게 크면 흘러내릴 수 있다고 본다(엔진이 흘러내린다고 한 가장 작은 여유) */loose=(g,z)=>label(g,z)?/흘러내|벗겨/.test(label(g,z)):ease(g,LOW,z,"waist")>=6.5,top1=(g,z)=>hardest(g,[`${LOW}_${z}`]);
+const LOW=SAME.bottom,small=e=>e<WAIST[0],label=(g,z)=>C.advice?.[`${g}/${LOW}`]?.sizes?.[z]?.label??"",/* 엔진이 아직 견주지 않은 사이즈는 허리가 6.5cm 넘게 크면 흘러내릴 수 있다고 본다(엔진이 흘러내린다고 한 가장 작은 여유) */loose=(g,z)=>label(g,z)?/흘러내|벗겨/.test(label(g,z)):ease(g,LOW,z,"waist")>=6.5,top1=(g,z)=>hardest(g,[`${LOW}_${z}`]);
 const size=g=>Z[g]??verdict(g).z[0]??nearest(g)/* 처음에는 저마다 추천 사이즈를 입는다 */,pick=g=>({top:"",ts:"",bottom:LOW,size:size(g)});
 // 엔진이 계산한 동작 가운데 천이 몸을 가장 세게 누르는 곳. 어깨는 옷 무게, 아래팔은 추정한 소매통이라 뺀다
 const DO={걷기:"걸을 때",계단:"계단에서",앉기:"앉을 때",뛰기:"뛸 때","팔 앞으로":"팔을 뻗을 때",서기:"서 있을 때"};
@@ -36,7 +36,7 @@ function verdict(g){const all=sizesOf(g,LOW,"waist").map(q=>q[0]),ok=all.filter(
  const d=m.s!=null&&A.s!=null?m.s-A.s:0;if(d>=1.5)return only(`<b>착용감으로 보면 ${m.z}</b> 덜 조이지만 ${d.toFixed(1)}cm 더 흘러내려요`,m.z);
  return{z:[a,m.z],bySize:a,byFeel:m.z,top:T("몸에 붙게",a)+T("덜 조이게",m.z),why:[one,`<b>착용감으로 보면 ${m.z}</b> 가장 덜 조여요 (${a} ${kp(A.k)}, ${m.z} ${kp(m.k)})`]}}
 // 수선할 곳: 몸보다 작은 곳은 늘리고, 허리가 2cm 넘게 남으면 줄인다
-const mends=(g,z)=>[["waist","허리"],["hip","힙"],["thigh","통"]].flatMap(([k,ko])=>{const f=D.items[`${g}/${LOW}_${z}`]?.fit?.[k];return!f?[]:f.ease<-.5?[`${ko} 늘림 ${(-f.ease).toFixed(1)}cm`]:k==="waist"&&f.ease>2?[`${ko} 줄임 ${f.ease.toFixed(1)}cm`]:[]});
+const mends=(g,z)=>[["waist","허리"],["hip","힙"],["thigh","통"]].flatMap(([k,ko])=>{const f=D.items[`${g}/${LOW}_${z}`]?.fit?.[k];return!f?[]:f.ease<(k==="waist"?WAIST[0]:-.5)?[`${ko} 늘림 ${(-f.ease).toFixed(1)}cm`]:k==="waist"&&f.ease>2?[`${ko} 줄임 ${f.ease.toFixed(1)}cm`]:[]});
 // 여유(cm) = 옷 치수 - 몸 치수. 좋고 나쁨이 없는 말만 쓴다.
 const word=v=>v<WAIST[0]?"붙는 핏":v<WAIST[1]?"딱 맞는 핏":v<WAIST[2]?"여유 있는 핏":"넉넉한 핏",cm=v=>`${v<0?"":"+"}${+v.toFixed(1)}cm`;
 const line=(p,name,extra="")=>`<p>${p?.photo?`<img src="${p.photo}" alt="">`:"<s></s>"}<span>${name}${extra}</span></p>`;

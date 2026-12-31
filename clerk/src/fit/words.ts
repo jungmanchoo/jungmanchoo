@@ -1,6 +1,6 @@
 import type { Basis } from "../contract.js";
 import type { BodyPart, BodyProfile, Garment, SizePart } from "../garment.js";
-import { bestOf, blockerOf, fitSizes, mainPart, MAX_HEM_CUT_CM, rivalOf, type RoomPart, type SizeFit } from "./room.js";
+import { bestOf, blockerOf, fitSizes, mainPart, MAX_HEM_CUT_CM, rivalOf, WAIST_LOW_CM, type RoomPart, type SizeFit } from "./room.js";
 
 export type SizeAnswer = { text: string; basis?: Basis; /** 맞는 사이즈. 없거나 모르면 null */ size: string | null; /** 입어 볼 때 줄여서 보여 줄 길이 */ hemCutCm: number; /** 애매해서 함께 권하는 사이즈 */ second?: { size: string; hemCutCm: number } };
 
@@ -29,8 +29,9 @@ export const findSize = (garment: Garment, asked = "") =>
   asked.trim() ? garment.sizes.find((row) => row.size.toUpperCase() === asked.trim().toUpperCase()) ?? garment.sizes.find((row) => plainSize(row.size) === plainSize(asked)) ?? garment.sizes.find((row) => withoutW(row.size) === plainSize(asked)) : undefined;
 
 const roomOf = (fit: SizeFit, part: RoomPart) => fit.rooms.find((room) => room.part === part)!.cm;
-function amount(cm: number, form: "고" | "아요"): string {
-  if (cm === 0) return `딱 맞${form}`;
+/** 허리는 화면처럼, 조금 작아도 맞는 옷이면 "작아요" 대신 "딱 맞아요"라고 한다. */
+function amount(part: RoomPart, cm: number, form: "고" | "아요"): string {
+  if (cm === 0 || (part === "waist" && cm < 0 && cm >= WAIST_LOW_CM)) return `딱 맞${form}`;
   return cm > 0 ? `${cm}cm 남${form}` : `${-cm}cm 작${form}`;
 }
 
@@ -43,7 +44,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   const { waistBanding } = garment.facts;
   /** 고무줄 허리는 적힌 치수보다 늘어나므로, 작다고만 하면 입을 수 있는 옷을 못 입는다고 알게 된다. */
   const bandNote = (part: RoomPart, shown: SizeFit[]) =>
-    waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < 0) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
+    waistBanding && !waistBanding.startsWith("없음") && part === "waist" && shown.some((fit) => roomOf(fit, part) < WAIST_LOW_CM) ? ["허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요."] : [];
   const basisOf = (part: RoomPart, shown: SizeFit[]): Basis => ({ label: `${partNames[part]} 여유`, value: shown.map((fit) => `${fit.size} ${roomOf(fit, part)}cm`).join(", ") });
   const measureNote = (part: RoomPart, shown: SizeFit[]) => {
     const rows = garment.sizes.filter((row) => shown.some((fit) => fit.size === row.size));
@@ -78,7 +79,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
   const rival = rivalOf(fits, best);
   /** 권하는 사이즈. 애매하면 둘이고, 사이즈표의 순서를 따른다. */
   const picks = rival ? fits.filter((fit) => fit === best || fit === rival) : [best];
-  const difference = picks.map((fit, at) => `${topic(fit.size)} ${at === 0 ? `${subject(partNames[main])} ` : ""}${amount(roomOf(fit, main), at === 0 ? "고" : "아요")}`).join(", ") + ".";
+  const difference = picks.map((fit, at) => `${topic(fit.size)} ${at === 0 ? `${subject(partNames[main])} ` : ""}${amount(main, roomOf(fit, main), at === 0 ? "고" : "아요")}`).join(", ") + ".";
   let shown: SizeFit[];
   /** 물어본 사이즈를 못 입게 하는 부위. 근거에 허리나 가슴 대신 이 부위를 보여 준다. */
   let blockedPart: RoomPart = main;
@@ -91,7 +92,7 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     shown = other ? [other] : [];
     const problem = other && problemOf(other);
     if (problem) { blockedPart = problem.part; named.add(problem.part); }
-    said.push(problem ? `${topic(onSale)} ${problem.problem}.` : other ? `${topic(onSale)} ${subject(partNames[main])} ${amount(roomOf(other, main), "아요")}.` : `${topic(onSale)} ${partNames[main]} 치수가 적혀 있지 않아요.`);
+    said.push(problem ? `${topic(onSale)} ${problem.problem}.` : other ? `${topic(onSale)} ${subject(partNames[main])} ${amount(main, roomOf(other, main), "아요")}.` : `${topic(onSale)} ${partNames[main]} 치수가 적혀 있지 않아요.`);
     said.push(rival ? `손님에게는 ${and(picks[0]!.size)} ${subject(picks[1]!.size)} 맞아요. ${difference}` : `손님에게는 ${subject(best.size)} 맞아요.`);
   } else {
     const at = fits.indexOf(best);
@@ -99,11 +100,11 @@ export function sizeAnswer(profile: BodyProfile, garment: Garment, asked?: strin
     shown = rival ? picks : next ? [best, next] : [best];
     if (wanted && onSale === undefined) said.push(`이 옷에는 ${wanted} 사이즈가 없어요.`);
     said.push(rival ? `${and(picks[0]!.size)} ${picks[1]!.size} 둘 다 맞아요.` : `${subject(best.size)} 맞아요.`);
-    const own = `${subject(partNames[main])} ${amount(roomOf(best, main), next ? "고" : "아요")}`;
+    const own = `${subject(partNames[main])} ${amount(main, roomOf(best, main), next ? "고" : "아요")}`;
     // 바로 앞에서 말한 부위(허리, 가슴)가 문제면 줄여 말하고, 다른 부위가 문제면 어디가 왜 안 맞는지 말한다.
     const problem = next && problemOf(next);
     if (!rival && problem && !problem.isPlain) named.add(problem.part);
-    said.push(rival ? difference : next ? `${own}, ${topic(next.size)} ${problem && !problem.isPlain ? problem.problem : amount(roomOf(next, main), "아요")}.` : `${own}.`);
+    said.push(rival ? difference : next ? `${own}, ${topic(next.size)} ${problem && !problem.isPlain ? problem.problem : amount(main, roomOf(next, main), "아요")}.` : `${own}.`);
   }
 
   said.push(...bandNote(main, shown));

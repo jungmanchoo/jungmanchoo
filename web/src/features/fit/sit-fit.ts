@@ -66,8 +66,10 @@ const hasElasticWaist = ({ name, note }: Product) => /(?<!(?:밑단|발목)\s*)(
 
 /** 예: "앉으면 엉덩이가 2cm쯤 모자라서 조일 수 있어요. 오래 앉는 날에는 L도 비교해 보세요." 말할 수 없으면 null */
 export function sitAdvice(body: Body, product: Product, garment: Garment, preference: FitPreference): string | null {
+  if (!measureFit(body, garment, preference).wearable) return null;
   const seat = tightestSeat(body, garment);
-  if (!seat || !measureFit(body, garment, preference).wearable) return null;
+  // 엉덩이 치수가 없으면 조이는지는 모르지만, 밑위는 말할 수 있다.
+  if (!seat) return riseAdvice(body, garment).trim() || null;
   const about = garment.estimated.some((part) => part === "waistFlatCm" || part === "hipFlatCm") ? "추정한 치수로는 " : "";
   const rise = riseAdvice(body, garment);
   if (seat.room >= SNUG_CM) return `${about}앉아도 허리와 엉덩이가 조이지 않아요.${rise}`;

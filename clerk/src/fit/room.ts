@@ -16,6 +16,8 @@ const chestTarget: Record<FitPreference, number> = { snug: 7, relaxed: 14, overs
 const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversized: 16 };
 /** 고를 때 가장 좋게 보는 허리 여유. 까닭은 화면의 fit-rules.ts에 적었다. */
 const WAIST_TARGET_CM = 0.5;
+/** 바지와 치마의 허리는 몸보다 이만큼 작은 것까지 딱 맞는다고 본다. 화면의 waistSteps와 같다. */
+export const WAIST_LOW_CM = -2;
 /** 겉옷은 안에 옷을 껴입으므로 고를 때만 이만큼 더 본다. */
 const OUTER_EXTRA_CM = 8;
 /** 몸의 어깨는 뼈 끝 사이를 곧게 잰 값이고 옷의 어깨는 등을 따라 잰 값이라 이만큼 더하고 견준다. 까닭은 화면의 fit-rules.ts에 적었다. */
@@ -41,7 +43,7 @@ function easeOf(body: Body, row: SizeRow, kind: Kind, part: RoomPart): number | 
 /** 이 사이즈를 못 입게 하는 부위. 입을 수 있으면 null */
 export function blockerOf(body: Body, row: SizeRow, kind: Kind): "waist" | "hip" | "chest" | null {
   const waist = easeOf(body, row, kind, "waist"), chest = easeOf(body, row, kind, "chest"), hip = easeOf(body, row, kind, "hip");
-  if (waist !== null && (waist < -2 || waist >= 8)) return "waist";
+  if (waist !== null && (waist < WAIST_LOW_CM || waist >= 8)) return "waist";
   if (chest !== null && chest < 3) return "chest";
   return hip !== null && hip < 1 ? "hip" : null;
 }

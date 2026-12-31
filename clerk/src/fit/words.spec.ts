@@ -160,6 +160,13 @@ describe("sizeAnswer", () => {
     expect(sizeAnswer(shopper({ waistGirthCm: 95 }), slacks(() => ({ guessed: ["waistFlatCm"] }))).text).toContain(NOTE);
     expect(sizeAnswer(measured(), slacks(() => ({ guessed: ["hipFlatCm"] }))).text).not.toContain("짐작");
   });
+  it("허리가 2cm 작은 것까지는 화면처럼 딱 맞는다고 한다", () => {
+    const text = (waistGirthCm: number) => sizeAnswer(measured({ waistGirthCm, hipGirthCm: 97 }), slacks()).text;
+    const girth = slacks().sizes.find((row) => row.size === "M")!.waistFlatCm! * 2;
+    for (const less of [1, 2]) expect(text(girth + less)).toMatch(/^M이 맞아요\. 허리가 딱 맞고, L은 \d+cm 남아요\./);
+    expect(text(girth + 3)).toMatch(/M은 3cm 작아요|L이 맞아요/);
+    expect(text(girth + 3)).not.toMatch(/M이 맞아요/);
+  });
   it("고무줄 허리는 늘어날 수 있다고 함께 말한다", () => {
     const banded = (waistBanding: string) => ({ ...slacks(), facts: { waistBanding } });
     const NOTE = "허리가 고무줄이라 늘어나지만, 얼마나 늘어나는지는 적혀 있지 않아요.";

@@ -57,3 +57,7 @@ test("뒤밑위가 앞밑위보다 조금만 길면 앉을 때 뒤가 내려갈 
   assert.match(say([pants("M", 3, 7, { frontRiseCm: 31, backRiseCm: 37 })]), /뒤밑위가 짧은 편이라/);
   assert.doesNotMatch(say([pants("M", 3, 7, { frontRiseCm: 31, backRiseCm: 41 })]), /뒤밑위/);
 });
+test("엉덩이 치수가 없어도 밑위는 말하고, 조이는지는 말하지 않는다", () => {
+  assert.equal(say([pants("M", 3, 7, { hipFlatCm: null, frontRiseCm: 25 })]), "밑위가 짧아서 허리선이 허리보다 6cm쯤 아래에 오고, 앉으면 뒤쪽이 더 내려갈 수 있어요.");
+  assert.equal(say([pants("M", 3, 7, { hipFlatCm: null, frontRiseCm: 31 })]), null);
+});
