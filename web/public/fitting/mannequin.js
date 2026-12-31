@@ -92,10 +92,22 @@ const TIDY=8,ROUND=2.3,sole=y=>y-.022*(1-smooth(y,0,.05));
 /** 긴 바지의 밑단을 뚫고 나오지 않게, 발은 조금 뒤에 있는 것으로 그린다 */
 export const BACK="{vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.075*(1.-smoothstep(.06,.1,position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;}";
 /** 신발(putShoes) 자리에 마네킹의 앞코를 놓는다. 발목뼈에 붙어 함께 움직이는 것은 신발과 같다 */
-export function feet(shoes,body){for(const mesh of shoes){if(mesh.userData.toe)continue;mesh.geometry.computeBoundingSphere();const toe=body.userData.toes?.[mesh.geometry.boundingSphere.center.x>0?1:-1];if(!toe)continue;mesh.userData.toe=true;
+export function feet(shoes,body){for(const mesh of shoes){if(mesh.userData.toe)continue;mesh.geometry.computeBoundingSphere();const toe=body.userData.toes?.[mesh.geometry.boundingSphere.center.x>0?1:-1];if(!toe)continue;mesh.userData.toe=toe;
     const N=22,M=40,pos=[],ix=[];for(let i=0;i<=N;i++){const z=toe.from+(toe.to-toe.from)*Math.sin(Math.PI/2*i/N),[cx,w,lo,hi]=toe.slice(z);for(let k=0;k<M;k++){const a=2*Math.PI*k/M,c=Math.cos(a),s=Math.sin(a);pos.push(cx+w*Math.sign(c)*Math.abs(c)**(2/ROUND),sole((lo+hi)/2+(hi-lo)/2*Math.sign(s)*Math.abs(s)**(2/ROUND)),z);if(i<N){const b=i*M+(k+1)%M,d=i*M+k;ix.push(d,b,d+M,b,b+M,d+M)}}}
     const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();const n=g.attributes.normal;for(let k=0;k<M;k++){n.setXYZ(k,n.getX(M+k),n.getY(M+k),n.getZ(M+k));n.setXYZ(N*M+k,0,0,1)}
-    mesh.geometry.dispose();mesh.geometry=g;mesh.material.dispose();mesh.material=new T.MeshStandardMaterial({color:COLOR,roughness:1});mesh.material.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+BACK)}}}
+    mesh.geometry.dispose();mesh.geometry=g;mesh.material.dispose();mesh.material=new T.MeshStandardMaterial({color:COLOR,roughness:1});mesh.material.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+/* 바지 앞으로 나온 앞코 끝은 뒤로 물리지 않는다. 물리면 밑단이 앞코를 덮고 발의 옆만 비죽 나온다 */BACK.replace(".075*",`.075*(1.-smoothstep(${(toe.from+.35*(toe.to-toe.from)).toFixed(4)},${(toe.from+.7*(toe.to-toe.from)).toFixed(4)},position.z))*`))}}}
+
+/** 바지 앞밑단을 앞코 위에 얹는다. 천 계산은 발가락의 윗면만 막아서, 처음부터 발보다 아래에 있던 밑단은 앞코가 뚫고 나온 채로 남았다. 화면에 그리는 점만 옮긴다.
+    y: 점 자리(x,y,z를 이어 적은 것), near: 점마다 이웃 점. 앞코에 걸린 만큼 올리고, 그 높이를 이웃으로 조금씩 옅게 퍼뜨려 둘레의 천이 함께 접혀 올라가게 한다 */
+const inv=new T.Matrix4(),pt=new T.Vector3(),mv=new T.Vector3(),toW=new T.Matrix3();let up=new Float32Array(0),was=up;
+export function instep(y,shoes,near){const n=y.length;if(up.length!==n){up=new Float32Array(n);was=new Float32Array(n)}up.fill(0);let any=false;const low=[];for(let i=0;i<n;i+=3)if(y[i+1]<.5)low.push(i);
+  for(const m of shoes){const toe=m.userData.toe;if(!toe||!m.visible)continue;m.updateWorldMatrix(true,false);inv.copy(m.matrixWorld).invert();toW.setFromMatrix4(m.matrixWorld);
+    for(const i of low){pt.fromArray(y,i).applyMatrix4(inv);if(pt.z<toe.from-.045||pt.z>toe.to+.004||pt.y>.13)continue;const[cx,w,lo,hi]=toe.slice(Math.min(pt.z,toe.to-.004)),W=w+.007,u=Math.abs(pt.x-cx)/W;if(u>=1)continue;
+      const top=sole((lo+hi)/2+(hi-lo)/2*(1-u**ROUND)**(1/ROUND))+.004,d=top-pt.y;if(d<=0)continue;/* 가운데에 걸린 천은 위로, 발 옆면에 가까운 천은 옆으로 비켜난다. 옆까지 들어 올리면 옆 밑단이 함께 들려 발이 다 드러난다 */const over=1-smooth(u,.45,.8),k=smooth(pt.z,toe.from-.045,toe.from-.01);
+      mv.set((pt.x<cx?-1:1)*(1-u)*W*(1-over)*k,d*over*k,0).applyMatrix3(toW).toArray(up,i);any=true}}
+  if(!any)return;was.set(up);for(let t=0;t<8;t++)for(const i of low){const b=near[i/3];if(!b.length||was[i]||was[i+1]||was[i+2])continue;for(let c=0;c<3;c++){let q=0;for(const k of b)q+=up[3*k+c];up[i+c]=.9*q/b.length}}
+  /* 걸린 천과 비켜난 천의 경계가 톱니처럼 꺾이지 않게 고른다 */for(let t=0;t<5;t++)for(const i of low){const b=near[i/3];if(b.length)for(let c=0;c<3;c++){let q=0;for(const k of b)q+=up[3*k+c];up[i+c]=.35*up[i+c]+.65*q/b.length}}
+  for(const i of low)for(let c=0;c<3;c++)y[i+c]+=up[i+c]}
 
 /** 옷 사진의 밝기(0~1). 어울리는 무채색을 고를 때 쓴다 */
 export const lightness=c=>.3*c.r+.59*c.g+.11*c.b;
