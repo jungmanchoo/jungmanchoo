@@ -168,6 +168,8 @@ far() { # roles.sh에 넘길 말
 }
 login() { docker exec -e PGPASSWORD="$(awk -v n="$1" '$1 == n {print $2}' "$work/far-passwords")" "$DB_NAME-rds" psql -qAtX -v ON_ERROR_STOP=1 -h "$(address "$DB_NAME-rds")" -U "$1" -d jungmanchoo -c "$2" 2>&1; }
 pass "RDS에 계정을 만들고, 다시 실행해도 됨" "$(exit_of far setup)-$(exit_of far setup)" 0-0
+rds postgres <<< 'DROP DATABASE jungmanchoo WITH (FORCE)'
+pass "데이터베이스를 지우고 다시 만들어도 백업 계정이 접속함" "$(exit_of far setup)-$(login backup 'SELECT 1')" 0-1
 login api 'CREATE TABLE products (id int); CREATE TABLE users (id int)'
 pass "RDS에서도 껄룩이는 products만 읽음" "$(exit_of far clerk)-$(login clerk 'SELECT count(*) FROM products')-$(login clerk 'SELECT * FROM users' | grep -c 'permission denied')" 0-0-1
 far add yuna >/dev/null

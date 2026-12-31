@@ -73,7 +73,9 @@ SQL
     # 바꿔 켜는 동안에는 새 api와 옛 api가 접속을 10개씩 쓴다. 표는 새 api를 켜기 전에 바꾼다.
     create_member api 20
     # 팀원이 행 단위 보안을 켜도 백업은 전부 읽는다.
-    create_login backup 2 'GRANT pg_read_all_data TO backup; ALTER ROLE backup BYPASSRLS; GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
+    create_login backup 2 'GRANT pg_read_all_data TO backup; ALTER ROLE backup BYPASSRLS;'
+    # 데이터베이스만 지우고 다시 만들면 계정은 이미 있다. 그래서 만들 때가 아니라 매번 준다.
+    sql jungmanchoo <<< 'GRANT CONNECT ON DATABASE jungmanchoo TO backup;'
     ;;
   clerk)
     # 껄룩이 서버의 계정. team에 넣지 않고, 자기 schema에만 쓰고 쇼핑몰 표는 products만 읽게 한다.
