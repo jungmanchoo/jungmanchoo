@@ -346,6 +346,8 @@ Resources:
             ViewerProtocolPolicy: redirect-to-https
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            # 앞단이 손님의 주소가 없는 요청을 막는다. 캐시를 나누는 기준에는 들어가지 않는다.
+            OriginRequestPolicyId: 33f36d7e-f396-46d9-90e0-52428a34d9dc # AllViewerAndCloudFrontHeaders-2022-06
             FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
           # 기본은 원본 하나로 둔다. origin group으로 두면 Gate가 고를 때 502가 난다.
           - PathPattern: /photos/*
