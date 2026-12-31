@@ -74,7 +74,7 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - `POST /me/body/photos`는 저장된 `info`와 사진 두 장을 11번의 체형 분석 서버로 보내고, `photoParts`에 있는 부위만 `photo`로 저장합니다. 직접 잰 값(`measuredParts`)과 짐작한 값은 그대로 두고, `photoParts`에 없는 부위의 옛 `photo` 줄도 그대로 둡니다. 답은 200이고 `BodyProfile`입니다.
 - 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
 - 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
-- 체형 서버에 닿지 못하거나, 30초 안에 답이 없거나, 답의 모양이 틀리면 503 `BODY_SERVER_UNAVAILABLE`입니다.
+- 체형 서버에 닿지 못하거나, 60초 안에 답이 없거나, 답의 모양이 틀리면 503 `BODY_SERVER_UNAVAILABLE`입니다.
 - 사진은 저장하지 않습니다. 사진과 치수는 로그에 남기지 않습니다.
 - 동시에 체형 서버의 답을 기다리는 요청은 5개까지 받습니다. 넘으면 429 `TOO_MANY_REQUESTS`입니다.
 
