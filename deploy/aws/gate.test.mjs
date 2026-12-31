@@ -108,7 +108,9 @@ test("팀원은 AWS에 들어올 수 있고, 자기 계정 말고는 고치지 �
   ]);
   assert.equal(team.match(/Effect: Allow/g).length, 8);
   // 원본 사진 폴더만 연다. 줄인 사진(small/)과 버킷 전체는 열지 않는다.
-  assert.deepEqual(team.match(/\$\{Photos\.Arn\}[^"]*/g), ["${Photos.Arn}/original/photos/*"]);
+  assert.ok(team.includes('Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Photos.Arn}/original/photos/*"}\n'));
+  // 다른 곳에서 이 그룹에 정책을 더하지 않는다. 한 번은 Outputs의 TeamGroup이다.
+  assert.equal(stack.match(/!(Ref|GetAtt) Team\b|\$\{Team[.}]/g).length, 1);
   assert.match(team, /Action: s3:ListBucket\n +Resource: !GetAtt Photos\.Arn\n +Condition: \{StringLike: \{"s3:prefix": "original\/photos\/\*"\}\}\n/);
   assert.match(team, /ResyncMFADevice"\]\n +Resource: !Sub "arn:aws:iam::\$\{AWS::AccountId\}:user\/\$\{!aws:username\}"\n/);
 });
