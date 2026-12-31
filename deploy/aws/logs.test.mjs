@@ -83,3 +83,14 @@ test("AlertEmail이 비어 있으면 알림과 예산을 만들지 않는다", (
   for (const [, id, , next] of made) assert.equal(next, "    Condition: HasAlerts", id);
   assert.match(stack, /^  AlertEmail:\n    Type: String\n    Default: ""$/m);
 });
+
+test("대시보드에 알림이 모두 나오고, 그리는 지표가 있는 것이다", () => {
+  const [, text] = resource("Dashboard").match(/DashboardBody: !Sub \|\n([\s\S]+)/);
+  const [alarms, ...graphs] = JSON.parse(text).widgets;
+  const made = [...stack.matchAll(/^  (\w+):\n    Type: AWS::CloudWatch::Alarm$/gm)].map(([, name]) => `\${${name}.Arn}`);
+  assert.deepEqual([...alarms.properties.alarms].sort(), made.sort());
+  const ours = graphs.flatMap(({ properties }) => properties.metrics).filter(([space]) => space === "${AWS::StackName}").map(([, name]) => name);
+  assert.deepEqual(ours.sort(), ["api_errors", "disk_used_percent", "mem_used_percent", "small_failures"]);
+  for (const name of ours) assert.match(stack, new RegExp(`MetricName: ${name}\\b`));
+  for (const { properties } of graphs) assert.equal(properties.region, properties.metrics[0][0] === "AWS/CloudFront" ? "us-east-1" : "${AWS::Region}", properties.title);
+});
