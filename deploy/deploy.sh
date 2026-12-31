@@ -157,6 +157,14 @@ settle() {
   fi
 }
 
+# 새 api는 첫 요청에 DB에 접속하고 코드를 읽느라 앱 서버에서 10초 넘게 걸린다. 손님보다 먼저 한 번 물어 둔다.
+# /health는 DB를 보지 않아 이것을 대신하지 못한다. DB가 멈춘 것은 이미지 탓이 아니므로 답하지 못해도 넘긴다.
+warm() {
+  [[ $1 == api ]] || return 0
+  docker exec "$2" node -e "fetch('http://127.0.0.1:4000/products?limit=1', { signal: AbortSignal.timeout(60000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" ||
+    echo "$1: 새 버전이 상품을 답하지 못했지만 요청을 넘깁니다. DB와 로그를 확인하세요."
+}
+
 # 비어 있는 자리에 이미지를 켜고 요청을 넘긴다. 0: 넘김, 1: 이미지가 안 켜짐, 2: 넘기지 못함(이미지 탓이 아님)
 # 1과 2에서는 옛 컨테이너가 계속 답한다.
 switch_to() {
@@ -170,6 +178,7 @@ switch_to() {
     forget_current "$s" || true
     return 1
   fi
+  warm "$s" "$new"
   if ! point "$s" "$new" || ! reload_front "$s"; then
     # 앞단이 이미 새 컨테이너로 보내고 있을 수 있어 둘 다 켜 둔다. 다음 실행의 settle이 하나로 맞춘다.
     point "$s" "$old" && forget_current "$s" || true

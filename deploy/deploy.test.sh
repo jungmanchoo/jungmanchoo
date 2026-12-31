@@ -20,6 +20,7 @@ failures=0
 #   bad-front: nginx -t 실패, no-reload: 신호를 받고도 다시 읽지 않음, blind: 다시 읽은 뒤 목록을 못 봄, stuck: 옛 프로세스가 끝나지 않음
 #   kill: 배포를 죽일 때와 이미지. up 이미지, reload(다시 읽기 전), reloaded(다시 읽은 뒤), stop, rm
 #   broke: 요청을 받는 컨테이너나 하던 요청이 있는 컨테이너를 꺼서 손님이 끊긴 일. 모든 테스트에서 비어 있어야 한다.
+#   warmed: 요청을 넘기기 전에 불러 둔 컨테이너와 그때 손님이 가던 컨테이너, cold: 그 물음에 답하지 못함
 #   published: 올라가 있는 이미지의 정보, pushed: 올린 이미지, bad-push: 올리기 실패
 cat > "$work/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash
@@ -86,6 +87,7 @@ case "$1 ${2:-}" in
         [[ ! -e $FAKE/blind ]] || touch "$FAKE/blinded"
         die_at reloaded ;;
     esac ;;
+  "exec jungmanchoo-api-"*) echo "$2 $(< "$FAKE/loaded/api")" >> "$FAKE/warmed"; [[ ! -e $FAKE/cold ]] ;;
   "top jungmanchoo-front-1")
     [[ -e $FAKE/box/jungmanchoo-front-1 && ! -e $FAKE/dead/jungmanchoo-front-1 && ! -e $FAKE/blinded ]] || exit 1
     echo "PID COMMAND"; echo "9 nginx: master process nginx"
@@ -243,6 +245,12 @@ run retry web; run; expect after-retry "$(running web)" "$(image web 2)"
 
 begin "restart는 지금 버전을 다시 켬"
 run; run restart web; expect code "$code" 0; expect starts "$(starts web)" 2; expect web "$(running web)" "$(image web 1)"
+
+begin "새 api에 상품을 한 번 물어 준비시킨 뒤에 요청을 넘김"
+new_api; rm -f "$FAKE/warmed"
+run; expect code "$code" 0; expect warmed "$(cat "$FAKE/warmed" 2>/dev/null)" "jungmanchoo-api-b-1 jungmanchoo-api-a-1"; expect serving "$(serving api)" jungmanchoo-api-b-1
+echo 3 > "$FAKE/latest-api"; touch "$FAKE/cold"
+run; expect cold-code "$code" 0; expect cold "$(running api)" "$(image api 3)"; expect message "$(says '^api: 새 버전이 상품을 답하지 못했지만')" 1
 
 # 여기부터는 바꿔 켜는 순서만 보므로 web 하나로 시험한다.
 export SERVICES=web

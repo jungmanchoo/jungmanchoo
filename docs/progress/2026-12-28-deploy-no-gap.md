@@ -42,3 +42,9 @@
 - `front`가 `api`의 1KB가 넘는 JSON과 `clerk`의 답을 gzip으로 보냅니다. `web`은 Next.js가 이미 압축해서 켜지 않았습니다. (`front/default.conf`)
 - 상품 50개의 목록은 64.8KB에서 약 10KB로 줄어듭니다. (`gzip -1`로 잼. nginx의 기본값과 같은 단계)
 - `clerk`의 답은 압축해도 나눠서 오던 대로 옵니다. 앞단이 답을 모았다가 보내게 망가뜨리면 `deploy.test.sh`가 실패합니다.
+
+## 12월 31일, 앱 서버에 설치
+- 준호의 확인을 받고 바뀐 파일 넷(`compose.yml`, `front/default.conf`, `deploy.sh`, `jungmanchoo-deploy.service`)만 설치한 뒤 `tailscale serve`를 새 포트로 옮겼습니다. 옛 파일은 앱 서버의 `/srv/jungmanchoo/before-front`에 있습니다.
+- `web`, `clerk`, `api`를 한 번씩 더 바꿔 켜는 동안 0.5초마다 물었습니다. 60초까지 기다리면 실패가 없었습니다. 가장 늦은 답은 9.2초였습니다.
+- **버그:** 새 `api`로 넘긴 직후 약 14초 동안 답이 5초를 넘겼습니다. 새 `api`는 첫 요청에 DB에 접속하고 코드를 읽는데, `/health`는 DB를 보지 않아 준비된 것으로 보였습니다. 넘기기 전에 상품을 한 번 물어 두게 고쳤습니다. (`deploy.sh`의 `warm`) 5초를 넘긴 물음이 27번에서 15번으로 줄었습니다. 한 번씩만 쟀습니다.
+- 남은 느림은 앱 서버의 CPU 때문으로 보입니다. 바꿔 켜는 동안 CPU 시간의 32%를 클라우드가 가져갔습니다(`sar -u`의 `%steal`). `deploy.sh`로는 없앨 수 없습니다.
