@@ -18,7 +18,7 @@
 
 ## 확인
 - `node --test deploy/aws/gate.test.mjs`가 통과했습니다. 고치기 전의 `stack.yml`로는 실패합니다.
-- `aws cloudformation validate-template`이 통과했습니다.
+- AWS에 적용했습니다. 바뀐 자원은 `PhotosCache`, `PhotosFresh`, `Site` 셋이고 서버, DB, 버킷은 그대로입니다. 적용한 뒤 CloudFront의 설정에서 보관 시간 0초와 `no-cache`를 확인했습니다.
 
 ## 확인하지 못한 것
-- AWS에는 아직 적용하지 않았습니다. 합친 뒤 [`deploy/aws/README.md`](../../deploy/aws/README.md)의 "고치기"를 해야 바뀝니다.
+- 비밀번호를 넣고 들어간 브라우저에서 응답 헤더와 304를 보는 것
