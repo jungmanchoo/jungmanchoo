@@ -15,8 +15,8 @@ from pathlib import Path
 
 CONVERT = Path(__file__).resolve().parent.parent / "photos-convert.sh"
 MODELS = "photos/3d/bodies/models.json"
-# WebP와 AVIF가 아닌 사진. stack.yml의 Gate에도 같은 목록이 있고, 둘이 다르면 테스트가 실패한다.
-IMAGES = (".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".jxl", ".jp2", ".svg")
+# WebP와 AVIF가 아닌 사진. SVG는 늘려도 선명하고 이미 작아서 뺀다. stack.yml의 Gate에도 같은 목록이 있고, 둘이 다르면 테스트가 실패한다.
+IMAGES = (".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".jxl", ".jp2")
 # CloudFront는 GLB와 BIN을 스스로 압축하지 않는다. photos.conf가 압축하던 것과 같은 종류다.
 TYPES = {
     ".glb": "model/gltf-binary",
@@ -45,7 +45,8 @@ def convert(data, mode, gif=False):
         # vips는 이름이 아니라 내용으로 종류를 알아내서, 다른 종류도 이 이름으로 바꿀 수 있다.
         photo = Path(folder, "photo.jpg")
         photo.write_bytes(data)
-        subprocess.run([CONVERT, mode, folder], check=True, stdout=subprocess.DEVNULL, env={**os.environ, "ALL_FRAMES": "1" if gif else ""})
+        # 오래 걸리는 파일 하나가 뒤의 파일을 막지 않게 한다. 파이썬의 timeout=은 스크립트만 끄고 vips를 남긴다.
+        subprocess.run(["timeout", "600", CONVERT, mode, folder], check=True, stdout=subprocess.DEVNULL, env={**os.environ, "ALL_FRAMES": "1" if gif else ""})
         return Path(f"{photo}.{mode}").read_bytes()
 
 
@@ -64,7 +65,7 @@ def shrink(s3, bucket, name, mode, make):
     source = s3.get_object(Bucket=bucket, Key=f"original/{name}")
     data = source["Body"].read()
     if is_photo(name):
-        body, kind = make(data, mode, is_gif(name)), {"ContentType": f"image/{mode}"}
+        body, kind = make(data, mode, is_gif(name) and data.startswith(b"GIF8")), {"ContentType": f"image/{mode}"}
     else:
         body, kind = gzip.compress(data, mtime=0), {"ContentType": TYPES[Path(name).suffix], "ContentEncoding": "gzip"}
     s3.put_object(Bucket=bucket, Key=f"small/{name}", Body=body, **kind)
