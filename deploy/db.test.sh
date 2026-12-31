@@ -3,10 +3,12 @@
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")"
+# 셸에 PGHOST가 남아 있으면 roles.sh가 테스트용 DB가 아니라 그 DB에 계정을 만든다.
+unset "${!PG@}"
 work=$(mktemp -d)
 export DB_NAME=jungmanchoo-db-test DB_PORT=55432 DB_ENV=$work/db.env PASSWORDS=$work/passwords
 export BACKUP_DIR=$work/backups BACKUP_ENV=$work/backup.env
-trap 'docker rm -fv "$DB_NAME" >/dev/null 2>&1; docker volume rm "$DB_NAME" >/dev/null 2>&1; rm -rf "$work"' EXIT
+trap 'docker rm -fv "$DB_NAME" "$DB_NAME-rds" >/dev/null 2>&1; docker volume rm "$DB_NAME" >/dev/null 2>&1; rm -rf "$work"' EXIT
 failures=0
 
 pass() { if [[ $2 == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: '$2', 기대한 값 '$3'"; failures=$((failures + 1)); fi; }
@@ -17,6 +19,7 @@ as() { # 이름, 비밀번호, SQL
 admin() { docker exec "$DB_NAME" psql -qAtX -U postgres -d "$1" -c "$2"; }
 password() { awk -v n="$1" '$1 == n {print $2}' "$PASSWORDS"; }
 refused() { if as "$@" >/dev/null; then echo allowed; else echo refused; fi; }
+address() { docker container inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$1"; }
 exit_of() { local code=0; "$@" >/dev/null 2>&1 || code=$?; echo "$code"; }
 
 ./db/run.sh
@@ -24,7 +27,7 @@ exit_of() { local code=0; "$@" >/dev/null 2>&1 || code=$?; echo "$code"; }
 admin jungmanchoo 'ALTER SCHEMA public OWNER TO pg_database_owner'
 ./db/roles.sh setup >/dev/null
 ./db/roles.sh add mina jun-ho
-host=$(docker container inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$DB_NAME")
+host=$(address "$DB_NAME")
 mina=$(password mina) junho=$(password jun-ho)
 
 as mina "$mina" 'CREATE TABLE coats (id int); INSERT INTO coats SELECT generate_series(1, 7);'
@@ -119,6 +122,80 @@ as jun-ho "$junho" 'GRANT SELECT ON coats TO held WITH GRANT OPTION'
 as held "$(password held)" 'SET ROLE NONE; GRANT SELECT ON coats TO api'
 pass "지우지 못하면 알림" "$(./db/roles.sh remove held 2>&1 | grep -c '로그인은 막았지만')" 1
 pass "그래도 로그인은 막힘" "$(refused held "$(password held)" 'SELECT 1')" refused
+
+# DB를 옮긴 뒤 같은지 견준다. 줄 수가 같아도 값이 다르면 알아야 한다.
+# 위에서 심은 함수는 관리자로 복원하면 실행되어 users를 clerk에게 연다. 여기서는 견주는 것만 보므로 먼저 지운다.
+admin jungmanchoo 'DROP TABLE public.trap, clerk.trap'
+docker exec "$DB_NAME" createdb -U postgres moved
+docker exec "$DB_NAME" sh -c 'pg_dump -U postgres -Fc jungmanchoo | pg_restore -U postgres -d moved --exit-on-error'
+printf 'PGHOST=%s\nPGDATABASE=jungmanchoo\nPGUSER=backup\nPGPASSWORD=%s\n' "$host" "$(password backup)" > "$work/old.env"
+sed 's/^PGDATABASE=.*/PGDATABASE=moved/' "$work/old.env" > "$work/new.env"
+# 데이터베이스 자체의 권한은 pg_restore가 옮기지 않는다. roles.sh가 주는 것과 같게 맞춘다.
+admin moved 'REVOKE ALL ON DATABASE moved FROM PUBLIC; GRANT CONNECT, CREATE, TEMPORARY ON DATABASE moved TO team; GRANT CONNECT ON DATABASE moved TO backup, clerk'
+compare() { ./db/compare.sh "$work/old.env" "$work/new.env" 2>&1; }
+pass "옮긴 DB가 같으면 같다고 함" "$(compare | cut -d. -f1)-$(exit_of compare)" "같습니다-0"
+admin moved 'UPDATE coats SET id = 100 WHERE id = 1'
+pass "값 하나만 달라도 그 표를 알림" "$(compare | grep '^[<>]' | cut -d' ' -f1-4 | paste -sd,)-$(exit_of compare)" "< public.coats 줄과 내용:,> public.coats 줄과 내용:-1"
+admin moved 'UPDATE coats SET id = 1 WHERE id = 100'
+pass "빠진 권한 하나만 달라도 알림" "$(admin moved 'REVOKE SELECT ON products FROM clerk'; compare | grep '^[<>] [^-]')" "< GRANT SELECT ON TABLE public.products TO clerk;"
+admin moved "ALTER TABLE spots OWNER TO postgres; ALTER TABLE users ENABLE ROW LEVEL SECURITY; CREATE INDEX extra_index ON coats (id); CREATE VIEW extra_view AS SELECT 1;
+  CREATE FUNCTION extra_function() RETURNS int LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'; CREATE TYPE extra_kind AS ENUM ('a'); CREATE SCHEMA extra_schema; CREATE TABLE extra_schema.t (one int, two int);
+  CREATE SEQUENCE extra_sequence; GRANT TEMPORARY ON DATABASE moved TO clerk; ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO clerk;"
+compare > "$work/changes" || true
+missed=
+for change in 'ALTER TABLE public.spots OWNER TO postgres' 'users ENABLE ROW LEVEL SECURITY' 'INDEX extra_index' 'VIEW public.extra_view' 'SECURITY DEFINER' 'TYPE public.extra_kind' 'extra_schema.t 줄과 내용: 0' 'public.extra_sequence 시퀀스' '데이터베이스 권한: clerk TEMPORARY' 'ALTER DEFAULT PRIVILEGES'; do
+  grep '^>' "$work/changes" | grep -qF -- "$change" || missed+="[$change]"
+done
+pass "주인, 행 단위 보안, 함수, 다른 schema처럼 무엇이 달라도 알림" "$missed" ""
+sed 's/^PGPASSWORD=.*/PGPASSWORD=wrong/' "$work/new.env" > "$work/bad.env"
+pass "접속하지 못하거나 표가 없으면 같다고 하지 않음" "$(exit_of ./db/compare.sh "$work/old.env" "$work/bad.env")-$(sed -i 's/^PGDATABASE=.*/PGDATABASE=postgres/' "$work/new.env"; exit_of ./db/compare.sh "$work/new.env" "$work/new.env")" 2-2
+
+# RDS처럼 관리자가 superuser가 아닌 DB. 2026-12-31에 진짜 RDS 18.7에서 본 권한과 같게 맞췄다.
+docker run -d --name "$DB_NAME-rds" -e POSTGRES_PASSWORD=owner pgvector/pgvector:0.8.6-pg18 -c log_statement=all >/dev/null
+rds() { docker exec -i "$DB_NAME-rds" psql -qAtX -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "${2:-postgres}" -d "$1"; }
+for _ in $(seq 60); do rds postgres <<< 'SELECT 1' >/dev/null 2>&1 && break; sleep 0.5; done
+# RDS의 관리자는 vector를 설치할 수 있다.
+docker exec -u root "$DB_NAME-rds" sh -c 'echo "trusted = true" >> /usr/share/postgresql/18/extension/vector.control'
+rds postgres <<'SQL'
+CREATE ROLE manager LOGIN CREATEDB CREATEROLE BYPASSRLS PASSWORD 'manager-password';
+GRANT pg_read_all_data, pg_signal_backend TO manager WITH ADMIN OPTION;
+GRANT SET ON PARAMETER log_statement, log_min_error_statement TO manager;
+CREATE DATABASE rdsadmin;
+REVOKE CONNECT ON DATABASE rdsadmin FROM PUBLIC;
+SQL
+far() { # roles.sh에 넘길 말
+  PGHOST=$(address "$DB_NAME-rds") PGUSER=manager PGPASSWORD=manager-password PASSWORDS=$work/far-passwords ./db/roles.sh "$@"
+}
+login() { docker exec -e PGPASSWORD="$(awk -v n="$1" '$1 == n {print $2}' "$work/far-passwords")" "$DB_NAME-rds" psql -qAtX -v ON_ERROR_STOP=1 -h "$(address "$DB_NAME-rds")" -U "$1" -d jungmanchoo -c "$2" 2>&1; }
+pass "RDS에 계정을 만들고, 다시 실행해도 됨" "$(exit_of far setup)-$(exit_of far setup)" 0-0
+login api 'CREATE TABLE products (id int); CREATE TABLE users (id int)'
+pass "RDS에서도 껄룩이는 products만 읽음" "$(exit_of far clerk)-$(login clerk 'SELECT count(*) FROM products')-$(login clerk 'SELECT * FROM users' | grep -c 'permission denied')" 0-0-1
+far add yuna >/dev/null
+login yuna 'SET ROLE NONE; CREATE SCHEMA own; CREATE TABLE own.shoes (id int)'
+pass "RDS에서도 지운 사람의 테이블은 팀에 남음" "$(exit_of far remove yuna)-$(rds jungmanchoo <<< "SELECT tableowner FROM pg_tables WHERE tablename = 'shoes'")-$(rds postgres <<< "SELECT count(*) FROM pg_roles WHERE rolname = 'yuna'")" 0-team-0
+pass "RDS의 로그에도 비밀번호가 없음" "$(docker logs "$DB_NAME-rds" 2>&1 | grep -cE "PASSWORD '[0-9a-f]{32}'" || true)" 0
+
+# RDS처럼 인증서를 쓰게 하고, 다른 인증서로는 접속하지 않는지 본다.
+far_host=$(address "$DB_NAME-rds")
+for ca in good bad; do openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$ca" -addext "subjectAltName=IP:$far_host" -keyout "$work/$ca.key" -out "$work/$ca.pem" 2>/dev/null; done
+docker exec -i -u postgres "$DB_NAME-rds" sh -c 'umask 077; cat > "$PGDATA/server.key"' < "$work/good.key"
+docker exec -i -u postgres "$DB_NAME-rds" sh -c 'cat > "$PGDATA/server.crt"' < "$work/good.pem"
+rds postgres <<< "ALTER SYSTEM SET ssl = on" ; rds postgres <<< "SELECT pg_reload_conf()" >/dev/null
+for ca in good bad; do printf 'PGHOST=%s\nPGDATABASE=jungmanchoo\nPGUSER=manager\nPGPASSWORD=manager-password\nPGSSLMODE=verify-full\nPGSSLROOTCERT=%s\n' "$far_host" "$work/$ca.pem" > "$work/$ca.env"; done
+export PGSSLMODE=verify-full
+pass "RDS의 인증서가 맞을 때만 접속함" "$(PGSSLROOTCERT=$work/good.pem exit_of far setup)-$(PGSSLROOTCERT=$work/bad.pem exit_of far setup)-$(exit_of ./db/compare.sh "$work/good.env" "$work/good.env")-$(exit_of ./db/compare.sh "$work/bad.env" "$work/bad.env")" 0-1-0-2
+unset PGSSLMODE
+
+# 묻다가 접속이 끊기는 경우. 정한 말이 든 SQL만 실패하는 가짜 docker로 만든다.
+mkdir "$work/bin"
+printf '%s\n' '#!/usr/bin/env bash' '[[ $1 == exec && " $* " == *" -i "* ]] || exec "$REAL_DOCKER" "$@"' 'input=$(cat)' '[[ $input != *"$FAIL_ON"* ]] || exit 2' 'exec "$REAL_DOCKER" "$@" <<< "$input"' > "$work/bin/docker"
+chmod +x "$work/bin/docker"
+cut_at() { REAL_DOCKER=$(command -v docker) FAIL_ON=$1 PATH="$work/bin:$PATH" ./db/roles.sh "${@:2}"; }
+./db/roles.sh add sora >/dev/null
+sora=$(password sora)
+pass "계정이 있는지 묻다 끊겨도 쓰던 비밀번호를 지우지 않음" "$(exit_of cut_at pg_roles add sora)-$(password sora)" "1-$sora"
+pass "데이터베이스 목록을 읽지 못하면 지웠다고 하지 않음" "$(cut_at datallowconn remove sora 2>&1 | grep -c '지웠습니다')-$(password sora)" "0-$sora"
+pass "다른 DB의 비밀번호는 다른 파일에 둠" "$(grep -c '^PASSWORDS=.*db-passwords${PGHOST:+-$PGHOST}}$' db/roles.sh)" 1
 
 docker stop -t 5 "$DB_NAME" >/dev/null
 pass "DB가 꺼져 있으면 비밀번호를 바꾸지 않음" "$(exit_of ./db/roles.sh add jun-ho)-$(password jun-ho)" "1-$junho"
