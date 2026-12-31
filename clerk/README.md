@@ -144,7 +144,7 @@ AI는 손님이 자유롭게 한 말과 사진을 알아듣는 데만 씁니다.
 
 - **답한 방법:** `단추`, `규칙`, `AI`, `AI 대신 규칙`(AI가 멈추거나 늦어서 규칙으로 답했거나 사과함)
 - **끝:** `done`, 오류의 `code`, `끊김`(손님이 화면을 닫음)
-- 팀 서버에서는 앱 서버에 SSH로 들어가 `grep '답함' /var/log/jungmanchoo/jungmanchoo-clerk.log`로 봅니다.
+- 팀 서버의 것은 `aws logs tail /jungmanchoo/clerk --region ap-northeast-2 --since 1h | grep '답함'`으로 봅니다.
 
 ## 지키는 것
 - 사이즈와 "적혀 있지 않아요"는 AI가 아니라 코드가 문장까지 만듭니다. AI가 사이즈를 직접 말하거나, 확인하지 않은 가격, 세탁, 배송 이야기를 하면 그 문장을 뺍니다(`src/guard.ts`).
