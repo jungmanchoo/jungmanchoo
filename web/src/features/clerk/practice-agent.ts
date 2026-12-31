@@ -5,6 +5,7 @@ import { allProducts, findProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 import { bestFit, hemToSuggest } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject } from "@/features/fit/fit-words";
+import { sitAdvice } from "@/features/fit/sit-fit";
 import { useWork } from "@/features/seller/work-store";
 import { exampleGuest, slotOf, useShop } from "@/features/shell/shop-store";
 import type { ClerkEvent, ClerkOffer, ClerkRequest } from "./agent-contract";
@@ -174,7 +175,7 @@ export function firstWords(product: Product | undefined, colorName?: string): { 
   const fit = bestFit(member.body, product, member.preference);
   if (!fit.known) return null;
   if (!fit.wearable) return { text: `${member.name} 님께는 ${problemOf(fit)}. 비슷한 옷을 찾아 드릴까요?`, offers: buyOffers(product) };
-  return { text: `${member.name} 님은 ${sizeSubject(fit.garment.size)} 맞아요. ${fitReason(fit)}`, offers: buyOffers(product, colorName) };
+  return { text: `${member.name} 님은 ${sizeSubject(fit.garment.size)} 맞아요. ${[fitReason(fit), sitAdvice(member.body, product, fit.garment, member.preference)].filter(Boolean).join(" ")}`, offers: buyOffers(product, colorName) };
 }
 
 /** 두 사이즈를 번갈아 눌러 보는 손님에게 건네는 말 */

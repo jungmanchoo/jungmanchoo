@@ -17,6 +17,7 @@ import { AnsweredQuestions, AskClerk } from "@/features/clerk/product-clerk";
 import { BrandBadges } from "@/features/find/brand-badges";
 import { bestFit, isShorts, measureFit, type SizeFit, UNKNOWN_FIT } from "@/features/fit/fit-rules";
 import { fitReason, problemOf, sizeSubject, sizeVerdict, subject } from "@/features/fit/fit-words";
+import { sitAdvice } from "@/features/fit/sit-fit";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { FittingLink } from "@/features/fit/fitting-link";
 import { pairWith } from "@/features/fit/dress-up";
@@ -186,11 +187,13 @@ function Answer({ member, best, product, hasFitting, shown, fitting }: { fitting
     );
   }
   const { size } = best.garment;
+  const sit = sitAdvice(member.body, product, best.garment, member.preference);
   if (!best.known) return <div className="rounded-xl bg-sunlight px-5 py-4"><p className="text-2xl font-black leading-tight">{UNKNOWN_FIT}</p><p className="mt-1.5">이 옷은 치수를 다 알지 못해요. 사이즈표를 보고 골라 주세요.</p></div>;
   return (
     <div className="rounded-xl bg-sunlight px-5 py-4">
       <p className="text-2xl font-black leading-tight">{best.wearable ? `${member.name} 님은 ${sizeSubject(size)} 맞아요` : `${member.name} 님께 맞는 사이즈가 없어요`}</p>
       <p className="mt-1.5">{best.wearable ? fitReason(best) : `가장 가까운 ${size}도 ${problemOf(best)}.${hasFitting ? " 맞는 비슷한 옷을 아래에 모았어요." : ""}`}</p>
+      {sit && <p className="mt-1">{sit}</p>}
     </div>
   );
 }
