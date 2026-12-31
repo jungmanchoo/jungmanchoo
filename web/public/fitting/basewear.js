@@ -107,13 +107,13 @@ export function basewear(body, limbs, inner = null, belt = 0) {
   at.forEach((_, i) => { if (arm[i] > 0.9) { const { t, out } = along(i); if (t > 0.1 && t < 0.18) { thick += out.length(); some++; } } });
   thick = (thick / some) * 1.12 + 0.014;
   // 목둘레의 가장자리는 들뜨지 않게 몸에 붙여 둔다
-  const top = sew((i) => at[i][1] > crotch + 0.012 && at[i][1] < shoulder + 0.13 && (arm[i] < 0.5 || along(i).t < cuff + 0.05), (i) => {
+  const top = sew((i) => at[i][1] > crotch + 0.012 && at[i][1] < shoulder + 0.13 && (inner ? arm[i] < 0.4 || at[i][1] > shoulder - 0.17 && Math.abs(at[i][0]) < 1.02 * Math.abs(limbs[4].home.x) : arm[i] < 0.5 || along(i).t < cuff + 0.05), (i) => {
     const [x, y, z] = at[i], body_ = shirt(x, inner ? y : fall(y), z, inner ? 0.004 : 0.022), high = smooth(y, shoulder - 0.12, shoulder + 0.03), w = smooth(arm[i], 0.15, 0.75) * smooth(collar(at[i]), 0, 0.05), { l, t, out } = along(i);
     const N = [0, 1, 2].map((c) => g.attributes.dollN.array[3 * i + c]), trunk_ = body_.map((v, c) => v * (1 - high) + (at[i][c] + N[c] * (inner ? 0.002 : 0.007 + 0.013 * smooth(collar(at[i]), 0, 0.05))) * high);
     if (!w) return trunk_;
     const r = out.length() || 1, wide = Math.max(r + 0.006, T.MathUtils.lerp(r + 0.012, thick, smooth(t, 0.02, 0.1))), sleeve = l.home.clone().addScaledVector(l.rest, t).addScaledVector(out, wide / r).toArray();
     return trunk_.map((v, c) => v * (1 - w) + sleeve[c] * w);
-  }, (i, q) => inner ? [q[1] - hem, 0.72 * Math.abs(limbs[4].home.x) - Math.abs(q[0]), FAR] : [arm[i] > 0.3 ? FAR : q[1] - hem, arm[i] > 0.3 ? cuff - along(i).t : FAR], inner ?? TOP, (i) => Math.max(smooth(arm[i], 0.02, 0.3), smooth(at[i][1], shoulder - 0.14, shoulder - 0.06)), (i) => shirt.normal(at[i][0], inner ? at[i][1] : fall(at[i][1]), at[i][2]), calm);
+  }, (i, q) => inner ? [q[1] - hem, (0.82 + 2 * smooth(shoulder - 0.09 - q[1], 0, 0.1)) * Math.abs(limbs[4].home.x) - Math.abs(q[0]), FAR] : [arm[i] > 0.3 ? FAR : q[1] - hem, arm[i] > 0.3 ? cuff - along(i).t : FAR], inner ?? TOP, (i) => Math.max(smooth(arm[i], 0.02, 0.3), smooth(at[i][1], shoulder - 0.14, shoulder - 0.06)), (i) => shirt.normal(at[i][0], inner ? at[i][1] : fall(at[i][1]), at[i][2]), calm);
 
   if (inner) return [top];
 
