@@ -97,8 +97,13 @@ export function feet(shoes,body){for(const mesh of shoes){if(mesh.userData.toe)c
     const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();const n=g.attributes.normal;for(let k=0;k<M;k++){n.setXYZ(k,n.getX(M+k),n.getY(M+k),n.getZ(M+k));n.setXYZ(N*M+k,0,0,1)}
     mesh.geometry.dispose();mesh.geometry=g;mesh.material.dispose();mesh.material=new T.MeshStandardMaterial({color:COLOR,roughness:1});mesh.material.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\n"+BACK)}}}
 
-/** 손님이 고르지 않은 바지(상의만 볼 때 허리 아래를 가리는 것)는 옷처럼 보이지 않게 마네킹 색으로 둔다 */
-export function plainLow(mat){const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.colorSpace=T.SRGBColorSpace;white.needsUpdate=true;mat.map=white;mat.normalMap=null;mat.color.copy(COLOR);mat.roughness=1;mat.needsUpdate=true}
+/** 옷 사진의 밝기(0~1). 어울리는 무채색을 고를 때 쓴다 */
+export const lightness=c=>.3*c.r+.59*c.g+.11*c.b;
+/** 손님이 고르지 않은 바지(상의만 볼 때 허리 아래를 가리는 것)는 주름과 박음선만 남기고 색을 무채색으로 바꾼다. 마네킹 색으로 두면 아랫도리를 벗은 것처럼, 무늬까지 지우면 고무처럼 보였다.
+    top: 상의의 색. 어두운 상의에는 밝은 회색, 밝은 상의에는 먹색을 맞춘다 */
+export const MATCH=top=>new T.Color(lightness(top)<.12?"#a9a7a3":"#3a3c42");
+export function plainLow(mat,color=COLOR){const im=mat.map?.image,own=new T.Color(1,1,1);if(im){const c=document.createElement("canvas");c.width=c.height=16;const x=c.getContext("2d");x.drawImage(im,im.width*.3,im.height*.25,im.width*.4,im.height*.5,0,0,16,16);const d=x.getImageData(0,0,16,16).data,s=[[],[],[]];for(let q=0;q<d.length;q+=4)for(let k=0;k<3;k++)s[k].push(d[q+k]);const[r,g,b]=s.map(v=>v.sort((a,b)=>a-b)[v.length>>1]/255);own.setRGB(r,g,b,T.SRGBColorSpace)}
+  /* 사진의 색으로 나눠 두면, 사진과 곱했을 때 고른 색이 된다 */mat.color.setRGB(color.r/Math.max(own.r,.03),color.g/Math.max(own.g,.03),color.b/Math.max(own.b,.03));mat.needsUpdate=true}
 
 /** 발밑 그림자. 빛으로 계산하지 않고 그림 한 장을 깐다. 윤곽을 살리는 뒤쪽 빛도 여기 둔다 */
 export function stage(sole){const g=new T.Group(),c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),r=x.createRadialGradient(128,128,4,128,128,126);r.addColorStop(0,"rgba(40,34,28,.5)");r.addColorStop(.45,"rgba(40,34,28,.22)");r.addColorStop(1,"rgba(40,34,28,0)");x.fillStyle=r;x.fillRect(0,0,256,256);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const disc=new T.Mesh(new T.PlaneGeometry(1.15,.75),new T.MeshBasicMaterial({map,/* 몸보다 먼저 그려, 걸을 때 바닥에 닿는 발끝을 그림자가 덮지 않게 한다 */blending:T.CustomBlending,blendSrcAlpha:T.OneFactor,depthTest:false,depthWrite:false}));disc.rotation.x=-Math.PI/2;disc.position.set(0,-sole-.002,.06);disc.renderOrder=-2;const rim=new T.DirectionalLight(0xffffff,1.1);rim.position.set(2.5,2.2,-2);g.add(disc,rim);return g}

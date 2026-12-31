@@ -31,8 +31,8 @@ function drape(points, low, high, hang) {
   return put;
 }
 
-/** 몸에 기본옷 두 벌을 입힌다. mould가 dollP를 만든 뒤에 부른다 */
-export function basewear(body, limbs) {
+/** 몸에 기본옷 두 벌을 입힌다. mould가 dollP를 만든 뒤에 부른다. inner: 앞을 연 겉옷 안에 입힐 반팔의 색. 있으면 그것만 민소매로 만든다. 어깨는 겉옷에 가려지고, 그리면 겉옷을 뚫고 나와서 그리지 않는다. belt: 바지 허리의 높이. 그 아래는 바지에 넣어 입은 것으로 보고 그리지 않는다 */
+export function basewear(body, limbs, inner = null, belt = 0) {
   const g = body.geometry, P = g.attributes.position, D = g.attributes.dollP, I = g.attributes.skinIndex, W = g.attributes.skinWeight, n = P.count;
   const isArm = body.skeleton.bones.map((b) => ARM.test(b.name)), hip = limbs[0].home.y, shoulder = limbs[4].home.y, knee = limbs[2].home.y;
   const at = Array.from({ length: n }, (_, i) => [P.getX(i) + D.getX(i), P.getY(i) + D.getY(i), P.getZ(i) + D.getZ(i)]), arm = new Float32Array(n);
@@ -42,7 +42,7 @@ export function basewear(body, limbs) {
   const key = new Map(), id = at.map((_, i) => { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v * 2e4)).join(); if (!key.has(k)) key.set(k, key.size); return key.get(k); });
   const index = (body.userData.full ?? g.index).array;
 
-  const hem = crotch - 0.02, cuff = 0.19;
+  const hem = inner ? belt - 0.016 : crotch - 0.02, cuff = 0.19;
 
   /** put: 점마다 옷의 자리, edge: 옷의 끝까지 남은 거리 셋(하나라도 음수면 그리지 않는다), loose: 이웃과 고르게 할 정도(0이면 put 그대로이고 방향은 face를 쓴다) */
   const sew = (use, put, edge, color, loose = () => 1, face = null, weight = W) => {
@@ -69,13 +69,15 @@ export function basewear(body, limbs) {
     const cloth = new T.BufferGeometry();
     cloth.setAttribute("position", new T.BufferAttribute(pos, 3)); cloth.setAttribute("normal", new T.BufferAttribute(nor, 3)); cloth.setAttribute("end", new T.BufferAttribute(end, 3));
     cloth.setAttribute("skinIndex", I); cloth.setAttribute("skinWeight", weight); cloth.setIndex(tri); cloth.normalizeNormals();
-    const material = new T.MeshStandardMaterial({ color: color, roughness: 1, side: T.DoubleSide, transparent: color === TOP, forceSinglePass: true });
+    const material = new T.MeshStandardMaterial({ color: color, roughness: 1, side: T.DoubleSide, transparent: color !== LOW, forceSinglePass: true });
     // 목둘레까지의 거리(collar)는 화면의 픽셀마다 잰다. 점마다 재면 삼각형의 모양대로 목선이 꺾인다
-    const around = color === TOP ? `length((vAt-vec3(0.,${(shoulder + 0.075).toFixed(4)},${(neckZ + 0.012).toFixed(4)}))*vec3(1.,1.,.5))-${neckR.toFixed(4)}` : "1.";
+    const around = color !== LOW ? `length((vAt-vec3(0.,${(shoulder + 0.075).toFixed(4)},${(neckZ + 0.012).toFixed(4)}))*vec3(1.,1.,.5))-${neckR.toFixed(4)}` : "1.";
+    // 밑단과 목둘레의 자리를 셰이더 글에 숫자로 적으므로, 체형이나 바지가 바뀌면 새로 만들게 이름을 따로 준다
+    const tag = `base ${color} ${around} ${hem}`; material.customProgramCacheKey = () => tag;
     material.onBeforeCompile = (s) => {
       s.vertexShader = "attribute vec3 end;varying vec3 vEnd,vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvEnd=end;vAt=position;")
         // 상의의 밑단은 1.8cm 앞에, 반바지에서 상의가 덮는 곳은 4cm 뒤에 있는 것으로 그려, 걸을 때 허벅지가 상의 밑단을 뚫고 보이지 않게 한다
-        .replace("#include <project_vertex>", color === TOP ? `#include <project_vertex>\nvec4 bk=projectionMatrix*(mvPosition+vec4(0.,0.,.012*smoothstep(${(shoulder - 0.08).toFixed(3)},${(shoulder - 0.04).toFixed(3)},position.y)*smoothstep(0.,.3,normalize(transformedNormal).z)+.018*(1.-smoothstep(${(hem + 0.04).toFixed(3)},${(hem + 0.08).toFixed(3)},position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;` : `#include <project_vertex>\nvec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.04*smoothstep(${(hem + 0.03).toFixed(3)},${(hem + 0.06).toFixed(3)},position.y),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;`);
+        .replace("#include <project_vertex>", color !== LOW ? `#include <project_vertex>\nvec4 bk=projectionMatrix*(mvPosition+vec4(0.,0.,.012*smoothstep(${(shoulder - 0.08).toFixed(3)},${(shoulder - 0.04).toFixed(3)},position.y)*smoothstep(0.,.3,normalize(transformedNormal).z)+${inner ? "0." : ".018"}*(1.-smoothstep(${(hem + 0.04).toFixed(3)},${(hem + 0.08).toFixed(3)},position.y)),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;` : `#include <project_vertex>\nvec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.04*smoothstep(${(hem + 0.03).toFixed(3)},${(hem + 0.06).toFixed(3)},position.y),0.));gl_Position.z=bk.z/bk.w*gl_Position.w;`);
 
       // 끝에서 1.2cm 안쪽에 박음선을 옅게 둔다
       s.fragmentShader = "varying vec3 vEnd,vAt;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\nfloat n_=${around},e_=min(vEnd.x,min(vEnd.y,n_)),a_=clamp(n_/max(fwidth(n_),1e-5)+.5,0.,1.);if(a_<=0.||min(vEnd.x,vEnd.y)<0.)discard;diffuseColor.a*=a_;diffuseColor.rgb*=1.-.1*smoothstep(.0016,.0004,abs(e_-.012));`)
@@ -106,12 +108,14 @@ export function basewear(body, limbs) {
   thick = (thick / some) * 1.12 + 0.014;
   // 목둘레의 가장자리는 들뜨지 않게 몸에 붙여 둔다
   const top = sew((i) => at[i][1] > crotch + 0.012 && at[i][1] < shoulder + 0.13 && (arm[i] < 0.5 || along(i).t < cuff + 0.05), (i) => {
-    const [x, y, z] = at[i], body_ = shirt(x, fall(y), z, 0.022), high = smooth(y, shoulder - 0.12, shoulder + 0.03), w = smooth(arm[i], 0.15, 0.75) * smooth(collar(at[i]), 0, 0.05), { l, t, out } = along(i);
-    const N = [0, 1, 2].map((c) => g.attributes.dollN.array[3 * i + c]), trunk_ = body_.map((v, c) => v * (1 - high) + (at[i][c] + N[c] * (0.007 + 0.013 * smooth(collar(at[i]), 0, 0.05))) * high);
+    const [x, y, z] = at[i], body_ = shirt(x, inner ? y : fall(y), z, inner ? 0.004 : 0.022), high = smooth(y, shoulder - 0.12, shoulder + 0.03), w = smooth(arm[i], 0.15, 0.75) * smooth(collar(at[i]), 0, 0.05), { l, t, out } = along(i);
+    const N = [0, 1, 2].map((c) => g.attributes.dollN.array[3 * i + c]), trunk_ = body_.map((v, c) => v * (1 - high) + (at[i][c] + N[c] * (inner ? 0.002 : 0.007 + 0.013 * smooth(collar(at[i]), 0, 0.05))) * high);
     if (!w) return trunk_;
     const r = out.length() || 1, wide = Math.max(r + 0.006, T.MathUtils.lerp(r + 0.012, thick, smooth(t, 0.02, 0.1))), sleeve = l.home.clone().addScaledVector(l.rest, t).addScaledVector(out, wide / r).toArray();
     return trunk_.map((v, c) => v * (1 - w) + sleeve[c] * w);
-  }, (i, q) => [arm[i] > 0.3 ? FAR : q[1] - hem, arm[i] > 0.3 ? cuff - along(i).t : FAR], TOP, (i) => Math.max(smooth(arm[i], 0.02, 0.3), smooth(at[i][1], shoulder - 0.14, shoulder - 0.06)), (i) => shirt.normal(at[i][0], fall(at[i][1]), at[i][2]), calm);
+  }, (i, q) => inner ? [q[1] - hem, 0.72 * Math.abs(limbs[4].home.x) - Math.abs(q[0]), FAR] : [arm[i] > 0.3 ? FAR : q[1] - hem, arm[i] > 0.3 ? cuff - along(i).t : FAR], inner ?? TOP, (i) => Math.max(smooth(arm[i], 0.02, 0.3), smooth(at[i][1], shoulder - 0.14, shoulder - 0.06)), (i) => shirt.normal(at[i][0], inner ? at[i][1] : fall(at[i][1]), at[i][2]), calm);
+
+  if (inner) return [top];
 
   // 반바지: 다리마다 허벅지의 가장 굵은 곳에서 곧게 떨어진다
   const leg = [1, -1].map((s) => drape(at.filter(([x, y], i) => x * s > 0.002 && y < crotch + 0.07 && y > knee - 0.05 && arm[i] < 0.1), knee - 0.04, crotch + 0.06, crotch + 0.03)), waist = drape(trunk, crotch - 0.02, hip + 0.2, crotch), bottom = knee + (crotch - knee) * 0.36;
