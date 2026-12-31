@@ -111,6 +111,7 @@ jobs:
           persist-credentials: false
       - run: bash deploy/deploy.test.sh
       - run: bash deploy/db.test.sh
+      - run: node --test deploy/aws/gate.test.mjs
       - run: python3 deploy/aws/photos_test.py
 
   # 이미지가 만들어지고 켜지는지는 PR에서도 확인하고, develop에 합쳐진 것만 올립니다. 서버는 올라간 이미지를 1분마다 확인해서 가져갑니다.

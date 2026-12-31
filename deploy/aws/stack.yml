@@ -1,0 +1,397 @@
+# 팀 서버의 AWS 자원. 만드는 방법은 README.md, 왜 이렇게 했는지는 docs/specs/aws.md에 있습니다.
+# 이 레포는 공개라서 계정 번호, 주소, 비밀번호를 적지 않습니다. 만들 때 파라미터로 넘깁니다.
+Description: jungmanchoo team server
+
+Parameters:
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: Ubuntu 24.04 amd64. Pinned, because a new id replaces the server.
+  CloudFrontGroupId:
+    Type: String
+    Default: ""
+    AllowedPattern: ^(sg-[0-9a-f]+)?$
+    Description: Group CloudFront-VPCOrigins-Service-SG. It exists only after the first creation; until it is given nothing reaches the server.
+  SiteName:
+    Type: String
+    Default: ""
+    Description: Host name of the site. Empty uses the cloudfront.net name.
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: Certificate for SiteName in us-east-1.
+
+Conditions:
+  HasGroup: !Not [!Equals [!Ref CloudFrontGroupId, ""]]
+  HasName: !Not [!Equals [!Ref SiteName, ""]]
+
+Rules:
+  NameNeedsCertificate:
+    RuleCondition: !Not [!Equals [!Ref SiteName, ""]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref CertificateArn, ""]]
+        AssertDescription: SiteName needs CertificateArn.
+
+Resources:
+  # 네트워크. 서버는 밖으로 나갈 수 있어야 해서 공개 서브넷에, DB는 비공개 서브넷에 둔다.
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: !Ref "AWS::StackName"}]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayInVpc:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayInVpc
+    Properties: {RouteTableId: !Ref PublicRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.0.0/24, AvailabilityZone: !Sub "${AWS::Region}a", MapPublicIpOnLaunch: true}
+  PublicSubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicRoutes}
+  DbSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.10.0/24, AvailabilityZone: !Sub "${AWS::Region}a"}
+  # RDS는 서브넷 그룹에 가용 영역이 둘 있어야 만들어진다. DB는 하나만 켠다.
+  DbSubnetC:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.11.0/24, AvailabilityZone: !Sub "${AWS::Region}c"}
+  PhotosEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: [!Ref PublicRoutes]
+
+  # 서버
+  ServerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Only our CloudFront may come in
+      VpcId: !Ref Vpc
+  # 주소 목록(prefix list)으로 열면 다른 AWS 고객의 CloudFront도 들어와 비밀번호를 건너뛴다. VPC origin의 그룹만 연다.
+  ServerFromCloudFront:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasGroup
+    Properties:
+      GroupId: !Ref ServerGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      SourceSecurityGroupId: !Ref CloudFrontGroupId
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: ["arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: server
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # AmazonSSMManagedInstanceCore는 계정의 모든 Parameter Store 값을 읽게 한다. 우리 것만 남긴다.
+              - Effect: Deny
+                Action: ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+                NotResource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env/*"
+              - Effect: Allow
+                Action: ssm:GetParametersByPath
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env/*"
+              - {Effect: Allow, Action: "s3:ListBucket", Resource: !GetAtt Photos.Arn}
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Photos.Arn}/*"}
+              - {Effect: Allow, Action: ["s3:PutObject", "s3:DeleteObject"], Resource: !Sub "${Photos.Arn}/small/*"}
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref ServerRole]}
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [PublicRoute, PublicSubnetRoutes]
+    Properties:
+      # 사진 재기가 t3a.large에서는 72초, 여기서는 19초 걸린다.
+      InstanceType: m7i-flex.large
+      ImageId: !Ref ImageId
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref ServerGroup]
+      IamInstanceProfile: !Ref ServerProfile
+      DisableApiTermination: true
+      # 컨테이너 안에서는 서버의 권한을 얻지 못하게 한 칸만 허용한다.
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp3, VolumeSize: 30, Encrypted: true, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: !Ref "AWS::StackName"}]
+
+  # DB
+  DbGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Only the server may come in
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ServerGroup}]
+      SecurityGroupEgress: [{IpProtocol: "-1", CidrIp: 127.0.0.1/32}]
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties: {DBSubnetGroupDescription: Private, SubnetIds: [!Ref DbSubnetA, !Ref DbSubnetC]}
+  DbSettings:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Description: Keep passwords in CREATE ROLE out of pg_stat_statements
+      Family: postgres18
+      Parameters: {pg_stat_statements.track_utility: "0"}
+  Db:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      # pgvector 0.8.6이 든 첫 버전. 지금 DB와 같은 버전이다.
+      EngineVersion: "18.7"
+      AutoMinorVersionUpgrade: false
+      DBInstanceClass: db.t4g.micro
+      StorageType: gp3
+      AllocatedStorage: "20"
+      StorageEncrypted: true
+      PubliclyAccessible: false
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      BackupRetentionPeriod: 7
+      # 앱 서버의 백업(18:00)과 겹치지 않는다. 한국 시각 새벽 4시 30분, 월요일 새벽 5시 30분.
+      PreferredBackupWindow: 19:30-20:00
+      PreferredMaintenanceWindow: sun:20:30-sun:21:00
+      DeletionProtection: true
+      MasterUsername: postgres
+      ManageMasterUserPassword: true
+      DBParameterGroupName: !Ref DbSettings
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!Ref DbGroup]
+
+  # 사진과 3D 파일. original은 사람이 올린 것, small은 서버가 줄인 것이다.
+  Photos:
+    Type: AWS::S3::Bucket
+    # 처음 만들다 실패하면 빈 버킷까지 남기지 않는다.
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 30}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+  PhotosPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Photos
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${Photos.Arn}/*"
+            Condition:
+              StringEquals: {"AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}"}
+          # 이것이 없으면 S3가 없는 파일에 404 대신 403을 준다.
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:ListBucket
+            Resource: !GetAtt Photos.Arn
+            Condition:
+              StringEquals: {"AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}"}
+
+  # 입구
+  PhotosAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig: {Name: !Ref "AWS::StackName", OriginAccessControlOriginType: s3, SigningBehavior: always, SigningProtocol: sigv4}
+  ServerOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    Properties:
+      VpcOriginEndpointConfig:
+        Name: !Ref AWS::StackName
+        Arn: !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"
+        HTTPPort: 80
+        HTTPSPort: 443
+        OriginProtocolPolicy: http-only
+  Passwords:
+    Type: AWS::CloudFront::KeyValueStore
+    Properties: {Name: !Ref "AWS::StackName"}
+  Gate:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Ref AWS::StackName
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Shared password, and small copies of photos
+        Runtime: cloudfront-js-2.0
+        KeyValueStoreAssociations: [{KeyValueStoreARN: !GetAtt Passwords.Arn}]
+      # gate.test.mjs가 아래 코드를 그대로 꺼내 시험한다.
+      FunctionCode: |
+        import cf from 'cloudfront';
+
+        async function handler(event) {
+          const request = event.request;
+          const header = (name) => (request.headers[name] ? request.headers[name].value : '');
+
+          // 저장한 비밀번호가 없거나 읽지 못하면 닫는다.
+          let password = '';
+          try { password = await cf.kvs().get('basic'); } catch (error) { password = ''; }
+          if (!password || header('authorization') !== 'Basic ' + password) {
+            return {
+              statusCode: 401,
+              statusDescription: 'Unauthorized',
+              headers: { 'www-authenticate': { value: 'Basic realm="takealook", charset="UTF-8"' }, 'cache-control': { value: 'no-store' } },
+            };
+          }
+          delete request.headers.authorization;
+
+          // 줄인 파일을 먼저 찾고, 없으면 원본을 보낸다. 상품 사진은 AVIF를, 3D 파일은 gzip을 받는 쪽에만 줄인 것을 보낸다.
+          if (request.uri.startsWith('/photos/')) {
+            const photo = request.uri.endsWith('.jpg') && !request.uri.startsWith('/photos/3d/');
+            const small = photo ? header('accept').includes('image/avif') : header('accept-encoding').includes('gzip');
+            // 캐시의 열쇠에 들어간다. 옛 브라우저에 AVIF가 가지 않게 한다.
+            request.headers['x-photo'] = { value: small ? 'small' : 'original' };
+            if (small) cf.createRequestOriginGroup({ originIds: ['small', 'original'], failoverCriteria: { statusCodes: [403, 404] } });
+          }
+          return request;
+        }
+  PhotosCache:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Ref AWS::StackName
+        # 같은 이름으로 바꾼 파일이 1분 안에 새것으로 나간다.
+        MinTTL: 0
+        DefaultTTL: 60
+        MaxTTL: 86400
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: false
+          CookiesConfig: {CookieBehavior: none}
+          QueryStringsConfig: {QueryStringBehavior: none}
+          HeadersConfig: {HeaderBehavior: whitelist, Headers: [x-photo]}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Ref AWS::StackName
+        PriceClass: PriceClass_200
+        HttpVersion: http2and3
+        Aliases: !If [HasName, [!Ref SiteName], !Ref "AWS::NoValue"]
+        ViewerCertificate: !If
+          - HasName
+          - {AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021}
+          - {CloudFrontDefaultCertificate: true}
+        Origins:
+          - Id: server
+            DomainName: !GetAtt Server.PrivateDnsName
+            # api가 사진 재기를 60초까지 기다린다. 그보다 짧으면 CloudFront가 먼저 끊는다.
+            VpcOriginConfig: {VpcOriginId: !GetAtt ServerOrigin.Id, OriginReadTimeout: 90}
+          - Id: original
+            DomainName: !GetAtt Photos.RegionalDomainName
+            OriginPath: /original
+            OriginAccessControlId: !Ref PhotosAccess
+            S3OriginConfig: {}
+          - Id: small
+            DomainName: !GetAtt Photos.RegionalDomainName
+            OriginPath: /small
+            OriginAccessControlId: !Ref PhotosAccess
+            S3OriginConfig: {}
+        # 아래의 긴 번호는 AWS가 만들어 둔 정책이다. 모든 behavior에 Gate를 붙인다. 하나라도 빠지면 그 주소는 비밀번호 없이 열린다.
+        DefaultCacheBehavior:
+          TargetOriginId: server
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # CachingDisabled
+          OriginRequestPolicyId: 33f36d7e-f396-46d9-90e0-52428a34d9dc # AllViewerAndCloudFrontHeaders-2022-06
+          FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
+        CacheBehaviors:
+          # 이름에 내용의 번호가 들어 있어 바뀌지 않는 파일
+          - PathPattern: /_next/static/*
+            TargetOriginId: server
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
+          # 기본은 원본 하나로 둔다. origin group으로 두면 Gate가 고를 때 502가 난다.
+          - PathPattern: /photos/*
+            TargetOriginId: original
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: !Ref PhotosCache
+            FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
+
+  # 팀원. 이 그룹에 넣은 사람은 DB 열기, 로그 보기, 3D 파일 올리기만 할 수 있다.
+  DbDoor:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Session
+      # 고쳐도 이름이 그대로여야 팀원의 명령이 계속 된다.
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "1.0"
+        description: Opens the team database on your own machine
+        sessionType: Port
+        parameters:
+          localPortNumber: {type: String, default: "15432", allowedPattern: "^[0-9]{4,5}$"}
+        # 주소와 포트를 여기에 고정한다. 파라미터로 받으면 서버가 닿는 곳을 모두 열 수 있다.
+        properties:
+          type: LocalPortForwarding
+          host: !GetAtt Db.Endpoint.Address
+          portNumber: "5432"
+          localPortNumber: "{{ localPortNumber }}"
+  Team:
+    Type: AWS::IAM::Group
+    Properties:
+      Policies:
+        - PolicyName: team
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource:
+                  - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:document/${DbDoor}"
+                # 이것이 없으면 문서를 적지 않고 열어 서버의 셸을 얻는다.
+                Condition: {BoolIfExists: {"ssm:SessionDocumentAccessCheck": "true"}}
+              - Effect: Allow
+                Action: ["ssm:TerminateSession", "ssm:ResumeSession", "ssmmessages:OpenDataChannel"]
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:session/*"
+                # 자기가 연 것만. 번호 앞의 이름으로 거르면 kim이 kim-admin의 접속을 이어받는다.
+                Condition: {StringEquals: {"ssm:resourceTag/aws:ssmmessages:session-id": "${aws:userid}"}}
+              - Effect: Allow
+                Action: ["logs:DescribeLogStreams", "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartLiveTail"]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/${AWS::StackName}/*"
+              - {Effect: Allow, Action: "logs:DescribeLogGroups", Resource: "*"}
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Photos.Arn
+                Condition: {StringLike: {"s3:prefix": "original/photos/3d/*"}}
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Photos.Arn}/original/photos/3d/*"}
+
+Outputs:
+  VpcId: {Value: !Ref Vpc}
+  SiteHost: {Value: !GetAtt Site.DomainName}
+  ServerId: {Value: !Ref Server}
+  DbId: {Value: !Ref Db}
+  DbHost: {Value: !GetAtt Db.Endpoint.Address}
+  DbSecret: {Value: !GetAtt Db.MasterUserSecret.SecretArn}
+  DbDoor: {Value: !Ref DbDoor}
+  PhotosBucket: {Value: !Ref Photos}
+  PasswordStore: {Value: !GetAtt Passwords.Arn}
+  TeamGroup: {Value: !Ref Team}
