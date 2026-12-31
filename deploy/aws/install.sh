@@ -59,7 +59,7 @@ for try in {1..30}; do
 done
 # --no-upgrade: 다시 실행할 때 Docker가 새 버전으로 바뀌며 켜져 있는 컨테이너를 끄지 않게 한다.
 apt-get install -qy --no-upgrade --no-install-recommends -o DPkg::Lock::Timeout=300 \
-  ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog
+  ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc libheif-plugin-libde265 python3-boto3 jq rsyslog
 
 if [[ -z $(swapon --show --noheadings) ]]; then
   (umask 077; fallocate -l 2G /swapfile)

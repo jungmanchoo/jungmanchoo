@@ -4,9 +4,12 @@
 """
 import gzip
 import io
+import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import photos
 
@@ -50,12 +53,12 @@ class FakeS3:
 
 def shop():
     s3 = FakeS3()
-    for name in ("a.jpg", "b.jpg", "c.png", "3d/a.glb", "3d/out/look.jpg", "3d/bodies/models.json"):
+    for name in ("a.jpg", "b.jpg", "c.png", "d.HEIC", "e.gif", "f.webp", "g.avif", "h.svg", "3d/a.glb", "3d/out/look.jpg", "3d/out/look.png", "3d/bodies/models.json"):
         s3.put_object(Key=f"original/photos/{name}", Body=f"{name} 1".encode())
     return s3
 
 
-def fake(data, mode):
+def fake(data, mode, gif=False):
     return mode.encode() + b":" + data
 
 
@@ -68,8 +71,9 @@ class Photos(unittest.TestCase):
         s3 = shop()
         self.assertEqual(run(s3), 0)
         small = s3.small()
-        # 3d 폴더의 사진과 PNG는 원본이 나간다.
-        self.assertEqual(sorted(small), ["3d/a.glb", "3d/bodies/models.json", "a.jpg", "b.jpg"])
+        # 3d 폴더의 사진과 이미 WebP나 AVIF인 사진, SVG는 원본이 나간다.
+        self.assertEqual(sorted(small), ["3d/a.glb", "3d/bodies/models.json", "a.jpg", "b.jpg", "c.png", "d.HEIC", "e.gif"])
+        self.assertEqual({small[name]["ContentType"] for name in ("c.png", "d.HEIC", "e.gif")}, {"image/webp"})
         self.assertEqual((small["a.jpg"]["Body"], small["a.jpg"]["ContentType"]), (b"webp:a.jpg 1", "image/webp"))
         self.assertNotIn("ContentEncoding", small["a.jpg"])
         glb = small["3d/a.glb"]
@@ -92,6 +96,35 @@ class Photos(unittest.TestCase):
         run(s3)
         self.assertEqual(s3.clock, before)
 
+    def test_GIF는_모든_장면을_담은_WebP로_둔다(self):
+        s3, gifs = shop(), []
+
+        def make(data, mode, gif):
+            if gif:
+                gifs.append((data, mode))
+            return fake(data, mode)
+
+        s3.put_object(Key="original/photos/e.gif", Body=b"GIF89a 1")
+        # 이름만 GIF인 사진은 장면을 물으면 실패한다.
+        s3.put_object(Key="original/photos/fake.gif", Body=b"jpeg")
+        run(s3, make=make)
+        run(s3, "avif", make=make)
+        self.assertEqual(gifs, [(b"GIF89a 1", "webp")])
+        self.assertEqual(s3.small()["e.gif"]["ContentType"], "image/webp")
+
+    def test_GIF일_때만_vips에_모든_장면을_달라고_한다(self):
+        with tempfile.TemporaryDirectory() as folder:
+            vips, log = Path(folder, "vips"), Path(folder, "log")
+            vips.write_text(f'#!/bin/sh\necho "$2" >> {log}\necho made > "${{3%%[*}}"\n')
+            vips.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{folder}:{os.environ['PATH']}"}):
+                self.assertEqual([photos.convert(b"x", "webp", gif) for gif in (True, False)], [b"made\n"] * 2)
+            self.assertEqual(log.read_text().split(), ["./photo.jpg[fail_on=truncated,n=-1]", "./photo.jpg[fail_on=truncated]"])
+
+    def test_사진의_종류가_Gate와_같다(self):
+        kinds = re.search(r"const photo = /\\\.\(([a-z0-9|]+)\)\$/i\.test", Path(photos.__file__).with_name("stack.yml").read_text(encoding="utf-8"))[1]
+        self.assertEqual(tuple(f".{kind}" for kind in kinds.split("|")), photos.IMAGES)
+
     def test_원본을_바꾸면_새것으로_만든다(self):
         s3 = shop()
         run(s3)
@@ -108,11 +141,11 @@ class Photos(unittest.TestCase):
         self.assertNotIn("a.jpg", s3.small())
 
     def test_만드는_동안_원본이_바뀌거나_없어지면_남기지_않는다(self):
-        def replaced(data, mode):
+        def replaced(data, mode, gif):
             s3.put_object(Key="original/photos/a.jpg", Body=b"a.jpg 2")
             return fake(data, mode)
 
-        def deleted(data, mode):
+        def deleted(data, mode, gif):
             s3.files.pop("original/photos/a.jpg", None)
             return fake(data, mode)
 
@@ -122,7 +155,7 @@ class Photos(unittest.TestCase):
             self.assertEqual(s3.small(), {})
 
     def test_하나가_깨져도_나머지는_하고_실패를_알린다(self):
-        def broken(data, mode):
+        def broken(data, mode, gif):
             if data.startswith(b"a.jpg"):
                 raise ValueError("깨진 사진")
             return fake(data, mode)

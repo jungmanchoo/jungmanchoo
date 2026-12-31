@@ -51,6 +51,12 @@ test("상품 사진은 AVIF를, 3D 파일은 gzip을 받는 쪽에만 줄인 것
     ["/photos/a.jpg", "image/webp,*/*", "original", []],
     ["/photos/a.jpg", undefined, "original", []],
     ["/photos/a.jpg", undefined, "original", [], "gzip"],
+    ["/photos/a.HEIC", "image/avif", "small", smallFirst],
+    ["/photos/a.png", "image/avif", "small", smallFirst],
+    // gzip만 받는 쪽에 AVIF가 가면 안 된다.
+    ["/photos/a.gif", undefined, "original", [], "gzip"],
+    ["/photos/a.png", undefined, "original", [], "gzip"],
+    ["/photos/3d/out/photo/a.png", "*/*", "small", smallFirst, "gzip"],
     ["/photos/3d/out/photo/a.jpg", "*/*", "small", smallFirst, "gzip, deflate, br"],
     ["/photos/3d/bodies/a.glb", "*/*", "small", smallFirst, "gzip"],
     ["/photos/3d/bodies/a.glb", "image/avif", "original", []],
@@ -75,6 +81,13 @@ test("모든 behavior에 Gate가 붙어 있다", () => {
   const gates = stack.match(/^ +FunctionAssociations: \[\{EventType: viewer-request, FunctionARN: !GetAtt Gate\.FunctionARN\}\]$/gm).length;
   assert.ok(behaviors >= 3);
   assert.equal(gates, behaviors);
+});
+
+test("개발하는 동안 사진과 3D 파일은 CloudFront와 브라우저가 매번 바뀌었는지 묻는다", () => {
+  const [photos] = stack.match(/^ {10}- PathPattern: \/photos\/\*\n(?: {12}.*\n)+/m);
+  assert.match(photos, /CachePolicyId: !Ref PhotosCache\n +ResponseHeadersPolicyId: !Ref PhotosFresh\n/);
+  assert.match(stack, /^ {8}MinTTL: 0\n {8}DefaultTTL: 0\n/m);
+  assert.match(stack, /^  PhotosFresh:\n(?: {4}.*\n)*? +CustomHeadersConfig: \{Items: \[\{Header: Cache-Control, Value: no-cache, Override: true\}\]\}\n/m);
 });
 
 test("서버로 가는 behavior는 모두 손님의 주소를 넘긴다", () => {

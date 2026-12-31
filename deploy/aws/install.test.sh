@@ -78,7 +78,7 @@ pass "apt가 바쁘면 기다렸다가 설치함" "$(run photos-bucket)-$(asked 
 [[ $failures == 0 ]] || cat /fake/out
 pass "켜는 방법을 알려 주고 타이머는 켜지 않음" "$(said '^  sudo systemctl enable --now')-$(asked 'systemctl.*\(enable\|start .*timer\)')" 2-0
 pass "로그 보내기를 켬" "$(grep '^amazon-cloudwatch-agent-ctl' /fake/log)" "amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/jungmanchoo.json -s"
-missing=$(for package in ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog; do grep -q "^apt-get install.* $package\( \|$\)" /fake/log || echo "$package"; done)
+missing=$(for package in ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc libheif-plugin-libde265 python3-boto3 jq rsyslog; do grep -q "^apt-get install.* $package\( \|$\)" /fake/log || echo "$package"; done)
 pass "필요한 프로그램을 모두 설치함" "$missing" ""
 unit=/etc/systemd/system/jungmanchoo-small@.service
 pass "사진 작업은 S3에 갈 수 있고, 비밀 값은 읽지 못함" "$(grep -c '^PrivateNetwork=yes' $unit)-$(grep -c '^InaccessiblePaths=/etc/jungmanchoo$' $unit)-$(grep -c '^ProtectSystem=strict$' $unit)" 0-1-1

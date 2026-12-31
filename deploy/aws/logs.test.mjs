@@ -62,9 +62,35 @@ test("지표는 디스크와 메모리 하나씩이고, 알림이 보는 이름�
   }
 });
 
+test("api가 ERROR를 남기면 알리고, 다른 줄은 세지 않는다", () => {
+  const filter = resource("ApiErrors");
+  assert.ok(filter.includes("LogGroupName: !Ref ApiLogs\n"));
+  // 큰따옴표로 묶은 조건은 그 글자가 그대로 든 줄을 찾는다.
+  const [, words] = filter.match(/FilterPattern: '"([^"]+)"'\n/);
+  const line = "2026-12-31T13:08:13.6+00:00 host jungmanchoo-api[1]: ";
+  assert.ok(`${line}#033[31m[Nest] 1  - #033[39m12/31/2026, 1:08:13 PM #033[31m  ERROR#033[39m #033[38;5;3m[ErrorFilter] #033[39m`.includes(words));
+  assert.ok(!`${line}#033[32m[Nest] 1  - #033[39m12/31/2026, 1:08:13 PM #033[32m    LOG#033[39m #033[38;5;3m[NestFactory] #033[39m`.includes(words));
+  assert.ok(!`${line}  code: 'INTERNAL_SERVER_ERROR'`.includes(words));
+
+  const [, metric] = filter.match(/MetricName: (\w+)/);
+  const alarm = resource("ApiAlarm");
+  for (const part of [`MetricName: ${metric}\n`, "Namespace: !Ref AWS::StackName\n", "AlarmActions: [!Ref Alerts]\n"]) assert.ok(alarm.includes(part), part);
+});
+
 test("AlertEmail이 비어 있으면 알림과 예산을 만들지 않는다", () => {
   const made = [...stack.matchAll(/^  (\w+):\n    Type: AWS::(SNS::Topic|CloudWatch::Alarm|Logs::MetricFilter|Budgets::Budget)\n(.*)$/gm)];
-  assert.equal(made.length, 9);
+  assert.equal(made.length, 11);
   for (const [, id, , next] of made) assert.equal(next, "    Condition: HasAlerts", id);
   assert.match(stack, /^  AlertEmail:\n    Type: String\n    Default: ""$/m);
+});
+
+test("대시보드에 알림이 모두 나오고, 그리는 지표가 있는 것이다", () => {
+  const [, text] = resource("Dashboard").match(/DashboardBody: !Sub \|\n([\s\S]+)/);
+  const [alarms, ...graphs] = JSON.parse(text).widgets;
+  const made = [...stack.matchAll(/^  (\w+):\n    Type: AWS::CloudWatch::Alarm$/gm)].map(([, name]) => `\${${name}.Arn}`);
+  assert.deepEqual([...alarms.properties.alarms].sort(), made.sort());
+  const ours = graphs.flatMap(({ properties }) => properties.metrics).filter(([space]) => space === "${AWS::StackName}").map(([, name]) => name);
+  assert.deepEqual(ours.sort(), ["api_errors", "disk_used_percent", "mem_used_percent", "small_failures"]);
+  for (const name of ours) assert.match(stack, new RegExp(`MetricName: ${name}\\b`));
+  for (const { properties } of graphs) assert.equal(properties.region, properties.metrics[0][0] === "AWS/CloudFront" ? "us-east-1" : "${AWS::Region}", properties.title);
 });
