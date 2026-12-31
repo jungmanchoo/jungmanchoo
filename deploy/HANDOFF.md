@@ -14,7 +14,7 @@
 - `api`는 무헌의 노트북에서 도는 체형 서버를 부릅니다. 노트북이 꺼지면 사진 재기만 503입니다. [V] (`BODY_SERVER_URL`)
 - 공유 DB에 쇼핑몰 표가 있고, 크롤링한 옷 149벌이 들어 있습니다. 판매 중이 110벌이고, 아동복과 지금 파는지 모르는 옷 39벌은 `review`로 두어 손님에게 보이지 않습니다. 재고와 바지 안쪽 기장은 몰라서 `null`입니다. [V] (공유 DB 조회)
 - 옷 사진과 3D 파일은 S3에 있고 CloudFront가 바로 내보냅니다. DB의 사진 주소는 서버 이름 없이 `/photos/`로 시작합니다. 원본은 `original/`에 넣고, 줄인 것은 서버가 `small/`에 만듭니다. [V] ([`aws.md`](../docs/specs/aws.md))
-- 넣은 JPEG는 1분마다 WebP로, 새벽 4시에 AVIF로 바뀝니다. AVIF는 AWS에서 아직 돌지 않았습니다. [?] ([`photo-formats.md`](../docs/specs/photo-formats.md))
+- 넣은 사진은 1분마다 WebP로, 새벽 4시에 AVIF로 바뀝니다. AVIF는 AWS에서 아직 돌지 않았습니다. [?] ([`photo-formats.md`](../docs/specs/photo-formats.md))
 - `web` 이미지는 `/api`로 쇼핑몰 서버를 부르게 만듭니다. [V] (`web/Dockerfile`) 팀 서버의 화면에 옷과 사진이 나옵니다. [V]
 
 ## 다음 할 일

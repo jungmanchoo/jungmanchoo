@@ -51,6 +51,12 @@ test("상품 사진은 AVIF를, 3D 파일은 gzip을 받는 쪽에만 줄인 것
     ["/photos/a.jpg", "image/webp,*/*", "original", []],
     ["/photos/a.jpg", undefined, "original", []],
     ["/photos/a.jpg", undefined, "original", [], "gzip"],
+    ["/photos/a.HEIC", "image/avif", "small", smallFirst],
+    ["/photos/a.png", "image/avif", "small", smallFirst],
+    // gzip만 받는 쪽에 AVIF가 가면 안 된다.
+    ["/photos/a.gif", undefined, "original", [], "gzip"],
+    ["/photos/a.png", undefined, "original", [], "gzip"],
+    ["/photos/3d/out/photo/a.png", "*/*", "small", smallFirst, "gzip"],
     ["/photos/3d/out/photo/a.jpg", "*/*", "small", smallFirst, "gzip, deflate, br"],
     ["/photos/3d/bodies/a.glb", "*/*", "small", smallFirst, "gzip"],
     ["/photos/3d/bodies/a.glb", "image/avif", "original", []],

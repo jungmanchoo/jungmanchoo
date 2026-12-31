@@ -280,7 +280,7 @@ Resources:
 
           // 줄인 파일을 먼저 찾고, 없으면 원본을 보낸다. 상품 사진은 AVIF를, 3D 파일은 gzip을 받는 쪽에만 줄인 것을 보낸다.
           if (request.uri.startsWith('/photos/')) {
-            const photo = request.uri.endsWith('.jpg') && !request.uri.startsWith('/photos/3d/');
+            const photo = /\.(jpg|jpeg|jpe|jfif|png|gif|bmp|tif|tiff|heic|heif|jxl|jp2|svg)$/i.test(request.uri) && !request.uri.startsWith('/photos/3d/');
             const small = photo ? header('accept').includes('image/avif') : header('accept-encoding').includes('gzip');
             // 캐시의 열쇠에 들어간다. 옛 브라우저에 AVIF가 가지 않게 한다.
             request.headers['x-photo'] = { value: small ? 'small' : 'original' };

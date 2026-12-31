@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 상품 사진(.jpg) 옆에 WebP나 AVIF를 만듭니다. photos.conf가 받을 수 있는 브라우저에 JPEG 대신 보냅니다.
 # webp는 1분마다 돌며 새 사진을 바로 바꾸고, avif는 새벽에 돌며 WebP를 AVIF로 바꿉니다. 순서는 docs/specs/photo-formats.md에 있습니다.
-# 사용법: photos-convert.sh webp|avif 폴더
+# 사용법: photos-convert.sh webp|avif 폴더. ALL_FRAMES=1이면 움직이는 GIF의 모든 장면을 담습니다(aws/photos.py가 씁니다).
 set -euo pipefail
 
 mode=${1:-} dir=${2:-}
@@ -12,6 +12,7 @@ case $mode in
   *) dir= ;;
 esac
 [[ -d $dir ]] || { echo "사용법: photos-convert.sh webp|avif 폴더" >&2; exit 2; }
+load=fail_on=truncated${ALL_FRAMES:+,n=-1}
 command -v vips >/dev/null || { echo "vips가 없습니다. libvips-tools를 설치하세요." >&2; exit 2; }
 cd "$dir"
 shopt -s nullglob
@@ -29,7 +30,7 @@ for jpg in *.jpg; do
   if [[ -e $jpg.avif || -e $jpg.$mode ]]; then continue; fi
   # 만드는 동안 사진이 바뀌면 시각이 달라져서 다음에 다시 만든다.
   touch -r "./$jpg" "$tmp.time"
-  if vips autorot "./$jpg[fail_on=truncated]" "$tmp[$options]"; then
+  if vips autorot "./$jpg[$load]" "$tmp[$options]"; then
     touch -r "$tmp.time" "$tmp"
     mv -- "$tmp" "$jpg.$mode"
     [[ $mode == webp ]] || rm -f -- "$jpg.webp"

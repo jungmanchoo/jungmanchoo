@@ -44,10 +44,11 @@ EC2를 m7i-flex.large로 정한 까닭은 사진 재기입니다. 아바타 그�
 | 폴더 | 누가 넣나 | 내용 |
 |---|---|---|
 | `original/photos/` | 팀원 | 원본. 지금 `photos` 폴더의 모양 그대로 |
-| `small/photos/` | 서버의 작업 | 같은 이름의 줄인 파일. `.jpg`에는 AVIF나 WebP가, 3D 파일에는 gzip으로 줄인 것이 들어감 |
+| `small/photos/` | 서버의 작업 | 같은 이름의 줄인 파일. 폴더 바로 아래의 사진에는 AVIF나 WebP가, 3D 파일에는 gzip으로 줄인 것이 들어감 |
 
 - CloudFront는 `small`에서 먼저 찾고, 없으면 `original`을 보냅니다. 그래서 새 파일은 줄이기 전에도 바로 나갑니다.
-- `.jpg`는 AVIF를 받는 브라우저에만 `small`을 보냅니다. 어느 쪽인지 캐시의 열쇠에 넣어, 옛 브라우저에 AVIF가 가지 않게 합니다.
+- 바꾸는 사진은 WebP와 AVIF가 아닌 것 모두입니다. 목록은 `photos.py`의 `IMAGES`에 있습니다. GIF는 AVIF로 바꾸면 멈추므로 WebP로 둡니다.
+- 사진은 AVIF를 받는 브라우저에만 `small`을 보냅니다. 어느 쪽인지 캐시의 열쇠에 넣어, 옛 브라우저에 AVIF가 가지 않게 합니다.
 - CloudFront는 GLB와 BIN을 스스로 압축하지 않습니다. [V]
 - `original`이 바뀌거나 없어지면 `small`의 것도 지웁니다. 내린 사진이 계속 보이면 안 됩니다.
 - 사진을 언제 WebP와 AVIF로 바꾸는지는 [`photo-formats.md`](photo-formats.md)와 같습니다.
