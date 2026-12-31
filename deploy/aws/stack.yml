@@ -535,6 +535,29 @@ Resources:
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions: [!Ref Alerts]
+  # api의 /health는 DB를 보지 않아서 로그로 안다. 손님이 없어도 껄룩이가 1분마다 상품을 물어, DB가 끊기면 ERROR가 남는다.
+  # #033은 rsyslog가 바꿔 적은 색 코드다. 이것까지 봐야 오류의 내용에 든 ERROR라는 글자를 세지 않는다.
+  ApiErrors:
+    Type: AWS::Logs::MetricFilter
+    Condition: HasAlerts
+    Properties:
+      LogGroupName: !Ref ApiLogs
+      FilterPattern: '"ERROR#033"'
+      MetricTransformations: [{MetricNamespace: !Ref "AWS::StackName", MetricName: api_errors, MetricValue: "1"}]
+  ApiAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: The api logged an error (5xx answer, often the DB)
+      Namespace: !Ref AWS::StackName
+      MetricName: api_errors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
   # 계정 전체의 한 달 비용. 크레딧을 빼고 세지 않으면 크레딧이 남은 동안에는 0달러라 알리지 않는다.
   # 이름을 정하지 않는다. 받는 주소를 바꾸면 새로 만들고 지우는데, 이름이 같으면 실패한다.
   Budget:
