@@ -12,9 +12,14 @@ for key in PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD; do
   grep -qE "^$key=.+" "$BACKUP_ENV" || { echo "$BACKUP_ENV에 $key 값이 없습니다." >&2; exit 1; }
 done
 
+# RDS의 인증서를 확인하려면 컨테이너에도 그 파일이 있어야 한다. --mount는 파일이 없으면 빈 폴더를 만들지 않고 실패한다.
+cert=$(sed -n 's/^PGSSLROOTCERT=//p' "$BACKUP_ENV")
+mount=()
+[[ -z $cert ]] || mount=(--mount "type=bind,src=$cert,dst=$cert,readonly")
+
 # 서버와 버전이 같은 도구를 쓰려고 postgres 이미지로 실행한다. 로그를 끄지 않으면 Docker가 백업 내용을 한 벌 더 저장한다.
 postgres() {
-  docker run --rm -i --log-driver none --memory 200m --user 10001:10001 --network "$BACKUP_NETWORK" --env-file "$BACKUP_ENV" postgres:18 "$@"
+  docker run --rm -i --log-driver none --memory 200m --user 10001:10001 --network "$BACKUP_NETWORK" --env-file "$BACKUP_ENV" "${mount[@]}" postgres:18 "$@"
 }
 
 file="$BACKUP_DIR/db-$(date -u +%FT%H%M).dump"

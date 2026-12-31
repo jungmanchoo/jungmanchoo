@@ -1,0 +1,10 @@
+[Unit]
+Description=Shrink new photos and 3D files in S3 every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

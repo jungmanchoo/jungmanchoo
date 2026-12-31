@@ -1,0 +1,9 @@
+[Unit]
+Description=Convert photos in S3 to AVIF at 04:00 in Korea, after the backup
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
