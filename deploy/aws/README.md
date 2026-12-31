@@ -41,6 +41,33 @@
 
 4. 비밀번호를 정합니다. 정하기 전에는 누구에게나 401입니다. 아래 "비밀번호 바꾸기"와 같습니다.
 
+## 서버에 설치하기
+비밀 값은 관리자의 컴퓨터에서 Parameter Store에 넣습니다. 이름은 `api.env`, `clerk.env`, `backup.env`, `alert.env`만 되고, 파일의 내용을 통째로 넣습니다(4KB까지). 무엇을 적는지는 [`deploy/README.md`](../README.md)의 "서버에 설치하기"와 같습니다. 넣은 뒤에는 컴퓨터의 파일을 지웁니다.
+
+```bash
+aws ssm put-parameter --name /jungmanchoo/env/api.env --type SecureString --overwrite --value file://api.env
+```
+
+`aws ssm start-session --target 서버-번호`로 서버에 들어가 설치합니다. 버킷의 이름은 `PhotosBucket` 출력에 있습니다.
+
+```bash
+cd ~ && git clone --depth 1 https://github.com/jungmanchoo/jungmanchoo.git && cd jungmanchoo/deploy/aws
+sudo ./install.sh 버킷   # 프로그램, 스왑, 배포 파일, RDS 인증서, 로그 보내기
+sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
+sudo /srv/jungmanchoo/aws/env.py jungmanchoo ap-northeast-2   # 비밀 값을 /etc/jungmanchoo로. 바뀐 파일의 이름만 나옵니다
+```
+
+- AWS 서버가 아니면 `install.sh`는 아무것도 하지 않고 멈춥니다. 앱 서버에 `compose.aws.yml`이 놓이면 80 포트가 열리기 때문입니다.
+- 이 폴더를 고쳤으면 새 코드를 받아 `install.sh`를 다시 실행합니다. 이미 깔린 프로그램은 새 버전으로 바꾸지 않습니다. `front.conf`를 고쳤으면 [`deploy/README.md`](../README.md)의 "앞단 설정 바꾸기"도 합니다. 거기서 `front`를 다시 만들 때는 `-f /srv/jungmanchoo/compose.aws.yml`을 더합니다. 빠뜨리면 80 포트가 닫힙니다.
+- 비밀 값을 바꿨으면 Parameter Store에 다시 넣고, `env.py`를 실행하고, `sudo /srv/jungmanchoo/deploy.sh restart api`처럼 그 서비스를 다시 켭니다. Parameter Store에서 지운 파일은 서버에 그대로 남습니다.
+
+타이머는 켜지 않습니다. 옮길 준비가 되면 직접 켭니다. 앱 서버의 `jungmanchoo-photos@` 타이머는 여기서 켜지 않습니다.
+
+```bash
+sudo systemctl enable --now jungmanchoo-small@webp.timer jungmanchoo-small@avif.timer   # S3의 사진과 3D 파일 줄이기
+sudo systemctl enable --now jungmanchoo-deploy.timer jungmanchoo-backup.timer   # 자동 배포와 DB 백업
+```
+
 ## 고치기
 `Server`, `Db`, `Photos`의 줄에 `True`나 `Conditional`, `Remove`가 있으면 실행하지 않습니다. 그 자원을 지우거나 새로 만들 수 있다는 뜻입니다. 서버의 디스크를 늘릴 때는 이 파일 대신 `aws ec2 modify-volume`을 씁니다.
 
@@ -109,6 +136,8 @@ aws cloudformation delete-stack --stack-name jungmanchoo
 ## 확인
 ```bash
 node --test deploy/aws/gate.test.mjs   # 비밀번호와 사진 고르기
+python3 deploy/aws/env_test.py         # 비밀 값을 파일로 옮기기
+bash deploy/aws/install.test.sh        # 설치. 우분투 컨테이너 안에서 합니다
 node --test deploy/aws/logs.test.mjs   # 로그, 지표, 서버의 쓰기 권한
 uvx cfn-lint -r ap-northeast-2 -t deploy/aws/stack.yml
 aws cloudformation validate-template --template-body file://deploy/aws/stack.yml

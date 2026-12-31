@@ -102,7 +102,9 @@ sudo ./install.sh        # 설치
 sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 ```
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `front`가 서버 안의 301 포트로 `web`을, 401 포트로 `api`를, 501 포트로 `clerk`를 열고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
+AWS 서버에서는 이것 대신 [`aws/install.sh`](aws/README.md#서버에-설치하기)를 씁니다.
+
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. RDS를 백업할 때는 `backup.env`에 `PGSSLMODE=verify-full`과 `PGSSLROOTCERT=/etc/jungmanchoo/rds.pem`을 더하면 인증서를 확인합니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `front`가 서버 안의 301 포트로 `web`을, 401 포트로 `api`를, 501 포트로 `clerk`를 열고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
 
 ```bash
 sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --force-recreate photos
@@ -210,11 +212,13 @@ sudo ./db/compare.sh 옛.env 새.env
 정의(표, 주인, 권한, 트리거처럼 `pg_dump`가 적는 모든 것)와 표마다 줄 수와 내용을 견줘 다른 것만 알립니다. 손님의 값은 보여 주지 않습니다. RDS의 인증서를 확인하려면 파일에 `PGSSLMODE=verify-full`과 `PGSSLROOTCERT=/etc/jungmanchoo/rds.pem`을 더합니다. 계정의 비밀번호와 설정은 견주지 않습니다.
 
 ## 확인
-이 폴더를 고치면 Docker를 켜고 네 명령이 모두 통과하는지 봅니다.
+이 폴더를 고치면 Docker를 켜고 여섯 명령이 모두 통과하는지 봅니다.
 
 ```bash
 bash deploy/deploy.test.sh
 bash deploy/db.test.sh
 node --test deploy/aws/gate.test.mjs deploy/aws/logs.test.mjs
 python3 deploy/aws/photos_test.py
+python3 deploy/aws/env_test.py
+bash deploy/aws/install.test.sh
 ```

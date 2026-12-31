@@ -187,6 +187,11 @@ for ca in good bad; do printf 'PGHOST=%s\nPGDATABASE=jungmanchoo\nPGUSER=manager
 export PGSSLMODE=verify-full
 pass "RDS의 인증서가 맞을 때만 접속함" "$(PGSSLROOTCERT=$work/good.pem exit_of far setup)-$(PGSSLROOTCERT=$work/bad.pem exit_of far setup)-$(exit_of ./db/compare.sh "$work/good.env" "$work/good.env")-$(exit_of ./db/compare.sh "$work/bad.env" "$work/bad.env")" 0-1-0-2
 unset PGSSLMODE
+mkdir "$work/far-backups"
+for ca in good bad; do echo PGPORT=5432 >> "$work/$ca.env"; done
+far_backup() { BACKUP_DIR=$work/far-backups BACKUP_ENV=$work/$1.env ./backup.sh; }
+far_files() { find "$work/far-backups" -name '*.dump*' | wc -l; }
+pass "백업도 RDS의 인증서가 맞을 때만 됨" "$(exit_of far_backup bad)-$(far_files)-$(exit_of far_backup good)-$(far_files)" 1-0-0-1
 
 # 묻다가 접속이 끊기는 경우. 정한 말이 든 SQL만 실패하는 가짜 docker로 만든다.
 mkdir "$work/bin"
