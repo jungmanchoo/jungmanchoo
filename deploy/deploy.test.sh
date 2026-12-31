@@ -333,6 +333,7 @@ convert webp; expect code "$code" 0; expect webp "$(made)" "one.jpg.webp,two 2.j
 convert webp; expect again "$code,$(cat "$work/out"),$(wc -l < "$work/vips/vips.log")" 0,,2
 convert avif; expect avif "$(made)" "one.jpg.avif,two 2.jpg.avif"; expect says "$(cat "$work/out")" "avif 2장을 만들었습니다."
 convert avif; expect avif-again "$(cat "$work/out"),$(wc -l < "$work/vips/vips.log")" ,4
+cp -p "$shots/one.jpg" "$shots/one.jpg.webp"
 convert webp; expect keep-avif "$(made)" "one.jpg.avif,two 2.jpg.avif"
 expect options "$(cut -d' ' -f3- "$work/vips/vips.log" | grep -oE '\[Q.*' | sort -u | paste -sd' ')" "[Q=60,subsample_mode=off] [Q=80]"
 # 옛 시각을 가진 사진으로 바꿔도 알아챈다.
