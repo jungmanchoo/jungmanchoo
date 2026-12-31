@@ -22,7 +22,7 @@ export const SOFT_EDGE={wool:.55,angora:.6,fur:.6,knit:.45,cord:.4,sweat:.25,sui
 /** 상의의 종류. 이름만으로 정한다 */
 const TEE=/티\s*셔츠|t-?shirts?|\btee\b|맨투맨|스[웨웻]트?\s*셔츠|sweat|피케|폴로|카라티/gi,JACKET=/재킷|자켓|블레이저|블루종|코트|점퍼|jacket|blazer|blouson|coat|jumper/i,SHIRT=/셔츠|남방|shirt/i;
 /** 울이라는 낱말. 겨울, 서울, 거울, 방울, 어울처럼 울이 아닌 말은 먼저 지우고 찾는다 */
-const WOOL={test:cloth=>/울|모\s*[:(]?\s*\d|wool|모직|캐시미어|cashmere/i.test(cloth.replace(/[겨서거어방]울|울트라|면모/g,""))};
+const WOOL={test:cloth=>/울|순모|모\s*[:(]?\s*\d|wool|모직|캐시미어|cashmere/i.test(cloth.replace(/[겨서거어방]울|울트라|[면기]모/g,""))};
 const topKind=(name,cloth)=>{const n=name.replace(TEE,""),denim=/데님|청\s*(?:재킷|자켓|셔츠|남방)|denim/i.test(n),cord=/코듀로이|corduroy|골덴/i.test(n);
   if(JACKET.test(n))return denim?"denim":cord?"cord":WOOL.test(cloth)?"wool":/정장|수트|suit/i.test(n)?"suit":"canvas";
   if(SHIRT.test(n))return denim||cord?"cord":"shirting";return"jersey"};

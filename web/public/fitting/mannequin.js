@@ -99,13 +99,17 @@ export function feet(shoes,body){for(const mesh of shoes){if(mesh.userData.toe)c
 
 /** 바지 앞밑단을 앞코 위에 얹는다. 천 계산은 발가락의 윗면만 막아서, 처음부터 발보다 아래에 있던 밑단은 앞코가 뚫고 나온 채로 남았다. 화면에 그리는 점만 옮긴다.
     y: 점 자리(x,y,z를 이어 적은 것), near: 점마다 이웃 점. 앞코에 걸린 만큼 올리고, 그 높이를 이웃으로 조금씩 옅게 퍼뜨려 둘레의 천이 함께 접혀 올라가게 한다 */
-const inv=new T.Matrix4(),pt=new T.Vector3(),mv=new T.Vector3(),toW=new T.Matrix3();let up=new Float32Array(0),was=up;
-export function instep(y,shoes,near){const n=y.length;if(up.length!==n){up=new Float32Array(n);was=new Float32Array(n)}up.fill(0);let any=false;const low=[];for(let i=0;i<n;i+=3)if(y[i+1]<.5)low.push(i);
+const inv=new T.Matrix4(),pt=new T.Vector3(),mv=new T.Vector3(),toW=new T.Matrix3();let up=new Float32Array(0),was=up;const kept={n:0,y:[],m:[],v:[],any:false,id:null};
+export function instep(y,shoes,near){const n=y.length;if(up.length!==n){up=new Float32Array(n);was=new Float32Array(n)}let any=false;const low=[];for(let i=0;i<n;i+=3)if(y[i+1]<.3)low.push(i);
+  /* 가만히 서 있으면 앞에서 구한 값을 다시 쓴다. 천이나 신발이 0.3mm 넘게 움직였을 때만 새로 구한다 */let same=kept.n===n&&kept.y.length===low.length*3&&kept.id===shoes;for(let q=0;same&&q<low.length;q++)for(let c=0;c<3;c++)if(Math.abs(kept.y[3*q+c]-y[low[q]+c])>3e-4)same=false;
+  if(same)for(const[q,m]of shoes.entries()){m.updateWorldMatrix(true,false);const a=m.matrixWorld.elements,b=kept.m[q];if(m.visible!==kept.v[q]||a.some((v,k)=>Math.abs(v-b[k])>3e-4))same=false}
+  if(same){if(kept.any)for(const i of low)for(let c=0;c<3;c++)y[i+c]+=up[i+c];return}
+  up.fill(0);kept.n=n;kept.id=shoes;kept.y=new Float32Array(low.length*3);low.forEach((i,q)=>{for(let c=0;c<3;c++)kept.y[3*q+c]=y[i+c]});kept.m=[];kept.v=[];for(const m of shoes){m.updateWorldMatrix(true,false);kept.m.push(m.matrixWorld.elements.slice());kept.v.push(m.visible)}
   for(const m of shoes){const toe=m.userData.toe;if(!toe||!m.visible)continue;m.updateWorldMatrix(true,false);inv.copy(m.matrixWorld).invert();toW.setFromMatrix4(m.matrixWorld);
     for(const i of low){pt.fromArray(y,i).applyMatrix4(inv);if(pt.z<toe.from-.045||pt.z>toe.to+.004||pt.y>.13)continue;const[cx,w,lo,hi]=toe.slice(Math.min(pt.z,toe.to-.004)),W=w+.007,u=Math.abs(pt.x-cx)/W;if(u>=1)continue;
       const top=sole((lo+hi)/2+(hi-lo)/2*(1-u**ROUND)**(1/ROUND))+.004,d=top-pt.y;if(d<=0)continue;/* 가운데에 걸린 천은 위로, 발 옆면에 가까운 천은 옆으로 비켜난다. 옆까지 들어 올리면 옆 밑단이 함께 들려 발이 다 드러난다 */const over=1-smooth(u,.45,.8),k=smooth(pt.z,toe.from-.045,toe.from-.01);
       mv.set((pt.x<cx?-1:1)*(1-u)*W*(1-over)*k,d*over*k,0).applyMatrix3(toW).toArray(up,i);any=true}}
-  if(!any)return;was.set(up);for(let t=0;t<8;t++)for(const i of low){const b=near[i/3];if(!b.length||was[i]||was[i+1]||was[i+2])continue;for(let c=0;c<3;c++){let q=0;for(const k of b)q+=up[3*k+c];up[i+c]=.9*q/b.length}}
+  kept.any=any;if(!any)return;was.set(up);for(let t=0;t<8;t++)for(const i of low){const b=near[i/3];if(!b.length||was[i]||was[i+1]||was[i+2])continue;for(let c=0;c<3;c++){let q=0;for(const k of b)q+=up[3*k+c];up[i+c]=.9*q/b.length}}
   /* 걸린 천과 비켜난 천의 경계가 톱니처럼 꺾이지 않게 고른다 */for(let t=0;t<5;t++)for(const i of low){const b=near[i/3];if(b.length)for(let c=0;c<3;c++){let q=0;for(const k of b)q+=up[3*k+c];up[i+c]=.35*up[i+c]+.65*q/b.length}}
   for(const i of low)for(let c=0;c<3;c++)y[i+c]+=up[i+c]}
 

@@ -1,5 +1,5 @@
 // 물리 계산을 화면 그리기와 다른 스레드에서 한다: 계산이 밀려도 화면은 멈추지 않는다
-import {World} from "./physics.js?v=36";
+import {World} from "./physics.js?v=37";
 let W=null,C=[];
 const send=(ms,seq)=>{const x=C.map(c=>c.x.slice());postMessage({x,ms,seq,fixed},x.map(a=>a.buffer))};
 onmessage=({data:m})=>{
@@ -20,9 +20,12 @@ onmessage=({data:m})=>{
   const ms=W.step(m.M,m.dt);
   /* 천과 팔이 같은 순간일 때 본다. 계산 전에 보면 팔만 먼저 가 있어, 빠른 동작을 뚫린 것으로 잘못 알고 멀쩡한 소매를 흩뜨린다 */fixed=0;for(const a of m.arms||[])if(!C[a.i].held)/* 손으로 집고 있을 때는 끼우지 않는다: 당긴 소매가 확 구겨진다 */tube(C[a.i],a);
   send(ms,m.seq)};
-// 앞을 잠그면 밑에서부터 차례로 마주 보는 점을 당겨 붙인다. 0은 열림, 1은 잠김. 열 때는 원래 벌어져 있던 폭까지 한 번 밀어 주고, 그 뒤에는 힘을 주지 않는다
-function zipper(c,dt,reset){const x=c.x,L=c.zl,Z=c.zip,n=L.length,to=c.zipTo??0,was=c.zipAt??0;c.wide??=L.slice();c.zipAt=reset&&to?1:was+Math.max(-dt/.5,Math.min(dt/.8,to-was));if(to<was)c.part=1.5;c.part=to||reset?0:Math.max(0,(c.part??0)-dt);
-  for(let i=0;i<n;i++){const a=3*Z[2*i],b=3*Z[2*i+1],d=Math.hypot(x[a]-x[b],x[a+1]-x[b+1],x[a+2]-x[b+2]);L[i]=i<c.zipAt*n?Math.max(.001,Math.min(L[i],d)-dt*.9):c.part&&d<c.wide[i]*.9?Math.min(c.wide[i],Math.max(L[i],d)+dt*.5):d}}
+// 앞을 잠그면 밑에서부터 차례로 마주 보는 점을 당겨 붙인다. 0은 열림, 1은 잠김. 열 때는 원래 벌어져 있던 폭까지 한 번 밀어 준다
+// 힘을 줄 때만 변을 마주 보는 두 점에 잇는다. 열려 있을 때 그대로 두면 변이 막대처럼 간격을 지켜, 한쪽 앞판이 움직일 때 다른 쪽도 끌려온다
+function zipper(c,dt,reset){const x=c.x,L=c.zl,Q=c.ze,Z=c.zip,n=L.length,to=c.zipTo??0,was=c.zipAt??0,now=c.now??=new Float32Array(n);c.zipAt=reset&&to?1:was+Math.max(-dt/.5,Math.min(dt/.8,to-was));if(to<was)c.part=1.5;c.part=to||reset?0:Math.max(0,(c.part??0)-dt);
+  for(let i=0;i<n;i++){const a=3*Z[2*i],b=3*Z[2*i+1],d=Math.hypot(x[a]-x[b],x[a+1]-x[b+1],x[a+2]-x[b+2]),shut=i<c.zipAt*n,push=!shut&&c.part>0&&d<c.wide[i]*.9;
+    if(shut||push){now[i]=shut?Math.max(.001,Math.min(now[i]||d,d)-dt*.9):Math.min(c.wide[i],Math.max(now[i],d)+dt*.5);Q[2*i]=Z[2*i];Q[2*i+1]=Z[2*i+1];L[i]=now[i]}
+    else{now[i]=0;Q[2*i]=c.idle[3*i];Q[2*i+1]=c.idle[3*i+1];L[i]=c.idle[3*i+2]}}}
 // 소매는 팔을 감싼 관이다. 천 조각이 팔 축을 기준으로 있어야 할 쪽의 반대편에 있으면 팔이 천을 뚫고 나간 것이다.
 // 가장 가까운 면만 보는 충돌 계산은 이것을 알 수 없으므로, 그 조각을 제자리로 되돌려 팔을 다시 소매 안에 넣는다
 // 조각 하나만 옮기면 이웃 천이 다시 끌고 나가므로, 한 팔에서 여러 조각이 넘어갔으면 그 소매를 통째로 다시 끼운다
