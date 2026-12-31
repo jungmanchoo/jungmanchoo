@@ -92,6 +92,13 @@ test("서버는 CloudFront의 그룹에서 온 것만, DB는 서버에서 온 �
   assert.match(stack, /BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true/);
 });
 
+test("팀원은 AWS에 들어올 수 있고, 자기 계정 말고는 고치지 못한다", () => {
+  const [team] = stack.match(/^  Team:\n(?:    .*\n|\n)+/m);
+  assert.deepEqual(team.match(/arn:aws:iam::aws:policy\/\w+/g), ["arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess", "arn:aws:iam::aws:policy/IAMUserChangePassword"]);
+  assert.deepEqual(team.match(/iam:[A-Z]\w+/g), ["iam:CreateVirtualMFADevice", "iam:GetUser", "iam:ListMFADevices", "iam:EnableMFADevice", "iam:ResyncMFADevice"]);
+  assert.match(team, /ResyncMFADevice"\]\n +Resource: !Sub "arn:aws:iam::\$\{AWS::AccountId\}:user\/\$\{!aws:username\}"\n/);
+});
+
 test("함수가 쓰는 이름이 템플릿과 같고, 팀원은 DB를 여는 문서만 쓴다", () => {
   for (const line of ["Headers: [x-photo]", "- Id: small", "- Id: original"]) assert.ok(stack.includes(line), line);
   assert.deepEqual(stack.match(/:document\/.*/g), [':document/${DbDoor}"']);

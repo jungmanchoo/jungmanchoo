@@ -379,6 +379,10 @@ Resources:
   Team:
     Type: AWS::IAM::Group
     Properties:
+      # 액세스 키를 만들지 않고 aws login으로 들어오는 것과 자기 비밀번호 바꾸기
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess
+        - arn:aws:iam::aws:policy/IAMUserChangePassword
       Policies:
         - PolicyName: team
           PolicyDocument:
@@ -405,6 +409,11 @@ Resources:
                 Resource: !GetAtt Photos.Arn
                 Condition: {StringLike: {"s3:prefix": "original/photos/3d/*"}}
               - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Photos.Arn}/original/photos/3d/*"}
+              # 자기 계정의 2단계 인증을 켠다. 끄는 권한은 주지 않는다. ${!aws:username}은 들어온 사람의 이름이다.
+              - {Effect: Allow, Action: "iam:CreateVirtualMFADevice", Resource: !Sub "arn:aws:iam::${AWS::AccountId}:mfa/*"}
+              - Effect: Allow
+                Action: ["iam:GetUser", "iam:ListMFADevices", "iam:EnableMFADevice", "iam:ResyncMFADevice"]
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:user/${!aws:username}"
 
   # 로그. cloudwatch-agent.json이 /var/log/jungmanchoo의 파일을 여기로 보낸다.
   WebLogs:
