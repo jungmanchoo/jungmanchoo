@@ -119,6 +119,8 @@ aws s3 cp 사진.jpg s3://버킷-이름/original/photos/
 aws logs tail /jungmanchoo/api --region ap-northeast-2 --since 1h
 ```
 
+관리자는 AWS 콘솔의 CloudWatch → 대시보드 → `jungmanchoo`에서 알림, 서버, DB, 트래픽을 한 화면으로 봅니다. 팀원 그룹에는 이 화면을 보는 권한이 없습니다. 대시보드도 알림처럼 `AlertEmail`을 적었을 때만 만들고, 계정에서 세 개까지 무료입니다.
+
 알림을 받으려면 관리자가 `파라미터.json`에 `{ "ParameterKey": "AlertEmail", "ParameterValue": "받는 주소" }`를 더하고 "고치기"를 합니다. 그 주소로 온 "AWS Notification - Subscription Confirmation" 메일에서 **Confirm subscription을 눌러야** 알림이 옵니다. 예산 메일은 누르지 않아도 옵니다. 주소를 비우면 알림과 예산을 만들지 않습니다.
 
 | 알림 | 언제 |
