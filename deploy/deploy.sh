@@ -12,6 +12,8 @@ STATE_DIR=${STATE_DIR:-/srv/jungmanchoo/state}
 SERVICES=${SERVICES:-web api clerk}
 here=$(dirname "$(readlink -f "$0")")
 COMPOSE_FILE=${COMPOSE_FILE:-$here/compose.yml}
+# AWS 서버에만 있는 파일이다(aws/compose.yml). 직접 실행할 때도 빠뜨리지 않게 여기서 더한다.
+[[ ! -e $here/compose.aws.yml ]] || COMPOSE_FILE+=:$here/compose.aws.yml
 BACKUP=${BACKUP:-$here/backup.sh}
 COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-jungmanchoo}
 export COMPOSE_FILE COMPOSE_PROJECT_NAME STATE_DIR

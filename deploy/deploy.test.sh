@@ -49,7 +49,7 @@ case "$1 ${2:-}" in
       *Image*) cat "$FAKE/box/$4" ;;
       *) if [[ -e $FAKE/dead/$4 ]]; then echo false; else echo true; fi ;;
     esac ;;
-  "compose config") [[ ! -e $FAKE/bad-config ]] ;;
+  "compose config") echo "$COMPOSE_FILE" > "$FAKE/compose-file"; [[ ! -e $FAKE/bad-config ]] ;;
   "compose run")
     case "$*" in
       *" api-a node prisma/pending.mjs") echo "check $API_IMAGE" >> "$FAKE/steps"; exit "$(cat "$FAKE/pending" 2>/dev/null || echo 0)" ;;
@@ -522,6 +522,41 @@ expect json-body "$([[ $(gunzip -c "$work/body") == "$raw" ]] && echo same)" sam
 answer -N -m 2 --compressed http://127.0.0.1:501/stream 2> /dev/null; expect stream "$(header content-encoding)|$(cat "$work/body")" "gzip|data: first"
 answer -H 'Accept-Encoding: gzip' http://127.0.0.1:301/json; expect web "$(header content-encoding)" ""
 docker rm -f jungmanchoo-test-fake > /dev/null; front down -v
+
+begin "AWS 서버에서는 compose.aws.yml도 함께 읽음"
+mkdir "$work/aws"; cp "$here/deploy.sh" "$here/compose.yml" "$work/aws/"
+IMAGE_PREFIX=test/app PATH="$work/bin:$PATH" bash "$work/aws/deploy.sh" > "$work/out" 2>&1; expect app-server "$(cat "$FAKE/compose-file")" "$work/aws/compose.yml"
+cp "$here/aws/compose.yml" "$work/aws/compose.aws.yml"; echo 2 > "$FAKE/latest-web"
+IMAGE_PREFIX=test/app PATH="$work/bin:$PATH" bash "$work/aws/deploy.sh" > "$work/out" 2>&1; expect aws "$(cat "$FAKE/compose-file")" "$work/aws/compose.yml:$work/aws/compose.aws.yml"
+
+begin "AWS 앞단이 주소를 나누고, 손님의 주소를 CloudFront가 적은 것으로 바꿈"
+# 받은 요청을 그대로 돌려주는 가짜 서버
+cat > "$work/echo.sh" <<'FAKE_SERVER'
+printf 'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\n\r\n'
+while read -r line && [ "$line" != "$(printf '\r')" ]; do printf '%s\n' "$line"; done
+FAKE_SERVER
+mkdir -p "$work/aws/front" "$STATE_DIR/front"; cp "$here/front/default.conf" "$work/aws/front/"; cp "$here/aws/front.conf" "$work/aws/front/aws.conf"; echo > "$work/rds.pem"
+for s in web:3000 api:4000 clerk:4100; do echo "set \$${s%:*} fake:${s#*:};" > "$STATE_DIR/front/${s%:*}.conf"; done
+aws() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE="$work/api.env" RDS_CERT="$work/rds.pem" ENTRY_PORT=8480 docker compose -p jungmanchoo-test -f "$work/aws/compose.yml" -f "$work/aws/compose.aws.yml" "$@"; }
+aws up -d --wait front > "$work/out" 2>&1; expect up $? 0
+docker run -d --name jungmanchoo-test-fake --network jungmanchoo-test_default --network-alias fake -v "$work/echo.sh:/echo.sh:ro" \
+  "$(docker inspect -f '{{.Config.Image}}' jungmanchoo-test-front-1)" sh -c 'for port in 3000 4000 4100; do nc -lk -p $port -e sh -c "echo port $port >&2; sh /echo.sh" & done; wait' > /dev/null
+seen() { curl -sS --retry 5 --retry-connrefused -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' "$@" | tr -d '\r'; }
+for _ in $(seq 50); do ! seen http://127.0.0.1:8480/ | grep -q '^GET / ' || break; command sleep 0.2; done
+expect web "$(seen http://127.0.0.1:8480/products/1?a=b | head -1)" "GET /products/1?a=b HTTP/1.1"
+expect api "$(seen 'http://127.0.0.1:8480/api/products?search=%EC%85%94%EC%B8%A0' | head -1)" "GET /products?search=%EC%85%94%EC%B8%A0 HTTP/1.1"
+expect clerk "$(seen http://127.0.0.1:8480/clerk/messages | head -1)" "GET /messages HTTP/1.1"
+expect where "$(docker logs jungmanchoo-test-fake 2>&1 | tail -3 | paste -sd' ')" "port 3000 port 4000 port 4100"
+expect forged "$(seen -H 'X-Forwarded-For: 198.51.100.1' http://127.0.0.1:8480/clerk/messages | grep -i '^x-forwarded-for')" "X-Forwarded-For: 203.0.113.7"
+expect ipv6 "$(curl -sS -H 'CloudFront-Viewer-Address: 2001:db8::7:4321' http://127.0.0.1:8480/ | tr -d '\r' | grep -i '^x-forwarded-for')" "X-Forwarded-For: 2001:db8::7"
+expect host "$(seen -H 'Host: shop.example' http://127.0.0.1:8480/api/products | grep -i '^host')" "Host: shop.example"
+code() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
+expect no-viewer "$(code http://127.0.0.1:8480/)-$(code -H 'CloudFront-Viewer-Address: x' http://127.0.0.1:8480/)" 400-400
+expect photos "$(code -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' http://127.0.0.1:8480/photos/a.jpg)" 404
+head -c 7000000 /dev/zero > "$work/big"; expect big "$(code -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' --data-binary @"$work/big" http://127.0.0.1:8480/api/me/body/photos)" 413
+expect certificate "$(aws config --format json | jq -c '[.services[]|select(.environment.NODE_EXTRA_CA_CERTS=="/rds.pem" and any(.volumes[];.target=="/rds.pem"))]|length')" 4
+expect clerk-shop "$(aws config --format json | jq -r '.services["clerk-a"].environment.SHOP_API_URL')" "http://front:4000"
+docker rm -f jungmanchoo-test-fake > /dev/null; aws down -v > /dev/null 2>&1
 
 begin "3D 옷을 한 번만 압축하고, 바뀌면 새것을 내보냄"
 mkdir "$work/photos"; head -c 5000 /dev/zero > "$work/photos/옷.glb"; cp "$work/photos/옷.glb" "$work/photos/a.mjs"
