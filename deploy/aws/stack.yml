@@ -357,7 +357,7 @@ Resources:
             CachePolicyId: !Ref PhotosCache
             FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
 
-  # 팀원. 이 그룹에 넣은 사람은 DB 열기, 로그 보기, 3D 파일 올리기만 할 수 있다.
+  # 팀원. 이 그룹에 넣은 사람은 DB 열기, 로그 보기, 옷 사진과 3D 파일 올리기만 할 수 있다.
   DbDoor:
     Type: AWS::SSM::Document
     Properties:
@@ -407,8 +407,8 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt Photos.Arn
-                Condition: {StringLike: {"s3:prefix": "original/photos/3d/*"}}
-              - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Photos.Arn}/original/photos/3d/*"}
+                Condition: {StringLike: {"s3:prefix": "original/photos/*"}}
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Photos.Arn}/original/photos/*"}
               # 자기 계정의 2단계 인증을 켠다. 끄는 권한은 주지 않는다. ${!aws:username}은 들어온 사람의 이름이다.
               - {Effect: Allow, Action: "iam:CreateVirtualMFADevice", Resource: !Sub "arn:aws:iam::${AWS::AccountId}:mfa/*"}
               - Effect: Allow

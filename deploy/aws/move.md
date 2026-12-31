@@ -157,7 +157,7 @@ aws s3 ls --recursive --summarize s3://버킷/original/photos/ | tail -2   # 개
 | 7 | `sudo docker ps` | 모두 `healthy` |
 | 8 | 서비스마다 작은 PR을 하나씩 합치기 | 10분 안에 반영 |
 | 9 | `sudo systemctl start jungmanchoo-backup.service` | `/var/backups/jungmanchoo`에 새 파일. 다른 데이터베이스에 복원됨 |
-| 10 | 팀원 계정으로 DB 열기, 3D 파일 올리기 | 됨. 문서 이름 없이 접속하기와 파일 지우기는 거절 |
+| 10 | 팀원 계정으로 DB 열기, 옷 사진과 3D 파일 올리기 | 됨. 문서 이름 없이 접속하기와 파일 지우기는 거절 |
 | 11 | 로그에서 시험 회원의 이메일과 치수 찾기 | 없음 |
 
 ## 그대로 돌아가기

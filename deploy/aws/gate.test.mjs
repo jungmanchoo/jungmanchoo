@@ -107,6 +107,9 @@ test("팀원은 AWS에 들어올 수 있고, 자기 계정 말고는 고치지 �
     "[iam:GetUser, iam:ListMFADevices, iam:EnableMFADevice, iam:ResyncMFADevice]",
   ]);
   assert.equal(team.match(/Effect: Allow/g).length, 8);
+  // 원본 사진 폴더만 연다. 줄인 사진(small/)과 버킷 전체는 열지 않는다.
+  assert.deepEqual(team.match(/\$\{Photos\.Arn\}[^"]*/g), ["${Photos.Arn}/original/photos/*"]);
+  assert.match(team, /Action: s3:ListBucket\n +Resource: !GetAtt Photos\.Arn\n +Condition: \{StringLike: \{"s3:prefix": "original\/photos\/\*"\}\}\n/);
   assert.match(team, /ResyncMFADevice"\]\n +Resource: !Sub "arn:aws:iam::\$\{AWS::AccountId\}:user\/\$\{!aws:username\}"\n/);
 });
 
