@@ -42,7 +42,7 @@ export function basewear(body, limbs, inner = null, belt = 0) {
   const key = new Map(), id = at.map((_, i) => { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v * 2e4)).join(); if (!key.has(k)) key.set(k, key.size); return key.get(k); });
   const index = (body.userData.full ?? g.index).array;
 
-  const hem = inner ? belt - 0.035 : crotch - 0.02, cuff = 0.19;
+  const hem = inner ? belt - 0.016 : crotch - 0.02, cuff = 0.19;
 
   /** put: 점마다 옷의 자리, edge: 옷의 끝까지 남은 거리 셋(하나라도 음수면 그리지 않는다), loose: 이웃과 고르게 할 정도(0이면 put 그대로이고 방향은 face를 쓴다) */
   const sew = (use, put, edge, color, loose = () => 1, face = null, weight = W) => {
@@ -72,6 +72,8 @@ export function basewear(body, limbs, inner = null, belt = 0) {
     const material = new T.MeshStandardMaterial({ color: color, roughness: 1, side: T.DoubleSide, transparent: color !== LOW, forceSinglePass: true });
     // 목둘레까지의 거리(collar)는 화면의 픽셀마다 잰다. 점마다 재면 삼각형의 모양대로 목선이 꺾인다
     const around = color !== LOW ? `length((vAt-vec3(0.,${(shoulder + 0.075).toFixed(4)},${(neckZ + 0.012).toFixed(4)}))*vec3(1.,1.,.5))-${neckR.toFixed(4)}` : "1.";
+    // 밑단과 목둘레의 자리를 셰이더 글에 숫자로 적으므로, 체형이나 바지가 바뀌면 새로 만들게 이름을 따로 준다
+    const tag = `base ${color} ${around} ${hem}`; material.customProgramCacheKey = () => tag;
     material.onBeforeCompile = (s) => {
       s.vertexShader = "attribute vec3 end;varying vec3 vEnd,vAt;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvEnd=end;vAt=position;")
         // 상의의 밑단은 1.8cm 앞에, 반바지에서 상의가 덮는 곳은 4cm 뒤에 있는 것으로 그려, 걸을 때 허벅지가 상의 밑단을 뚫고 보이지 않게 한다
