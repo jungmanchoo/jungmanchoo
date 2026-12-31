@@ -83,6 +83,13 @@ test("모든 behavior에 Gate가 붙어 있다", () => {
   assert.equal(gates, behaviors);
 });
 
+test("개발하는 동안 사진과 3D 파일은 CloudFront와 브라우저가 매번 바뀌었는지 묻는다", () => {
+  const [photos] = stack.match(/^ {10}- PathPattern: \/photos\/\*\n(?: {12}.*\n)+/m);
+  assert.match(photos, /CachePolicyId: !Ref PhotosCache\n +ResponseHeadersPolicyId: !Ref PhotosFresh\n/);
+  assert.match(stack, /^ {8}MinTTL: 0\n {8}DefaultTTL: 0\n/m);
+  assert.match(stack, /^  PhotosFresh:\n(?: {4}.*\n)*? +CustomHeadersConfig: \{Items: \[\{Header: Cache-Control, Value: no-cache, Override: true\}\]\}\n/m);
+});
+
 test("서버로 가는 behavior는 모두 손님의 주소를 넘긴다", () => {
   // 앞단(front.conf)은 CloudFront-Viewer-Address가 없으면 400으로 막는다. 이 정책이 없으면 화면의 CSS와 JS가 열리지 않는다.
   const toServer = stack.split(/(?=TargetOriginId: )/).filter((part) => part.startsWith("TargetOriginId: server\n"));
