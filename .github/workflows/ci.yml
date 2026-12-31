@@ -111,7 +111,7 @@ jobs:
           persist-credentials: false
       - run: bash deploy/deploy.test.sh
       - run: bash deploy/db.test.sh
-      - run: node --test deploy/aws/gate.test.mjs
+      - run: node --test deploy/aws/gate.test.mjs deploy/aws/logs.test.mjs
       - run: python3 deploy/aws/photos_test.py
       - run: python3 deploy/aws/env_test.py
       - run: bash deploy/aws/install.test.sh

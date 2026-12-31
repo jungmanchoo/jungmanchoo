@@ -98,6 +98,30 @@ IAM 사용자를 `TeamGroup` 출력에 나온 그룹에 넣습니다. DB 열기,
 aws ssm start-session --region ap-northeast-2 --target 서버-번호 --document-name DbDoor-출력의-이름
 ```
 
+## 로그와 알람
+서버의 CloudWatch agent(`cloudwatch-agent.json`)가 `web`, `api`, `clerk`, `deploy`, `backup`, `small`(사진 줄이기)의 로그를 `/jungmanchoo/이름`에 보내고 14일 동안 둡니다. 디스크와 메모리를 쓴 비율은 5분마다 보냅니다. agent 설정에는 `jungmanchoo`가 적혀 있어, 스택 이름을 바꾸면 이 파일도 고칩니다.
+
+팀원은 자기 컴퓨터에서 봅니다. `--follow`를 붙이면 새 줄이 계속 나옵니다.
+
+```bash
+aws logs tail /jungmanchoo/api --region ap-northeast-2 --since 1h
+```
+
+알림을 받으려면 관리자가 `파라미터.json`에 `{ "ParameterKey": "AlertEmail", "ParameterValue": "받는 주소" }`를 더하고 "고치기"를 합니다. 그 주소로 온 "AWS Notification - Subscription Confirmation" 메일에서 **Confirm subscription을 눌러야** 알림이 옵니다. 예산 메일은 누르지 않아도 옵니다. 주소를 비우면 알림과 예산을 만들지 않습니다.
+
+| 알림 | 언제 |
+|---|---|
+| 디스크 | 루트 디스크를 80% 넘게 씀 |
+| 메모리 | 90% 넘게 15분 |
+| 서버 | EC2 상태 확인이 3분 실패하거나, 디스크 지표가 30분쯤 끊김(서버나 agent가 멈춤) |
+| DB | 남은 공간이 4GB 아래 |
+| 사진 줄이기 | 로그에 `FAIL`로 시작하는 줄이 나옴. 다른 까닭으로 작업이 죽는 것은 알리지 않음 |
+| 예산 | 계정 전체의 한 달 비용이 100달러의 80%, 100%를 넘음. 크레딧을 빼기 전의 값 |
+
+agent를 켜기 전에는 30분쯤 뒤에 "디스크 지표가 끊김"이 한 번 옵니다.
+
+요금은 서울 리전에서 지표 하나에 한 달 0.30달러, 알람 하나에 0.10달러, 로그는 받을 때 GB에 0.76달러입니다(2026-12-31 [AWS 가격표](https://aws.amazon.com/cloudwatch/pricing/)). 여기서는 지표 2개(사진 실패가 있던 시간에는 3개)와 알람 6개라, 무료 범위(지표 10개, 알람 10개, 로그 5GB)를 다른 데서 쓰지 않으면 0달러이고 무료 범위가 없어도 한 달 1.5달러에 로그 값을 더한 정도입니다. 알림 메일과 작업이 없는 예산은 이 규모에서 무료입니다.
+
 ## 지우기
 DB와 버킷에는 손님의 값과 사진이 있습니다. 스택을 지워도 DB는 마지막 스냅샷이, 버킷은 그대로 남습니다. 남은 스냅샷과 버킷은 직접 지울 때까지 요금이 나갑니다. 삭제 방지 셋을 먼저 풉니다.
 
@@ -114,6 +138,7 @@ aws cloudformation delete-stack --stack-name jungmanchoo
 node --test deploy/aws/gate.test.mjs   # 비밀번호와 사진 고르기
 python3 deploy/aws/env_test.py         # 비밀 값을 파일로 옮기기
 bash deploy/aws/install.test.sh        # 설치. 우분투 컨테이너 안에서 합니다
+node --test deploy/aws/logs.test.mjs   # 로그, 지표, 서버의 쓰기 권한
 uvx cfn-lint -r ap-northeast-2 -t deploy/aws/stack.yml
 aws cloudformation validate-template --template-body file://deploy/aws/stack.yml
 ```
