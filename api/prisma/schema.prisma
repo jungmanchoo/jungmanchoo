@@ -66,6 +66,8 @@ model BodyProfile {
   weightKg   Float         @map("weight_kg")
   age        Int
   preference FitPreference
+  /// 사진으로만 구한 값. { info, armLengthCm, thighGirthCm, outline }으로 저장합니다.
+  photoOnly  Json?         @map("photo_only")
   updatedAt  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

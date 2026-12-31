@@ -118,7 +118,17 @@ export type BodyProfileInput = {
   measuredParts: BodyPart[];
   preference: FitPreference;
 };
-export type BodyProfile = BodyProfileInput & { /** body의 값이 사진으로 잰 값인 부위 */ photoParts: BodyPart[]; updatedAt: string };
+export type BodyProfile = BodyProfileInput & {
+  /** body의 값이 사진으로 잰 값인 부위 */
+  photoParts: BodyPart[];
+  /** 사진으로만 구한 값. 지금은 armLengthCm과 thighGirthCm이 늘 null이다. */
+  photoOnly: {
+    armLengthCm: number | null;
+    thighGirthCm: number | null;
+    outline: { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] } | null;
+  };
+  updatedAt: string;
+};
 /** 사이즈가 안 맞음, 마음이 바뀜, 불량, 다른 옷이 옴 */
 export type ReturnReason = "misfit" | "changed" | "defect" | "wrong";
 /** POST /returns. 교환은 없다. 반품하고 다시 주문한다. */
