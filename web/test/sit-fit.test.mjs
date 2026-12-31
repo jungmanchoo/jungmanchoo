@@ -24,11 +24,23 @@ test("서면 맞고 앉으면 모자라면, 앉아도 맞는 사이즈를 함께
 test("서 있을 때 흘러내리는 큰 사이즈는 권하지 않는다", () => {
   assert.equal(say([pants("M", 3, 2), pants("L", 9, 9)]), "앉으면 엉덩이가 3cm쯤 모자라서 조일 수 있어요.");
 });
-test("앉아도 남으면 여유가 있다고 한다", () => assert.equal(say([pants("M", 4, 8)]), "앉아도 허리와 엉덩이에 여유가 있어요."));
+test("앉아도 남으면 조이지 않는다고 한다. 서 있을 때 딱 맞는 옷에도 나오므로 여유가 있다고 하지 않는다", () => assert.equal(say([pants("M", 3, 7)]), "앉아도 허리와 엉덩이가 조이지 않아요."));
+test("허리와 엉덩이가 둘 다 모자라면 둘 다 말한다", () => {
+  assert.equal(say([pants("M", -0.5, 2)]), "앉으면 허리가 2cm쯤, 엉덩이가 3cm쯤 모자라서 조일 수 있어요.");
+});
 test("거의 남지 않으면 딱 맞는다고 한다", () => assert.equal(say([pants("M", 4, 5)]), "앉으면 엉덩이가 딱 맞아요."));
 test("늘어나는 소재면 덜할 수 있다고 덧붙이고, 신축성이 없다고 적힌 옷에는 붙이지 않는다", () => {
   assert.match(say([pants("M", 3, 2)], { fabric: "면 97%, 폴리우레탄 3%" }), /늘어나는 소재라 덜할 수 있어요/);
-  assert.doesNotMatch(say([pants("M", 3, 2)], { note: "신축성 없음" }), /늘어나는/);
+  assert.match(say([pants("M", 3, 2)], { note: "안감 없음, 신축성 있음" }), /늘어나는 소재라 덜할 수 있어요/);
+  assert.match(say([pants("M", 3, 2)], { note: "신축성 있고 비치지 않는 바지" }), /덜할/);
+  for (const note of ["신축성 없음", "신축성이 거의 없음", "비신축성 원단", "신축성: 낮음", "신축성이 좋지 않아요"]) assert.doesNotMatch(say([pants("M", 3, 2)], { note }), /덜할/, note);
+  assert.doesNotMatch(say([pants("M", 3, 2)], { fabric: "겉감 면 100%, 안감 폴리에스터 95%, 폴리우레탄 5%" }), /덜할/);
+});
+test("고무줄 허리는 허리만 모자랄 때 말한다", () => {
+  assert.match(say([pants("M", 0, 8)], { name: "밴딩 슬랙스" }), /허리가 2cm쯤 모자라서 조일 수 있어요\. 허리가 고무줄이라 덜할 수 있어요/);
+  assert.doesNotMatch(say([pants("M", 3, 2)], { name: "밴딩 슬랙스" }), /덜할/);
+  assert.doesNotMatch(say([pants("M", 0, 2)], { name: "밴딩 슬랙스" }), /덜할/);
+  for (const note of ["밑단 고무줄", "허리 밴딩 없음"]) assert.doesNotMatch(say([pants("M", 0, 8)], { note }), /덜할/, note);
 });
 test("모르는 치수가 있거나 하의가 아니면 말하지 않는다", () => {
   assert.equal(say([pants("M", 3, null)]), null);
