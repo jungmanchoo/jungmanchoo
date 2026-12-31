@@ -26,14 +26,14 @@ function turnOf(text: string) {
 test("사이즈가 애매하면 두 사이즈의 단추를 주고, 뚜렷하면 하나만 준다", async () => {
   const slacks = samples.find(({ id }) => id === "slacks")!;
   const labels = async (waistOfL: number, colorName?: string) => {
-    // 예시 손님은 허리 80, 엉덩이 97. M은 허리 0, 엉덩이 5(점수 3)
-    const garment = { ...slacks, sizes: [row("M", { waistFlatCm: 40, hipFlatCm: 51 }), row("L", { waistFlatCm: waistOfL, hipFlatCm: 52 })] };
+    // 예시 손님은 허리 80, 엉덩이 97. M은 허리 0, 엉덩이 5(점수 1)
+    const garment = { ...slacks, sizes: [row("M", { waistFlatCm: 40, hipFlatCm: 51 }), row("L", { waistFlatCm: waistOfL, hipFlatCm: 51 })] };
     const { turn, events } = turnOf("이거 저한테 맞아요?");
     await runTool("measure_size", {}, { ...turn, store: { ...turn.store, byIds: async () => [garment] }, shopper: readShopper(exampleShoppers.body), page: { path: "/products/slacks", productId: "slacks", visibleProductIds: [], ...(colorName ? { colorName } : {}) } });
     return events.flatMap((event) => (event.type === "offer" ? event.offers : [])).map(({ label }) => label);
   };
-  expect(await labels(41.5, "블랙")).toEqual(["블랙 M 담기", "블랙 L 담기", "블랙 M 입어 보기", "블랙 L 입어 보기"]);
-  expect(await labels(41.5)).toEqual(["차콜 M 담기", "블랙 M 담기", "차콜 L 담기", "블랙 L 담기", "차콜 M 입어 보기", "차콜 L 입어 보기"]);
+  expect(await labels(41, "블랙")).toEqual(["블랙 M 담기", "블랙 L 담기", "블랙 M 입어 보기", "블랙 L 입어 보기"]);
+  expect(await labels(41)).toEqual(["차콜 M 담기", "블랙 M 담기", "차콜 L 담기", "블랙 L 담기", "차콜 M 입어 보기", "차콜 L 입어 보기"]);
   expect(await labels(43, "블랙")).toEqual(["블랙 M 담기", "블랙 M 입어 보기"]);
 });
 

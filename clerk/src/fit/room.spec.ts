@@ -9,12 +9,12 @@ const { body } = shopper();
 describe("fitSizes", () => {
   it("사이즈 순서대로 하나씩 준다", () => {
     const fits = fitSizes(body, slacks(), "snug");
-    expect(fits.map((fit) => [fit.size, fit.score, fit.wearable])).toEqual([["XS", 86, false], ["S", 69, false], ["M", 4, true], ["L", 15, true], ["XL", 82, false]]);
-    expect(fits[2]).toEqual({ size: "M", wearable: true, score: 4, hemCutCm: 4, tooLongCm: 4, lengthIsEstimate: false, rooms: [{ part: "waist", cm: 0 }, { part: "hip", cm: 6 }], missing: [] });
+    expect(fits.map((fit) => [fit.size, fit.score, fit.wearable])).toEqual([["XS", 84, false], ["S", 67, false], ["M", 2, true], ["L", 17, true], ["XL", 84, false]]);
+    expect(fits[2]).toEqual({ size: "M", wearable: true, score: 2, hemCutCm: 4, tooLongCm: 4, lengthIsEstimate: false, rooms: [{ part: "waist", cm: 0 }, { part: "hip", cm: 6 }], missing: [] });
   });
   it("허리가 없는 사이즈는 빼고, 다른 빈 치수는 missing에 적는다", () => {
     const fits = fitSizes(body, garment("pants", [row("S"), row("M", { waistFlatCm: 40 })]), "snug");
-    expect(fits).toEqual([{ size: "M", wearable: true, score: 3, hemCutCm: 0, tooLongCm: 0, lengthIsEstimate: false, rooms: [{ part: "waist", cm: 0 }], missing: ["hip", "length"] }]);
+    expect(fits).toEqual([{ size: "M", wearable: true, score: 1, hemCutCm: 0, tooLongCm: 0, lengthIsEstimate: false, rooms: [{ part: "waist", cm: 0 }], missing: ["hip", "length"] }]);
   });
   // 가슴 56 * 2 - 96 = 16, 고를 때는 8. snug 목표 7
   it("겉옷의 8cm는 고를 때만 센다", () => {

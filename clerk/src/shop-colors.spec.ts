@@ -13,7 +13,7 @@ beforeAll(async () => {
   await clerk.memory.exec(`
     create temp table copy as select s.*, n from search_products s, unnest(array['1', '2', '3', '4']) n where s.id = 'slacks';
     update copy set id = 'mall:' || n, color_names = '{}';
-    update copy set sizes = jsonb_set(jsonb_set(jsonb_set(sizes, '{2,hipFlatCm}', '51'), '{3,waistFlatCm}', '41.5'), '{3,hipFlatCm}', '52') where n = '2';
+    update copy set sizes = jsonb_set(jsonb_set(jsonb_set(sizes, '{2,hipFlatCm}', '51'), '{3,waistFlatCm}', '41'), '{3,hipFlatCm}', '51') where n = '2';
     update copy set sold_out = true where n = '3';
     update copy set sizes = (select jsonb_agg(one || '{"waistFlatCm":null,"hipFlatCm":null}') from jsonb_array_elements(sizes) one) where n = '4';
     alter table copy drop column n;

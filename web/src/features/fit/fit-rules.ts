@@ -34,7 +34,12 @@ export const preferenceNames: Record<FitPreference, string> = {
  */
 const chestSteps: [number, string][] = [[3, "작음"], [10, "딱 맞음"], [18, "여유 있음"], [Infinity, "넉넉함"]];
 const hipSteps: [number, string][] = [[1, "작음"], [8, "딱 맞음"], [15, "여유 있음"], [Infinity, "넉넉함"]];
-const waistSteps: [number, string][] = [[-1, "작음"], [4, "딱 맞음"], [8, "조금 큼"], [Infinity, "큼"]];
+/**
+ * 바지 허리는 몸보다 2cm 작아도 "딱 맞음"으로 본다. 사이즈 이름을 몸 허리둘레(cm)로 적은 바지 105벌에서, 옷 허리는 그 이름보다 2cm 작은 것부터 3cm 큰 것까지가 흔했다.
+ * WAIST_TARGET_CM은 그 바지들에서 브랜드가 정한 사이즈와 가장 자주 같아지는 여유다. 껄룩이 서버(clerk/src/fit/room.ts)와 같은 숫자다.
+ */
+const WAIST_TARGET_CM = 0.5;
+const waistSteps: [number, string][] = [[-2, "작음"], [4, "딱 맞음"], [8, "조금 큼"], [Infinity, "큼"]];
 const chestTarget: Record<FitPreference, number> = { snug: 7, relaxed: 14, oversized: 22 };
 const hipTarget: Record<FitPreference, number> = { snug: 5, relaxed: 10, oversized: 16 };
 
@@ -110,7 +115,7 @@ export function measureFit(body: Body, garment: Garment, preference: FitPreferen
     wearable,
     hemCutCm: tooLongCm >= 2 ? Math.min(tooLongCm, MAX_HEM_CUT_CM) : 0,
     tooLongCm: Math.max(0, tooLongCm),
-    score: Math.abs(waistEase - 1.5) * 2 + (hipEase === null ? 0 : Math.abs(hipEase - hipTarget[preference])) + (wearable ? 0 : 50),
+    score: Math.abs(waistEase - WAIST_TARGET_CM) * 2 + (hipEase === null ? 0 : Math.abs(hipEase - hipTarget[preference])) + (wearable ? 0 : 50),
     lines: [
       { label: "허리", text: waistText, warn: waistText === "작음" || waistText === "큼", guessed: guessed("waistFlatCm") },
       { label: "엉덩이", text: hipText, warn: hipText === "작음", guessed: guessed("hipFlatCm") },
