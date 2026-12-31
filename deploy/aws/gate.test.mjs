@@ -95,7 +95,18 @@ test("서버는 CloudFront의 그룹에서 온 것만, DB는 서버에서 온 �
 test("팀원은 AWS에 들어올 수 있고, 자기 계정 말고는 고치지 못한다", () => {
   const [team] = stack.match(/^  Team:\n(?:    .*\n|\n)+/m);
   assert.deepEqual(team.match(/arn:aws:iam::aws:policy\/\w+/g), ["arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess", "arn:aws:iam::aws:policy/IAMUserChangePassword"]);
-  assert.deepEqual(team.match(/iam:[A-Z]\w+/g), ["iam:CreateVirtualMFADevice", "iam:GetUser", "iam:ListMFADevices", "iam:EnableMFADevice", "iam:ResyncMFADevice"]);
+  // 모든 Action을 견준다. iam:만 보면 "*"나 ssm:SendCommand(서버의 셸)가 들어와도 모른다.
+  assert.deepEqual([...team.matchAll(/Action: (\[[^\]]*\]|"[^"]*"|[^,}\n]+)/g)].map(([, value]) => value.replaceAll('"', "")), [
+    "ssm:StartSession",
+    "[ssm:TerminateSession, ssm:ResumeSession, ssmmessages:OpenDataChannel]",
+    "[logs:DescribeLogStreams, logs:GetLogEvents, logs:FilterLogEvents, logs:StartLiveTail]",
+    "logs:DescribeLogGroups",
+    "s3:ListBucket",
+    "[s3:GetObject, s3:PutObject]",
+    "iam:CreateVirtualMFADevice",
+    "[iam:GetUser, iam:ListMFADevices, iam:EnableMFADevice, iam:ResyncMFADevice]",
+  ]);
+  assert.equal(team.match(/Effect: Allow/g).length, 8);
   assert.match(team, /ResyncMFADevice"\]\n +Resource: !Sub "arn:aws:iam::\$\{AWS::AccountId\}:user\/\$\{!aws:username\}"\n/);
 });
 

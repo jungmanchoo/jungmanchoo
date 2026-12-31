@@ -92,7 +92,7 @@ aws cloudfront-keyvaluestore put-key --kvs-arn "$store" --if-match "$etag" --key
 ## 팀원 더하기
 IAM 사용자를 `TeamGroup` 출력에 나온 그룹에 넣습니다. DB 열기, 로그 보기, 3D 파일 올리기만 됩니다. 다른 그룹이나 정책에 권한이 더 있으면 그 권한도 그대로 남으니 함께 봅니다.
 
-팀원은 AWS CLI를 설치하고 `aws login`으로 들어옵니다. 액세스 키는 만들지 않습니다. 먼저 AWS 콘솔의 "보안 자격 증명"에서 2단계 인증을 켭니다.
+팀원은 AWS CLI를 설치하고 `aws login`으로 들어옵니다. 액세스 키는 만들지 않습니다. 먼저 AWS 콘솔의 "보안 자격 증명"에서 2단계 인증을 켭니다. 등록하다 취소했으면 기기 이름을 다르게 적습니다. 같은 이름은 관리자가 지워야 다시 쓸 수 있습니다. 관리자는 `aws iam list-mfa-devices --user-name 이름`으로 켰는지 봅니다.
 
 DB를 열려면 [Session Manager 플러그인](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)을 설치하고 아래를 실행합니다. 켜 둔 동안 자기 컴퓨터의 15432 포트가 팀 DB입니다.
 
