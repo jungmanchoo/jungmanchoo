@@ -485,6 +485,36 @@ begin "잘못된 명령을 거절함"
 run rollback db; expect code "$code" 2; run remove web; expect code "$code" 2
 unbroken
 
+begin "앞단이 api와 clerk의 답을 압축하고, 나눠서 오는 답을 붙잡아 두지 않음"
+# 가짜 서버. /json은 2KB를 한 번에, /stream은 clerk의 messages.controller.ts와 같은 헤더로 두 번에 나눠 답한다.
+cat > "$work/server.sh" <<'FAKE_SERVER'
+read -r _ path _
+while read -r line && [ "$line" != "$(printf '\r')" ]; do :; done
+head() { printf 'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: %s; charset=utf-8\r\n' "$1"; }
+if [ "$path" = /json ]; then
+  head application/json; printf 'Content-Length: 2002\r\n\r\n"%02000d"' 0
+else
+  head text/event-stream; printf 'Cache-Control: no-cache, no-transform\r\nX-Accel-Buffering: no\r\n\r\ndata: first\n\n'
+  sleep 4; printf 'data: last\n\n'
+fi
+FAKE_SERVER
+front() { API_ENV_FILE="$work/api.env" docker compose -p jungmanchoo-test -f "$here/compose.yml" "$@" > "$work/out" 2>&1; }
+answer() { curl -sS -D "$work/headers" -o "$work/body" "$@"; }
+header() { grep -i "^$1:" "$work/headers" | tr -d '\r' | cut -d' ' -f2-; }
+raw="\"$(printf '%02000d' 0)\""
+mkdir "$STATE_DIR" "$STATE_DIR/front"
+for s in web api clerk; do echo "set \$$s fake:4000;" > "$STATE_DIR/front/$s.conf"; done
+front up -d --wait front; expect up $? 0
+docker run -d --name jungmanchoo-test-fake --network jungmanchoo-test_default --network-alias fake -v "$work/server.sh:/server.sh:ro" \
+  "$(docker inspect -f '{{.Config.Image}}' jungmanchoo-test-front-1)" nc -lk -p 4000 -e sh /server.sh > /dev/null
+answer --retry 5 --retry-all-errors -f http://127.0.0.1:401/json; expect raw "$(header content-encoding)|$(header vary)" "|Accept-Encoding"; expect raw-body "$(cat "$work/body")" "$raw"
+answer -H 'Accept-Encoding: gzip' -H 'Via: 1.1 cdn' http://127.0.0.1:401/json; expect json "$(header content-encoding)|$(header vary)" "gzip|Accept-Encoding"
+expect json-body "$([[ $(gunzip -c "$work/body") == "$raw" ]] && echo same)" same; expect smaller "$(($(stat -c %s "$work/body") < 200))" 1
+# 2초에 끊는다. 앞단이 답을 모았다가 보내면 그때까지 아무것도 오지 않는다.
+answer -N -m 2 --compressed http://127.0.0.1:501/stream 2> /dev/null; expect stream "$(header content-encoding)|$(cat "$work/body")" "gzip|data: first"
+answer -H 'Accept-Encoding: gzip' http://127.0.0.1:301/json; expect web "$(header content-encoding)" ""
+docker rm -f jungmanchoo-test-fake > /dev/null; front down -v
+
 begin "3D 옷을 한 번만 압축하고, 바뀌면 새것을 내보냄"
 mkdir "$work/photos"; head -c 5000 /dev/zero > "$work/photos/옷.glb"; cp "$work/photos/옷.glb" "$work/photos/a.mjs"
 photos() { API_ENV_FILE="$work/api.env" PHOTOS_DIR="$work/photos" docker compose -p jungmanchoo-test -f "$here/compose.yml" "$@" > "$work/out" 2>&1; }

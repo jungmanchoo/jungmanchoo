@@ -36,3 +36,9 @@
 - 공유 DB에서 `api`와 `clerk` 계정의 접속 수를 15에서 20으로 먼저 바꿨습니다. (`pg_roles`의 `rolconnlimit`로 확인)
 - `develop`을 합쳐 #416과 겹친 `README.md`와 `deploy.test.sh`의 충돌을 풀었습니다. `bash deploy/deploy.test.sh`와 `bash deploy/db.test.sh`가 통과했습니다.
 - 앱 서버에서 바꿔 켤 때는 `clerk`를 `api`보다 먼저 바꿉니다. 지금 켜진 `clerk`는 `http://api:4000`으로 `api`를 부르는데, `api`가 `api-a`로 바뀌면 그 이름이 없어집니다.
+
+## 12월 31일
+- 준호가 트래픽을 줄이려고 답을 압축하기로 했습니다(#594). 압축하는 곳은 `api`의 라이브러리가 아니라 앞단의 nginx로 하고, 이 PR에 같이 넣기로 정했습니다.
+- `front`가 `api`의 1KB가 넘는 JSON과 `clerk`의 답을 gzip으로 보냅니다. `web`은 Next.js가 이미 압축해서 켜지 않았습니다. (`front/default.conf`)
+- 상품 50개의 목록은 64.8KB에서 약 10KB로 줄어듭니다. (`gzip -1`로 잼. nginx의 기본값과 같은 단계)
+- `clerk`의 답은 압축해도 나눠서 오던 대로 옵니다. 앞단이 답을 모았다가 보내게 망가뜨리면 `deploy.test.sh`가 실패합니다.
