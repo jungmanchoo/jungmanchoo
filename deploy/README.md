@@ -210,10 +210,11 @@ sudo ./db/compare.sh 옛.env 새.env
 정의(표, 주인, 권한, 트리거처럼 `pg_dump`가 적는 모든 것)와 표마다 줄 수와 내용을 견줘 다른 것만 알립니다. 손님의 값은 보여 주지 않습니다. RDS의 인증서를 확인하려면 파일에 `PGSSLMODE=verify-full`과 `PGSSLROOTCERT=/etc/jungmanchoo/rds.pem`을 더합니다. 계정의 비밀번호와 설정은 견주지 않습니다.
 
 ## 확인
-이 폴더를 고치면 Docker를 켜고 세 명령이 모두 통과하는지 봅니다.
+이 폴더를 고치면 Docker를 켜고 네 명령이 모두 통과하는지 봅니다.
 
 ```bash
 bash deploy/deploy.test.sh
 bash deploy/db.test.sh
+node --test deploy/aws/gate.test.mjs
 python3 deploy/aws/photos_test.py
 ```
