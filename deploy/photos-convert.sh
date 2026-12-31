@@ -21,7 +21,7 @@ for copy in *.jpg.webp *.jpg.avif; do
   jpg=${copy%.*}
   [[ -e $jpg && ! $copy -nt $jpg && ! $copy -ot $jpg ]] || rm -f -- "$copy"
 done
-for avif in *.jpg.avif; do rm -f -- "${avif%.avif}.webp"; done
+for webp in *.jpg.webp; do [[ ! -e ${webp%.webp}.avif ]] || rm -f -- "$webp"; done
 
 made=0 failed=0 tmp=.converting.$mode
 trap 'rm -f "$tmp" "$tmp.time"' EXIT
