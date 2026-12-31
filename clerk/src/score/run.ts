@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { Logger } from "@nestjs/common";
+import type { CompletionUsage } from "openai/resources/completions";
 import pg from "pg";
 import { Clerk, GUESS_NOTE, type Trace } from "../agent.js";
 import type { ClerkEvent } from "../contract.js";
@@ -9,7 +10,7 @@ import { readEnv } from "../env.js";
 import { findSize, sizeAnswer } from "../fit/words.js";
 import type { Garment } from "../garment.js";
 import { GarmentStore } from "../garments/store.js";
-import { type Chat, makeChat, makeEmbed } from "../llm.js";
+import { type Answer, type Chat, makeChat, makeEmbed } from "../llm.js";
 import { loadPhoto } from "../photo.js";
 import { readQuery } from "../search/read-query.js";
 import { outOfSeason } from "../search/search.js";
@@ -17,15 +18,19 @@ import { typeWords } from "../search/words.js";
 import { exampleShoppers } from "../shopper-examples.js";
 import { readShopper } from "../shopper.js";
 import { type FreshQuestion, freshQuestions } from "./fresh-questions.js";
+import type { Job } from "./job-questions.js";
+import { type LongTalk, longTalks } from "./long-talks.js";
 import { SHOWN } from "../tools.js";
 import { judgedByPeople, notStatedQuestions, notTastes, type OutfitQuestion, outfitQuestions, searchQuestions, sizeQuestions, tasteQuestions, twoWishes } from "./questions.js";
 
 /*
- * 쓰는 법: node dist/score/run.js [<crawl.db> | speed | fresh [--rules] [--show]]
+ * 쓰는 법: node dist/score/run.js [<crawl.db> | speed | tokens | fresh [--rules] [--show] [--only=갈래]]
  * .env의 AI와 DB에 든 옷으로 정해 둔 질문을 던지고 표로 보여 준다. crawl.db를 주면 그 안의 사진 주소로 사진 읽기도 채점한다.
  * speed를 주면 속도만 잰다. 고치기 전과 뒤를 번갈아 견줄 때 쓴다.
+ * tokens를 주면 정해 둔 긴 대화(long-talks.ts)에서 AI에게 보내는 글이 몇 토큰인지 센다. AI의 답을 정해 두고 세므로, 고치기 전과 뒤가 같은 대화다.
  * fresh를 주면 규칙을 만들 때 보지 않은 말로 잰다. 말마다 누가 답했고 몇 점인지 번호로 보여 준다. --rules는 AI를 부르지 않고 규칙이 답한 말만 재고,
  * --show는 말과 답까지 보여 준다. 규칙을 고치는 사람은 다 고칠 때까지 --show를 쓰지 않는다.
+ * --only=late처럼 갈래를 적으면 그 갈래만 잰다.
  * 끝낼 때 0은 모두 통과, 1은 기준보다 낮은 것이 있음, 2는 재지 못한 것이 있음.
  */
 
@@ -36,14 +41,26 @@ if (existsSync(".env")) process.loadEnvFile();
 const env = readEnv(process.env);
 const [given, ...extra] = process.argv.slice(2);
 const speedOnly = given === "speed";
+const tokensOnly = given === "tokens";
 const freshOnly = given === "fresh";
 const rulesOnly = freshOnly && extra.includes("--rules");
-const crawl = speedOnly || freshOnly ? undefined : given;
-if (extra.some((one) => !freshOnly || !["--rules", "--show"].includes(one)) || (crawl && !existsSync(crawl))) throw new Error("쓰는 법: node dist/score/run.js [<crawl.db> | speed | fresh [--rules] [--show]]");
+const onlyPart = extra.find((one) => one.startsWith("--only="))?.slice("--only=".length);
+const crawl = speedOnly || tokensOnly || freshOnly ? undefined : given;
+if (extra.some((one) => !freshOnly || !["--rules", "--show", `--only=${onlyPart}`].includes(one)) || (crawl && !existsSync(crawl))) throw new Error("쓰는 법: node dist/score/run.js [<crawl.db> | speed | tokens | fresh [--rules] [--show] [--only=갈래]]");
 
 const db = new pg.Pool({ connectionString: env.databaseUrl });
 const store = new GarmentStore(db, env.embed && makeEmbed(env.embed));
-const ai = makeChat(env.chat);
+/** 이번에 쓴 토큰. cached는 AI 회사가 앞에 받은 글을 다시 쓴 만큼이고, 알려 주지 않으면 null */
+type Spent = { calls: number; input: number; cached: number | null; output: number };
+const nothingSpent = (): Spent => ({ calls: 0, input: 0, cached: null, output: 0 });
+const addTo = (spent: Spent) => ({ prompt_tokens, completion_tokens, prompt_tokens_details }: CompletionUsage) => {
+  spent.calls++;
+  spent.input += prompt_tokens;
+  spent.output += completion_tokens;
+  if (typeof prompt_tokens_details?.cached_tokens === "number") spent.cached = (spent.cached ?? 0) + prompt_tokens_details.cached_tokens;
+};
+const spentInAll = nothingSpent();
+const ai = makeChat(env.chat, addTo(spentInAll));
 /** AI를 한 번 부른 것. broken은 오류가 났거나 끊긴 것 */
 type Call = { seconds: number; broken: boolean; tools: number };
 /** 답마다 AI를 부른 기록 */
@@ -66,6 +83,11 @@ if (garments.length === 0) throw new Error("DB에 옷이 없습니다. 먼저 pn
 /** 예시 손님에게 맞는 사이즈가 있는 옷 */
 const fitting = garments.filter((one) => sizeAnswer(bodyProfile, one).size !== null);
 
+if (tokensOnly) {
+  await tokens();
+  await db.end();
+  process.exit();
+}
 if (freshOnly) {
   await fresh();
   await db.end();
@@ -144,7 +166,54 @@ function describeCalls(): string {
   if (seconds.length === 0) return "AI를 부르지 않음";
   const at = (share: number) => seconds[Math.ceil(seconds.length * share) - 1]!.toFixed(1);
   const each = (count: number) => (count / answers.length).toFixed(2);
-  return `답 ${answers.length}개 | 답마다 AI ${each(calls.length)}번, 도구 ${each(calls.reduce((sum, { tools }) => sum + tools, 0))}번 | AI 한 번에 가운데 ${at(0.5)}초, 95%가 ${at(0.95)}초 안, 10초 넘음 ${percent(seconds.filter((one) => one > 10).length, seconds.length)}% | 오류나 끊김 ${calls.filter(({ broken }) => broken).length}번`;
+  return `답 ${answers.length}개 | 답마다 AI ${each(calls.length)}번, 도구 ${each(calls.reduce((sum, { tools }) => sum + tools, 0))}번 | AI 한 번에 가운데 ${at(0.5)}초, 95%가 ${at(0.95)}초 안, 10초 넘음 ${percent(seconds.filter((one) => one > 10).length, seconds.length)}% | 오류나 끊김 ${calls.filter(({ broken }) => broken).length}번 | ${describeTokens(spentInAll)}`;
+}
+
+function describeTokens(spent: Spent): string {
+  return `AI ${spent.calls}번에 받은 글 ${spent.input}토큰(다시 쓴 것 ${spent.cached ?? "알 수 없음"}), 쓴 글 ${spent.output}토큰`;
+}
+
+/** AI의 답을 정해 둔 대화를 돌리면서, AI에게 보낼 글을 진짜 AI에게도 보내 토큰만 센다. 진짜 답은 한 토큰만 받고 버린다. */
+async function tokens() {
+  const all = await Promise.all(longTalks.map(async ({ name, turns }) => {
+    const spent = nothingSpent();
+    const { chat: counting } = makeChat({ ...env.chat, extraBody: { ...env.chat.extraBody, max_tokens: 1 } }, addTo(spent));
+    const conversation: Conversation = { turns: [], shownIds: [], known: [] };
+    const letters = { fixed: 0, talk: 0, same: 0 };
+    let sent = "";
+    let page: string | undefined;
+    for (const { text, onShown, replies } of turns) {
+      if (onShown !== undefined) page = conversation.shownIds[onShown];
+      const left = [...replies];
+      const chat: Chat = async (messages, tools, signal) => {
+        await counting(messages, tools, signal);
+        // AI 회사가 다시 쓸 수 있는 것은 앞 호출과 똑같이 시작하는 만큼이다. 실제로 다시 쓴 양은 그때그때 달라서 따로 센다.
+        const sending = JSON.stringify([tools, messages]);
+        let same = 0;
+        while (same < sent.length && sent[same] === sending[same]) same++;
+        letters.same += same;
+        sent = sending;
+        const [system, ...rest] = messages;
+        letters.fixed += JSON.stringify([system, tools]).length;
+        letters.talk += JSON.stringify(rest).length;
+        const reply = left.shift();
+        if (!reply) throw new Error("정해 둔 답이 모자람");
+        return asAnswer(reply);
+      };
+      const { said, failed } = await talk(text, page, anyone, { conversation, chat });
+      if (failed || left.length > 0) throw new Error(`정해 둔 대화와 달라짐: ${text} | 남은 답 ${left.length}개 | ${wrong.at(-1) ?? said}`);
+    }
+    console.log(`tokens | ${name} | ${describeTokens(spent)} | 글자: 지시문과 도구 ${letters.fixed}, 대화 ${letters.talk}, 앞 호출과 같은 시작 ${letters.same}`);
+    return spent;
+  }));
+  const known = all.flatMap(({ cached }) => (cached === null ? [] : [cached]));
+  const sum = (key: "calls" | "input" | "output") => all.reduce((total, one) => total + one[key], 0);
+  console.log(describeTokens({ calls: sum("calls"), input: sum("input"), output: sum("output"), cached: known.length > 0 ? known.reduce((total, one) => total + one, 0) : null }));
+}
+
+function asAnswer(reply: LongTalk["turns"][number]["replies"][number]): Answer {
+  if (typeof reply === "string") return { role: "assistant", content: reply, refusal: null };
+  return { role: "assistant", content: null, refusal: null, tool_calls: reply.map(([name, args]) => ({ id: crypto.randomUUID(), type: "function", function: { name, arguments: JSON.stringify(args) } })) };
 }
 
 /** 한꺼번에 AT_ONCE개씩만 부른다. 결과는 준 순서대로 */
@@ -195,7 +264,9 @@ async function fresh() {
   console.log(`모델 ${env.chat.model}, 설정 ${JSON.stringify(env.chat.extraBody)}, 옷 ${garments.length}벌${rulesOnly ? ", 규칙만" : ""}`);
   if (rulesOnly) Logger.overrideLogger(false);
   const noAi: Chat = () => Promise.reject(new Error("규칙만 잼"));
-  const scored = await each(freshQuestions, async (question, at) => {
+  // 번호는 갈래를 골라도 바뀌지 않아야 전과 뒤를 견줄 수 있다.
+  const chosen = freshQuestions.map((question, at) => ({ question, at })).filter(({ question }) => !onlyPart || question.part === onlyPart);
+  const scored = await each(chosen, async ({ question, at }) => {
     // 규칙이 답하면 안 되는 말은 AI의 답을 볼 필요가 없다.
     const chat = rulesOnly || question.part === "leave" ? noAi : ai.chat;
     let result = await answerFresh(question, at, chat);
@@ -204,10 +275,10 @@ async function fresh() {
     const isByRule = result !== null && result.talks.every(({ by }) => by === "규칙" || by === "단추");
     const isBroken = result?.talks.some(({ failed, isGuess }) => failed || isGuess) ?? false;
     const score = question.part === "leave" ? (isByRule ? 0 : 1) : result === null || isBroken ? null : result.score;
-    return { part: question.part, by: result === null ? "-" : isByRule ? "규칙" : "AI", score, said: result?.talks.map(({ said, shown }) => [said, ...shown.map(({ name }) => name)].join(" / ")).join(" || ") ?? "잴 옷이 없음" };
+    return { at, part: question.part, by: result === null ? "-" : isByRule ? "규칙" : "AI", score, broken: result?.broken ?? false, said: result?.talks.map(({ said, shown }) => [said, ...shown.map(({ name }) => name)].join(" / ")).join(" || ") ?? "잴 옷이 없음" };
   });
-  scored.forEach(({ part, by, score, said }, at) => {
-    console.log(`fresh | ${at} | ${part} | ${by} | ${score === null ? "-" : score.toFixed(2)}${extra.includes("--show") ? ` | ${freshQuestions[at]!.text} | ${said}` : ""}`);
+  scored.forEach(({ at, part, by, score, broken, said }) => {
+    console.log(`fresh | ${at} | ${part} | ${by} | ${score === null ? "-" : score.toFixed(2)}${broken ? " 조건 어김" : ""}${extra.includes("--show") ? ` | ${freshQuestions[at]!.text} | ${said}` : ""}`);
   });
   const parts = [...new Set(scored.map(({ part }) => part))];
   const mean = (all: { score: number | null }[]) => {
@@ -219,11 +290,12 @@ async function fresh() {
     const byRule = all.filter(({ by }) => by === "규칙");
     return [part, { 말: all.length, 점수: mean(all), "규칙이 답함": byRule.length, "규칙의 점수": mean(byRule) }];
   })));
+  if (parts.some((part) => part.startsWith("jobs"))) console.log(`여러 부탁: 말한 조건을 어긴 답 ${scored.filter(({ broken }) => broken).length}개`);
   console.log(describeCalls());
 }
 
 /** 잴 옷이 없으면 null, 사람이 읽고 정할 말이면 점수가 null */
-async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Promise<{ score: number | null; talks: Talk[] } | null> {
+async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Promise<{ score: number | null; talks: Talk[]; /** 말한 조건을 어긴 옷을 보여 줌 */ broken?: boolean } | null> {
   const { part, text } = question;
   const ask = (productId?: string, who = shopper) => talk(text, productId, who, { chat });
   const pants = garments.find(({ kind }) => kind === "pants")?.id;
@@ -239,6 +311,24 @@ async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Pro
     if (!garments.some(question.right) || first.shown.length === 0) return null;
     const answer = await talk(text, undefined, anyone, { chat, conversation });
     return { score: found(answer, question.right, question.must), talks: [answer] };
+  }
+  if (part === "late") {
+    const conversation: Conversation = { turns: [], shownIds: [], known: [] };
+    const before: Talk[] = [];
+    for (const said of question.before) before.push(await talk(said, undefined, anyone, { chat, conversation }));
+    if (before.some(({ shown }) => shown.length === 0)) return null;
+    const answer = await talk(text, undefined, anyone, { chat, conversation });
+    return { score: Number(question.right(answer, before.map(({ shown }) => shown))), talks: [answer] };
+  }
+  if (part === "jobs" || part === "jobsDev") {
+    const { jobs, onPage } = question;
+    const mine = garments.filter(({ target }) => target === "남성" || target === "유니섹스");
+    const pages = onPage ? spread(mine.filter(onPage), 1) : [];
+    const canFind = jobs.every((job) => job.do !== "find" || mine.some((garment) => job.right(garment) && job.must?.(garment) !== false));
+    if (!canFind || (onPage && pages.length === 0)) return null;
+    const answer = await ask(pages[0]?.id);
+    // 실패한 답은 보여 준 옷을 남기지 않아 견줄 것이 없다.
+    return { ...(answer.failed ? { score: 0, broken: false } : judgeJobs(jobs, answer, pages[0])), talks: [answer] };
   }
   if (part === "notFound") {
     const answer = await ask(undefined, anyone);
@@ -280,6 +370,35 @@ async function answerFresh(question: FreshQuestion, at: number, chat: Chat): Pro
     return { score: question.about && Number(question.about.test(answer.said)), talks: [answer] };
   }
   return { score: null, talks: [await ask(question.onProduct && pants)] };
+}
+
+/** 부탁한 일을 모두 했으면 1점. 옷 찾기는 보여 준 순서대로 한 번씩만 센다. */
+function judgeJobs(jobs: Job[], { events, heard, shown }: Talk, page: Garment | undefined): { score: number; broken: boolean } {
+  const says = events.flatMap((event) => (event.type === "say" ? [event] : []));
+  const searches = events.flatMap((event, at) => (event.type === "products"
+    ? [{ found: event.productIds.map((id) => shown.find((garment) => garment.id === id)!), said: events.slice(0, at).findLast((one) => one.type === "say")?.text ?? "" }] : []));
+  let broken = false;
+  const isDone = (job: Job): boolean => {
+    if (job.do === "taste") return heard.includes(job.remembers);
+    if (job.do === "size") {
+      return [...(page ? [page] : []), ...shown].some((garment) => says.some(({ text }) => text.includes(sizeAnswer(bodyProfile, garment).text) && (garment === page || text.includes(garment.name))));
+    }
+    if (job.do === "read") {
+      const value = page?.facts[job.field];
+      return value
+        ? says.some(({ text, basis }) => text.includes(value) || basis?.value.slice(0, 50) === value.slice(0, 50))
+        : says.some(({ text }) => text.includes("상품 정보에 적혀 있지 않아요"));
+    }
+    const at = searches.findIndex(({ found, said }) => found.length > 0 && found.every(job.right) && (!job.goesWith || said.includes("어울리는")));
+    if (at < 0) return false;
+    const [{ found }] = searches.splice(at, 1) as [(typeof searches)[number]];
+    if (!job.must || found.every(job.must)) return true;
+    broken = true;
+    return false;
+  };
+  // 하나가 틀려도 끝까지 봐야 어긴 조건을 빠뜨리지 않는다.
+  const done = jobs.map(isDone);
+  return { score: Number(done.every(Boolean)), broken };
 }
 
 async function size() {

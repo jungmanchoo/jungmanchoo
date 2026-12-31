@@ -4,6 +4,8 @@ import { practiceAgent } from "./practice-agent";
 
 /** 껄룩이 서버의 주소. 쇼핑몰 서버(NEXT_PUBLIC_API_URL)와 따로 켜고 끈다. 비어 있으면 연습 규칙이 답한다. */
 const SERVER = process.env.NEXT_PUBLIC_CLERK_URL ?? "";
+/** 연습 규칙은 사진을 보지 못한다. */
+export const seesPhotos = SERVER !== "";
 /** 이만큼 아무 소식이 없으면 서버가 멈춘 것으로 본다. */
 const SILENCE_MS = 20_000;
 

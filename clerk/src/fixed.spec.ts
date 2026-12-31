@@ -62,6 +62,9 @@ test("화면이 보여 주는 질문마다 정해진 도구를 부른다", async
     "속이 비치나요?": read("other", "비침"),
     "안감 있어요?": read("lining", "안감"),
     "총장이 몇 cm예요?": { ...read("sizeChart", "총장"), sizePart: "lengthCm" },
+    "담은 옷 저한테 다 맞아요?": { name: "answer_cart", args: { about: "fit" }, unkept: true, settles: true },
+    "곧 품절되는 옷 있어요?": { name: "answer_cart", args: { about: "stock" }, unkept: true, settles: true },
+    "담은 옷이랑 어울리는 옷 찾아 줘": { name: "answer_cart", args: { about: "match" }, settles: true },
   };
   expect([...labels].sort()).toEqual(Object.keys(expected).sort());
   for (const label of labels) expect(fixedCall(label, looking, member), label).toEqual(expected[label]);

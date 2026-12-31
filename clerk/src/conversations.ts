@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { NewMemory } from "./contract.js";
 import type { Conditions } from "./garment.js";
 import type { Message } from "./llm.js";
+import type { Vague } from "./search/narrow.js";
 import type { Shopper } from "./shopper.js";
 
 /** 같은 대화에 새 말이 와서 멈춘 답 */
@@ -12,12 +13,22 @@ export type Conversation = {
   turns: Message[][];
   /** 마지막으로 보여 준 옷. "그중에"가 가리키는 것 */
   shownIds: string[];
+  /** 이 대화에서 보여 준 목록 모두. "맨 처음 보여 준 코트"를 다시 물을 때 쓴다. 최근 것이 뒤에 온다. */
+  shownLists?: string[][];
+  /** 마지막 검색 하나가 보여 준 옷. "비교해 줘"가 견주는 것 */
+  lastShown?: string[];
+  /** lastShown을 남이 입을 옷으로 찾았음. 몇 마디 뒤에 견줘도 손님의 치수를 쓰지 않는다. */
+  isLastForOther?: boolean;
+  /** AI에게 알려 준, 장바구니에 담은 옷. 다음 말에서도 번호로 가리킬 수 있다. */
+  cartIds?: string[];
   /** 도구가 알려 준 사실. AI의 말이 여기에 없는 치수나 가격을 담고 있으면 내보내지 않는다. */
   known: string[];
   /** 이번 대화에서 들은 취향. 나중에 한 말이 앞에 온다. 손님이 "기억해 줘"를 누르지 않아도 이 대화에서는 지킨다. */
   heard?: NewMemory[];
   /** 바로 앞 답이 옷 찾기 한 번이었으면 그때 실제로 쓴 조건. "흰색은?"처럼 하나만 바꾸는 말이 이어받는다. 대상(target)은 손님이 말한 것만 담는다. */
   lastSearch?: { conditions: Conditions; rest: string; byRules: true | "near"; /** 맞는 옷이 없어 손님이 말한 조건 하나를 빼고 찾았다. */ loosened?: true };
+  /** 바로 앞 말이 종류, 색, 값 없이 막연했으면 그때 찾은 조건. 좁히는 단추가 이어받는다. */
+  vague?: Vague;
 };
 type Kept = { conversation: Conversation; usedAt: number; arrival: number; running: AbortController | null };
 
@@ -25,6 +36,8 @@ const MAX_KEPT = 1_000;
 const IDLE_MS = 2 * 60 * 60 * 1_000;
 const MAX_TURNS = 20;
 const MAX_KNOWN = 200;
+/** 대화 하나에서 기억하는, 보여 준 목록의 수 */
+export const MAX_LISTS = 20;
 
 /** 쇼핑몰 서버가 답하지 않아 누구인지 모를 때는 쿠키로 가른다. 쿠키를 그대로 두지 않으려고 해시를 쓴다. */
 export const ownerOf = (shopper: Shopper, cookie = "") =>

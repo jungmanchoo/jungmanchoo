@@ -917,12 +917,14 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 - 껄룩이 서버는 받은 쿠키를 `GET /me`에 넘겨 손님과 치수를 알아냅니다.
 - 마지막에 `done`이나 `error`를 꼭 보냅니다.
 - 화면은 20초 동안 아무 이벤트도 못 받으면 연결을 끊습니다. 오래 걸리면 10초쯤마다 `working`을 보냅니다.
+- 한 번에 여러 일을 부탁하면 `say`와 `products`가 여러 번 옵니다. 옷을 보여 준 뒤에 할 일이 남았으면 `working`을 보내고, 화면은 그때 받은 것까지 보여 줍니다. `offer`는 맨 끝에 한 번 옵니다.
 - 답하는 중에 손님이 새로 말하면 화면이 앞 연결을 끊습니다.
 - 대화는 두 시간 동안 말이 없으면 껄룩이 서버가 지웁니다.
 - 취향은 껄룩이 서버가 직접 저장하지 않습니다. `remember` 버튼을 보내고, 손님이 누르면 화면이 `memory`를 고치지 않고 `POST /me/memories`로 보냅니다. 로그인하지 않은 손님이 누르면 저장하지 않고 가입을 안내합니다.
 - 껄룩이 서버는 `GET /me/memories`가 200이나 401을 답할 때만 `remember` 버튼을 보냅니다.
 - 담기와 판매자에게 묻기는 껄룩이 서버가 직접 하지 않습니다. `offer`로 버튼을 보내고, 손님이 누르면 화면이 쇼핑몰 서버를 부릅니다.
 
+- 화면은 사진의 긴 쪽을 1024px로 줄여 보냅니다. 서버는 사진을 AI에게 보내 옷만 글로 읽고, 사진은 저장하거나 로그에 남기지 않습니다. 대화에는 읽은 글만 남습니다.
 - `conversationId`는 `crypto.randomUUID()`로 만든 값만 받습니다. 로그인하지 않은 손님의 대화를 이 번호로만 구별하기 때문입니다.
 
 답을 시작하기 전의 오류는 SSE가 아니라 1번의 `ApiError`로 보냅니다.
@@ -930,6 +932,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 | 언제 | code | 뜻 |
 |---|---|---|
 | 답하기 전 | 400 `BAD_REQUEST` | 값이 틀림 |
+| 답하기 전 | 413 `PAYLOAD_TOO_LARGE` | 본문이 3MB를 넘음 |
 | 답하기 전 | 415 `UNSUPPORTED_MEDIA_TYPE` | JSON이 아님 |
 | 답하기 전 | 429 `TOO_MANY_REQUESTS` | 너무 자주 보냄 |
 | 답하는 중 | `REPLACED` | 같은 대화에 새 말이 옴 |
@@ -941,7 +944,7 @@ type NewShop = { brand: Brand; place: "banner" | "home" | "newList"; days: 3 | 7
 type ClerkRequest = {
   conversationId: string;
   text: string;
-  imageUrls: string[]; // 세 장까지. 사진 올리는 화면이 생길 때까지는 늘 []
+  imageUrls: string[]; // 세 장까지. 화면이 줄인 사진의 data URL(JPG, PNG, WEBP)이나, 껄룩이 서버의 IMAGE_ORIGINS에 있는 사진의 주소. 없으면 []
   page: {
     path: string;
     productId?: string; // productId, size, colorName은 상품 화면에서만 옴
@@ -955,6 +958,7 @@ type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  | { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: string | null } // 앞에 보여 준 옷을 견준 표. 세 벌까지, values는 productIds와 같은 순서, 모르는 값은 null. pick은 권하는 상품 번호. say 뒤에 옴
   | { type: "notFound"; conditions: string[] } // 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. say 뒤에 한 번, 조건이 없으면 안 옴
   | { type: "go"; path: string }
   | { type: "point"; target: { kind: "product"; productId: string } | { kind: "size"; size: Size } | { kind: "sizeTable" } }
@@ -983,11 +987,12 @@ data: {"type":"done"}
 
 ### 껄룩이 서버가 쇼핑몰 서버에서 받는 것
 
-껄룩이 서버는 손님, 취향, 재고를 쇼핑몰 서버에서 받습니다. 손님에 대한 것은 받은 쿠키를 그대로 넘겨서 부릅니다.
+껄룩이 서버는 손님, 취향, 재고, 장바구니를 쇼핑몰 서버에서 받습니다. 손님에 대한 것은 받은 쿠키를 그대로 넘겨서 부릅니다.
 
 ```
 GET  /me                       손님과 치수
 GET  /me/memories              기억하는 취향            맞춤 추천을 켠 회원이 옷을 찾을 때와 `remember` 버튼을 보내기 전에 부름
+GET  /cart                     Page<CartItem>           담은 옷에 대한 질문을 눌렀을 때만 부름. 읽기만 하고 로그와 대화에 남기지 않음
 GET  /products/:id             ProductDetail            색 이름이 없는 옷의 색과 재고. 쿠키 없이 부름
 POST /recommendations/rank     { productIds }   Page<RankedProduct>   손님의 취향 순서로 다시 세우기
 GET  /products/changes         ?since=          Page<ProductChange>   바뀐 가격과 재고

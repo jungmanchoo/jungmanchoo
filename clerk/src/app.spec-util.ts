@@ -46,9 +46,12 @@ export async function startClerk() {
   const products = { answer: ((_, response) => { response.writeHead(404).end(); }) as RequestListener, asked: [] as { url: string; headers: IncomingHttpHeaders }[] };
   /** GET /me/memories의 답과 받은 쿠키. 주소가 생기기 전처럼 404를 답해 둔다. */
   const memories = { answer: ((_, response) => { response.writeHead(404).end(); }) as RequestListener, asked: [] as (string | undefined)[] };
+  /** GET /cart의 답과 받은 머리글 */
+  const cart = { answer: ((_, response) => { response.writeHead(404).end(); }) as RequestListener, asked: [] as IncomingHttpHeaders[] };
   /** GET /me의 답을 쿠키로 고른다. */
   const shop = await serve((request, response) => {
     const { url = "", headers } = request;
+    if (url === "/cart") { cart.asked.push(headers); cart.answer(request, response); return; }
     if (url === "/me/memories") { memories.asked.push(headers.cookie); memories.answer(request, response); return; }
     if (url.startsWith("/products/")) { products.asked.push({ url, headers }); products.answer(request, response); return; }
     const who = headers.cookie?.match(/who=(\w+)/)?.[1] ?? "";
@@ -93,7 +96,7 @@ export async function startClerk() {
     return readEvents(await response.text());
   };
   const stop = async () => { await app.close(); shop.server.closeAllConnections(); shop.server.close(); await memory.close(); };
-  return { state, memory, products, memories, imageOrigins, url, shopOrigin: shop.origin, send, talk, stop };
+  return { state, memory, products, cart, memories, imageOrigins, url, shopOrigin: shop.origin, send, talk, stop };
 }
 
 /** AI가 들은 말. 도구를 부른 번호는 무작위라 우연히 "176"이 들어갈 수 있어서 뺀다. 손님 번호는 글 안에 있으므로 그대로 남는다. */

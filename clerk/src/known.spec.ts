@@ -21,7 +21,7 @@ const asksAi = async (text: string, options: Parameters<typeof clerk.talk>[1] = 
 test("다른 이름으로 찾는 첫 말은 AI 없이 찾는다", async () => {
   for (const text of ["후리스", "골덴 바지", "떡볶이 코트"]) {
     const events = await clerk.talk(text, { who: "guest" });
-    expect(typesOf(events), text).toEqual(["working", "say", "products", "done"]);
+    expect(typesOf(events), text).toEqual(["working", "say", "products", "offer", "done"]);
     expect(saidIn(events)[0], text).toContain("말씀하신 것에 가까운 옷으로 6벌");
   }
   for (const id of shownIn(await clerk.talk("떡볶이 코트", { who: "guest" }))) expect(garment(id).type).toBe("코트");

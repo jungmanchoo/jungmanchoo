@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Color, Kind } from "./garment.js";
+import { isInline } from "./photo.js";
 
 /*
  * 화면과 껄룩이 서버가 주고받는 값. 기준은 화면의 web/src/features/clerk/agent-contract.ts이고, 바꾸면 docs/api.md 10번까지 셋을 같이 고친다.
@@ -7,6 +8,7 @@ import type { Color, Kind } from "./garment.js";
  */
 
 export type PageView = { path: string; productId?: string; size?: string; /** 상품 화면에서 손님이 고른 색 */ colorName?: string; visibleProductIds: string[] };
+/** imageUrls는 화면이 줄인 사진의 data URL이나, 정해 둔 곳에 있는 사진의 주소 */
 export type ClerkRequest = { conversationId: string; text: string; imageUrls: string[]; page: PageView };
 
 export type PointTarget = { kind: "product"; productId: string } | { kind: "size"; size: string } | { kind: "sizeTable" };
@@ -27,6 +29,7 @@ export type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: Basis }
   | { type: "products"; productIds: string[] }
+  | { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: string | null }
   | { type: "notFound"; conditions: string[] }
   | { type: "go"; path: string }
   | { type: "point"; target: PointTarget }
@@ -50,7 +53,9 @@ export function parseRequest(body: unknown): ClerkRequest {
   const isList = (value: unknown, count: number, length: number) => Array.isArray(value) && value.length <= count && value.every((one) => isShort(one, length));
 
   const conversationId = check<string>(typeof given.conversationId === "string" && isUuid.test(given.conversationId), given.conversationId, "conversationId는 crypto.randomUUID()로 만든 값이어야 합니다.");
-  const imageUrls = check<string[]>(isList(given.imageUrls ?? [], MAX_PHOTOS, 2_000), given.imageUrls ?? [], `imageUrls는 주소 ${MAX_PHOTOS}개까지의 배열이어야 합니다.`);
+  // data URL의 길이는 본문의 크기(app.module.ts)로 막는다.
+  const photos: unknown = given.imageUrls ?? [];
+  const imageUrls = check<string[]>(Array.isArray(photos) && photos.length <= MAX_PHOTOS && photos.every((one) => isShort(one, 2_000) || (typeof one === "string" && isInline(one))), photos, `imageUrls는 사진의 주소나 data URL ${MAX_PHOTOS}개까지의 배열이어야 합니다.`);
   const text = typeof given.text === "string" ? given.text.trim() : "";
   if (typeof given.text !== "string" || text.length > MAX_TEXT) wrong.push(`text는 ${MAX_TEXT}자까지의 글이어야 합니다.`);
   else if (text === "" && Array.isArray(imageUrls) && imageUrls.length === 0) wrong.push("text나 imageUrls 가운데 하나는 있어야 합니다.");

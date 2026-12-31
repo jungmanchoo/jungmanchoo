@@ -31,7 +31,7 @@ const talkLater = async (text: string, options: Parameters<typeof clerk.talk>[1]
 test("분명한 말은 규칙으로 찾거나 재고, 그렇다고 알린다", async () => {
   clerk.state.script = [down()];
   const found = await talkLater("검은색 바지", { who: "guest" });
-  expect(found.map(({ type }) => type)).toEqual(["working", "say", "products", "done"]);
+  expect(found.map(({ type }) => type)).toEqual(["working", "say", "products", "offer", "done"]);
   expect(saidIn(found)).toEqual(["지금은 간단한 말만 알아들을 수 있어요. 검은색, 바지 조건으로 6벌 골라 왔어요."]);
   for (const id of shownIn(found)) expect(garment(id)).toMatchObject({ kind: "pants", colors: expect.arrayContaining(["black"]) });
 

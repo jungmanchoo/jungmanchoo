@@ -25,7 +25,7 @@ export type PageView = {
 export type ClerkRequest = {
   conversationId: string;
   text: string;
-  /** 손님이 말과 함께 보낸 사진의 주소. 사진이 없으면 빈 배열이고, 사진 올리는 화면이 생기기 전까지는 늘 비어 있다. */
+  /** 손님이 말과 함께 보낸 사진. 화면이 줄인 사진의 data URL이나, 서버가 정해 둔 곳에 있는 사진의 주소. 세 장까지이고, 없으면 빈 배열 */
   imageUrls: string[];
   page: PageView;
 };
@@ -48,6 +48,8 @@ export type ClerkEvent =
   | { type: "working"; text: string }
   | { type: "say"; text: string; basis?: { label: string; value: string } }
   | { type: "products"; productIds: string[] }
+  /** 바로 앞에 보여 준 옷을 견준 표. 세 벌까지고, values는 productIds와 같은 순서다. 모르는 값은 null. pick은 권하는 옷의 번호고, 권할 까닭이 없으면 null. 까닭은 앞의 말에 있다. 말(say) 뒤에 온다. */
+  | { type: "compare"; productIds: string[]; rows: { label: string; values: (string | null)[] }[]; pick: string | null }
   /** 옷을 하나도 못 찾았을 때 알아들은 조건. 예: ["검은색", "코트"]. 말(say) 뒤에 한 번 오고, 알아들은 조건이 없으면 오지 않는다. */
   | { type: "notFound"; conditions: string[] }
   | { type: "go"; path: string }
