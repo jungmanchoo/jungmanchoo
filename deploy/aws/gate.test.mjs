@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 const stack = readFileSync(new URL("stack.yml", import.meta.url), "utf8");
 const [, code] = stack.match(/^ {6}FunctionCode: \|\n((?: {8}.*\n|\n)+)/m);
+assert.match(code, /^\s*import cf from 'cloudfront';/);
 const PASSWORD = Buffer.from("team:secret").toString("base64");
 
 /** 함수를 한 번 부른다. stored가 null이면 저장한 비밀번호가 없는 것이다. */
@@ -43,17 +44,19 @@ test("저장한 비밀번호가 없거나 비어 있으면 아무도 들어가�
   }
 });
 
-test("상품 사진은 AVIF를 받는 브라우저에만 줄인 것을 먼저 찾는다", async () => {
+test("상품 사진은 AVIF를, 3D 파일은 gzip을 받는 쪽에만 줄인 것을 먼저 찾는다", async () => {
   const smallFirst = [{ originIds: ["small", "original"], failoverCriteria: { statusCodes: [403, 404] } }];
   const cases = [
     ["/photos/a.jpg", "image/avif,image/webp,*/*", "small", smallFirst],
     ["/photos/a.jpg", "image/webp,*/*", "original", []],
     ["/photos/a.jpg", undefined, "original", []],
-    ["/photos/3d/out/photo/a.jpg", "*/*", "small", smallFirst],
-    ["/photos/3d/bodies/a.glb", "*/*", "small", smallFirst],
+    ["/photos/a.jpg", undefined, "original", [], "gzip"],
+    ["/photos/3d/out/photo/a.jpg", "*/*", "small", smallFirst, "gzip, deflate, br"],
+    ["/photos/3d/bodies/a.glb", "*/*", "small", smallFirst, "gzip"],
+    ["/photos/3d/bodies/a.glb", "image/avif", "original", []],
   ];
-  for (const [uri, accept, key, expected] of cases) {
-    const { answer, groups } = await ask(uri, { ...login, ...(accept && { accept }) });
+  for (const [uri, accept, key, expected, encoding] of cases) {
+    const { answer, groups } = await ask(uri, { ...login, ...(accept && { accept }), ...(encoding && { "accept-encoding": encoding }) });
     assert.equal(answer.headers["x-photo"].value, key, `${uri} ${accept}`);
     assert.deepEqual(groups, expected, `${uri} ${accept}`);
   }
@@ -78,9 +81,14 @@ test("서버는 CloudFront의 그룹에서 온 것만, DB는 서버에서 온 �
   // 127.0.0.1/32는 DB가 밖으로 나가지 못하게 막는 줄이다.
   assert.doesNotMatch(stack, /CidrIp: (?!127\.0\.0\.1\/32\})|CidrIpv6|SourcePrefixListId/);
   assert.equal(stack.match(/SourceSecurityGroupId:/g).length, 2);
+  assert.match(stack, /^ +PubliclyAccessible: false$/m);
+  assert.match(stack, /BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true/);
 });
 
 test("함수가 쓰는 이름이 템플릿과 같고, 팀원은 DB를 여는 문서만 쓴다", () => {
   for (const line of ["Headers: [x-photo]", "- Id: small", "- Id: original"]) assert.ok(stack.includes(line), line);
   assert.deepEqual(stack.match(/:document\/.*/g), [':document/${DbDoor}"']);
+  // 앞의 것이 없으면 문서를 적지 않고 셸을 얻고, 뒤의 것이 없으면 남의 접속을 이어받는다.
+  assert.match(stack, /^ +Condition: \{BoolIfExists: \{"ssm:SessionDocumentAccessCheck": "true"\}\}$/m);
+  assert.match(stack, /^ +Condition: \{StringEquals: \{"ssm:resourceTag\/aws:ssmmessages:session-id": "\$\{aws:userid\}"\}\}$/m);
 });

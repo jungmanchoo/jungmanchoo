@@ -102,10 +102,14 @@ Resources:
               # AmazonSSMManagedInstanceCore는 계정의 모든 Parameter Store 값을 읽게 한다. 우리 것만 남긴다.
               - Effect: Deny
                 Action: ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
-                NotResource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env*"
+                NotResource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env/*"
               - Effect: Allow
                 Action: ssm:GetParametersByPath
-                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env*"
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/env/*"
               - {Effect: Allow, Action: "s3:ListBucket", Resource: !GetAtt Photos.Arn}
               - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Photos.Arn}/*"}
               - {Effect: Allow, Action: ["s3:PutObject", "s3:DeleteObject"], Resource: !Sub "${Photos.Arn}/small/*"}
@@ -114,7 +118,7 @@ Resources:
     Properties: {Roles: [!Ref ServerRole]}
   Server:
     Type: AWS::EC2::Instance
-    DependsOn: PublicRoute
+    DependsOn: [PublicRoute, PublicSubnetRoutes]
     Properties:
       # 사진 재기가 t3a.large에서는 72초, 여기서는 19초 걸린다.
       InstanceType: m7i-flex.large
@@ -254,10 +258,10 @@ Resources:
           }
           delete request.headers.authorization;
 
-          // 줄인 파일을 먼저 찾고, 없으면 원본을 보낸다. 상품 사진은 AVIF를 받는 브라우저에만 줄인 것을 보낸다.
+          // 줄인 파일을 먼저 찾고, 없으면 원본을 보낸다. 상품 사진은 AVIF를, 3D 파일은 gzip을 받는 쪽에만 줄인 것을 보낸다.
           if (request.uri.startsWith('/photos/')) {
             const photo = request.uri.endsWith('.jpg') && !request.uri.startsWith('/photos/3d/');
-            const small = !photo || header('accept').includes('image/avif');
+            const small = photo ? header('accept').includes('image/avif') : header('accept-encoding').includes('gzip');
             // 캐시의 열쇠에 들어간다. 옛 브라우저에 AVIF가 가지 않게 한다.
             request.headers['x-photo'] = { value: small ? 'small' : 'original' };
             if (small) cf.createRequestOriginGroup({ originIds: ['small', 'original'], failoverCriteria: { statusCodes: [403, 404] } });
@@ -336,6 +340,8 @@ Resources:
     Type: AWS::SSM::Document
     Properties:
       DocumentType: Session
+      # 고쳐도 이름이 그대로여야 팀원의 명령이 계속 된다.
+      UpdateMethod: NewVersion
       Content:
         schemaVersion: "1.0"
         description: Opens the team database on your own machine
@@ -365,7 +371,9 @@ Resources:
                 Condition: {BoolIfExists: {"ssm:SessionDocumentAccessCheck": "true"}}
               - Effect: Allow
                 Action: ["ssm:TerminateSession", "ssm:ResumeSession", "ssmmessages:OpenDataChannel"]
-                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:session/${!aws:username}-*"
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:session/*"
+                # 자기가 연 것만. 번호 앞의 이름으로 거르면 kim이 kim-admin의 접속을 이어받는다.
+                Condition: {StringEquals: {"ssm:resourceTag/aws:ssmmessages:session-id": "${aws:userid}"}}
               - Effect: Allow
                 Action: ["logs:DescribeLogStreams", "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartLiveTail"]
                 Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/${AWS::StackName}/*"
@@ -380,6 +388,7 @@ Outputs:
   VpcId: {Value: !Ref Vpc}
   SiteHost: {Value: !GetAtt Site.DomainName}
   ServerId: {Value: !Ref Server}
+  DbId: {Value: !Ref Db}
   DbHost: {Value: !GetAtt Db.Endpoint.Address}
   DbSecret: {Value: !GetAtt Db.MasterUserSecret.SecretArn}
   DbDoor: {Value: !Ref DbDoor}

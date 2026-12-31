@@ -59,16 +59,16 @@ aws cloudformation wait stack-update-complete --stack-name jungmanchoo
 store=$(aws cloudformation describe-stacks --stack-name jungmanchoo --query "Stacks[0].Outputs[?OutputKey=='PasswordStore'].OutputValue" --output text)
 password=$(openssl rand -base64 18) && echo "$password"
 etag=$(aws cloudfront-keyvaluestore describe-key-value-store --kvs-arn "$store" --query ETag --output text)
-aws cloudfront-keyvaluestore put-key --kvs-arn "$store" --if-match "$etag" --key basic --value "$(printf 'team:%s' "$password" | base64 -w0)"
+aws cloudfront-keyvaluestore put-key --kvs-arn "$store" --if-match "$etag" --key basic --value "$(printf 'team:%s' "$password" | base64 | tr -d '\n')"
 ```
 
 ## 팀원 더하기
-IAM 사용자를 `TeamGroup` 출력에 나온 그룹에 넣습니다. DB 열기, 로그 보기, 3D 파일 올리기만 됩니다. 다른 그룹이나 정책에 권한이 더 있으면 그 권한도 그대로 남으니 함께 봅니다. 다른 사람의 이름 뒤에 `-`를 붙인 이름(`kim`과 `kim-dev`)은 쓰지 않습니다. 앞사람이 뒷사람의 접속을 끊을 수 있습니다.
+IAM 사용자를 `TeamGroup` 출력에 나온 그룹에 넣습니다. DB 열기, 로그 보기, 3D 파일 올리기만 됩니다. 다른 그룹이나 정책에 권한이 더 있으면 그 권한도 그대로 남으니 함께 봅니다.
 
 팀원은 [Session Manager 플러그인](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)을 설치하고 DB를 엽니다. 켜 둔 동안 자기 컴퓨터의 15432 포트가 팀 DB입니다.
 
 ```bash
-aws ssm start-session --target 서버-번호 --document-name DbDoor-출력의-이름
+aws ssm start-session --region ap-northeast-2 --target 서버-번호 --document-name DbDoor-출력의-이름
 ```
 
 ## 지우기
@@ -77,7 +77,8 @@ DB와 버킷에는 손님의 값과 사진이 있습니다. 스택을 지워도 
 ```bash
 aws cloudformation update-termination-protection --stack-name jungmanchoo --no-enable-termination-protection
 aws ec2 modify-instance-attribute --instance-id 서버-번호 --no-disable-api-termination
-aws rds modify-db-instance --db-instance-identifier DB-이름 --no-deletion-protection --apply-immediately
+aws rds modify-db-instance --db-instance-identifier DbId-출력 --no-deletion-protection --apply-immediately
+aws rds wait db-instance-available --db-instance-identifier DbId-출력
 aws cloudformation delete-stack --stack-name jungmanchoo
 ```
 
