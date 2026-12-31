@@ -533,7 +533,7 @@ Resources:
       Budget:
         BudgetType: COST
         TimeUnit: MONTHLY
-        BudgetLimit: {Amount: 100, Unit: USD}
+        BudgetLimit: {Amount: 150, Unit: USD}
         CostTypes: {IncludeCredit: false, IncludeRefund: false}
       NotificationsWithSubscribers:
         - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80}
