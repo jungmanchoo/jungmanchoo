@@ -125,6 +125,20 @@ DB 서버에서는 `db/run.sh`로 PostgreSQL(pgvector 포함)을 켜고 `db/role
 
 껄룩이 서버의 계정은 쇼핑몰 표를 만든 뒤 `db/roles.sh clerk`로 만듭니다. `clerk` schema에만 쓰고, 쇼핑몰 표는 `products`만 읽습니다. 여러 번 실행해도 됩니다. 옷은 [`clerk/README.md`](../clerk/README.md)의 순서로 사람이 넣습니다. 그 뒤로 바뀐 상품은 켜져 있는 껄룩이가 1분마다 받아 반영합니다.
 
+### 상품 사진 넣기
+상품 사진은 `/srv/jungmanchoo/photos`에 JPEG로 두고, 옆에 AVIF(`이름.jpg.avif`)를 만들어 둡니다. 주소는 `.jpg` 그대로이고, `photos`가 AVIF를 받는 브라우저에는 AVIF를, 못 받는 브라우저에는 JPEG를 보냅니다. AVIF가 없는 사진은 JPEG로 나옵니다.
+
+사진을 넣거나 바꾸거나 지운 뒤에는 아래를 내 컴퓨터의 레포 폴더에서 실행합니다. ImageMagick 7과 `rsync`가 필요합니다. 앱 서버는 CPU가 약해서 거기서 바꾸지 않습니다. 앞의 줄이 실패하면 뒤의 줄은 실행되지 않습니다.
+
+```bash
+photos=$(mktemp -d)
+rsync -rt --rsync-path='sudo rsync' --include='*.jpg' --exclude='*' 앱서버:/srv/jungmanchoo/photos/ "$photos/" &&
+  deploy/photos-avif.sh "$photos" &&
+  rsync -rt --chmod=F644 --delete --rsync-path='sudo rsync' --include='*.jpg.avif' --exclude='*' "$photos/" 앱서버:/srv/jungmanchoo/photos/
+```
+
+**같은 이름으로 사진을 바꿨으면 꼭 실행합니다.** 실행하기 전까지 AVIF를 받는 브라우저에는 옛 사진이 나옵니다. JPEG를 지운 사진은 바로 나오지 않고, 남은 AVIF는 다음에 실행할 때 지워집니다. `--delete`는 `.jpg.avif`만 지우고 JPEG와 3D 파일은 건드리지 않습니다.
+
 ### 백업 되돌리기
 백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
 
