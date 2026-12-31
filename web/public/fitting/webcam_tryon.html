@@ -131,8 +131,10 @@ vec4 drops(vec2 uv){vec4 a=bead(uv,130.,.42,0.),b=bead(uv+3.7,72.,.30,0.),c=bead
 // 천의 결: 사진에서 둘레보다 밝은 올은 조금 솟고 어두운 골은 조금 들어간 것으로 보고 빛을 다시 받게 한다. 프린트와 큰 무늬까지 솟지 않게, 둘레와의 차이가 크면 자른다. 색과 옷 모양은 바꾸지 않는다
 const WEAVE_H=`#include <map_pars_fragment>
 uniform float weave;
+#define SEAM .6
 #ifdef USE_MAP
-float weaveAt(vec2 u){return clamp(dot(texture2D(map,u).rgb-texture2D(map,u,4.).rgb,vec3(.3,.59,.11)),-.07,.07);}
+float weaveAt(vec2 u){vec3 g=vec3(.3,.59,.11);float fine=clamp(dot(texture2D(map,u).rgb-texture2D(map,u,4.).rgb,g),-.07,.07);
+/* 주머니와 덮개의 가장자리, 솔기: 둘레 2cm보다 어두운 줄은 홈으로 본다. 밝은 쪽은 프린트일 때가 많아 솟게 하지 않는다 */float seam=dot(texture2D(map,u,1.5).rgb-texture2D(map,u,5.).rgb,g)/(.12+dot(texture2D(map,u,5.).rgb,g));return fine+SEAM*clamp(seam+.06,-.35,0.);}
 #endif
 `,WEAVE_N=`#include <normal_fragment_maps>
 #ifdef USE_MAP
