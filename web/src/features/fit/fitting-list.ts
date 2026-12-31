@@ -39,7 +39,7 @@ const read = async (name: string): Promise<unknown> => {
 const load = async (): Promise<Lists | null> => {
   const [list, made, setting] = await Promise.all([read("products.json"), read("out/items.json"), read("fitting.json")]);
   if (!isList(list) || !isRecord(made) || !isRecord(made.items)) return null;
-  const skirts = isRecord(setting) && Array.isArray(setting.skirts) ? setting.skirts.filter((skirt) => isRecord(skirt) && typeof skirt.id === "string" && areTexts(skirt.g) && areTexts(skirt.sizes)) : [];
+  const skirts = [isRecord(setting) ? setting.skirts : null, made.skirts].flatMap((list) => Array.isArray(list) ? list : []).filter((skirt) => isRecord(skirt) && typeof skirt.id === "string" && areTexts(skirt.g) && areTexts(skirt.sizes));
   const kinds = Object.fromEntries((Array.isArray(made.products) ? made.products : []).filter(isRecord).map(({ id, kind }) => [String(id), kind]));
   const items = made.items as Lists["items"];
   return { ...list, bodies: list.bodies.map((body) => ({ ...body, girths: girthsOf(items, body.id) })), items, skirts, kinds };
