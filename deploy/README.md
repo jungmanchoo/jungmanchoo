@@ -1,6 +1,6 @@
 # 배포 (deploy)
 
-`develop`에 합쳐진 코드를 팀 서버에 올리는 파일입니다. 서버는 Tailscale로만 접속합니다. 이 레포는 공개되어 있으니 서버 주소, 계정 이름, 비밀번호를 여기에 적지 않습니다.
+`develop`에 합쳐진 코드를 팀 서버에 올리는 파일입니다. 팀 서버는 2026-12-31에 AWS로 옮겼습니다. 만들기, 설치, 팀원 더하기, 비밀번호 바꾸기는 [`aws/README.md`](aws/README.md)에 있습니다. 이 문서의 "앱 서버"는 AWS의 서버이고, `tailscale serve`, DB 서버, SSH 계정, `photos` 이야기는 옛 서버의 것입니다. 이 레포는 공개되어 있으니 서버 주소, 계정 이름, 비밀번호를 여기에 적지 않습니다.
 
 ## 배포되는 순서
 1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 폴더의 내용이 올라가 있는 이미지와 같으면 올리지 않아서, 그 서버는 다시 켜지지 않습니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
@@ -16,11 +16,12 @@
 배포된 화면은 같은 주소의 `/api`로 쇼핑몰 서버를, `/clerk`로 껄룩이 서버를 부릅니다. 두 주소는 이미지를 만들 때 `web/Dockerfile`의 `NEXT_PUBLIC_API_URL`과 `NEXT_PUBLIC_CLERK_URL`로 정해지고, 앱 서버의 설정으로는 바꿀 수 없습니다.
 
 ## 팀원이 할 수 있는 일
-- **화면 보기:** 공유받은 앱 서버의 HTTPS 주소를 엽니다.
-- **DB 접속:** 공유받은 DB 서버의 5432 포트로 접속합니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 표를 바꿀 권한이 있지만, 표는 [`api/prisma/README.md`](../api/prisma/README.md)의 순서대로 PR로만 바꾸고 연습은 내 컴퓨터의 DB에서 합니다.
-- **로그 보기:** 앱 서버에 SSH로 들어가 `tail -f /var/log/jungmanchoo/jungmanchoo-web.log`처럼 봅니다. `web`, `api`, `clerk`, `deploy`, `backup`이 있습니다.
+- **화면 보기:** 공유받은 주소를 열고 함께 쓰는 비밀번호를 넣습니다.
+- **DB 접속:** 자기 AWS 계정으로 들어와 DB를 엽니다. 방법은 [`aws/README.md`](aws/README.md#팀원-더하기)에 있습니다. DB의 비밀번호는 옮기면서 바뀌었으니 준호에게 받습니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 표를 바꿀 권한이 있지만, 표는 [`api/prisma/README.md`](../api/prisma/README.md)의 순서대로 PR로만 바꾸고 연습은 내 컴퓨터의 DB에서 합니다.
+- **로그 보기:** `aws logs tail /jungmanchoo/web --region ap-northeast-2 --follow`처럼 봅니다. `web`, `api`, `clerk`, `deploy`, `backup`, `small`이 있습니다.
+- **3D 파일 올리기:** S3의 `original/photos/3d/`에 올립니다.
 
-공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다. SSH 계정은 한 사람당 메모리 100MB까지 쓸 수 있어서 VS Code Remote는 켜지지 않습니다.
+공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다.
 
 ## 관리자가 하는 일
 아래 명령은 앱 서버에서 실행합니다.

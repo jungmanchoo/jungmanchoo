@@ -67,7 +67,7 @@ pnpm db:setup
 PR을 `develop`에 합치면 팀 서버가 새 `api`를 켜기 전에 백업하고 스스로 반영합니다. 따로 할 일은 없습니다. `DROP`처럼 값이 사라지거나 지금 켜진 `api`가 멈출 수 있는 SQL이 있으면 자동으로 하지 않고 멈춥니다. 기본값 없이 꼭 채워야 하는 칸도 여기에 들어갑니다. 규칙은 [`risky.mjs`](risky.mjs)에 있습니다. `UPDATE`로 값을 덮어쓰는 것과 이미 있는 표에 거는 새 제약은 걸러 내지 못하니 PR에서 봅니다.
 
 ### 자동으로 반영하지 못했을 때
-합쳤는데 10분이 지나도 `api`가 바뀌지 않으면 앱 서버에서 `sudo journalctl -u jungmanchoo-deploy`를 봅니다. DB를 관리하는 한 사람만 아래를 합니다.
+합쳤는데 10분이 지나도 `api`가 바뀌지 않으면 `aws logs tail /jungmanchoo/deploy --region ap-northeast-2 --since 1h`를 봅니다. DB를 관리하는 한 사람만 아래를 합니다.
 
 - **"값이 사라지거나 지금 버전이 멈출 수 있는 표 변경이 있어 멈춥니다":** 앱 서버에서 `sudo systemctl start jungmanchoo-backup`으로 백업하고, 아래 명령으로 직접 반영한 뒤 `sudo /srv/jungmanchoo/deploy.sh retry api`를 실행합니다. 새 `api`가 켜질 때까지 1분쯤 옛 `api`가 바뀐 표를 읽습니다.
 - **"표를 바꾸지 못했습니다":** 바로 위에 까닭이 있습니다. `lock timeout`은 다른 접속이 그 표를 10초 넘게 잡고 있었다는 뜻이니, DBeaver에서 끝내지 않은 트랜잭션이 있는지 봅니다. **실패한 문장 앞의 것은 이미 반영되어 있습니다.** 그대로 다시 실행하면 이미 있는 칸이라며 또 실패합니다. DB의 표를 보고 남은 문장만 직접 실행한 다음, `DATABASE_URL='공유받은 주소' pnpm prisma migrate resolve --applied 폴더이름`으로 반영했다고 적고 `retry api`를 실행합니다.
