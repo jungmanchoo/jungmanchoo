@@ -19,7 +19,7 @@
 - **화면 보기:** 공유받은 주소를 열고 함께 쓰는 비밀번호를 넣습니다.
 - **DB 접속:** 자기 AWS 계정으로 들어와 DB를 엽니다. 방법은 [`aws/README.md`](aws/README.md#팀원-더하기)에 있습니다. DB의 비밀번호는 옮기면서 바뀌었으니 준호에게 받습니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 표를 바꿀 권한이 있지만, 표는 [`api/prisma/README.md`](../api/prisma/README.md)의 순서대로 PR로만 바꾸고 연습은 내 컴퓨터의 DB에서 합니다.
 - **로그 보기:** `aws logs tail /jungmanchoo/web --region ap-northeast-2 --follow`처럼 봅니다. `web`, `api`, `clerk`, `deploy`, `backup`, `small`이 있습니다.
-- **3D 파일 올리기:** S3의 `original/photos/3d/`에 올립니다.
+- **옷 사진과 3D 파일 올리기:** S3에 올립니다. 방법은 [`aws/README.md`](aws/README.md#팀원-더하기)에 있습니다.
 
 공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다.
 
