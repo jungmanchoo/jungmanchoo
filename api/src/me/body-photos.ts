@@ -46,7 +46,8 @@ async function measure(env: Env, info: BodyProfileInput["info"], front: string, 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ info, front, side }),
-        signal: AbortSignal.timeout(30_000),
+        // 그래픽카드 없는 서버에서는 한 명에 19초이고, 겹치면 앞 사람이 끝날 때까지 기다린다.
+        signal: AbortSignal.timeout(60_000),
       });
     } catch {
       // 사진과 그 내용은 오류에 남기지 않는다.
