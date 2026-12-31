@@ -15,7 +15,7 @@ mkdir -p /fake/bin
 cp -r /deploy /work
 echo '{"진짜 설정": "대신 쓰는 것"}' > /work/aws/cloudwatch-agent.json
 
-# 가짜 명령은 부른 말을 $FAKE/log에 적는다. bad-cert: 인증서 대신 다른 것을 받음, offline: 받지 못함, swap: 켜져 있는 스왑
+# 가짜 명령은 부른 말을 $FAKE/log에 적는다. bad-cert: 인증서 대신 다른 것을 받음, cut-cert: 인증서가 잘림, signer: agent에 서명한 키, offline: 받지 못함, swap: 켜져 있는 스왑
 fake() { { echo '#!/usr/bin/env bash'; echo 'echo "${0##*/} $*" >> "$FAKE/log"'; cat; } > "/fake/bin/$1"; chmod +x "/fake/bin/$1"; }
 # 패키지가 만드는 계정과 폴더. 이것보다 deploy/install.sh를 먼저 부르면 실패한다.
 fake apt-get <<'END'
@@ -28,7 +28,7 @@ fake curl <<'END'
 [[ ! -e $FAKE/offline ]] || exit 6
 while [[ $1 != -o ]]; do shift; done
 case $3 in
-  *-bundle.pem) if [[ -e $FAKE/bad-cert ]]; then echo '<html>'; else printf -- '-----BEGIN CERTIFICATE-----\n%s\n-----END CERTIFICATE-----\n' "$3"; fi ;;
+  *-bundle.pem) if [[ -e $FAKE/bad-cert ]]; then echo '<html>'; elif [[ -e $FAKE/cut-cert ]]; then echo '-----BEGIN CERTIFICATE-----'; else printf -- '-----BEGIN CERTIFICATE-----\n%s\n-----END CERTIFICATE-----\n' "$3"; fi ;;
   *) echo "$3" ;;
 esac > "$2"
 END
@@ -37,6 +37,8 @@ mkdir -p /opt/aws/amazon-cloudwatch-agent/bin /opt/aws/amazon-cloudwatch-agent/e
 cp "$FAKE/bin/ctl" /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl
 END
 fake ctl < /dev/null
+fake gpg <<< '[[ $* != *--verify* ]] || echo "[GNUPG:] VALIDSIG 1 2026-12-09 $(cat "$FAKE/signer")"'
+echo 937616F3450B7D806CBD9725D58167303B789C72 > /fake/signer
 fake systemctl < /dev/null
 fake sleep < /dev/null
 fake rsyslogd < /dev/null
@@ -60,16 +62,23 @@ mv /work/aws/cloudwatch-agent.json /fake/
 pass "로그 설정 파일이 없으면 시작하기 전에 알림" "$(run photos-bucket)-$(said 'aws/cloudwatch-agent.json 파일이 없습니다')-$(asked .)-$(state)" "1-1-0-$before"
 mv /fake/cloudwatch-agent.json /work/aws/
 
+pass "관리자가 아니면 거절함" "$(setpriv --reuid=65534 bash /work/aws/install.sh photos-bucket > /fake/out 2>&1; echo $?)-$(said 'sudo로 실행하세요')-$(state)" "1-1-$before"
+echo 0000 > /fake/signer
+pass "다른 키로 서명한 agent는 설치하지 않음" "$(run photos-bucket)-$(said '서명이 맞지 않습니다')-$(asked '^dpkg')" 1-1-0
+echo 937616F3450B7D806CBD9725D58167303B789C72 > /fake/signer
+
 touch /fake/bad-cert
 pass "인증서가 아닌 것을 받으면 멈춤" "$(run photos-bucket)-$(ls -A /etc/jungmanchoo)" 1-aws.env
-rm /fake/bad-cert /fake/swap
+mv /fake/bad-cert /fake/cut-cert
+pass "잘린 인증서를 받아도 멈춤" "$(run photos-bucket)-$(ls -A /etc/jungmanchoo)" 1-aws.env
+rm /fake/cut-cert /fake/swap
 
 touch /fake/busy
 pass "apt가 바쁘면 기다렸다가 설치함" "$(run photos-bucket)-$(asked '^apt-get update')" 0-2
 [[ $failures == 0 ]] || cat /fake/out
 pass "켜는 방법을 알려 주고 타이머는 켜지 않음" "$(said '^  sudo systemctl enable --now')-$(asked 'systemctl.*\(enable\|start .*timer\)')" 2-0
 pass "로그 보내기를 켬" "$(grep '^amazon-cloudwatch-agent-ctl' /fake/log)" "amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/jungmanchoo.json -s"
-missing=$(for package in ca-certificates curl docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog; do grep -q "^apt-get install.* $package\( \|$\)" /fake/log || echo "$package"; done)
+missing=$(for package in ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog; do grep -q "^apt-get install.* $package\( \|$\)" /fake/log || echo "$package"; done)
 pass "필요한 프로그램을 모두 설치함" "$missing" ""
 unit=/etc/systemd/system/jungmanchoo-small@.service
 pass "사진 작업은 S3에 갈 수 있고, 비밀 값은 읽지 못함" "$(grep -c '^PrivateNetwork=yes' $unit)-$(grep -c '^InaccessiblePaths=/etc/jungmanchoo$' $unit)-$(grep -c '^ProtectSystem=strict$' $unit)" 0-1-1

@@ -24,7 +24,8 @@ files=(
   "aws/jungmanchoo-small@avif.timer /etc/systemd/system/jungmanchoo-small@avif.timer 644"
   "aws/cloudwatch-agent.json $agent/etc/jungmanchoo.json 644"
 )
-has_certificate() { grep -q -- '^-----BEGIN CERTIFICATE-----' "$1" 2>/dev/null; }
+# 마지막 줄까지 봐서 받다가 잘린 파일을 거른다.
+has_certificate() { grep -qs -- '^-----BEGIN CERTIFICATE-----' "$1" && [[ $(tail -n 1 "$1") == "-----END CERTIFICATE-----" ]]; }
 
 if [[ $# -eq 1 && $1 == check ]]; then
   result=0
@@ -58,7 +59,7 @@ for try in {1..30}; do
 done
 # --no-upgrade: 다시 실행할 때 Docker가 새 버전으로 바뀌며 켜져 있는 컨테이너를 끄지 않게 한다.
 apt-get install -qy --no-upgrade --no-install-recommends -o DPkg::Lock::Timeout=300 \
-  ca-certificates curl docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog
+  ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog
 
 if [[ -z $(swapon --show --noheadings) ]]; then
   (umask 077; fallocate -l 2G /swapfile)
@@ -68,7 +69,14 @@ if [[ -z $(swapon --show --noheadings) ]]; then
 fi
 
 if [[ ! -x $agent/bin/amazon-cloudwatch-agent-ctl ]]; then
-  download "https://amazoncloudwatch-agent-$REGION.s3.$REGION.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb" "$work/agent.deb"
+  from=https://amazoncloudwatch-agent-$REGION.s3.$REGION.amazonaws.com
+  download "$from/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb" "$work/agent.deb"
+  download "$from/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb.sig" "$work/agent.sig"
+  download "$from/assets/amazon-cloudwatch-agent.gpg" "$work/agent.gpg"
+  # 관리자로 설치하는 파일이라 AWS가 서명한 것인지 본다. 키의 지문은 CloudWatch 문서의 "Verifying the signature of the CloudWatch agent package"에 있다.
+  gpg --homedir "$work" --batch --quiet --import "$work/agent.gpg"
+  signed=$(gpg --homedir "$work" --batch --status-fd 1 --verify "$work/agent.sig" "$work/agent.deb") || true
+  [[ $signed == *"VALIDSIG "*" 937616F3450B7D806CBD9725D58167303B789C72"* ]] || fail "CloudWatch agent의 서명이 맞지 않습니다."
   dpkg -i "$work/agent.deb"
 fi
 

@@ -3,7 +3,7 @@
 브랜치: `feature/aws-install`
 
 ## 한 것
-- AWS 서버에 필요한 프로그램, 스왑, 배포 파일, RDS 인증서, CloudWatch agent를 한 번에 설치합니다. AWS 서버가 아니면 아무것도 하지 않고 멈춥니다. 타이머는 켜지 않습니다. (`deploy/aws/install.sh`)
+- AWS 서버에 필요한 프로그램, 스왑, 배포 파일, RDS 인증서, CloudWatch agent를 한 번에 설치합니다. AWS 서버가 아니면 아무것도 하지 않고 멈춥니다. agent는 AWS가 서명한 것만 설치합니다. 타이머는 켜지 않습니다. (`deploy/aws/install.sh`)
 - Parameter Store에 넣은 비밀 값을 `/etc/jungmanchoo`의 파일로 옮겨 적습니다. 관리자만 읽을 수 있고, 바뀐 파일의 이름만 보여 줍니다. (`deploy/aws/env.py`)
 - S3의 사진과 3D 파일을 줄이는 작업을 1분마다, 새벽 4시에 돌리는 설정을 더했습니다. (`deploy/aws/jungmanchoo-small@*`)
 - `backup.env`에 `PGSSLROOTCERT`가 있으면 백업할 때 그 인증서로 RDS를 확인합니다. 없으면 전과 같습니다. (`deploy/backup.sh`)
