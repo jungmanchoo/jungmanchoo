@@ -186,6 +186,29 @@ sudo db/roles.sh clerk  # 껄룩이가 상품을 읽는 권한을 되살립니�
 
 복원할 때 `-U postgres`를 쓰지 않습니다. 백업에는 팀원이 만든 함수도 들어 있어서, 관리자로 복원하면 그 함수가 관리자 권한으로 실행됩니다.
 
+### 다른 DB(RDS)에 계정 만들기
+AWS로 옮길 때 씁니다([`docs/specs/aws.md`](../docs/specs/aws.md)). `PGHOST`를 주면 이 서버의 컨테이너가 아니라 그 DB에 만듭니다. 비밀번호가 명령 기록에 남지 않게 읽어서 넘깁니다.
+
+```bash
+read -rs PGPASSWORD   # RDS 관리자의 비밀번호
+export PGPASSWORD PGHOST=DB주소 PGUSER=postgres PGSSLMODE=verify-full PGSSLROOTCERT=/etc/jungmanchoo/rds.pem
+sudo --preserve-env=PGHOST,PGUSER,PGPASSWORD,PGSSLMODE,PGSSLROOTCERT ./db/roles.sh setup
+unset "${!PG@}"   # 남겨 두면 다음 명령도 그 DB에 합니다
+```
+
+표를 `api`로 복원한 뒤 `clerk`를 만들고, 껄룩이의 표는 `clerk`로 복원합니다. 관리자로 복원하지 않습니다.
+
+비밀번호는 이 서버의 것과 섞이지 않게 `/etc/jungmanchoo/db-passwords-DB주소`에 따로 적습니다. RDS에서는 파라미터 그룹의 `pg_stat_statements.track_utility`를 꺼야 비밀번호가 든 명령이 그 표에 남지 않습니다.
+
+### DB를 옮긴 뒤 같은지 견주기
+두 DB의 `backup` 계정을 `backup.env`와 같은 모양의 파일 둘에 적습니다. 서버를 켜기 전에 실행합니다. 켠 뒤에는 새 로그인 때문에 다르게 나옵니다.
+
+```bash
+sudo ./db/compare.sh 옛.env 새.env
+```
+
+정의(표, 주인, 권한, 트리거처럼 `pg_dump`가 적는 모든 것)와 표마다 줄 수와 내용을 견줘 다른 것만 알립니다. 손님의 값은 보여 주지 않습니다. RDS의 인증서를 확인하려면 파일에 `PGSSLMODE=verify-full`과 `PGSSLROOTCERT=/etc/jungmanchoo/rds.pem`을 더합니다. 계정의 비밀번호와 설정은 견주지 않습니다.
+
 ## 확인
 이 폴더를 고치면 Docker를 켜고 두 명령이 `PASS`로 끝나는지 봅니다.
 
