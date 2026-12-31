@@ -19,6 +19,7 @@ echo '{"진짜 설정": "대신 쓰는 것"}' > /work/aws/cloudwatch-agent.json
 fake() { { echo '#!/usr/bin/env bash'; echo 'echo "${0##*/} $*" >> "$FAKE/log"'; cat; } > "/fake/bin/$1"; chmod +x "/fake/bin/$1"; }
 # 패키지가 만드는 계정과 폴더. 이것보다 deploy/install.sh를 먼저 부르면 실패한다.
 fake apt-get <<'END'
+[[ $1 != update || ! -e $FAKE/busy ]] || { rm $FAKE/busy; exit 100; }
 [[ $1 == install ]] || exit 0
 getent passwd syslog > /dev/null || useradd --system syslog
 mkdir -p /etc/rsyslog.d /etc/cron.hourly /etc/systemd/system
@@ -37,6 +38,7 @@ cp "$FAKE/bin/ctl" /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-
 END
 fake ctl < /dev/null
 fake systemctl < /dev/null
+fake sleep < /dev/null
 fake rsyslogd < /dev/null
 fake fallocate <<< 'touch "$3"'
 fake mkswap < /dev/null
@@ -62,10 +64,16 @@ touch /fake/bad-cert
 pass "인증서가 아닌 것을 받으면 멈춤" "$(run photos-bucket)-$(ls -A /etc/jungmanchoo)" 1-aws.env
 rm /fake/bad-cert /fake/swap
 
-pass "설치됨" "$(run photos-bucket)" 0
+touch /fake/busy
+pass "apt가 바쁘면 기다렸다가 설치함" "$(run photos-bucket)-$(asked '^apt-get update')" 0-2
 [[ $failures == 0 ]] || cat /fake/out
 pass "켜는 방법을 알려 주고 타이머는 켜지 않음" "$(said '^  sudo systemctl enable --now')-$(asked 'systemctl.*\(enable\|start .*timer\)')" 2-0
 pass "로그 보내기를 켬" "$(grep '^amazon-cloudwatch-agent-ctl' /fake/log)" "amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/jungmanchoo.json -s"
+missing=$(for package in ca-certificates curl docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog; do grep -q "^apt-get install.* $package\( \|$\)" /fake/log || echo "$package"; done)
+pass "필요한 프로그램을 모두 설치함" "$missing" ""
+unit=/etc/systemd/system/jungmanchoo-small@.service
+pass "사진 작업은 S3에 갈 수 있고, 비밀 값은 읽지 못함" "$(grep -c '^PrivateNetwork=yes' $unit)-$(grep -c '^InaccessiblePaths=/etc/jungmanchoo$' $unit)-$(grep -c '^ProtectSystem=strict$' $unit)" 0-1-1
+pass "사진 작업에 3D 몸 폴더를 넘김" "$(sed -n 's/^ExecStart=//p' $unit)" "/srv/jungmanchoo/aws/photos.py %i /srv/jungmanchoo/photos/3d/bodies"
 pass "새 systemd 파일을 둔 뒤 다시 읽게 함" "$(grep '^systemctl' /fake/log | tail -n 1)" "systemctl daemon-reload"
 pass "aws.env" "$(paste -sd' ' /etc/jungmanchoo/aws.env)" "BUCKET=photos-bucket AWS_DEFAULT_REGION=ap-northeast-2"
 modes() { stat -c %a "$@" | paste -sd' '; }

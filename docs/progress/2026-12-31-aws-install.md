@@ -12,6 +12,7 @@
 - **이미 깔린 프로그램은 그대로 두기:** 다시 설치할 때 Docker가 새 버전으로 바뀌면 켜져 있는 컨테이너가 모두 꺼집니다.
 - **모르는 이름이나 빈 값이 하나라도 있으면 모두 멈추기:** 잘못 넣은 값으로 쓰던 파일의 일부만 바뀌지 않게 합니다.
 - **컨테이너 안에서 시험하기:** 설치할 곳을 바꾸는 설정을 스크립트에 더하지 않아도 진짜 경로와 권한을 봅니다.
+- **사진 작업의 메모리를 1GB까지 쓰기:** 앱 서버의 300MB로는 120MB짜리 3D 파일에서 작업이 죽고, 뒤의 파일도 줄이지 못했습니다. 1GB에서는 160MB짜리도 됩니다(최대 517MB 사용).
 
 ## 확인
 - `python3 deploy/aws/env_test.py`, `bash deploy/aws/install.test.sh`, `bash deploy/db.test.sh`, `bash deploy/deploy.test.sh`, `python3 deploy/aws/photos_test.py`, `node --test deploy/aws/gate.test.mjs`가 통과했습니다. 같은 컴퓨터에서 도는 다른 시험과 겹치지 않게 `db.test.sh`와 `deploy.test.sh`는 컨테이너 이름을 바꾼 복사본으로 돌렸습니다.
@@ -21,5 +22,4 @@
 ## 확인하지 못한 것
 - 진짜 EC2와 Parameter Store에서는 돌려 보지 않았습니다. CloudWatch agent는 EC2가 아니면 켜지지 않아서, 켜지는 것까지는 보지 못했습니다.
 - 스왑은 가짜 명령으로만 시험했습니다.
-- 사진 작업의 메모리 제한(300MB)은 앱 서버의 것을 그대로 썼습니다. 큰 3D 파일을 줄일 때 넉넉한지는 재지 않았습니다.
-- `deploy/aws/cloudwatch-agent.json`은 다른 PR에 있습니다. 그것이 합쳐지기 전에는 `install.sh`가 시작하기 전에 멈춥니다.
+- 진짜 3D 파일이 얼마나 큰지는 보지 않았습니다.

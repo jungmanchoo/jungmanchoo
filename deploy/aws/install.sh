@@ -50,9 +50,13 @@ trap 'rm -rf "$work" /etc/jungmanchoo/.rds.pem.new' EXIT
 download() { curl -fsS --proto '=https' --retry 3 -o "$2" "$1"; }
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
+# 처음 켠 서버는 스스로 업데이트하느라 apt를 잡고 있을 수 있어 기다린다. 목록을 받을 때는 Lock::Timeout이 듣지 않는다.
+for try in {1..30}; do
+  apt-get update -q && break
+  [[ $try -lt 30 ]] || fail "apt의 목록을 받지 못했습니다. 잠시 뒤 다시 실행하세요."
+  sleep 10
+done
 # --no-upgrade: 다시 실행할 때 Docker가 새 버전으로 바뀌며 켜져 있는 컨테이너를 끄지 않게 한다.
-# 처음 켠 서버는 스스로 업데이트하느라 apt를 잡고 있을 수 있어 기다린다.
 apt-get install -qy --no-upgrade --no-install-recommends -o DPkg::Lock::Timeout=300 \
   ca-certificates curl docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc python3-boto3 jq rsyslog
 

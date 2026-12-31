@@ -23,7 +23,7 @@
 
    ```bash
    aws ssm put-parameter --type SecureString --overwrite --name /jungmanchoo/env/api.env --value file://api.env
-   sudo /srv/jungmanchoo/aws/env.py   # 새 서버에서. /etc/jungmanchoo에 옮겨 적습니다
+   sudo /srv/jungmanchoo/aws/env.py jungmanchoo ap-northeast-2   # 새 서버에서. /etc/jungmanchoo에 옮겨 적습니다
    ```
 
 5. 아래 "사진 옮기기"를 하고 새 서버에서 `sudo systemctl enable --now jungmanchoo-small@webp.timer`를 실행합니다. 처음에는 3천 개를 줄이느라 오래 걸립니다.
