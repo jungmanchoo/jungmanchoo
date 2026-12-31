@@ -24,3 +24,8 @@ test("다른 답은 그대로 둔다", () => {
   for (const lines of [[], [question, hi], [question, answer(open("/cart"))], [answer(open("/login"))], [question, answer(open("/login"), open("/join"), remember)], [question, answer(open("/login")), hello]])
     assert.deepEqual(after(...lines), { lines, request: "", requestPath: "" });
 });
+
+test("사진과 함께 물은 말은 사진 없이 다시 묻지 않는다", () => {
+  const lines = [{ ...question, photo: "data:image/jpeg;base64,/9j/" }, answer(open("/login"))];
+  assert.deepEqual(after(...lines), { lines, request: "", requestPath: "" });
+});

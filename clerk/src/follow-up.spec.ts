@@ -175,6 +175,7 @@ describe("서버에서", () => {
     ["보여 준 옷 안에서", "그중에 예쁜 거", [["find_clothes", { among: "previous" }]]],
     ["맞는 것만", "맞는 것만", [["find_clothes", { kinds: ["pants"], fitsMe: true }]], { who: "body" }],
     ["싼 것부터", "싼 바지부터", [["find_clothes", { kinds: ["pants"], cheapestFirst: true }]]],
+    ["후기로 찾기", "후기 좋은 바지", [["find_clothes", { kinds: ["pants"] }]]],
     ["두 번 찾기", "바지랑 상의", [["find_clothes", { kinds: ["pants"] }], ["find_clothes", { kinds: ["top"] }]]],
     ["취향과 함께", "치마는 안 입어요. 바지 찾아 줘", [["remember_taste", { likes: false, kinds: ["skirt"] }], ["find_clothes", { kinds: ["pants"] }]]],
   ];
@@ -306,6 +307,12 @@ describe("대상", () => {
         expect(saidIn(events)[0], `${first} ${next}`).not.toContain("치수");
       }
     }
+    // 바로 앞이 아니라 더 앞에서 보여 준 옷에서 골라도 같다.
+    const earlier = start(async () => calling(["find_clothes", { among: "earlier", types: ["코트"] }]));
+    await earlier.say("여자 코트", measured);
+    const looked = await earlier.say("아까 본 것들 중에 예쁜 거", measured);
+    expect(shownIn(looked)).toEqual(["w-coat"]);
+    expect(saidIn(looked)[0]).not.toContain("치수");
     // 손님이 입을 옷이면 전처럼 견준다.
     const { say } = start();
     await say("코트", measured);

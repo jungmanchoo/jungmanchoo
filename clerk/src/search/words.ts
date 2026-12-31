@@ -25,7 +25,7 @@ export const typeWords: { type: string; kind: Kind; words: string[] }[] = [
   { type: "무스탕", kind: "outer", words: ["무스탕"] },
   { type: "블레이저", kind: "outer", words: ["블레이저", "정장 재킷", "정장 자켓", "마이"] },
   { type: "가디건", kind: "outer", words: ["가디건", "카디건"] },
-  { type: "바람막이", kind: "outer", words: ["바람막이", "윈드브레이커"] },
+  { type: "바람막이", kind: "outer", words: ["바람막이", "윈드브레이커", "바막"] },
   { type: "원피스", kind: "dress", words: ["원피스", "드레스"] },
 ];
 export const kindWords: { kind: Kind; words: string[] }[] = [
@@ -48,10 +48,31 @@ export const colorWords: Record<Color, string[]> = {
   khaki: ["카키", "올리브", "국방색"],
   blue: ["파란색", "파란", "파랑", "하늘색", "블루", "중청", "연청"],
   yellow: ["노란색", "노란", "노랑", "옐로우", "머스타드"],
-  green: ["초록색", "초록", "녹색", "그린", "연두"],
+  green: ["초록색", "초록", "청록", "녹색", "그린", "연두"],
   purple: ["보라색", "보라", "퍼플", "라벤더"],
   navy: ["남색", "네이비", "곤색", "진청"],
 };
+/**
+ * 뜻이 같은 말. 상품 이름에는 한국어와 영어가 섞여 있어서, 손님이 쓰는 말이 이름에 그대로 적혀 있지 않을 때가 많다.
+ * 색은 조건으로 거르므로 넣지 않는다. 옷 종류(typeWords)는 다른 종류의 이름에도 쓰이는 것("패딩 팬츠")만 넣는다. 한 말이 다른 뜻으로도 쓰이면 넣지 않는다.
+ */
+export const sameWords: string[][] = [
+  // 소재
+  ["플리스", "후리스", "후리쓰", "fleece"], ["코듀로이", "골덴", "고르덴", "corduroy"], ["울", "모직", "wool"], ["가죽", "레더", "leather"], ["스웨이드", "세무", "suede"],
+  ["린넨", "리넨", "linen"], ["데님", "denim"], ["실크", "silk"], ["캐시미어", "cashmere"], ["벨벳", "벨로아", "velvet", "velour"], ["와플", "waffle"], ["메쉬", "망사", "mesh"],
+  ["보아", "뽀글이", "양털", "덤블", "쉐르파", "시어링", "sherpa", "boa", "shearling"], ["방수", "고어텍스", "waterproof", "gore tex"],
+  // 무늬
+  ["스트라이프", "줄무늬", "단가라", "stripe"], ["체크", "check", "gingham", "plaid"], ["도트", "땡땡이", "물방울", "dot"], ["꽃무늬", "플라워", "플로럴", "floral", "flower"],
+  ["호피", "레오파드", "leopard"], ["페어아일", "노르딕", "fair isle", "nordic"], ["꽈배기", "케이블", "cable"],
+  // 목, 소매, 여밈
+  ["하이넥", "터틀넥", "목폴라", "폴라티", "폴라", "모크넥", "turtle neck", "turtleneck", "high neck", "mock neck"], ["헨리넥", "henley"], ["브이넥", "v neck"], ["라운드넥", "크루넥", "crew neck"],
+  ["민소매", "소매없는", "나시", "슬리브리스", "sleeveless"], ["래글런", "나그랑", "raglan"], ["하프집업", "반집업", "half zip"], ["집업", "지퍼", "zip up", "zip"],
+  // 모양
+  ["부츠컷", "나팔", "나팔바지", "플레어", "bootcut", "flare"], ["스트레이트", "일자", "일자로", "straight"], ["와이드", "wide"], ["크롭", "숏", "짧은", "crop", "short"], ["롱", "긴 기장", "long"], ["오버핏", "오버사이즈", "oversize"],
+  ["하늘색", "스카이", "sky"], ["플리츠", "pleat"], ["프릴", "러플", "frill", "ruffle"], ["퀼팅", "누빔", "quilt"], ["워싱", "워시드", "wash"], ["자수", "embroider"],
+  // 옷 이름
+  ["더플", "떡볶이", "duffle"], ["보머", "항공점퍼", "항공잠바", "항공", "bomber", "ma 1"], ["야상", "필드자켓", "필드재킷", "field jacket", "m65"], ["아노락", "anorak"], ["트레이닝", "추리닝", "츄리닝", "조거", "sweatpants"], ["패딩", "padded", "puffer"],
+];
 export const targetWords: Record<Target, string[]> = {
   남성: ["남자", "남성", "남친", "남편", "아빠", "아버지", "할아버지", "오빠", "남동생"],
   여성: ["여자", "여성", "여친", "아내", "엄마", "어머니", "할머니", "누나", "언니", "여동생"],

@@ -1,4 +1,5 @@
 import type { Color, Conditions, FactField, Garment } from "../garment.js";
+import { type JobQuestion, jobQuestions } from "./job-questions.js";
 import { both, colored, is, under, type Rule } from "./questions.js";
 
 /*
@@ -14,12 +15,16 @@ export type FreshQuestion =
   | { part: "fit"; text: string; asked?: string }
   /** first로 옷을 찾은 다음에 하는 말 */
   | { part: "followUp"; first: string; text: string; right: Rule; must?: Rule }
+  /** before를 차례로 말한 다음에, 앞에서 본 옷이나 앞에서 말한 조건을 다시 꺼내는 말. earlier는 앞의 답마다 보여 준 옷 */
+  | { part: "late"; before: string[]; text: string; right: (answer: { said: string; shown: Garment[] }, earlier: Garment[][]) => boolean }
   /** 맞는 옷이 없을 말. must는 조건을 풀어도 남아야 하는 조건 */
   | { part: "notFound"; text: string; must: Rule }
   /** 상품 화면에서 묻는다. */
   | { part: "outfit"; text: string; kinds: Garment["kind"][]; must: Pick<Conditions, "maxPrice" | "season"> }
   /** 후기, 상품 설명, 인사. about은 답에 있어야 할 말이고, null이면 사람이 읽고 정한다. onProduct면 상품 화면에서 묻는다. */
   | { part: "talk"; text: string; about: RegExp | null; onProduct?: true }
+  /** 여러 일을 한 번에 부탁하는 말 */
+  | JobQuestion
   /** 규칙이 답하면 안 되는 말 */
   | { part: "leave"; text: string; onProduct?: true };
 
@@ -38,6 +43,9 @@ const sweatshirt = is(/맨투맨|스웻셔츠/);
 // "퍼" 한 글자는 스키퍼, 퍼프, 쿠퍼에도 걸린다.
 const fluffy = is(/무스탕|시어링|shearling|쉐르파|shaggy|\bfur\b|퍼 자켓|덤블퍼/i);
 const anything: Rule = () => true;
+/** "39,000원"과 "39000원"을 같게 본다. */
+const saysPrice = (said: string, price: number) => said.replaceAll(",", "").includes(String(price));
+const allOf = (shown: Garment[], ...rules: Rule[]) => shown.length > 0 && shown.every((garment) => rules.every((rule) => rule(garment)));
 
 const search: FreshQuestion[] = [
   { part: "search", text: "야상 있어요?", right: is(/parka|파카|N2B|m65/i) },
@@ -173,7 +181,20 @@ const leave: FreshQuestion[] = [
   { part: "leave", text: "아빠 드릴건데 아빠는 100 입으셔", onProduct: true },
 ];
 
-export const freshQuestions: FreshQuestion[] = [...search, ...product, ...fit, ...followUp, ...notFound, ...outfit, ...talk, ...leave];
+const late: FreshQuestion[] = [
+  { part: "late", before: ["니트 보여 줘", "검은색 바지 찾아 줘"], text: "아까 맨 처음 보여 준 니트 브랜드가 뭐예요?", right: ({ said }, [first]) => said.includes(first![0]!.brand) },
+  { part: "late", before: ["코트 보여 줘", "흰색 셔츠 찾아 줘"], text: "처음에 보여 준 코트 중에 제일 싼 게 얼마예요?", right: ({ said }, [first]) => saysPrice(said, Math.min(...first!.map(({ price }) => price))) },
+  { part: "late", before: ["청바지 보여 줘", "니트 보여 줘", "검은색 코트 보여 줘"], text: "맨 처음 청바지 중에 첫 번째 거 소재가 뭐예요?", right: ({ said }, [first]) => said.includes(first![0]!.material.split(/[\s,/(]/)[0]!) },
+  { part: "late", before: ["셔츠 보여 줘", "바지 보여 줘"], text: "첫 번째로 보여 준 셔츠는 얼마였어요?", right: ({ said }, [first]) => saysPrice(said, first![0]!.price) },
+  { part: "late", before: ["5만원 이하 바지 보여 줘", "니트 보여 줘"], text: "아까 말한 가격대로 셔츠도 보여 주세요", right: ({ shown }) => allOf(shown, kind("top"), ({ price }) => price <= 50_000) },
+  { part: "late", before: ["검은색 바지 보여 줘", "니트 보여 줘"], text: "처음에 말한 색으로 코트도 볼래요", right: ({ shown }) => allOf(shown, type("코트"), color("black")) },
+  { part: "late", before: ["원피스 보여 줘", "가디건 보여 줘"], text: "아까 원피스 중에 제일 비싼 건 얼마였어요?", right: ({ said }, [first]) => saysPrice(said, Math.max(...first!.map(({ price }) => price))) },
+  { part: "late", before: ["패딩 보여 줘", "맨투맨 보여 줘", "청바지 보여 줘"], text: "제가 맨 처음에 찾던 게 뭐였죠?", right: ({ said }) => said.includes("패딩") },
+  { part: "late", before: ["회색 맨투맨 보여 줘", "검은색 슬랙스 보여 줘"], text: "맨 처음 거랑 같은 색으로 바지도 보여 주세요", right: ({ shown }) => allOf(shown, kind("pants"), color("gray")) },
+  { part: "late", before: ["10만원 이하 코트 보여 줘", "니트 보여 줘", "바지 보여 줘"], text: "처음 코트 찾을 때 예산으로 자켓도 찾아 주세요", right: ({ shown }) => allOf(shown, kind("outer"), ({ price }) => price <= 100_000) },
+];
+
+export const freshQuestions: FreshQuestion[] = [...search, ...product, ...fit, ...followUp, ...notFound, ...outfit, ...talk, ...leave, ...late, ...jobQuestions];
 
 /*
  * 기대하는 답이 확실하지 않은 말

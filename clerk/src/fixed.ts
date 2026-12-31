@@ -9,7 +9,7 @@ import { type Shopper, wearerOf } from "./shopper.js";
  */
 
 /** AI 대신 코드가 정한 도구 부름 */
-export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 코드가 말을 읽어 만든 부름. true면 남은 말이 옷 종류뿐이다. "near"면 rest에 다른 이름을 바꾼 말이 있어, 뜻은 AI에게 묻지 않고 낱말로만 견준다. */ byRules?: true | "near"; /** 앞의 말에서 이어받은 대상은 손님이 말한 것이라 풀지 않는다. */ namedTarget?: true; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true; /** 단추라서 찾은 것이 없어도 AI에게 넘기지 않고 여기서 답을 끝낸다. */ settles?: true; /** 상품 정보 대신 사이즈표에서 이 부위의 치수를 읽는다. AI의 도구에는 없는 값이라 단추로만 온다. */ sizePart?: SizePart };
+export type Prepared = { name: string; args: Record<string, unknown>; /** 이 옷과 비슷한 옷을 찾는다. */ similarTo?: Garment; /** 코드가 말을 읽어 만든 부름. true면 남은 말이 옷 종류뿐이다. "near"면 rest에 다른 이름을 바꾼 말이 있어, 뜻은 AI에게 묻지 않고 낱말로만 견준다. */ byRules?: true | "near"; /** 앞의 말에서 이어받은 대상은 손님이 말한 것이라 풀지 않는다. */ namedTarget?: true; /** AI가 답하지 못해 규칙으로 답한다. 손님에게 그렇다고 알린다. */ isGuess?: true; /** 단추라서 찾은 것이 없어도 AI에게 넘기지 않고 여기서 답을 끝낸다. */ settles?: true; /** 장바구니의 치수와 재고를 말한 답. 대화에 남기지 않아 다음에 AI가 듣지 않는다. */ unkept?: true; /** 상품 정보 대신 사이즈표에서 이 부위의 치수를 읽는다. AI의 도구에는 없는 값이라 단추로만 온다. */ sizePart?: SizePart };
 
 const measure: Prepared = { name: "measure_size", args: {} };
 const read = (field: string, about: string): Prepared => ({ name: "read_product", args: { field, about } });
@@ -51,6 +51,14 @@ const anywhere = new Map<string, Prepared["args"]>([
   }),
 ]);
 
+const cartCall = (about: "fit" | "stock" | "match"): Prepared => ({ name: "answer_cart", args: { about } });
+/** 장바구니에 담은 옷을 묻는 말. 무엇을 묻는지 글에 있어 어느 화면에서나 답한다. */
+const onCart = new Map<string, Prepared>([
+  ["담은 옷 저한테 다 맞아요", { ...cartCall("fit"), unkept: true }],
+  ["곧 품절되는 옷 있어요", { ...cartCall("stock"), unkept: true }],
+  ["담은 옷이랑 어울리는 옷 찾아 줘", cartCall("match")],
+]);
+
 /** AI가 답하지 못할 때 권하는 말. 모두 AI 없이 답할 수 있다. */
 export const sureOffers = (looking: Garment | undefined): ClerkOffer[] =>
   (looking ? ["저한테 맞아요?", "집에서 빨아도 돼요?", "비슷한 옷 보여 줘"] : ["소개팅 때 입을 바지", "5만 원 아래 바지", "검정 아우터 추천해 줘"]).map((label) => ({ kind: "say", label }));
@@ -70,6 +78,6 @@ export function smallTalk(text: string): string | null {
 export function fixedCall(text: string, looking: Garment | undefined, shopper: Shopper): Prepared | null {
   const said = text.replace(/\s+/g, " ").replace(/[.?! ]+$/, "").trim();
   const search = anywhere.get(said);
-  const prepared = search ? find(search, shopper) : looking && onProduct.get(said)?.(looking, shopper);
+  const prepared = onCart.get(said) ?? (search ? find(search, shopper) : looking && onProduct.get(said)?.(looking, shopper));
   return prepared ? { ...prepared, settles: true } : null;
 }

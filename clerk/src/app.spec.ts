@@ -55,7 +55,7 @@ test("몸 치수는 AI에게 보내지 않는다", async () => {
 test("옷 찾기: 쓴 조건과 벌 수를 말하고 옷을 보여 준 뒤, AI에게 다시 묻지 않고 끝낸다", async () => {
   clerk.state.script = [calling(["find_clothes", { kinds: ["pants"], colors: ["black"], maxPrice: 45_000 }])];
   const events = await clerk.talk("입을 만한 4만 5천원 아래 검정 바지");
-  expect(typesOf(events)).toEqual(["working", "say", "products", "done"]);
+  expect(typesOf(events)).toEqual(["working", "say", "products", "offer", "done"]);
   expect(saidIn(events)).toEqual(["검은색, 45,000원 이하, 바지 조건으로 6벌 골라 왔어요. 모두 치수에 맞는 옷이에요."]);
   expect(clerk.state.heard).toHaveLength(1);
   expect(shownIn(events)).toHaveLength(6);
@@ -218,7 +218,8 @@ test("AI가 빈 답을 하거나 도구 이름을 글로 쓰면 한 번 더 묻�
   expect(await clerk.talk("음")).toEqual([{ type: "say", text: "제가 잘 못 알아들었어요. 찾는 옷이나 궁금한 점을 조금만 더 알려 주세요." }, { type: "done" }]);
   clerk.state.script = Array.from({ length: 9 }, () => calling(["measure_size", "{oops"], ["fly", {}]));
   const events = await clerk.talk("음");
-  expect(clerk.state.heard).toHaveLength(2 + 2 + 2 + 5);
+  // 한 답에 AI를 세 번까지만 부른다. (docs/specs/clerk-agent.md의 "못 한 일")
+  expect(clerk.state.heard).toHaveLength(2 + 2 + 2 + 3);
   expect(typesOf(events).slice(-2)).toEqual(["say", "done"]);
 });
 
@@ -307,13 +308,24 @@ test("화면이 연결을 끊거나 새로 말하면 AI 부르기를 멈춘다",
   expect(readEvents(await first)).toEqual([{ type: "error", code: "REPLACED", message: expect.any(String) }]);
 });
 
+test("사진: 화면이 줄인 큰 사진도 말과 함께 받고, 본문이 너무 크면 거절한다", async () => {
+  const photo = (size: number) => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(size)]).toString("base64")}`;
+  clerk.state.script = [calling(["find_clothes", { types: ["슬랙스"], colors: ["black"] }])];
+  expect(shownIn(await clerk.talk("이런 거 있어요?", { imageUrls: [photo(1_500_000)] })).length).toBeGreaterThan(0);
+  expect(JSON.stringify(clerk.state.heard)).not.toContain("base64");
+  const page = { path: "/", visibleProductIds: [] };
+  const refused = await clerk.send({ conversationId: crypto.randomUUID(), text: "", imageUrls: [photo(4_000_000)], page });
+  expect(refused.status).toBe(413);
+  expect(await refused.json()).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
+});
+
 test("사진: 글로 바꿔 옷을 찾고, 허락하지 않은 주소면 까닭을 알려 준다", async () => {
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(20)]);
   const { origin, server } = await serve((_, response) => response.end(png));
   clerk.imageOrigins.push(origin);
   clerk.state.script = [calling(["find_clothes", { types: ["슬랙스"], colors: ["black"] }])];
   const events = await clerk.talk("", { imageUrls: [`${origin}/a.png`] });
-  expect(typesOf(events)).toEqual(["working", "working", "say", "products", "done"]);
+  expect(typesOf(events)).toEqual(["working", "working", "say", "products", "offer", "done"]);
   for (const id of shownIn(events)) expect(garment(id)).toMatchObject({ type: "슬랙스", colors: expect.arrayContaining(["black"]) });
   const heard = JSON.stringify(clerk.state.heard[0]);
   expect(heard).toContain("[손님이 보낸 사진 속 옷: 검정 슬랙스]");

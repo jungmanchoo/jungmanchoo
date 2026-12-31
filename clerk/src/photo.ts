@@ -1,7 +1,12 @@
-/* 손님이 보낸 사진을 받아 온다. 주소를 그대로 믿으면 서버가 안쪽 주소까지 열 수 있어서, 정해 둔 곳의 사진만 받는다. */
+/* 손님이 보낸 사진을 읽는다. 화면은 사진을 줄여 data URL로 보내고, 서버는 저장하지 않는다.
+ * 주소로 오면 받아 온다. 주소를 그대로 믿으면 서버가 안쪽 주소까지 열 수 있어서, 정해 둔 곳의 사진만 받는다. */
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const WAIT_MS = 5_000;
+const TOO_BIG = "사진이 너무 커요. 5MB보다 작은 사진으로 올려 주세요.";
+
+/** 주소가 아니라 사진이 통째로 들어 있는지 */
+export const isInline = (address: string) => address.startsWith("data:image/");
 
 /** 손님에게 그대로 보여 줄 수 있는 까닭이 담긴 오류 */
 export class PhotoError extends Error {}
@@ -18,6 +23,14 @@ function kindOf(bytes: Uint8Array): string | null {
 
 /** 사진을 AI에 넣을 수 있는 data URL로 돌려준다. */
 export async function loadPhoto(address: string, origins: string[], signal: AbortSignal): Promise<string> {
+  const bytes = isInline(address) ? Buffer.from(address.slice(address.indexOf(",") + 1), "base64") : await download(address, origins, signal);
+  if (bytes.length > MAX_BYTES) throw new PhotoError(TOO_BIG);
+  const kind = kindOf(bytes);
+  if (!kind) throw new PhotoError("JPG, PNG, WEBP 사진만 볼 수 있어요.");
+  return `data:${kind};base64,${bytes.toString("base64")}`;
+}
+
+async function download(address: string, origins: string[], signal: AbortSignal): Promise<Buffer> {
   if (!URL.canParse(address) || !origins.includes(new URL(address).origin)) throw new PhotoError("이 사진은 열 수 없어요. 화면에서 사진을 다시 올려 주세요.");
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -26,7 +39,7 @@ export async function loadPhoto(address: string, origins: string[], signal: Abor
     if (!response.ok || !response.body) throw new Error(`사진 주소가 ${response.status}를 답함`);
     for await (const chunk of response.body) {
       size += chunk.byteLength;
-      if (size > MAX_BYTES) throw new PhotoError("사진이 너무 커요. 5MB보다 작은 사진으로 올려 주세요.");
+      if (size > MAX_BYTES) throw new PhotoError(TOO_BIG);
       chunks.push(chunk);
     }
   } catch (error) {
@@ -34,8 +47,5 @@ export async function loadPhoto(address: string, origins: string[], signal: Abor
     if (error instanceof PhotoError) throw error;
     throw new PhotoError("사진을 불러오지 못했어요. 다시 올려 주세요.", { cause: error });
   }
-  const bytes = Buffer.concat(chunks);
-  const kind = kindOf(bytes);
-  if (!kind) throw new PhotoError("JPG, PNG, WEBP 사진만 볼 수 있어요.");
-  return `data:${kind};base64,${bytes.toString("base64")}`;
+  return Buffer.concat(chunks);
 }

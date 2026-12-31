@@ -66,7 +66,7 @@ export const withoutWish = (rest: string, wish: ReviewWish) =>
   rest.split(/[,，]/).filter((part) => !saysReview.test(part) && !(wish.by === "opinion" && opinionsIn(part).includes(wish.opinion))).join(",").trim();
 
 /** 후기가 이만큼은 있어야 별점을 견준다. 한 사람이 5점을 준 옷이 맨 앞에 오지 않게 한다. */
-const MIN_REVIEWS = 5;
+export const MIN_REVIEWS = 5;
 /** 같은 말을 한 후기가 이만큼은 있어야 그런 후기가 있는 옷으로 본다. */
 const MIN_SAME = 2;
 
