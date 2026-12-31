@@ -1,0 +1,14 @@
+# AWS 서버에서만 deploy/compose.yml에 더하는 설정. /srv/jungmanchoo/compose.aws.yml로 두면 deploy.sh가 함께 읽습니다.
+# 앱 서버에는 두지 않습니다. 80 포트가 밖으로 열립니다. AWS에서는 보안 그룹이 우리 CloudFront에서 온 것만 받습니다.
+x-db: &db
+  # RDS의 인증서를 확인한다.
+  environment: { NODE_EXTRA_CA_CERTS: /rds.pem }
+  volumes: ["${RDS_CERT:-/etc/jungmanchoo/rds.pem}:/rds.pem:ro"]
+
+services:
+  front:
+    ports: ["${ENTRY_PORT:-80}:8080"]
+  api-a: *db
+  api-b: *db
+  clerk-a: *db
+  clerk-b: *db
