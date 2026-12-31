@@ -293,9 +293,9 @@ Resources:
     Properties:
       CachePolicyConfig:
         Name: !Ref AWS::StackName
-        # 같은 이름으로 바꾼 파일이 1분 안에 새것으로 나간다.
+        # 임시: 개발하는 동안에는 S3에 매번 바뀌었는지 묻는다. 손님에게 열기 전에 보관할 시간을 정한다.
         MinTTL: 0
-        DefaultTTL: 60
+        DefaultTTL: 0
         MaxTTL: 86400
         ParametersInCacheKeyAndForwardedToOrigin:
           EnableAcceptEncodingGzip: true
@@ -303,6 +303,13 @@ Resources:
           CookiesConfig: {CookieBehavior: none}
           QueryStringsConfig: {QueryStringBehavior: none}
           HeadersConfig: {HeaderBehavior: whitelist, Headers: [x-photo]}
+  # 임시: 브라우저도 매번 묻게 한다. 바뀌지 않은 파일은 304만 오고 다시 받지 않는다. PhotosCache와 같이 바꾼다.
+  PhotosFresh:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Ref AWS::StackName
+        CustomHeadersConfig: {Items: [{Header: Cache-Control, Value: no-cache, Override: true}]}
   Site:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -355,6 +362,7 @@ Resources:
             ViewerProtocolPolicy: redirect-to-https
             Compress: true
             CachePolicyId: !Ref PhotosCache
+            ResponseHeadersPolicyId: !Ref PhotosFresh
             FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
 
   # 팀원. 이 그룹에 넣은 사람은 DB 열기, 로그 보기, 옷 사진과 3D 파일 올리기만 할 수 있다.
