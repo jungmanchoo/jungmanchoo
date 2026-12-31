@@ -11,7 +11,7 @@
 
 1. **[확인]** [`README.md`](README.md)의 "만들기"로 자원을 만들고 "서버에 설치하기"로 새 서버를 준비합니다. 요금이 나가기 시작합니다.
 2. 새 서버를 Tailscale에 넣습니다. 옛 DB와 체형 서버에 이 길로 접속합니다.
-3. 아래 "DB 옮기기"를 한 번 연습합니다. 팀이 쓰는 중이라 로그인처럼 그사이 바뀐 표의 내용은 다르게 나옵니다. 정의가 다르다는 줄은 없어야 합니다.
+3. 아래 "DB 옮기기"를 한 번 연습합니다. 팀이 쓰는 중이라 로그인처럼 그사이 바뀐 표의 내용은 다르게 나옵니다. 정의가 다르다는 줄은 아래의 `body_profiles_range` 말고는 없어야 합니다.
 4. 비밀 값을 넣습니다. 지금 앱 서버의 파일에서 아래만 바꿉니다. 쓴 파일은 지웁니다.
 
    | 파일 | 바꿀 값 |
@@ -65,7 +65,7 @@
    db -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'jungmanchoo' AND pid <> pg_backend_pid()"
    ```
 
-6. "DB 옮기기"를 처음부터 다시 합니다. 연습 때 만든 데이터베이스는 지웁니다. 견준 결과가 "같습니다"가 아니면 멈추고 "그대로 돌아가기"를 합니다.
+6. "DB 옮기기"를 처음부터 다시 합니다. 연습 때 만든 데이터베이스는 지웁니다. 견준 결과에 `body_profiles_range`의 괄호 말고 다른 것이 나오면 멈추고 "그대로 돌아가기"를 합니다.
 7. "사진 옮기기"를 다시 하고 새 서버에서 `sudo systemctl start jungmanchoo-small@webp.service`를 한 번 실행합니다.
 8. 새 서버의 서비스만 켭니다.
 
@@ -91,7 +91,7 @@ sudo docker exec jungmanchoo-db pg_dump -U postgres -Fc --no-large-objects --exc
 sha256sum move.dump
 ```
 
-손님의 값이 든 파일입니다. Tailscale로 새 서버의 `/root/move/`에만 옮기고, 다 끝나면 양쪽에서 지웁니다. 새 서버에서 `sudo -i`로 들어가 이어서 합니다. 레포의 `deploy/` 폴더에서 실행합니다.
+손님의 값이 든 파일입니다. Tailscale로 새 서버의 `/root/move/`에만 옮기고(`tailscale file cp move.dump 새-서버:`, 새 서버에서 `sudo tailscale file get /root/move`), 다 끝나면 양쪽에서 지웁니다. 새 서버에서 `sudo -i`로 들어가 이어서 합니다. 레포의 `deploy/` 폴더에서 실행합니다.
 
 ```bash
 sha256sum /root/move/move.dump   # 위와 같아야 합니다
@@ -121,6 +121,8 @@ unset "${!PG@}"
 ```bash
 ./db/compare.sh /root/move/old.env /root/move/new.env
 ```
+
+`body_profiles_range`의 `CHECK`는 한 줄씩 다르게 나옵니다. PostgreSQL이 다시 적으면서 겹친 괄호를 풀기 때문이고, 조건과 숫자가 같으면 괜찮습니다.
 
 팀원이 `public`과 `clerk` 말고 다른 schema를 만들었거나 권한을 따로 주었으면 여기서 다르다고 나옵니다. 옮길지 준호가 정합니다.
 
