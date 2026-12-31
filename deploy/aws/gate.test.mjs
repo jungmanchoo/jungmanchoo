@@ -1,0 +1,86 @@
+// stack.yml에 든 CloudFront Function(Gate)을 그대로 꺼내 시험하고, 비밀번호 없이 열리는 길이 없는지 봅니다.
+// 사용법: node --test deploy/aws/gate.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const stack = readFileSync(new URL("stack.yml", import.meta.url), "utf8");
+const [, code] = stack.match(/^ {6}FunctionCode: \|\n((?: {8}.*\n|\n)+)/m);
+const PASSWORD = Buffer.from("team:secret").toString("base64");
+
+/** 함수를 한 번 부른다. stored가 null이면 저장한 비밀번호가 없는 것이다. */
+async function ask(uri, headers = {}, stored = PASSWORD) {
+  const groups = [];
+  const cf = {
+    kvs: () => ({ get: async (key) => { if (stored === null || key !== "basic") throw new Error("KeyNotFound"); return stored; } }),
+    createRequestOriginGroup: (group) => groups.push(group),
+  };
+  const handler = new Function("cf", `${code.replace(/^\s*import cf from 'cloudfront';/, "")}\nreturn handler;`)(cf);
+  const given = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, { value }]));
+  return { answer: await handler({ request: { uri, headers: given } }), groups };
+}
+const login = { authorization: `Basic ${PASSWORD}` };
+
+test("비밀번호가 맞을 때만 들어간다", async () => {
+  for (const headers of [{}, { authorization: "Basic wrong" }, { authorization: "Basic " }, { authorization: PASSWORD }]) {
+    for (const uri of ["/", "/api/products", "/photos/a.jpg", "/photos/3d/a.glb", "/_next/static/a.js"]) {
+      const { answer, groups } = await ask(uri, headers);
+      assert.equal(answer.statusCode, 401);
+      assert.match(answer.headers["www-authenticate"].value, /^Basic /);
+      assert.equal(answer.headers["cache-control"].value, "no-store");
+      assert.deepEqual(groups, []);
+    }
+  }
+  const { answer } = await ask("/api/products", login);
+  assert.equal(answer.uri, "/api/products");
+  // 비밀번호를 서버로 넘기지 않는다.
+  assert.equal(answer.headers.authorization, undefined);
+});
+
+test("저장한 비밀번호가 없거나 비어 있으면 아무도 들어가지 못한다", async () => {
+  for (const stored of [null, ""]) {
+    for (const authorization of ["Basic ", "Basic null", "Basic undefined"]) assert.equal((await ask("/", { authorization }, stored)).answer.statusCode, 401);
+  }
+});
+
+test("상품 사진은 AVIF를 받는 브라우저에만 줄인 것을 먼저 찾는다", async () => {
+  const smallFirst = [{ originIds: ["small", "original"], failoverCriteria: { statusCodes: [403, 404] } }];
+  const cases = [
+    ["/photos/a.jpg", "image/avif,image/webp,*/*", "small", smallFirst],
+    ["/photos/a.jpg", "image/webp,*/*", "original", []],
+    ["/photos/a.jpg", undefined, "original", []],
+    ["/photos/3d/out/photo/a.jpg", "*/*", "small", smallFirst],
+    ["/photos/3d/bodies/a.glb", "*/*", "small", smallFirst],
+  ];
+  for (const [uri, accept, key, expected] of cases) {
+    const { answer, groups } = await ask(uri, { ...login, ...(accept && { accept }) });
+    assert.equal(answer.headers["x-photo"].value, key, `${uri} ${accept}`);
+    assert.deepEqual(groups, expected, `${uri} ${accept}`);
+  }
+  const { answer, groups } = await ask("/api/a.jpg", login);
+  assert.equal(answer.headers["x-photo"], undefined);
+  assert.deepEqual(groups, []);
+});
+
+test("손님이 적어 보낸 x-photo를 믿지 않는다", async () => {
+  const { answer } = await ask("/photos/a.jpg", { ...login, accept: "*/*", "x-photo": "small" });
+  assert.equal(answer.headers["x-photo"].value, "original");
+});
+
+test("모든 behavior에 Gate가 붙어 있다", () => {
+  const behaviors = stack.match(/^ +ViewerProtocolPolicy:/gm).length;
+  const gates = stack.match(/^ +FunctionAssociations: \[\{EventType: viewer-request, FunctionARN: !GetAtt Gate\.FunctionARN\}\]$/gm).length;
+  assert.ok(behaviors >= 3);
+  assert.equal(gates, behaviors);
+});
+
+test("서버는 CloudFront의 그룹에서 온 것만, DB는 서버에서 온 것만 받는다", () => {
+  // 127.0.0.1/32는 DB가 밖으로 나가지 못하게 막는 줄이다.
+  assert.doesNotMatch(stack, /CidrIp: (?!127\.0\.0\.1\/32\})|CidrIpv6|SourcePrefixListId/);
+  assert.equal(stack.match(/SourceSecurityGroupId:/g).length, 2);
+});
+
+test("함수가 쓰는 이름이 템플릿과 같고, 팀원은 DB를 여는 문서만 쓴다", () => {
+  for (const line of ["Headers: [x-photo]", "- Id: small", "- Id: original"]) assert.ok(stack.includes(line), line);
+  assert.deepEqual(stack.match(/:document\/.*/g), [':document/${DbDoor}"']);
+});

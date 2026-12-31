@@ -187,9 +187,10 @@ sudo db/roles.sh clerk  # 껄룩이가 상품을 읽는 권한을 되살립니�
 복원할 때 `-U postgres`를 쓰지 않습니다. 백업에는 팀원이 만든 함수도 들어 있어서, 관리자로 복원하면 그 함수가 관리자 권한으로 실행됩니다.
 
 ## 확인
-이 폴더를 고치면 Docker를 켜고 두 명령이 `PASS`로 끝나는지 봅니다.
+이 폴더를 고치면 Docker를 켜고 세 명령이 모두 통과하는지 봅니다.
 
 ```bash
 bash deploy/deploy.test.sh
 bash deploy/db.test.sh
+node --test deploy/aws/gate.test.mjs
 ```
