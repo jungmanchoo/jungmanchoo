@@ -111,6 +111,7 @@ jobs:
           persist-credentials: false
       - run: bash deploy/deploy.test.sh
       - run: bash deploy/db.test.sh
+      - run: python3 deploy/aws/photos_test.py
 
   # 이미지가 만들어지고 켜지는지는 PR에서도 확인하고, develop에 합쳐진 것만 올립니다. 서버는 올라간 이미지를 1분마다 확인해서 가져갑니다.
   # 내용이 같아도 새로 만든 이미지는 번호가 달라 서버가 다시 켭니다. 그래서 폴더의 번호를 이미지에 적어 두고, 그대로면 올리지 않습니다.
