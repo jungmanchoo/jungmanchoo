@@ -302,40 +302,47 @@ head -c 6000 /dev/zero > "$work/photos/옷.glb"
 sleep 2; get %EC%98%B7.glb; expect cache-new "$(header x-cache)" EXPIRED; expect new "$(same)" same
 get a.mjs; expect mjs "$(header content-type)" text/javascript
 
-begin "상품 사진은 AVIF를 받는 브라우저에만 AVIF로 보냄"
+begin "상품 사진을 브라우저가 받을 수 있는 것 가운데 AVIF, WebP, JPEG 순서로 보냄"
 mkdir "$work/photos/3d"
-for f in a.jpg b.jpg 3d/c.jpg; do printf JPEG > "$work/photos/$f"; done
-for f in a.jpg 3d/c.jpg; do printf AVIF > "$work/photos/$f.avif"; done
+for f in avif.jpg webp.jpg plain.jpg gone.jpg 3d/c.jpg; do printf JPEG > "$work/photos/$f"; done
+for f in avif.jpg gone.jpg 3d/c.jpg; do printf AVIF > "$work/photos/$f.avif"; done
+for f in webp.jpg gone.jpg 3d/c.jpg; do printf WEBP > "$work/photos/$f.webp"; done
+rm "$work/photos/gone.jpg"
 photo() { curl -sS -H "Accept: $2" -D "$work/headers" -o "$work/body" "http://127.0.0.1:600/$1"; echo "$(header content-type) $(header vary) $(cat "$work/body")"; }
 chrome='image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
-expect avif "$(photo a.jpg "$chrome")" "image/avif Accept AVIF"
-expect old-browser "$(photo a.jpg 'image/webp,*/*')" "image/jpeg Accept JPEG"
-expect no-avif "$(photo b.jpg "$chrome")" "image/jpeg Accept JPEG"
+expect avif "$(photo avif.jpg "$chrome")" "image/avif Accept AVIF"
+expect webp "$(photo webp.jpg "$chrome")" "image/webp Accept WEBP"
+expect plain "$(photo plain.jpg "$chrome")" "image/jpeg Accept JPEG"
+expect webp-only "$(photo webp.jpg 'image/webp,*/*')" "image/webp Accept WEBP"
+expect webp-only-avif "$(photo avif.jpg 'image/webp,*/*')" "image/jpeg Accept JPEG"
+expect old-browser "$(photo webp.jpg '*/*')" "image/jpeg Accept JPEG"
 expect 3d "$(photo 3d/c.jpg "$chrome")" "image/jpeg  JPEG"
-rm "$work/photos/a.jpg"; photo a.jpg "$chrome" > "$work/out"; expect removed "$(awk 'NR == 1 { print $2 }' "$work/headers")" 404
-photo none.jpg "$chrome" > "$work/out"; expect missing "$(awk 'NR == 1 { print $2 }' "$work/headers")" 404
+for f in gone.jpg none.jpg; do photo "$f" "$chrome" > "$work/out"; expect "$f" "$(awk 'NR == 1 { print $2 }' "$work/headers")" 404; done
 photos down -v
 
-begin "photos-avif.sh가 바뀐 사진만 AVIF로 바꿈"
-# 가짜 magick. 이름에 broken이 있으면 쓰다가 실패하고, small이 있으면 JPEG보다 큰 파일을 만든다.
-mkdir "$work/magick" "$work/shots"
-printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >> "$0.log"; out=${!#}; out=${out#avif:}' \
-  'case $2 in *broken*) echo half > "$out"; exit 1 ;; *small*) head -c 5000 /dev/zero > "$out" ;; *) echo avif > "$out" ;; esac' > "$work/magick/magick"
-chmod +x "$work/magick/magick"
-avif() { PATH="$work/magick:$PATH" bash "$here/photos-avif.sh" "$@" > "$work/out" 2>&1; code=$?; }
-made() { (cd "$work/shots" && ls -- *.avif* 2>/dev/null) | paste -sd' '; }
-avif "$work/shots"; expect empty "$code" 1
-for f in one.jpg "two 2.jpg" small.jpg; do head -c 1000 /dev/zero > "$work/shots/$f"; done
-avif "$work/shots"; expect code "$code" 0; expect made "$(made)" "one.jpg.avif two 2.jpg.avif"
-expect says "$(cat "$work/out")" "만듦 2, 그대로 0, JPEG가 더 작음 1, 실패 0"
-expect quality "$(grep -c -- '-quality 60 -define heic:chroma=444' "$work/magick/magick.log")" 3
-avif "$work/shots"; expect again "$(cat "$work/out")" "만듦 0, 그대로 2, JPEG가 더 작음 1, 실패 0"
-# 옛 시각을 가진 사진으로 바꿔도 다시 만든다.
-touch -d 2020-01-01 "$work/shots/one.jpg"; avif "$work/shots"; expect changed "$(cat "$work/out")" "만듦 1, 그대로 1, JPEG가 더 작음 1, 실패 0"
-cp "$work/shots/one.jpg" "$work/shots/broken.jpg"; touch -d 2020-01-01 "$work/shots/broken.jpg.avif"
-avif "$work/shots"; expect broken "$code" 1; expect names "$(grep -c "^FAIL .*broken.jpg$" "$work/out")" 1; expect left "$(made)" "one.jpg.avif two 2.jpg.avif"
-avif "$work/none"; expect no-folder "$code" 2; avif; expect no-argument "$code" 2
-bash=$(command -v bash); PATH="$work/shots" "$bash" "$here/photos-avif.sh" "$work/shots" > "$work/out" 2>&1; expect no-magick $? 2
+begin "photos-convert.sh가 새 사진을 WebP로, 새벽에 AVIF로 바꿈"
+# 가짜 vips. 이름에 broken이 있으면 쓰다가 실패한다.
+mkdir "$work/vips" "$work/shots"; shots="$work/shots"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >> "$0.log"; out=${3%%[*}' '[[ $2 != *broken* ]] || { echo half > "$out"; exit 1; }' 'echo "$2" > "$out"' > "$work/vips/vips"
+chmod +x "$work/vips/vips"
+convert() { PATH="$work/vips:$PATH" bash "$here/photos-convert.sh" "$1" "${2-$shots}" > "$work/out" 2>&1; code=$?; }
+made() { find "$shots" -mindepth 1 ! -name '*.jpg' -printf '%f\n' | sort | paste -sd,; }
+same_time() { [[ ! $1 -nt $2 && ! $1 -ot $2 ]] && echo same; }
+echo 1 > "$shots/one.jpg"; echo 2 > "$shots/two 2.jpg"
+convert webp; expect code "$code" 0; expect webp "$(made)" "one.jpg.webp,two 2.jpg.webp"; expect time "$(same_time "$shots/one.jpg" "$shots/one.jpg.webp")" same
+convert webp; expect again "$code,$(cat "$work/out"),$(wc -l < "$work/vips/vips.log")" 0,,2
+convert avif; expect avif "$(made)" "one.jpg.avif,two 2.jpg.avif"; expect says "$(cat "$work/out")" "avif 2장을 만들었습니다."
+convert avif; expect avif-again "$(cat "$work/out"),$(wc -l < "$work/vips/vips.log")" ,4
+convert webp; expect keep-avif "$(made)" "one.jpg.avif,two 2.jpg.avif"
+expect options "$(cut -d' ' -f3- "$work/vips/vips.log" | grep -oE '\[Q.*' | sort -u | paste -sd' ')" "[Q=60,subsample_mode=off] [Q=80]"
+# 옛 시각을 가진 사진으로 바꿔도 알아챈다.
+touch -d 2020-01-01 "$shots/one.jpg"; rm "$shots/two 2.jpg"
+convert webp; expect replaced "$(made)" one.jpg.webp
+cp "$shots/one.jpg" "$shots/broken.jpg"; echo 3 > "$shots/three.jpg"
+convert webp; expect broken "$code" 1; expect names "$(grep -c '^FAIL broken.jpg: webp' "$work/out")" 1; expect rest "$(made)" "one.jpg.webp,three.jpg.webp"
+convert avif "$work/none"; expect no-folder "$code" 2; convert png; expect wrong "$code" 2; convert webp ""; expect no-argument "$code" 2
+bash=$(command -v bash); PATH="$shots" "$bash" "$here/photos-convert.sh" webp "$shots" > "$work/out" 2>&1; expect no-vips $? 2
+for t in webp avif; do expect "$t timer" "$(grep -c "systemd/jungmanchoo-photos@$t.timer " "$here/install.sh")" 1; done
 
 if [[ $failures -gt 0 ]]; then echo "FAIL ${failures}개"; exit 1; fi
 echo "PASS deploy.sh, alert.sh"
