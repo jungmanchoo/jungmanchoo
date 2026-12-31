@@ -42,7 +42,7 @@ export function basewear(body, limbs, inner = null, belt = 0) {
   const key = new Map(), id = at.map((_, i) => { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v * 2e4)).join(); if (!key.has(k)) key.set(k, key.size); return key.get(k); });
   const index = (body.userData.full ?? g.index).array;
 
-  const hem = inner ? belt - 0.004 : crotch - 0.02, cuff = 0.19;
+  const hem = inner ? belt - 0.016 : crotch - 0.02, cuff = 0.19;
 
   /** put: 점마다 옷의 자리, edge: 옷의 끝까지 남은 거리 셋(하나라도 음수면 그리지 않는다), loose: 이웃과 고르게 할 정도(0이면 put 그대로이고 방향은 face를 쓴다) */
   const sew = (use, put, edge, color, loose = () => 1, face = null, weight = W) => {
