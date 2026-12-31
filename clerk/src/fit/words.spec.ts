@@ -5,11 +5,11 @@ import { findSize, sizeAnswer } from "./words.js";
 /*
  * 손으로 계산한 값. 손님: 가슴 96, 허리 80, 엉덩이 97, 다리 79, snug(엉덩이 목표 5).
  * 슬랙스   허리 여유  엉덩이 여유  길이  점수
- *   XS       -12        -4          3    27 + 9 + 50 = 86
- *   S         -6         1          4    15 + 4 + 50 = 69
- *   M          0         6          4     3 + 1      = 4   ← 맞음
- *   L          6        11          5     9 + 6      = 15
- *   XL        12        16          5    21 + 11 + 50 = 82
+ *   XS       -12        -4          3    25 + 9 + 50 = 84
+ *   S         -6         1          4    13 + 4 + 50 = 67
+ *   M          0         6          4     1 + 1      = 2   ← 맞음
+ *   L          6        11          5    11 + 6      = 17
+ *   XL        12        16          5    23 + 11 + 50 = 84
  */
 const LEG = "다리 길이는 짐작한 치수라 조금 다를 수 있어요.";
 const FIT = "M이 맞아요. 허리가 딱 맞고, L은 6cm 남아요.";
@@ -72,14 +72,14 @@ describe("sizeAnswer", () => {
   /*
    * 애매한 치마. 두 사이즈의 점수 차이가 2 이하면 둘 다 권한다.
    *       허리 여유  엉덩이 여유  점수
-   *   S      -6         2         15 + 3 + 50 = 68
-   *   M       0         5          3 + 0      = 3
-   *   L       3         7          3 + 2      = 5
+   *   S      -6         2         13 + 3 + 50 = 66
+   *   M       0         5          1 + 0      = 1
+   *   L       2         5          3 + 0      = 3
    */
-  const close = garment("skirt", [row("S", { waistFlatCm: 37, hipFlatCm: 49.5 }), row("M", { waistFlatCm: 40, hipFlatCm: 51 }), row("L", { waistFlatCm: 41.5, hipFlatCm: 52 })]);
-  const BOTH = "M은 허리가 딱 맞고, L은 3cm 남아요.";
+  const close = garment("skirt", [row("S", { waistFlatCm: 37, hipFlatCm: 49.5 }), row("M", { waistFlatCm: 40, hipFlatCm: 51 }), row("L", { waistFlatCm: 41, hipFlatCm: 51 })]);
+  const BOTH = "M은 허리가 딱 맞고, L은 2cm 남아요.";
   it("애매하면 두 사이즈를 권하고 어디가 다른지 말한다", () => {
-    const answer = { text: `M과 L 둘 다 맞아요. ${BOTH}`, basis: { label: "허리 여유", value: "M 0cm, L 3cm" }, size: "M", hemCutCm: 0, second: { size: "L", hemCutCm: 0 } };
+    const answer = { text: `M과 L 둘 다 맞아요. ${BOTH}`, basis: { label: "허리 여유", value: "M 0cm, L 2cm" }, size: "M", hemCutCm: 0, second: { size: "L", hemCutCm: 0 } };
     expect(sizeAnswer(measured(), close)).toEqual(answer);
     expect(sizeAnswer(measured(), close, "M")).toEqual(answer);
     expect(sizeAnswer(measured(), close, "L")).toEqual(answer);
@@ -110,16 +110,16 @@ describe("sizeAnswer", () => {
   });
   // 다리 79: M은 81 - 79 = 2, L은 82 - 79 = 3
   it("애매한 두 바지는 줄일 길이를 따로 말하고, 같으면 한 번만 말한다", () => {
-    const pants = (long: number) => garment("pants", [row("M", { waistFlatCm: 40, hipFlatCm: 51, inseamCm: 81 }), row("L", { waistFlatCm: 41.5, hipFlatCm: 52, inseamCm: long })]);
+    const pants = (long: number) => garment("pants", [row("M", { waistFlatCm: 40, hipFlatCm: 51, inseamCm: 81 }), row("L", { waistFlatCm: 41, hipFlatCm: 51, inseamCm: long })]);
     const answer = sizeAnswer(measured(), pants(82));
     expect(answer.text).toBe(`M과 L 둘 다 맞아요. ${BOTH} M 길이는 2cm 줄이면 돼요. L 길이는 3cm 줄이면 돼요.`);
     expect([answer.hemCutCm, answer.second]).toEqual([2, { size: "L", hemCutCm: 3 }]);
     expect(sizeAnswer(measured(), pants(81)).text).toBe(`M과 L 둘 다 맞아요. ${BOTH} 길이는 2cm 줄이면 돼요.`);
   });
   it("못 입는 사이즈는 점수가 비슷해도 함께 권하지 않는다", () => {
-    // S는 허리 -2, 엉덩이 5(점수 7 + 0 + 50 = 57), M은 허리 0, 엉덩이 57(점수 3 + 52 = 55)
-    const odd = garment("skirt", [row("S", { waistFlatCm: 39, hipFlatCm: 51 }), row("M", { waistFlatCm: 40, hipFlatCm: 77 })]);
-    expect(sizeAnswer(measured(), odd)).toMatchObject({ text: "M이 맞아요. 허리가 딱 맞고, S는 2cm 작아요.", size: "M" });
+    // S는 허리 -3, 엉덩이 5(점수 7 + 0 + 50 = 57), M은 허리 0, 엉덩이 55(점수 1 + 50 = 51)
+    const odd = garment("skirt", [row("S", { waistFlatCm: 38.5, hipFlatCm: 51 }), row("M", { waistFlatCm: 40, hipFlatCm: 76 })]);
+    expect(sizeAnswer(measured(), odd)).toMatchObject({ text: "M이 맞아요. 허리가 딱 맞고, S는 3cm 작아요.", size: "M" });
     expect(sizeAnswer(measured(), odd).second).toBeUndefined();
   });
   it("없는 사이즈를 물었다", () => {
@@ -159,6 +159,13 @@ describe("sizeAnswer", () => {
     expect(sizeAnswer(measured(), slacks(() => ({ guessed: ["waistFlatCm"] }))).text).toBe(`${FIT} ${HEM} ${NOTE}`);
     expect(sizeAnswer(shopper({ waistGirthCm: 95 }), slacks(() => ({ guessed: ["waistFlatCm"] }))).text).toContain(NOTE);
     expect(sizeAnswer(measured(), slacks(() => ({ guessed: ["hipFlatCm"] }))).text).not.toContain("짐작");
+  });
+  it("허리가 2cm 작은 것까지는 화면처럼 딱 맞는다고 한다", () => {
+    const text = (waistGirthCm: number) => sizeAnswer(measured({ waistGirthCm, hipGirthCm: 97 }), slacks()).text;
+    const girth = slacks().sizes.find((row) => row.size === "M")!.waistFlatCm! * 2;
+    for (const less of [1, 2]) expect(text(girth + less)).toMatch(/^M이 맞아요\. 허리가 딱 맞고, L은 \d+cm 남아요\./);
+    expect(text(girth + 3)).toMatch(/M은 3cm 작아요|L이 맞아요/);
+    expect(text(girth + 3)).not.toMatch(/M이 맞아요/);
   });
   it("고무줄 허리는 늘어날 수 있다고 함께 말한다", () => {
     const banded = (waistBanding: string) => ({ ...slacks(), facts: { waistBanding } });

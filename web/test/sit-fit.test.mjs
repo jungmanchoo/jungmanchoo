@@ -48,3 +48,16 @@ test("모르는 치수가 있거나 하의가 아니면 말하지 않는다", ()
 });
 test("서 있을 때부터 못 입는 사이즈에는 말하지 않는다", () => assert.equal(say([pants("S", -3, 0)]), null));
 test("추정한 치수면 추정했다고 적는다", () => assert.match(say([pants("M", 4, 8, { estimated: ["hipFlatCm"] })]), /^추정한 치수로는 /));
+test("밑위가 짧으면 허리선이 어디에 오는지 말한다", () => {
+  assert.equal(say([pants("M", 3, 7, { frontRiseCm: 25 })]), "앉아도 허리와 엉덩이가 조이지 않아요. 밑위가 짧아서 허리선이 허리보다 6cm쯤 아래에 오고, 앉으면 뒤쪽이 더 내려갈 수 있어요.");
+  assert.doesNotMatch(say([pants("M", 3, 7, { frontRiseCm: 28 })]), /밑위/);
+  assert.doesNotMatch(say([pants("M", 3, 7, { frontRiseCm: 25, estimated: ["frontRiseCm"] })]), /밑위/);
+});
+test("뒤밑위가 앞밑위보다 조금만 길면 앉을 때 뒤가 내려갈 수 있다고 한다", () => {
+  assert.match(say([pants("M", 3, 7, { frontRiseCm: 31, backRiseCm: 37 })]), /뒤밑위가 짧은 편이라/);
+  assert.doesNotMatch(say([pants("M", 3, 7, { frontRiseCm: 31, backRiseCm: 41 })]), /뒤밑위/);
+});
+test("엉덩이 치수가 없어도 밑위는 말하고, 조이는지는 말하지 않는다", () => {
+  assert.equal(say([pants("M", 3, 7, { hipFlatCm: null, frontRiseCm: 25 })]), "밑위가 짧아서 허리선이 허리보다 6cm쯤 아래에 오고, 앉으면 뒤쪽이 더 내려갈 수 있어요.");
+  assert.equal(say([pants("M", 3, 7, { hipFlatCm: null, frontRiseCm: 31 })]), null);
+});
