@@ -100,13 +100,13 @@ DB를 열려면 [Session Manager 플러그인](https://docs.aws.amazon.com/syste
 aws ssm start-session --region ap-northeast-2 --target 서버-번호 --document-name DbDoor-출력의-이름
 ```
 
-옷 사진은 `original/photos/`에 `.jpg`로, 3D 파일은 `original/photos/3d/`에 올립니다. 보고, 넣고, 덮어쓸 수 있지만 지우지는 못합니다. 지울 것은 관리자에게 말합니다. 덮어쓴 파일의 이전 버전은 30일 동안 남습니다. 버킷 이름은 `PhotosBucket` 출력에 있습니다.
+옷 사진은 `original/photos/`에, 3D 파일은 `original/photos/3d/`에 올립니다. 보고, 넣고, 덮어쓸 수 있지만 지우지는 못합니다. 지울 것은 관리자에게 말합니다. 덮어쓴 파일의 이전 버전은 30일 동안 남습니다. 버킷 이름은 `PhotosBucket` 출력에 있습니다.
 
 ```bash
 aws s3 cp 사진.jpg s3://버킷-이름/original/photos/
 ```
 
-바로 아래에 넣은 `.jpg`는 1분쯤 뒤 WebP로, 새벽 4시에 AVIF로 바뀝니다. `.jpeg`, `.png`, `.JPG`는 바뀌지 않습니다. 깨진 사진을 올렸으면 같은 이름으로 다시 올립니다. 그대로 두면 1분마다 실패합니다.
+바로 아래에 넣은 사진은 1분쯤 뒤 WebP로, 새벽 4시에 AVIF로 바뀝니다. 주소는 올린 이름 그대로입니다. WebP, AVIF, SVG로 올린 것은 그대로 나가고, 나머지 종류는 모두 바뀝니다(목록은 `photos.py`의 `IMAGES`). 움직이는 GIF는 WebP로만 바꿔 움직임을 남깁니다. 움직이는 PNG는 멈춘 사진이 됩니다. `.heic`와 `.tif`처럼 브라우저가 못 여는 종류는 바뀐 뒤부터 보이고, AVIF를 못 받는 옛 브라우저에서는 보이지 않습니다. 깨졌거나, 한 변이 16,383픽셀을 넘거나, 너무 긴 GIF는 바꾸지 못하니 고쳐서 같은 이름으로 다시 올립니다. 그대로 두면 1분마다 실패합니다.
 
 사진을 올려도 상품에 저절로 붙지 않습니다. DB의 `product_images`에 `/photos/사진.jpg`를 적어야 화면에 나옵니다.
 
