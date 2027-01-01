@@ -7,9 +7,10 @@ import { type Dressed, dressUp } from "@/features/fit/dress-up";
 import { CameraButtons, outfitHref } from "@/features/fit/fitting-link";
 import { mendText } from "@/features/fit/mending";
 import type { Room } from "@/features/fit/scene";
-import { isSimilar, type Lists } from "@/features/fit/fitting-list";
+import { isSimilar, type Lists, sizesFor } from "@/features/fit/fitting-list";
 import type { Outfit } from "@/features/shell/life-store";
-import { type Member, slotOf } from "@/features/shell/shop-store";
+import { ButtonLink } from "@/features/shell/ui";
+import { type Choice, type Member, slotOf } from "@/features/shell/shop-store";
 
 const reasonOf = ({ why, choice, sizes }: Dressed["missing"][number]) => ({
   together: "함께 고른 옷과는 같이 입혀 볼 수 없어요",
@@ -46,6 +47,16 @@ export function ClosetAvatar({ lists, member, outfit, pose, room, isGlowing, lab
       </div>
     </div>
   );
+}
+
+/** 지금 아바타가 입은 옷의 사이즈 비교로 가는 단추. 그 몸에 입혀 둔 사이즈가 하나뿐이면 견줄 것이 없어 나오지 않는다. */
+export function ClosetCompare({ lists, member, outfit, choice }: { lists: Lists; member: Member; outfit: Outfit; choice: Choice }) {
+  const dressed = dressUp(lists, member, outfit);
+  const piece = dressed?.shown.find((one) => one.choice === choice);
+  if (!dressed || !piece) return null;
+  const sizes = sizesFor(lists, piece.product, dressed.body.id);
+  if (sizes.size < 2) return null;
+  return <ButtonLink tone="line" className="mt-3 w-full" href={`/products/${choice.productId}/fitting?${new URLSearchParams({ body: dressed.body.id, garment: lists.products[choice.productId].garment, size: sizes.get(choice.size)!, color: choice.colorName, from: "closet" })}`}>사이즈 비교</ButtonLink>;
 }
 
 /** 지금 입은 옷 그대로 웹캠을 켜는 단추. 3D로 입힌 옷이 없으면 나오지 않는다. */
