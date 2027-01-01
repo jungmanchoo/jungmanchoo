@@ -1,45 +1,22 @@
 "use client";
+import { X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { create } from "zustand";
-import { won } from "@/features/catalog/sample-products";
-import { useMyName } from "@/features/shell/shop-store";
+import { useProductList } from "@/api/queries";
+import type { Product } from "@/features/catalog/catalog-types";
+import { SearchBox } from "@/features/find/search-box";
+import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { Icon } from "./icon";
+import { type Tab, tabs } from "./list-query";
 import { tellUnready } from "./notice";
-import { type Figure, type Hero, type Look, type SampleProduct, sampleWished, type Shelf } from "./sample-home";
+import { Card, gridStyle, Photo, Price, ProductLink, WishButton, Words } from "./product-card";
+import type { Figure, Hero, Look, SampleProduct, Shelf } from "./sample-home";
 
-/** 임시: 예시 상품의 찜은 새로고침하면 사라진다. 서버의 상품을 이을 때 지금 사이트의 WishButton이 쓰는 useWish로 바꾼다. */
-const useSampleWishes = create<{ changed: string[] }>()(() => ({ changed: [] }));
-
-function WishButton({ product, small }: { product: SampleProduct; small?: boolean }) {
-  const isChanged = useSampleWishes(({ changed }) => changed.includes(product.id));
-  // 로그인 전에는 미리 찜해 둔 옷이 없다.
-  const wished = (useMyName() !== null && sampleWished.includes(product.id)) !== isChanged;
-  const press = () => useSampleWishes.setState(({ changed }) => ({ changed: isChanged ? changed.filter((id) => id !== product.id) : [...changed, product.id] }));
-  return (
-    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={press}
-      className={`absolute grid place-items-center rounded-full border border-white/48 bg-white/50 backdrop-blur-sm after:absolute after:-inset-2 after:content-[''] hover:bg-white/80 ${small ? "right-1 top-1 size-7" : "right-2 top-2 size-8 shadow-[0_2px_8px_#0000001a]"}`}>
-      <img key={String(wished)} src={`/v2/icons/${wished ? "heart-on" : "heart"}.svg`} alt="" className={`${wished ? "pop" : ""} ${small ? "size-[15px]" : wished ? "size-[19px]" : "size-[17px]"}`} />
-    </button>
-  );
-}
-
-/** 임시: 예시 상품은 상세 화면이 없어서 같은 종류의 목록으로 보낸다. */
-const hrefOf = ({ kind }: SampleProduct) => `/list/${kind ?? "all"}`;
-
-const Photo = ({ product, className }: { product: SampleProduct; className: string }) => <img src={product.imageUrls[0]} alt="" loading="lazy" className={`block w-full bg-[#f2f2f2] object-cover ${className}`} />;
-
-const Words = ({ product }: { product: SampleProduct }) => <>
-  <span className="block truncate text-[15px] leading-[1.37] text-[#5c5650]">{product.brand}</span>
-  <span className="block truncate font-medium leading-[1.43] lg:text-[17px]">{product.name}</span>
-  <b className="mt-0.5 block leading-[1.43] lg:text-[17px]">{won(product.salePrice)}</b>
-</>;
-
-const Card = ({ product }: { product: SampleProduct }) => (
-  <article className="relative min-w-0">
-    <Link href={hrefOf(product)} className="press-card block"><Photo product={product} className="mb-3 aspect-[5/6]" /><Words product={product} /></Link>
-    <WishButton product={product} />
-  </article>
+/** 임시: 예시 옷은 상세 화면이 없고 저장할 수도 없어서, 찜 단추 없이 같은 종류의 목록으로 보낸다. */
+const sampleHref = ({ kind }: SampleProduct) => `/v2?tab=${kind === "pants" ? "bottom" : kind}`;
+const SampleCard = ({ product }: { product: SampleProduct }) => (
+  <Link href={sampleHref(product)} className="press-card block"><img src={product.photo} alt="" loading="lazy" className="mb-3 block aspect-[5/6] w-full bg-[#f2f2f2] object-cover" /><Words product={{ ...product, salePercent: 0 }} /></Link>
 );
 
 const Heading = ({ title, note, children }: { title: string; note?: string; children?: ReactNode }) => (
@@ -99,21 +76,28 @@ export function HeroPart({ hero }: { hero: Hero }) {
   );
 }
 
-/** 지금은 지금 사이트의 목록과 검색으로 보낸다. 다음 PR에서 이 자리에서 바로 거른다. */
-const tabs = [["전체", "all"], ["아우터", "outer"], ["상의", "top"], ["하의", "pants"], ["신발", null], ["소품", null]] as const;
-
-export function KindBar() {
-  const tab = "flex h-full items-center whitespace-nowrap border-b-4 border-transparent pt-1 font-medium text-[#5c5650] hover:border-ink/20 lg:text-[17px]";
+export function KindBar({ tab, q }: { tab?: Tab; q: string }) {
+  const router = useRouter();
+  const bar = useRef<HTMLDivElement>(null);
+  // 휴대폰에서는 돋보기를 누르거나 검색한 동안 탭 자리에 검색창이 나온다.
+  const [isFinding, setIsFinding] = useState(false);
+  const findsHere = isFinding || q !== "";
+  useEffect(() => { if (isFinding) bar.current?.querySelector("input")?.focus(); }, [isFinding]);
+  const close = () => { setIsFinding(false); if (q) router.push("/v2", { scroll: false }); };
+  const style = "flex h-full items-center whitespace-nowrap border-b-4 border-transparent pt-1 font-medium text-[#5c5650] hover:border-ink/20 aria-[current]:border-ink aria-[current]:font-bold aria-[current]:text-ink lg:text-[17px]";
+  const link = (label: string, href: string, on: boolean) => <li key={label}><Link href={href} scroll={false} onClick={() => setIsFinding(false)} aria-current={on ? "page" : undefined} className={style}>{label}</Link></li>;
   return (
-    <div className="flex h-14 items-center border-b border-ink/12 lg:h-18 lg:px-10">
-      <nav aria-label="옷 종류" className="no-bar h-full min-w-0 overflow-x-auto max-lg:flex-1 max-lg:pl-4 lg:mr-auto lg:shrink-0">
+    <div ref={bar} className={`flex items-center border-b border-ink/12 lg:h-18 lg:px-10 ${findsHere ? "h-17 px-4" : "h-14"}`}>
+      <nav aria-label="옷 종류" className={`no-bar h-full min-w-0 overflow-x-auto max-lg:flex-1 max-lg:pl-4 lg:mr-auto lg:shrink-0 ${findsHere ? "max-lg:hidden" : ""}`}>
         <ul className="flex h-full gap-[17px] lg:gap-[30px]">
-          <li><Link href="/v2" aria-current="page" className={`${tab} border-ink! font-bold text-ink!`}>추천</Link></li>
-          {tabs.map(([label, kind]) => <li key={label}>{kind ? <Link href={`/list/${kind}`} className={tab}>{label}</Link> : <button type="button" onClick={() => tellUnready(`${label}은`)} className={tab}>{label}</button>}</li>)}
+          {link("추천", "/v2", !tab && !q)}
+          {(Object.keys(tabs) as Tab[]).map((key) => link(tabs[key].name, `/v2?tab=${key}`, !q && tab === key))}
+          {["신발", "소품"].map((label) => <li key={label}><button type="button" onClick={() => tellUnready(`${label}은`)} className={style}>{label}</button></li>)}
         </ul>
       </nav>
-      <Link href="/search" aria-label="상품 검색" className="press grid h-full w-13 shrink-0 place-items-center lg:hidden"><Icon name="search" /></Link>
-      <form action="/search" role="search" className="ml-6 flex h-[46px] w-[300px] min-w-36 shrink items-center gap-2.5 rounded-[10px] border border-[#8b847c] pl-3.5 focus-within:border-ink max-lg:hidden"><Icon name="search" className="size-5" /><input name="q" type="search" required aria-label="상품 검색" placeholder="상품 검색" className="h-full min-w-0 flex-1 pr-3 outline-none placeholder:text-[#5c5650]" /></form>
+      {!findsHere && <button type="button" aria-label="상품 검색" onClick={() => setIsFinding(true)} className="grid h-full w-13 shrink-0 place-items-center lg:hidden"><Icon name="search" /></button>}
+      <div className={`min-w-36 lg:ml-6 lg:w-[300px] ${findsHere ? "flex-1 lg:flex-none lg:shrink" : "max-lg:hidden"}`}><SearchBox v2 /></div>
+      {findsHere && <button type="button" aria-label="검색 닫기" onClick={close} className="-mr-3 grid size-11 shrink-0 place-items-center lg:hidden"><X size={22} /></button>}
     </div>
   );
 }
@@ -170,7 +154,7 @@ export function ShelfPart({ shelf: { title, note, paired, products } }: { shelf:
           <Icon name="plus-big" className="mx-[18px] mt-[109px] size-7 max-lg:hidden" />
         </>}
         <ul ref={row} onScroll={look} className="no-bar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 lg:-mr-10 lg:ml-0 lg:min-w-0 lg:flex-1 lg:scroll-px-0 lg:gap-4 lg:pl-0 lg:pr-10">
-          {products.map((product) => <li key={product.id} className="w-[150px] shrink-0 snap-start lg:w-[206px]"><Card product={product} /></li>)}
+          {products.map((product) => <li key={product.id} className="w-[150px] shrink-0 snap-start lg:w-[206px]"><SampleCard product={product} /></li>)}
         </ul>
       </div>
     </section>
@@ -187,39 +171,44 @@ export const TestBanner = () => (
   </div>
 );
 
-export function Popular({ shelf: { title, note, products: [first, ...others] } }: { shelf: Shelf }) {
+/** 구역마다 따로 받아 와서, 하나가 늦거나 실패해도 나머지는 보인다. */
+function LoadedPart({ title, note, query: { data, isPending, error, refetch }, children }: { title: string; note: string; query: ReturnType<typeof useProductList>; children: (products: Product[]) => ReactNode }) {
+  if (data?.items.length === 0) return null;
   return (
     <section className={sectionStyle}>
       <Heading title={title} note={note} />
-      <div className="lg:grid lg:grid-cols-[1.02fr_1fr] lg:gap-9">
-        <article className="relative">
-          <Link href={hrefOf(first)} className="press-card block">
-            <Photo product={first} className="aspect-[1.075]" />
-            <span className="flex items-center gap-3.5 py-2 lg:gap-4.5 lg:pb-0">
-              <b className="text-[62px] font-black leading-none lg:text-[76px]">1</b>
-              <span className="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between"><span><span className="block text-[15px] text-[#5c5650] max-lg:hidden">{first.brand}</span><span className="block text-xl font-medium leading-[1.4] lg:text-[22px]">{first.name}</span></span><b className="text-xl leading-[1.4] lg:text-[22px]">{won(first.salePrice)}</b></span>
-            </span>
-          </Link>
-          <WishButton product={first} />
-        </article>
-        <ol start={2} className="flex flex-col border-b border-ink max-lg:mt-3">
-          {others.map((product, index) => (
-            <li key={product.id} className="relative flex flex-1 items-center border-t border-ink py-3">
-              <Link href={hrefOf(product)} className="press-card flex min-w-0 flex-1 items-center"><b aria-hidden className="w-11 shrink-0 text-[40px] font-black leading-none lg:w-[62px] lg:text-[53px]">{index + 2}</b><Photo product={product} className="aspect-[5/6] w-17! shrink-0 lg:w-21!" /><span className="ml-4 min-w-0 flex-1 lg:ml-5"><Words product={product} /></span></Link>
-              {/* 사진 위에 놓되, 링크 안에 단추가 들어가지 않게 사진과 같은 자리의 층을 따로 겹친다. */}
-              <span className="pointer-events-none absolute left-11 aspect-[5/6] w-17 lg:left-[62px] lg:w-21 [&>button]:pointer-events-auto"><WishButton product={product} small /></span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      {isPending ? <ProductsLoading count={4} className={gridStyle} /> : !data ? <LoadFailed what="옷을" error={error} onRetry={() => void refetch()} /> : children(data.items)}
     </section>
   );
 }
 
+export const Popular = () => (
+  <LoadedPart title="지금 인기 있는 옷" note="많이 팔린 옷부터 모았어요" query={useProductList({ sort: "popular", limit: 5 })}>{([first, ...others]) => (
+    <div className="lg:grid lg:grid-cols-[1.02fr_1fr] lg:gap-9">
+      <article className="relative">
+        <ProductLink product={first} className="block">
+          <Photo product={first} className="aspect-[1.075]" />
+          <span className="flex items-center gap-3.5 py-2 lg:gap-4.5 lg:pb-0">
+            <b className="text-[62px] font-black leading-none lg:text-[76px]">1</b>
+            <span className="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-4"><span className="min-w-0"><span className="block truncate text-[15px] text-[#5c5650] max-lg:hidden">{first.brand}</span><span className="block truncate text-xl font-medium leading-[1.4] lg:text-[22px]">{first.name}</span></span><b className="shrink-0 text-xl leading-[1.4] lg:text-[22px]"><Price product={first} /></b></span>
+          </span>
+        </ProductLink>
+        <WishButton product={first} />
+      </article>
+      <ol start={2} className="flex flex-col border-b border-ink max-lg:mt-3">
+        {others.map((product, index) => (
+          <li key={product.id} className="relative flex flex-1 items-center border-t border-ink py-3">
+            <ProductLink product={product} className="flex min-w-0 flex-1 items-center"><b aria-hidden className="w-11 shrink-0 text-[40px] font-black leading-none lg:w-[62px] lg:text-[53px]">{index + 2}</b><Photo product={product} className="aspect-[5/6] w-17 shrink-0 lg:w-21" /><span className="ml-4 min-w-0 flex-1 lg:ml-5"><Words product={product} /></span></ProductLink>
+            {/* 사진 위에 놓되, 링크 안에 단추가 들어가지 않게 사진과 같은 자리의 층을 따로 겹친다. */}
+            <span className="pointer-events-none absolute left-11 aspect-[5/6] w-17 lg:left-[62px] lg:w-21 [&>button]:pointer-events-auto"><WishButton product={product} small /></span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )}</LoadedPart>
+);
+
 /** 휴대폰에서는 여섯 벌만 보여 준다. */
-export const Fresh = ({ shelf: { title, note, products } }: { shelf: Shelf }) => (
-  <section className={sectionStyle}>
-    <Heading title={title} note={note} />
-    <ul className="grid grid-cols-2 gap-x-2.5 gap-y-6.5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8.5">{products.map((product, index) => <li key={product.id} className={index >= 6 ? "max-lg:hidden" : ""}><Card product={product} /></li>)}</ul>
-  </section>
+export const Fresh = () => (
+  <LoadedPart title="새로 들어온 옷" note="최근에 올라온 순서예요" query={useProductList({ sort: "new", limit: 8 })}>{(products) => <ul className={gridStyle}>{products.map((product, index) => <li key={product.id} className={index >= 6 ? "max-lg:hidden" : ""}><Card product={product} /></li>)}</ul>}</LoadedPart>
 );

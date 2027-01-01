@@ -1,0 +1,38 @@
+"use client";
+import Link from "next/link";
+import type { Product } from "@/features/catalog/catalog-types";
+import { ProductPicture, useWishPress } from "@/features/catalog/product-card";
+import { openProduct } from "@/features/catalog/products";
+import { won } from "@/features/catalog/sample-products";
+
+export function WishButton({ product, small }: { product: Product; small?: boolean }) {
+  const { wished, press } = useWishPress(product);
+  return (
+    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={press}
+      className={`absolute grid place-items-center rounded-full border border-white/48 bg-white/50 backdrop-blur-sm after:absolute after:-inset-2 after:content-[''] hover:bg-white/80 ${small ? "right-1 top-1 size-7" : "right-2 top-2 size-8 shadow-[0_2px_8px_#0000001a]"}`}>
+      <img key={String(wished)} src={`/v2/icons/${wished ? "heart-on" : "heart"}.svg`} alt="" className={`${wished ? "pop" : ""} ${small ? "size-[15px]" : wished ? "size-[19px]" : "size-[17px]"}`} />
+    </button>
+  );
+}
+
+/** 상품 화면으로 가는 링크. 새 상품 화면을 만들면 주소를 바꾼다. */
+export const ProductLink = ({ product, className, children }: { product: Product; className: string; children: React.ReactNode }) => <Link href={`/products/${product.id}`} onNavigate={() => openProduct(product, "picture")} className={`press-card ${className}`}>{children}</Link>;
+
+export const Photo = ({ product, className }: { product: Product; className: string }) => <span className={`block overflow-hidden bg-[#f2f2f2] ${className}`}><ProductPicture product={product} className="size-full object-cover!" /></span>;
+
+export const Price = ({ product: { salePercent, salePrice } }: { product: Pick<Product, "salePercent" | "salePrice"> }) => <>{salePercent > 0 && <span className="mr-1.5 text-alert">{salePercent}%</span>}{won(salePrice)}</>;
+
+export const Words = ({ product }: { product: Pick<Product, "brand" | "name" | "salePercent" | "salePrice"> }) => <>
+  <span className="block truncate text-[15px] leading-[1.37] text-[#5c5650]">{product.brand}</span>
+  <span className="block truncate font-medium leading-[1.43] lg:text-[17px]">{product.name}</span>
+  <b className="mt-0.5 block leading-[1.43] lg:text-[17px]"><Price product={product} /></b>
+</>;
+
+export const Card = ({ product }: { product: Product }) => (
+  <article className="relative min-w-0">
+    <ProductLink product={product} className="block"><Photo product={product} className="mb-3 aspect-[5/6]" /><Words product={product} /></ProductLink>
+    <WishButton product={product} />
+  </article>
+);
+
+export const gridStyle = "grid grid-cols-2 gap-x-2.5 gap-y-6.5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8.5";

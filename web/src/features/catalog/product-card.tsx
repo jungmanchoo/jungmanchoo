@@ -33,7 +33,8 @@ export function ProductPicture({ product, color = product.colors[0], className =
   );
 }
 
-export function WishButton({ product, className = "" }: { product: Product; className?: string }) {
+/** 찜 단추의 모양은 화면마다 달라도 하는 일은 같다. */
+export function useWishPress(product: Product) {
   const router = useRouter();
   const { account, set } = useShop();
   const wished = !!useWishes().data?.some(({ id }) => id === product.id);
@@ -44,6 +45,11 @@ export function WishButton({ product, className = "" }: { product: Product; clas
     wish.mutate({ product, on: !wished });
     if (!wished) navigator.vibrate?.(10);
   };
+  return { wished, press };
+}
+
+export function WishButton({ product, className = "" }: { product: Product; className?: string }) {
+  const { wished, press } = useWishPress(product);
   return (
     <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={press}
       className={`grid size-11 place-items-center rounded-full bg-white/90 hover:bg-white ${className}`}>
