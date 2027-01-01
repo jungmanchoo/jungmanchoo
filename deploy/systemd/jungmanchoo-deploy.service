@@ -1,5 +1,5 @@
 [Unit]
-Description=Deploy the newest web, api and clerk images
+Description=Deploy the newest web, api, clerk and body-3d images
 # Requires로 두면 Docker가 꺼졌을 때 시작조차 하지 않아 실패를 알리지 못한다.
 Wants=docker.service
 After=docker.service network-online.target

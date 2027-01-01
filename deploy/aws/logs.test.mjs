@@ -14,7 +14,7 @@ const programs = [...list.matchAll(/"([^"]+)"/g)].map(([, name]) => name);
 const resource = (name) => stack.match(new RegExp(`^  ${name}:\\n((?:    .*\\n)+)`, "m"))[1];
 // waker는 서버 밖에서 도는 함수의 것이라 rsyslog와 서버의 권한에 없어야 한다.
 const { waker, ...groups } = Object.fromEntries(
-  [...stack.matchAll(/^  (\w+):\n    Type: AWS::Logs::LogGroup\n    Properties: \{LogGroupName: !Sub "\/\$\{AWS::StackName\}\/(\w+)", RetentionInDays: 14\}$/gm)]
+  [...stack.matchAll(/^  (\w+):\n    Type: AWS::Logs::LogGroup\n    Properties: \{LogGroupName: !Sub "\/\$\{AWS::StackName\}\/([\w-]+)", RetentionInDays: 14\}$/gm)]
     .map(([, id, name]) => [name, id]),
 );
 
