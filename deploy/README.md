@@ -3,7 +3,7 @@
 `develop`에 합쳐진 코드를 팀 서버에 올리는 파일입니다. 팀 서버는 2026-12-31에 AWS로 옮겼습니다. 만들기, 설치, 팀원 더하기, 비밀번호 바꾸기는 [`aws/README.md`](aws/README.md)에 있습니다. 이 문서의 "앱 서버"는 AWS의 서버이고, `tailscale serve`, DB 서버, SSH 계정, `photos` 이야기는 옛 서버의 것입니다. 이 레포는 공개되어 있으니 서버 주소, 계정 이름, 비밀번호를 여기에 적지 않습니다.
 
 ## 배포되는 순서
-1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 폴더의 내용이 올라가 있는 이미지와 같으면 올리지 않아서, 그 서버는 다시 켜지지 않습니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
+1. PR이 `develop`에 합쳐지면 GitHub Actions가 `web`, `api`, `clerk`, `body-3d`를 이미지로 만들고, 켜지는지 확인한 뒤 GHCR에 올립니다. 폴더의 내용이 올라가 있는 이미지와 같으면 올리지 않아서, 그 서버는 다시 켜지지 않습니다. 같은 확인을 PR에서도 먼저 합니다. 합친 뒤에 GitHub Actions가 실패하면 합쳐진 PR에 댓글이 달립니다.
 2. 앱 서버가 1분마다 새 이미지를 확인합니다. 새 버전을 옛 버전 옆에 켜고, 켜지면 앞단의 nginx(`front`)가 요청을 새 버전으로 넘깁니다. 옛 버전은 하던 요청이 끝난 뒤에 끕니다(75초까지 기다립니다). 그동안 화면은 끊기지 않습니다. 합친 뒤 10분 안에 반영됩니다.
 3. 새 버전이 90초 안에 켜지지 않으면 새 버전만 지웁니다. 옛 버전은 끄지 않으므로 계속 답합니다.
 
@@ -18,7 +18,7 @@
 ## 팀원이 할 수 있는 일
 - **화면 보기:** 공유받은 주소를 열고 함께 쓰는 비밀번호를 넣습니다.
 - **DB 접속:** 자기 AWS 계정으로 들어와 DB를 엽니다. 방법은 [`aws/README.md`](aws/README.md#팀원-더하기)에 있습니다. DB의 비밀번호는 옮기면서 바뀌었으니 준호에게 받습니다. 데이터베이스 이름은 `jungmanchoo`입니다. 모두가 표를 바꿀 권한이 있지만, 표는 [`api/prisma/README.md`](../api/prisma/README.md)의 순서대로 PR로만 바꾸고 연습은 내 컴퓨터의 DB에서 합니다.
-- **로그 보기:** `aws logs tail /jungmanchoo/web --region ap-northeast-2 --follow`처럼 봅니다. `web`, `api`, `clerk`, `deploy`, `backup`, `small`이 있습니다.
+- **로그 보기:** `aws logs tail /jungmanchoo/web --region ap-northeast-2 --follow`처럼 봅니다. `web`, `api`, `clerk`, `body-3d`, `deploy`, `backup`, `small`이 있습니다.
 - **옷 사진과 3D 파일 올리기:** S3에 올립니다. 방법은 [`aws/README.md`](aws/README.md#팀원-더하기)에 있습니다.
 
 공유 DB에는 가짜 데이터만 넣습니다. large object는 백업되지 않으니 쓰지 않습니다.
@@ -84,7 +84,7 @@ sudo systemctl start jungmanchoo-deploy.timer
 ```bash
 # 끄기
 sudo mkdir -p /etc/systemd/system/jungmanchoo-deploy.service.d
-printf '[Service]\nEnvironment="SERVICES=web api"\n' | sudo tee /etc/systemd/system/jungmanchoo-deploy.service.d/no-clerk.conf
+printf '[Service]\nEnvironment="SERVICES=web api body-3d"\n' | sudo tee /etc/systemd/system/jungmanchoo-deploy.service.d/no-clerk.conf
 sudo systemctl daemon-reload
 sudo flock /srv/jungmanchoo/state/lock true  # 돌고 있는 배포가 껄룩이를 다시 켜지 않게, 끝날 때까지 기다립니다
 sudo docker stop $(sudo docker ps -q --filter name=jungmanchoo-clerk-)
@@ -96,6 +96,32 @@ sudo systemctl daemon-reload
 
 끄는 파일이 남아 있으면 껄룩이가 새 버전으로 바뀌지 않는데 알림은 없습니다. 꺼 둔 동안 `deploy.sh`를 직접 실행하면 껄룩이도 켜집니다.
 
+### 체형 서버를 켜고 노트북으로 되돌리기
+체형 서버(`body-3d`)는 로그인을 확인하지 않으므로 서버 안에서만 부릅니다. `api`는 `front`를 거쳐 `http://front:8000`으로 부르고, 서버에서 직접 볼 때는 `127.0.0.1:801`을 씁니다. 밖으로 내보내지 않습니다.
+
+`api`가 어느 체형 서버를 부를지는 `api.env`의 `BODY_SERVER_URL`로 정합니다. 바꾸면 [`aws/README.md`](aws/README.md#서버에-설치하기)대로 Parameter Store에 넣고 `env.py`와 `restart api`를 실행합니다.
+
+| `BODY_SERVER_URL` | 어디서 재나 |
+|---|---|
+| `http://front:8000` | AWS 서버 |
+| 노트북의 Tailscale 주소 | 무헌의 노트북. 노트북에서 [`body-3d/README.md`](../body-3d/README.md)대로 켜 두어야 합니다 |
+
+바꾸기 전의 값은 Parameter Store에 남아 있습니다. `aws ssm get-parameter-history --name /jungmanchoo/env/api.env`로 번호를 보고, 비밀 값이 화면에 나오지 않게 파일로 받습니다.
+
+처음 켤 때는 이 순서로 합니다. 이미지를 받지 못하면 1분마다 실패하므로, GHCR의 `jungmanchoo-body-3d`가 공개되어 있는지 먼저 봅니다.
+
+1. 관리자의 컴퓨터에서 로그 그룹을 만듭니다([`aws/README.md`](aws/README.md#고치기)의 "고치기").
+2. 서버에 설치하고 체형 서버를 켭니다. 마지막 줄에서 화면이 몇 초 끊깁니다.
+
+   ```bash
+   sudo ./install.sh 버킷
+   sudo /srv/jungmanchoo/deploy.sh
+   sudo docker compose -f /srv/jungmanchoo/compose.yml -f /srv/jungmanchoo/compose.aws.yml up -d --no-deps --wait front
+   ```
+
+3. `127.0.0.1:801/measure`에 사진 두 장을 보내 시간과 메모리를 봅니다.
+4. 괜찮으면 `BODY_SERVER_URL`을 바꿉니다. 노트북은 며칠 더 켜 둡니다.
+
 ### 서버에 설치하기
 서버의 파일은 자동으로 바뀌지 않습니다. 합쳐진 코드가 서버의 관리자 권한으로 바로 실행되지 않게 하려는 것입니다. 이 폴더를 고쳤으면 앱 서버로 복사한 뒤 다시 설치합니다.
 
@@ -106,7 +132,7 @@ sudo ./install.sh check  # 서버의 파일이 이 폴더와 같은지 비교
 
 AWS 서버에서는 이것 대신 [`aws/install.sh`](aws/README.md#서버에-설치하기)를 씁니다.
 
-`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. RDS를 백업할 때는 `backup.env`에 `PGSSLMODE=verify-full`과 `PGSSLROOTCERT=/etc/jungmanchoo/rds.pem`을 더하면 인증서를 확인합니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `front`가 서버 안의 301 포트로 `web`을, 401 포트로 `api`를, 501 포트로 `clerk`를 열고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
+`/etc/jungmanchoo/api.env`에는 `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `BODY_SERVER_URL`(체형 서버 주소. 끝에 `/`를 붙이면 `api`가 켜지지 않습니다)을, `backup.env`에는 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`를 적습니다. RDS를 백업할 때는 `backup.env`에 `PGSSLMODE=verify-full`과 `PGSSLROOTCERT=/etc/jungmanchoo/rds.pem`을 더하면 인증서를 확인합니다. 값은 따옴표 없이, `=` 앞뒤에 빈칸 없이 적습니다. `front`가 서버 안의 301 포트로 `web`을, 401 포트로 `api`를, 501 포트로 `clerk`를, 801 포트로 `body-3d`를 열고, `tailscale serve`가 `web`을 `/`로, `api`를 `/api`로, `clerk`를 `/clerk`로 내보냅니다. 옷 사진과 3D 파일은 저장하는 곳을 정할 때까지 임시로 `/srv/jungmanchoo/photos`에 두고, 600 포트의 `photos`가 3D 파일을 압축해 `/photos/`로 내보냅니다. 자동 배포는 `photos`를 켜지 않으니, 처음 설치할 때와 `photos.conf`나 `compose.yml`의 `photos`를 고친 뒤에는 첫 줄을 직접 실행합니다.
 
 ```bash
 sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --force-recreate photos

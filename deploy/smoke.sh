@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 이미지를 서버와 같은 설정으로 켜서 응답과 종료를 확인하고, deploy.sh로 바꿔 켜는 동안 요청이 끊기지 않는지 봅니다.
-# 사용법: smoke.sh web|api|clerk 이미지
+# 사용법: smoke.sh web|api|clerk|body-3d 이미지
 set -euo pipefail
 
 service=$1 image=$2
@@ -9,10 +9,11 @@ case $service in
   web) url=http://127.0.0.1:301 page=/ ;;
   api) url=http://127.0.0.1:401 page=/health ;;
   clerk) url=http://127.0.0.1:501 page=/health ;;
+  body-3d) url=http://127.0.0.1:801 page=/health ;;
 esac
 work=$(mktemp -d)
 export COMPOSE_PROJECT_NAME=jungmanchoo-smoke-$service STATE_DIR=$work/state
-export WEB_IMAGE=$image API_IMAGE=$image CLERK_IMAGE=$image API_ENV_FILE=$work/api.env CLERK_ENV_FILE=$work/clerk.env
+export WEB_IMAGE=$image API_IMAGE=$image CLERK_IMAGE=$image BODY_IMAGE=$image API_ENV_FILE=$work/api.env CLERK_ENV_FILE=$work/clerk.env
 # api와 clerk는 DB 주소가 없으면 켜지지 않는다. /health는 DB나 AI에 묻지 않으므로 없는 주소를 준다.
 echo 'DATABASE_URL=postgresql://smoke@localhost/smoke' | tee "$API_ENV_FILE" > "$CLERK_ENV_FILE"
 printf '%s\n' LLM_BASE_URL=http://localhost/v1 LLM_API_KEY=smoke LLM_MODEL=smoke >> "$CLERK_ENV_FILE"
@@ -41,6 +42,11 @@ case $service in
     file=$(curl -fsS "$url/" | grep -oE '/_next/static/[^"\\ ]+\.(css|js)' | sort -u | awk 'NR == 1') || true
     [[ -n $file ]] || fail "첫 화면에 /_next/static 파일이 없습니다."
     curl -fsS -o /dev/null "$url$file"
+    ;;
+  body-3d)
+    # 켤 때 두 모델을 한 번씩 돌려 보므로, 답하면 모델까지 든 이미지다.
+    body=$(curl -fsS "$url/health")
+    [[ $body == '{"ok":true}' ]] || fail "/health 응답이 다릅니다: $body"
     ;;
 esac
 

@@ -122,7 +122,7 @@ jobs:
   # 내용이 같아도 새로 만든 이미지는 번호가 달라 서버가 다시 켭니다. 그래서 폴더의 번호를 이미지에 적어 두고, 그대로면 올리지 않습니다.
   image:
     name: image (${{ matrix.folder }})
-    needs: [check, deploy-scripts]
+    needs: [check, body-3d, deploy-scripts]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -131,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        folder: [web, api, clerk]
+        folder: [web, api, clerk, body-3d]
     env:
       IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.folder }}
       FOLDER: ${{ matrix.folder }}

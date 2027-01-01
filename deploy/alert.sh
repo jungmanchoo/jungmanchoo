@@ -15,7 +15,7 @@ token=$(value ALERT_TOKEN)
 
 # Docker와 DB의 오류에는 비밀번호나 서버 주소가 섞일 수 있어, deploy.sh가 직접 쓴 줄만 보낸다.
 journalctl --sync || true
-lines=$(journalctl -o cat -t "jungmanchoo-$1" "_SYSTEMD_INVOCATION_ID=${INVOCATION_ID:-}" | grep -E '^(web|api|clerk): ' || true)
+lines=$(journalctl -o cat -t "jungmanchoo-$1" "_SYSTEMD_INVOCATION_ID=${INVOCATION_ID:-}" | grep -E '^(web|api|clerk|body-3d): ' || true)
 
 # 성공도 매번 보낸다. 소식이 끊기면 앱 서버나 타이머가 멈춘 것을 화면에서 알 수 있다. 같은 실패를 한 번만 알리는 일은 받는 쪽이 한다.
 # 비밀 값이 프로세스 목록과 로그에 남지 않게 --config로 넘긴다. 받는 쪽이 다시 켜지는 동안은 기다렸다 보낸다.

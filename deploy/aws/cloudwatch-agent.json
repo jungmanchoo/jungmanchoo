@@ -52,6 +52,11 @@
             "log_stream_name": "{instance_id}"
           },
           {
+            "file_path": "/var/log/jungmanchoo/jungmanchoo-body-3d.log",
+            "log_group_name": "/jungmanchoo/body-3d",
+            "log_stream_name": "{instance_id}"
+          },
+          {
             "file_path": "/var/log/jungmanchoo/jungmanchoo-deploy.log",
             "log_group_name": "/jungmanchoo/deploy",
             "log_stream_name": "{instance_id}"

@@ -126,6 +126,7 @@ Resources:
                   - !GetAtt WebLogs.Arn
                   - !GetAtt ApiLogs.Arn
                   - !GetAtt ClerkLogs.Arn
+                  - !GetAtt BodyLogs.Arn
                   - !GetAtt DeployLogs.Arn
                   - !GetAtt BackupLogs.Arn
                   - !GetAtt SmallLogs.Arn
@@ -594,6 +595,9 @@ Resources:
   ClerkLogs:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: !Sub "/${AWS::StackName}/clerk", RetentionInDays: 14}
+  BodyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/body-3d", RetentionInDays: 14}
   DeployLogs:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: !Sub "/${AWS::StackName}/deploy", RetentionInDays: 14}
@@ -744,7 +748,7 @@ Resources:
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions: [!Ref Alerts]
-  # deploy.sh가 1분마다 web, api, clerk에 물어보고, 답이 없으면 남기는 줄. 켜지는 동안이나 잠깐 끊긴 것은 알리지 않는다.
+  # deploy.sh가 1분마다 web, api, clerk, body-3d에 물어보고, 답이 없으면 남기는 줄. 켜지는 동안이나 잠깐 끊긴 것은 알리지 않는다.
   SiteFailures:
     Type: AWS::Logs::MetricFilter
     Condition: HasAlerts
@@ -756,7 +760,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Condition: HasAlerts
     Properties:
-      AlarmDescription: web, api or clerk does not answer, or deploys keep failing
+      AlarmDescription: web, api, clerk or body-3d does not answer, or deploys keep failing
       Namespace: !Ref AWS::StackName
       MetricName: site_failures
       Statistic: Sum

@@ -1,6 +1,6 @@
-# 서버에서 web, api, clerk와 그 앞의 nginx(front), 옷 사진을 내보내는 photos를 켜는 설정. front와 photos 말고는 이미지를 deploy.sh가 정해서 넘깁니다.
-# web, api, clerk는 자리가 둘(a, b)입니다. 평소에는 하나만 켜져 있고, 바꿔 켜는 동안에만 둘 다 켜집니다.
-# 네 포트는 서버 안에서만 열리고, 밖으로는 tailscale serve만 내보냅니다.
+# 서버에서 web, api, clerk, body-3d와 그 앞의 nginx(front), 옷 사진을 내보내는 photos를 켜는 설정. front와 photos 말고는 이미지를 deploy.sh가 정해서 넘깁니다.
+# web, api, clerk, body-3d는 자리가 둘(a, b)입니다. 평소에는 하나만 켜져 있고, 바꿔 켜는 동안에만 둘 다 켜집니다.
+# 포트는 모두 서버 안에서만 열립니다. 밖으로는 tailscale serve(AWS에서는 aws/compose.yml의 80 포트)만 내보내고, 801의 body-3d는 로그인을 확인하지 않으므로 내보내지 않습니다.
 # 1024보다 작은 포트를 써서, 컨테이너를 바꾸는 사이에 일반 계정이 포트를 가로채지 못하게 합니다.
 name: jungmanchoo
 
@@ -18,7 +18,7 @@ services:
     image: nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
     # 이 이미지의 계정
     user: "101:101"
-    ports: ["127.0.0.1:301:3000", "127.0.0.1:401:4000", "127.0.0.1:501:4100"]
+    ports: ["127.0.0.1:301:3000", "127.0.0.1:401:4000", "127.0.0.1:501:4100", "127.0.0.1:801:8000"]
     mem_limit: 64m
     tmpfs: [/tmp]
     # 파일 하나만 연결하면 새로 설치해도 옛 파일이 보여서 폴더를 연결한다.
@@ -67,6 +67,18 @@ services:
     environment: { SHOP_API_URL: "http://front:4000" }
     logging: { driver: journald, options: { tag: jungmanchoo-clerk } }
   clerk-b: *clerk
+  body-3d-a: &body
+    <<: *app
+    image: ${BODY_IMAGE:-not-deployed}
+    # 사진 두 장을 잴 때 2.7GB까지 쓴다.
+    mem_limit: 3g
+    # 사진을 재는 동안 코어를 모두 쓴다. 겹치면 web, api, clerk가 먼저 쓰게 한다(기본값 1024).
+    cpu_shares: 128
+    # 서버 전체의 메모리가 모자라면 가장 먼저 꺼지게 한다.
+    oom_score_adj: 800
+    tmpfs: [/tmp]
+    logging: { driver: journald, options: { tag: jungmanchoo-body-3d } }
+  body-3d-b: *body
   # 옷 사진과 3D 파일을 압축해 내보낸다. deploy.sh가 다루지 않아서 처음에 한 번 직접 켠다.
   photos:
     <<: *app

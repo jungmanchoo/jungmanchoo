@@ -24,9 +24,9 @@ failures=0
 #   published: 올라가 있는 이미지의 정보, pushed: 올린 이미지, bad-push: 올리기 실패
 cat > "$work/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash
-service_of() { sed -E 's/.*-(web|api|clerk)[:@-].*/\1/' <<< "$1"; }
+service_of() { sed -E 's/.*-(web|api|clerk|body-3d)[:@-].*/\1/' <<< "$1"; }
 die_at() { if [[ -e $FAKE/kill && $(< "$FAKE/kill") == "$1" ]]; then kill -9 "$PPID"; exit 1; fi; }
-load() { for s in web api clerk; do line=$(< "$STATE_DIR/front/$s.conf"); line=${line##* }; echo "${line%%:*}" > "$FAKE/loaded/$s"; done; }
+load() { for s in web api clerk body-3d; do line=$(< "$STATE_DIR/front/$s.conf"); line=${line##* }; echo "${line%%:*}" > "$FAKE/loaded/$s"; done; }
 # 요청을 받는 컨테이너를 끄거나, 옛 프로세스가 모두 끝난 것을 보지 않고 끄는지 본다.
 check_stop() {
   grep -qxF "$1" "$FAKE"/loaded/* 2>/dev/null && [[ -e $FAKE/box/$1 && ! -e $FAKE/sick/$1 && ! -e $FAKE/dead/$1 ]] && echo "요청을 받는 $1 을 끔" >> "$FAKE/broke"
@@ -63,7 +63,7 @@ case "$1 ${2:-}" in
       [[ ! -e $FAKE/no-front ]] || exit 1
       echo nginx > "$FAKE/box/$name"; rm -f "$FAKE/dead/$name" "$FAKE/shown"; echo "10 11" > "$FAKE/workers"; load; exit
     fi
-    case ${*: -1} in web-*) s=web image=$WEB_IMAGE ;; api-*) s=api image=$API_IMAGE ;; clerk-*) s=clerk image=$CLERK_IMAGE ;; *) echo "fake docker: $*" >&2; exit 99 ;; esac
+    case ${*: -1} in web-*) s=web image=$WEB_IMAGE ;; api-*) s=api image=$API_IMAGE ;; clerk-*) s=clerk image=$CLERK_IMAGE ;; body-3d-*) s=body-3d image=$BODY_IMAGE ;; *) echo "fake docker: $*" >&2; exit 99 ;; esac
     [[ $s != api ]] || echo "up $image" >> "$FAKE/steps"
     echo "$image" >> "$FAKE/started-$s"
     [[ ! -e $FAKE/box/$name ]] || check_stop "$name"
@@ -108,7 +108,7 @@ printf '#!/bin/sh\n' > "$work/bin/sleep"
 cat > "$work/bin/curl" <<'FAKE_CURL'
 #!/usr/bin/env bash
 case ${*: -1} in
-  http://127.0.0.1:301/) s=web ;; http://127.0.0.1:401/health) s=api ;; http://127.0.0.1:501/health) s=clerk ;;
+  http://127.0.0.1:301/) s=web ;; http://127.0.0.1:401/health) s=api ;; http://127.0.0.1:501/health) s=clerk ;; http://127.0.0.1:801/health) s=body-3d ;;
   *) echo "fake curl: $*" >&2; exit 99 ;;
 esac
 box=$(cat "$FAKE/loaded/$s" 2>/dev/null)
@@ -128,7 +128,7 @@ begin() {
   name=$1
   export FAKE="$work/fake" STATE_DIR="$work/state"
   rm -rf "$FAKE" "$STATE_DIR"; mkdir "$FAKE" "$FAKE/box" "$FAKE/sick" "$FAKE/dead" "$FAKE/booting" "$FAKE/loaded"
-  for s in web api clerk; do echo 1 > "$FAKE/latest-$s"; done
+  for s in web api clerk body-3d; do echo 1 > "$FAKE/latest-$s"; done
 }
 # 앞의 실행이 다시 읽기를 시키고 죽었어도, 다음 실행 때는 새 프로세스가 떠 있다. 옛 프로세스는 하던 요청 때문에 남아 있을 수 있다.
 run() { [[ ! -e $FAKE/workers || $(wc -l < "$FAKE/workers") -le 2 ]] || sed -i 1d "$FAKE/workers"; { PATH="$work/bin:$PATH" IMAGE_PREFIX=test/app bash "$here/deploy.sh" "$@" > "$work/out" 2>&1; } 2>/dev/null; code=$?; }
@@ -152,7 +152,7 @@ new_api() { run; rm "$FAKE/steps"; echo 2 > "$FAKE/latest-api"; }
 steps() { sed -E 's/test\/app-api@sha256://' "$FAKE/steps" 2>/dev/null | paste -sd, -; }
 
 begin "첫 배포"
-run; expect code "$code" 0; expect web "$(running web)" "$(image web 1)"; expect api "$(running api)" "$(image api 1)"; expect clerk "$(running clerk)" "$(image clerk 1)"
+run; expect code "$code" 0; expect web "$(running web)" "$(image web 1)"; expect api "$(running api)" "$(image api 1)"; expect clerk "$(running clerk)" "$(image clerk 1)"; expect body-3d "$(running body-3d)" "$(image body-3d 1)"
 
 begin "바뀐 것이 없으면 다시 켜지 않음"
 run; run; expect code "$code" 0; expect starts "$(starts web)" 1; expect silent "$(wc -l < "$work/out")" 0
@@ -411,6 +411,11 @@ run; for s in web clerk; do echo 2 > "$FAKE/latest-$s"; done; image clerk 2 > "$
 run; expect code "$code" 1; expect web "$(running web)" "$(image web 2)"; expect clerk "$(running clerk)" "$(image clerk 1)"
 echo 3 > "$FAKE/latest-clerk"; run; run rollback clerk; expect rollback "$(running clerk)" "$(image clerk 1)"
 
+begin "체형 서버의 새 버전이 안 켜지면 옛 버전이 계속 답하고, 되돌릴 수 있음"
+run; for s in web body-3d; do echo 2 > "$FAKE/latest-$s"; done; image body-3d 2 > "$FAKE/broken"
+run; expect code "$code" 1; expect web "$(running web)" "$(image web 2)"; expect body-3d "$(running body-3d)" "$(image body-3d 1)"; expect copies "$(copies body-3d)" 1
+echo 3 > "$FAKE/latest-body-3d"; run; expect new "$(running body-3d)" "$(image body-3d 3)"; run rollback body-3d; expect rollback "$(running body-3d)" "$(image body-3d 1)"
+
 begin "처음부터 안 켜진 껄룩이는 retry로만 다시 켬"
 image clerk 1 > "$FAKE/broken"
 run; expect code "$code" 1; expect web "$(running web)" "$(image web 1)"; expect clerk "$(running clerk)" ""
@@ -535,7 +540,7 @@ answer() { curl -sS -D "$work/headers" -o "$work/body" "$@"; }
 header() { grep -i "^$1:" "$work/headers" | tr -d '\r' | cut -d' ' -f2-; }
 raw="\"$(printf '%02000d' 0)\""
 mkdir "$STATE_DIR" "$STATE_DIR/front"
-for s in web api clerk; do echo "set \$$s fake:4000;" > "$STATE_DIR/front/$s.conf"; done
+for s in web api clerk body-3d; do echo "set \$${s%-3d} fake:4000;" > "$STATE_DIR/front/$s.conf"; done
 front up -d --wait front; expect up $? 0
 docker run -d --name jungmanchoo-test-fake --network jungmanchoo-test_default --network-alias fake -v "$work/server.sh:/server.sh:ro" \
   "$(docker inspect -f '{{.Config.Image}}' jungmanchoo-test-front-1)" nc -lk -p 4000 -e sh /server.sh > /dev/null
@@ -560,11 +565,11 @@ printf 'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r
 while read -r line && [ "$line" != "$(printf '\r')" ]; do printf '%s\n' "$line"; done
 FAKE_SERVER
 mkdir -p "$work/aws/front" "$STATE_DIR/front"; cp "$here/front/default.conf" "$work/aws/front/"; cp "$here/aws/front.conf" "$work/aws/front/aws.conf"; echo > "$work/rds.pem"
-for s in web:3000 api:4000 clerk:4100; do echo "set \$${s%:*} fake:${s#*:};" > "$STATE_DIR/front/${s%:*}.conf"; done
+for s in web:3000 api:4000 clerk:4100 body-3d:8000; do name=${s%:*}; echo "set \$${name%-3d} fake:${s#*:};" > "$STATE_DIR/front/$name.conf"; done
 aws() { API_ENV_FILE="$work/api.env" CLERK_ENV_FILE="$work/api.env" RDS_CERT="$work/rds.pem" ENTRY_PORT=8480 docker compose -p jungmanchoo-test -f "$work/aws/compose.yml" -f "$work/aws/compose.aws.yml" "$@"; }
 aws up -d --wait front > "$work/out" 2>&1; expect up $? 0
 docker run -d --name jungmanchoo-test-fake --network jungmanchoo-test_default --network-alias fake -v "$work/echo.sh:/echo.sh:ro" \
-  "$(docker inspect -f '{{.Config.Image}}' jungmanchoo-test-front-1)" sh -c 'for port in 3000 4000 4100; do nc -lk -p $port -e sh -c "echo port $port >&2; sh /echo.sh" & done; wait' > /dev/null
+  "$(docker inspect -f '{{.Config.Image}}' jungmanchoo-test-front-1)" sh -c 'for port in 3000 4000 4100 8000; do nc -lk -p $port -e sh -c "echo port $port >&2; sh /echo.sh" & done; wait' > /dev/null
 seen() { curl -sS --retry 5 --retry-connrefused -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' "$@" | tr -d '\r'; }
 for _ in $(seq 50); do ! seen http://127.0.0.1:8480/ | grep -q '^GET / ' || break; command sleep 0.2; done
 expect web "$(seen http://127.0.0.1:8480/products/1?a=b | head -1)" "GET /products/1?a=b HTTP/1.1"
@@ -576,6 +581,11 @@ expect ipv6 "$(curl -sS -H 'CloudFront-Viewer-Address: 2001:db8::7:4321' http://
 expect host "$(seen -H 'Host: shop.example' http://127.0.0.1:8480/api/products | grep -i '^host')" "Host: shop.example"
 code() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
 expect no-viewer "$(code http://127.0.0.1:8480/)-$(code -H 'CloudFront-Viewer-Address: x' http://127.0.0.1:8480/)" 400-400
+# 체형 서버는 로그인을 확인하지 않는다. 서버 안에서는 닿고, 밖에서 오는 길로는 닿지 않아야 한다.
+expect body-inside "$(curl -sS http://127.0.0.1:801/measure | tr -d '\r' | head -1)-$(docker logs jungmanchoo-test-fake 2>&1 | tail -1)" "GET /measure HTTP/1.1-port 8000"
+for path in measure body-3d/measure api/measure clerk/measure; do seen "http://127.0.0.1:8480/$path" > /dev/null; done
+expect body-outside "$(docker logs jungmanchoo-test-fake 2>&1 | tail -4 | paste -sd' ')" "port 3000 port 3000 port 4000 port 4100"
+expect open-ports "$(aws config --format json | jq -c '[.services[].ports[]?|select(.host_ip!="127.0.0.1")|.target]')" "[8080]"
 expect photos "$(code -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' http://127.0.0.1:8480/photos/a.jpg)" 404
 head -c 7000000 /dev/zero > "$work/big"; expect big "$(code -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' --data-binary @"$work/big" http://127.0.0.1:8480/api/me/body/photos)" 413
 # idle.sh가 보는 기록. idle.sh가 보내는 요청을 그대로 보낸다.

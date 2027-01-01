@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# develop의 새 이미지를 받아 web, api, clerk를 끊김 없이 바꿔 켭니다. 새 버전을 먼저 켜고, 요청을 넘기고, 하던 요청이 끝나면 옛 버전을 끕니다.
+# develop의 새 이미지를 받아 web, api, clerk, body-3d를 끊김 없이 바꿔 켭니다. 새 버전을 먼저 켜고, 요청을 넘기고, 하던 요청이 끝나면 옛 버전을 끕니다.
 # 새 버전이 안 켜지면 옛 버전이 계속 답합니다. 새 api가 바뀐 표를 쓰면 켜기 전에 백업하고 공유 DB의 표를 바꿉니다. 이전 이미지로 되돌려도 표는 되돌리지 않습니다.
 # 사용법: deploy.sh | deploy.sh rollback web | deploy.sh retry web | deploy.sh restart web
 set -euo pipefail
@@ -8,8 +8,8 @@ umask 022
 
 IMAGE_PREFIX=${IMAGE_PREFIX:-ghcr.io/jungmanchoo/jungmanchoo}
 STATE_DIR=${STATE_DIR:-/srv/jungmanchoo/state}
-# clerk가 늦게 켜져도 web과 api가 기다리지 않게 clerk를 마지막에 둔다.
-SERVICES=${SERVICES:-web api clerk}
+# 늦게 켜지는 것이 web과 api를 기다리게 하지 않게 뒤에 둔다. body-3d가 가장 오래 걸린다.
+SERVICES=${SERVICES:-web api clerk body-3d}
 here=$(dirname "$(readlink -f "$0")")
 COMPOSE_FILE=${COMPOSE_FILE:-$here/compose.yml}
 # AWS 서버에만 있는 파일이다(aws/compose.yml). 직접 실행할 때도 빠뜨리지 않게 여기서 더한다.
@@ -29,13 +29,14 @@ save() { printf '%s\n' "$2" > "$STATE_DIR/$1.tmp" && mv "$STATE_DIR/$1.tmp" "$ST
 mark_failed() { printf '%s\n' "$2" >> "$STATE_DIR/$1.failed"; }
 has_failed() { grep -qxF -- "$2" "$STATE_DIR/$1.failed" 2>/dev/null; }
 
-compose() { WEB_IMAGE=$(value web.current) API_IMAGE=$(value api.current) CLERK_IMAGE=$(value clerk.current) docker compose "$@"; }
+compose() { WEB_IMAGE=$(value web.current) API_IMAGE=$(value api.current) CLERK_IMAGE=$(value clerk.current) BODY_IMAGE=$(value body-3d.current) docker compose "$@"; }
 
 live() { local line; line=$(value "front/$1.conf"); line=${line##* }; echo "${line%%:*}"; }
 point() {
-  local port
-  case $1 in web) port=3000 ;; api) port=4000 ;; clerk) port=4100 ;; esac
-  save "front/$1.conf" "set \$$1 $2:$port;"
+  local port name=$1
+  # nginx의 변수 이름에는 -를 쓸 수 없다.
+  case $1 in web) port=3000 ;; api) port=4000 ;; clerk) port=4100 ;; body-3d) port=8000 name=body ;; esac
+  save "front/$1.conf" "set \$$name $2:$port;"
 }
 running() { docker inspect -f '{{if .State.Running}}{{.Config.Image}}{{end}}' "$(live "$1")" 2>/dev/null || true; }
 health() { docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{end}}' "$1" 2>/dev/null || true; }
@@ -69,7 +70,7 @@ still_healthy() {
 front_up() {
   local s
   mkdir -p "$STATE_DIR/front" || return 1
-  for s in web api clerk; do
+  for s in web api clerk body-3d; do
     [[ -n $(live "$s") ]] || point "$s" "$COMPOSE_PROJECT_NAME-$s-1" || return 1
   done
   [[ $(docker inspect -f '{{.State.Running}}' "$FRONT" 2>/dev/null) != true ]] || return 0
@@ -313,15 +314,15 @@ rollback() {
 report() {
   local code=$? s url silent=
   for s in $SERVICES; do
-    case $s in web) url=301/ ;; api) url=401/health ;; clerk) url=501/health ;; esac
+    case $s in web) url=301/ ;; api) url=401/health ;; clerk) url=501/health ;; body-3d) url=801/health ;; esac
     curl -fsS -m 10 -o /dev/null "http://127.0.0.1:$url" 2>/dev/null || silent+=" $s"
   done
   [[ $code == 0 && -z $silent ]] || echo "FAIL 배포가 $code(으)로 끝났습니다. 답하지 않는 서비스:${silent:- 없음}"
 }
 
 command=${1:-run}
-if [[ $command != run && " web api clerk " != *" ${2:-} "* ]] || [[ ! $command =~ ^(run|rollback|retry|restart)$ ]]; then
-  echo "사용법: $0 | $0 rollback web|api|clerk | $0 retry web|api|clerk | $0 restart web|api|clerk" >&2
+if [[ $command != run && " web api clerk body-3d " != *" ${2:-} "* ]] || [[ ! $command =~ ^(run|rollback|retry|restart)$ ]]; then
+  echo "사용법: $0 | $0 rollback web|api|clerk|body-3d | $0 retry web|api|clerk|body-3d | $0 restart web|api|clerk|body-3d" >&2
   exit 2
 fi
 

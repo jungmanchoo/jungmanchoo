@@ -142,7 +142,7 @@ aws s3 cp 사진.jpg s3://버킷-이름/original/photos/
 사진을 올려도 상품에 저절로 붙지 않습니다. DB의 `product_images`에 `/photos/사진.jpg`를 적어야 화면에 나옵니다.
 
 ## 로그와 알람
-서버의 CloudWatch agent(`cloudwatch-agent.json`)가 `web`, `api`, `clerk`, `deploy`, `backup`, `small`(사진 줄이기)의 로그를 `/jungmanchoo/이름`에 보내고 14일 동안 둡니다. 디스크와 메모리를 쓴 비율은 5분마다 보냅니다. agent 설정에는 `jungmanchoo`가 적혀 있어, 스택 이름을 바꾸면 이 파일도 고칩니다.
+서버의 CloudWatch agent(`cloudwatch-agent.json`)가 `web`, `api`, `clerk`, `body-3d`, `deploy`, `backup`, `small`(사진 줄이기)의 로그를 `/jungmanchoo/이름`에 보내고 14일 동안 둡니다. 디스크와 메모리를 쓴 비율은 5분마다 보냅니다. agent 설정에는 `jungmanchoo`가 적혀 있어, 스택 이름을 바꾸면 이 파일도 고칩니다.
 
 팀원은 자기 컴퓨터에서 봅니다. `--follow`를 붙이면 새 줄이 계속 나옵니다.
 
@@ -159,7 +159,7 @@ aws logs tail /jungmanchoo/api --region ap-northeast-2 --since 1h
 | 디스크 | 루트 디스크를 80% 넘게 씀 |
 | 메모리 | 90% 넘게 15분 |
 | 서버 | EC2 상태 확인이 3분 실패하거나, 서버가 켜져 있는데 디스크 지표가 30분쯤 끊김(agent가 멈춤) |
-| 사이트 | `web`, `api`, `clerk` 가운데 답하지 않는 것이 있거나 배포가 실패하는 일이 20분 가운데 15분쯤 이어짐 |
+| 사이트 | `web`, `api`, `clerk`, `body-3d` 가운데 답하지 않는 것이 있거나 배포가 실패하는 일이 20분 가운데 15분쯤 이어짐 |
 | 켜기 | 멈춘 서버를 켜지 못함 |
 | DB | 남은 공간이 4GB 아래 |
 | 쇼핑몰 서버 | `api`의 로그에 `ERROR`가 나옴. DB가 끊긴 것도 이것으로 앎. 체형 서버가 꺼졌을 때 손님이 사진을 재도 옴. `api`가 아예 꺼진 것은 배포 알림이 알림 |
