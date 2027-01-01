@@ -189,7 +189,7 @@ Resources:
       PubliclyAccessible: false
       AvailabilityZone: !Sub "${AWS::Region}a"
       BackupRetentionPeriod: 7
-      # 앱 서버의 백업(18:00)과 겹치지 않는다. 한국 시각 새벽 4시 30분, 월요일 새벽 5시 30분.
+      # 앱 서버의 백업(14:00)과 겹치지 않는다. 한국 시각 새벽 4시 30분, 월요일 새벽 5시 30분.
       PreferredBackupWindow: 19:30-20:00
       PreferredMaintenanceWindow: sun:20:30-sun:21:00
       DeletionProtection: true
@@ -478,6 +478,29 @@ Resources:
                   if scheduled:
                       raise
               return {"statusCode": 200, "headers": {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"}, "body": PAGE}
+  # 매일 10시부터 켜 둔다. idle.sh는 9시 50분부터 멈추지 않는다.
+  MorningRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: "sts:AssumeRole"
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref "AWS::AccountId"}}
+      Policies:
+        - PolicyName: morning
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Waker.Arn}]
+  Morning:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(55 9 * * ? *)
+      ScheduleExpressionTimezone: Asia/Seoul
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target: {Arn: !GetAtt Waker.Arn, RoleArn: !GetAtt MorningRole.Arn, Input: '{"source": "schedule"}'}
   # AWS_IAM: 우리 CloudFront가 서명한 요청만 받는다. NONE으로 바꾸면 비밀번호 없이 누구나 서버를 켠다.
   WakerUrl:
     Type: AWS::Lambda::Url

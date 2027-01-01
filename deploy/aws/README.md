@@ -90,7 +90,20 @@ aws cloudfront-keyvaluestore put-key --kvs-arn "$store" --if-match "$etag" --key
 ```
 
 ## 서버 멈추고 켜기
-서버가 멈춰 있을 때 비밀번호를 아는 사람이 사이트에 들어오면 저절로 켜집니다. "서버를 켜는 중입니다"가 나오고, 켜지면 보려던 화면으로 넘어갑니다. 2027-01-01에 한 번 재니 켜지는 데 16초 걸렸습니다. 쓰지 않을 때 저절로 멈추는 것은 아직 만들지 않았습니다. 어떻게 움직이는지는 [`docs/specs/aws-idle-stop.md`](../../docs/specs/aws-idle-stop.md)에 있습니다.
+매일 10시부터 23시까지는 켜 둡니다. 23시에 백업과 사진 줄이기를 하고, 자정부터는 사이트 접속과 팀원의 DB 접속이 모두 1시간 없으면 멈춥니다. 아침 9시 55분에 다시 켜집니다.
+
+서버가 멈춰 있을 때 비밀번호를 아는 사람이 사이트에 들어오면 저절로 켜집니다. "서버를 켜는 중입니다"가 나오고, 켜지면 보려던 화면으로 넘어갑니다. 2027-01-01에 한 번 재니 켜지는 데 16초 걸렸습니다. 어떻게 움직이는지는 [`docs/specs/aws-idle-stop.md`](../../docs/specs/aws-idle-stop.md)에 있습니다.
+
+발표하는 날처럼 밤에도 켜 둬야 하면 서버에서 자동 멈춤을 끕니다. 전날 미리 끄고, 서버가 켜져 있는지 봅니다. 끈 것은 서버를 다시 켜도 그대로입니다.
+
+```bash
+sudo systemctl disable --now jungmanchoo-idle.timer  # 끄기
+sudo systemctl enable --now jungmanchoo-idle.timer   # 다시 켜기
+sudo /srv/jungmanchoo/aws/idle.sh check              # 지금 켜 두는 까닭 보기. 멈추지는 않습니다
+sudo journalctl -t jungmanchoo-idle --since yesterday  # 언제 왜 켜 두거나 멈췄는지
+```
+
+`FAIL`로 시작하는 까닭이 나오면 쓰는 사람이 있는지 확인하지 못한 것입니다. 고칠 때까지 멈추지 않습니다. `접속이 기록되지 않음`이면 [`deploy/README.md`](../README.md)의 "앞단 설정 바꾸기"를 합니다.
 
 관리자가 직접 멈추고 켤 때는 아래를 씁니다. 배포나 백업이 도는 동안에는 멈추지 않습니다. 멈춰 둬도 누가 사이트에 들어오면 켜집니다.
 
@@ -101,6 +114,7 @@ aws ec2 start-instances --instance-ids 서버-번호
 
 - **DB가 열리지 않으면** 서버가 멈춘 것일 수 있습니다. DB도 이 서버를 거쳐 엽니다. 사이트에 들어가 켜진 것을 보고 다시 엽니다.
 - **켜지지 않으면** AWS에 빈 서버가 없는 것일 수 있습니다(`InsufficientInstanceCapacity`). 멈춘 서버는 자리를 맡아 두지 않습니다. 몇 분 뒤 다시 켜 보고, 급하면 `aws ec2 modify-instance-attribute --instance-id 서버-번호 --instance-type m7i.large`로 종류를 바꿔 켭니다. 이 종류는 더 비싸니, 나중에 서버를 멈추고 `stack.yml`에 적힌 `m7i-flex.large`로 되돌립니다.
+- 멈춰 있는 동안 `develop`에 합친 것과 S3에 올린 사진은 다음에 켜졌을 때 반영됩니다. 그동안 kjg-t1의 "배포" 화면에는 "소식 없음"으로 나옵니다.
 - 껄룩이와 나누던 대화는 서버를 멈추면 사라집니다. 배포할 때와 같습니다.
 - 켜는 함수의 기록은 CloudWatch의 로그 그룹 `/jungmanchoo/waker`에 14일 동안 있습니다.
 
@@ -121,7 +135,7 @@ aws ssm start-session --region ap-northeast-2 --target 서버-번호 --document-
 aws s3 cp 사진.jpg s3://버킷-이름/original/photos/
 ```
 
-바로 아래에 넣은 사진은 1분쯤 뒤 WebP로, 새벽 4시에 AVIF로 바뀝니다. 주소는 올린 이름 그대로입니다. WebP, AVIF, SVG로 올린 것은 그대로 나가고, 나머지 종류는 모두 바뀝니다(목록은 `photos.py`의 `IMAGES`). 움직이는 GIF는 WebP로만 바꿔 움직임을 남깁니다. 움직이는 PNG는 멈춘 사진이 됩니다. `.heic`와 `.tif`처럼 브라우저가 못 여는 종류는 바뀐 뒤부터 보이고, AVIF를 못 받는 옛 브라우저에서는 보이지 않습니다. 깨졌거나, 한 변이 16,383픽셀을 넘거나, 너무 긴 GIF는 바꾸지 못하니 고쳐서 같은 이름으로 다시 올립니다. 그대로 두면 1분마다 실패합니다.
+바로 아래에 넣은 사진은 1분쯤 뒤 WebP로, 그날 밤 23시 10분에 AVIF로 바뀝니다. 주소는 올린 이름 그대로입니다. WebP, AVIF, SVG로 올린 것은 그대로 나가고, 나머지 종류는 모두 바뀝니다(목록은 `photos.py`의 `IMAGES`). 움직이는 GIF는 WebP로만 바꿔 움직임을 남깁니다. 움직이는 PNG는 멈춘 사진이 됩니다. `.heic`와 `.tif`처럼 브라우저가 못 여는 종류는 바뀐 뒤부터 보이고, AVIF를 못 받는 옛 브라우저에서는 보이지 않습니다. 깨졌거나, 한 변이 16,383픽셀을 넘거나, 너무 긴 GIF는 바꾸지 못하니 고쳐서 같은 이름으로 다시 올립니다. 그대로 두면 1분마다 실패합니다.
 
 같은 이름으로 덮어쓴 파일은 1분쯤 뒤부터 새로고침하면 새것이 보입니다. 그동안은 전에 줄여 둔 것이 나갈 수 있습니다. 브라우저 캐시를 지울 필요는 없습니다.
 
@@ -179,6 +193,7 @@ aws cloudformation delete-stack --stack-name jungmanchoo
 node --test deploy/aws/gate.test.mjs   # 비밀번호와 사진 고르기, 켜는 화면
 python3 deploy/aws/env_test.py         # 비밀 값을 파일로 옮기기
 python3 deploy/aws/waker_test.py       # 멈춘 서버를 켜는 함수
+bash deploy/aws/idle.test.sh           # 쓰지 않을 때 멈추기. 이 컴퓨터를 끄지 않음
 bash deploy/aws/install.test.sh        # 설치. 우분투 컨테이너 안에서 합니다
 node --test deploy/aws/logs.test.mjs   # 로그, 지표, 서버의 쓰기 권한
 uvx cfn-lint -r ap-northeast-2 -t deploy/aws/stack.yml

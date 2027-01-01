@@ -19,6 +19,9 @@ files=(
   "aws/front.conf /srv/jungmanchoo/front/aws.conf 644"
   "aws/photos.py /srv/jungmanchoo/aws/photos.py 755"
   "aws/env.py /srv/jungmanchoo/aws/env.py 755"
+  "aws/idle.sh /srv/jungmanchoo/aws/idle.sh 755"
+  "aws/jungmanchoo-idle.service /etc/systemd/system/jungmanchoo-idle.service 644"
+  "aws/jungmanchoo-idle.timer /etc/systemd/system/jungmanchoo-idle.timer 644"
   "aws/jungmanchoo-small@.service /etc/systemd/system/jungmanchoo-small@.service 644"
   "aws/jungmanchoo-small@webp.timer /etc/systemd/system/jungmanchoo-small@webp.timer 644"
   "aws/jungmanchoo-small@avif.timer /etc/systemd/system/jungmanchoo-small@avif.timer 644"
@@ -105,4 +108,6 @@ AWS 서버에 설치했습니다. 타이머는 켜지 않았습니다. 비밀 �
   sudo /srv/jungmanchoo/aws/env.py jungmanchoo $REGION
   sudo systemctl enable --now jungmanchoo-small@webp.timer jungmanchoo-small@avif.timer
   sudo systemctl enable --now jungmanchoo-deploy.timer jungmanchoo-backup.timer
+사이트가 열리는 것을 본 뒤, 밤에 쓰지 않으면 멈추게 합니다.
+  sudo systemctl enable --now jungmanchoo-idle.timer
 END

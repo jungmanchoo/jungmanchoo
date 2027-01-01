@@ -1,8 +1,8 @@
 [Unit]
-Description=Convert photos in S3 to AVIF at 04:00 in Korea, after the backup
+Description=Convert photos in S3 to AVIF at 23:10 in Korea, after the backup has started
 
 [Timer]
-OnCalendar=*-*-* 19:00:00 UTC
+OnCalendar=*-*-* 14:10:00 UTC
 Persistent=true
 
 [Install]

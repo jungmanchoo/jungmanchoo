@@ -115,6 +115,31 @@ test("서버를 켜는 함수는 우리 CloudFront만 부르고, 이 서버를 �
   assert.doesNotMatch(waking, /OriginRequestPolicyId/);
 });
 
+test("아침 예약은 서버를 켜 두기 시작한 뒤에 켜는 함수만 부른다", () => {
+  const morning = resource("Morning");
+  const [, minute, hour] = morning.match(/ScheduleExpression: cron\((\d+) (\d+) \* \* \? \*\)\n +ScheduleExpressionTimezone: Asia\/Seoul\n/);
+  const idle = readFileSync(new URL("idle.sh", import.meta.url), "utf8");
+  const [, from] = idle.match(/\$now < (\d{4}) \|\|/);
+  // idle.sh는 UTC로 본다. 멈추는 데 30초쯤 걸려서 5분은 떨어져 있어야 한다.
+  const wake = (Number(hour) - 9) * 60 + Number(minute);
+  assert.ok(wake - (Number(from.slice(0, 2)) * 60 + Number(from.slice(2))) >= 5);
+  assert.ok(wake < 60, "10시 전에 켜져야 합니다");
+  const [, input] = morning.match(/Arn: !GetAtt Waker\.Arn, RoleArn: !GetAtt MorningRole\.Arn, Input: '(.+)'\}/);
+  assert.deepEqual(JSON.parse(input), { source: "schedule" });
+  assert.doesNotMatch(morning, /State:/);
+  const role = resource("MorningRole");
+  assert.deepEqual(role.match(/Principal: .+/g), ["Principal: {Service: scheduler.amazonaws.com}"]);
+  assert.doesNotMatch(role, /ManagedPolicyArns|NotAction|Action:\s*$/m);
+  assert.deepEqual([...role.matchAll(/Action: "([^"]+)"/g)].map(([, action]) => action), ["sts:AssumeRole", "lambda:InvokeFunction"]);
+  assert.ok(role.includes('Action: "lambda:InvokeFunction", Resource: !GetAtt Waker.Arn}'));
+});
+
+test("백업과 사진 줄이기는 23시에 시작해, 멈출 수 있는 자정까지 켜진 서버에서 돈다", () => {
+  const at = (path) => readFileSync(new URL(path, import.meta.url), "utf8").match(/^OnCalendar=\*-\*-\* (.+)$/m)[1];
+  assert.equal(at("../systemd/jungmanchoo-backup.timer"), "14:00:00 UTC");
+  assert.equal(at("jungmanchoo-small@avif.timer"), "14:10:00 UTC");
+});
+
 test("서버에 닿지 못할 때만 켜는 화면을 보여 주고 기억해 두지 않는다", () => {
   const pages = stack.match(/^ +- \{ErrorCode: .*\}$/gm).map((line) => line.trim());
   // 503은 api가 스스로 답하므로 넣으면 안 된다.

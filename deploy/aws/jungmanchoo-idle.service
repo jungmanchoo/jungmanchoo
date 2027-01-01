@@ -1,0 +1,11 @@
+[Unit]
+Description=Stop this server when nobody uses it at night
+
+[Service]
+Type=oneshot
+ExecStart=/srv/jungmanchoo/aws/idle.sh
+TimeoutStartSec=2min
+SyslogIdentifier=jungmanchoo-idle
+# 5분마다 도는 시작과 끝 기록은 남기지 않는다.
+SyslogLevel=notice
+LogLevelMax=notice

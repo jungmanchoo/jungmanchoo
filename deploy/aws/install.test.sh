@@ -76,7 +76,7 @@ rm /fake/cut-cert /fake/swap
 touch /fake/busy
 pass "apt가 바쁘면 기다렸다가 설치함" "$(run photos-bucket)-$(asked '^apt-get update')" 0-2
 [[ $failures == 0 ]] || cat /fake/out
-pass "켜는 방법을 알려 주고 타이머는 켜지 않음" "$(said '^  sudo systemctl enable --now')-$(asked 'systemctl.*\(enable\|start .*timer\)')" 2-0
+pass "켜는 방법을 알려 주고 타이머는 켜지 않음" "$(said '^  sudo systemctl enable --now')-$(asked 'systemctl.*\(enable\|start .*timer\)')" 3-0
 pass "로그 보내기를 켬" "$(grep '^amazon-cloudwatch-agent-ctl' /fake/log)" "amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/jungmanchoo.json -s"
 missing=$(for package in ca-certificates curl gnupg docker.io docker-compose-v2 libvips-tools libheif-plugin-aomenc libheif-plugin-libde265 python3-boto3 jq rsyslog; do grep -q "^apt-get install.* $package\( \|$\)" /fake/log || echo "$package"; done)
 pass "필요한 프로그램을 모두 설치함" "$missing" ""
@@ -88,8 +88,8 @@ pass "aws.env" "$(paste -sd' ' /etc/jungmanchoo/aws.env)" "BUCKET=photos-bucket 
 modes() { stat -c %a "$@" | paste -sd' '; }
 pass "비밀 값의 폴더는 관리자만 열고, 인증서는 컨테이너도 읽음" "$(modes /etc/jungmanchoo /etc/jungmanchoo/rds.pem)" "700 644"
 pass "3D 몸 폴더는 컨테이너도 읽음" "$(modes /srv/jungmanchoo/photos /srv/jungmanchoo/photos/3d /srv/jungmanchoo/photos/3d/bodies)" "755 755 755"
-pass "작업은 바로 실행할 수 있음" "$(modes /srv/jungmanchoo/aws/photos.py /srv/jungmanchoo/aws/env.py)" "755 755"
-pass "타이머가 부르는 파일이 모두 있음" "$(sed -n 's/^\(ExecStart\|EnvironmentFile\)=\([^ ]*\).*/\2/p' /etc/systemd/system/jungmanchoo-small@.service | xargs ls | wc -l)" 2
+pass "작업은 바로 실행할 수 있음" "$(modes /srv/jungmanchoo/aws/photos.py /srv/jungmanchoo/aws/env.py /srv/jungmanchoo/aws/idle.sh)" "755 755 755"
+pass "타이머가 부르는 파일이 모두 있음" "$(sed -n 's/^\(ExecStart\|EnvironmentFile\)=\([^ ]*\).*/\2/p' /etc/systemd/system/jungmanchoo-small@.service /etc/systemd/system/jungmanchoo-idle.service | xargs ls | wc -l)" 3
 pass "스왑을 관리자만 읽게 만들어 켬" "$(cat /fake/swap)-$(modes /swapfile)-$(grep -c swapfile /etc/fstab)" /swapfile-600-1
 pass "check가 통과함" "$(run check)-$(said FAIL)" 0-0
 
