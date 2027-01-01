@@ -49,6 +49,7 @@ pnpm test:pages
 ## 폴더
 - `src/app/`: 주소마다 파일이 하나씩 있습니다. 화면의 내용은 `src/features/`에 둡니다.
 - `src/app/globals.css`: 색, 글꼴처럼 모든 화면이 함께 쓰는 모양입니다.
+- `src/app/v2/`, `src/features/v2/`, `public/v2/`: 만드는 중인 새 디자인입니다. `/v2`에서 봅니다. 사이트에는 링크가 없고, 기능을 모두 옮기면 원래 주소로 바꿉니다([명세](../docs/specs/web-v2.md)).
 
 ## 숨긴 화면
 룩로그는 12월 30일 발표에서 보여 주지 않아 숨겨 두었습니다. 코드는 그대로 있고, `src/features/community/looklog.ts`의 `showLooklog`를 `true`로 바꾸면 메뉴, 홈, 상품 화면, 마이페이지, 옷장에 다시 나옵니다. 숨긴 동안 `/community` 주소를 직접 열면 홈으로 갑니다.
