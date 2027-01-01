@@ -199,7 +199,7 @@ async def measure(request: Request):
         async with MEASURE_LOCK:
             if await request.is_disconnected():  # 기다리다 끊긴 요청은 재지 않는다
                 return Response(status_code=499)
-            girths, widths, shoulder_joint = await run_in_threadpool(
+            girths, widths, shoulder_joint, leg = await run_in_threadpool(
                 _decode_and_measure, req["front"], req["side"], req["height_f"])
     except photo.PhotoError as e:
         return _photo_error(e)
@@ -209,12 +209,22 @@ async def measure(request: Request):
     photo_shoulder = sizes.shoulder(req["basic"], shoulder_joint)
     shoulder_from_photo = used and abs(photo_shoulder - info_shoulder) <= sizes.SHOULDER_LIMIT
     shoulder = round(photo_shoulder if shoulder_from_photo else info_shoulder, 1)
+    inseam = sizes.inseam(req["basic"], leg) if used else None
     if not used:
         photo_parts = []
     elif shoulder_from_photo:
         photo_parts = ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm"]
     else:
         photo_parts = ["chestGirthCm", "waistGirthCm", "hipGirthCm"]
+    if inseam is not None:
+        photo_parts.append("inseamCm")
+    outline = None
+    if used:
+        outline = {
+            "levels": [round(float(v), 2) for v in photo.WIDTHS],
+            "frontWidthCm": [round(float(v), 1) for v in widths[0]],
+            "sideDepthCm": [round(float(v), 1) for v in widths[1]],
+        }
     result = {
         "body": {
             "heightCm": req["height"],
@@ -222,7 +232,9 @@ async def measure(request: Request):
             "chestGirthCm": final["bust"][0],
             "waistGirthCm": final["waist"][0],
             "hipGirthCm": final["hips"][0],
-            "inseamCm": None,
+            "inseamCm": inseam,
+            "armLengthCm": None,
+            "thighGirthCm": sizes.thigh(req["basic"]),
         },
         "photoParts": photo_parts,
         "errorCm": {
@@ -230,6 +242,10 @@ async def measure(request: Request):
             "chestGirthCm": final["bust"][1],
             "waistGirthCm": final["waist"][1],
             "hipGirthCm": final["hips"][1],
+            "inseamCm": sizes.inseam_mae() if inseam is not None else None,
+            "armLengthCm": None,
+            "thighGirthCm": sizes.thigh_mae(),
         },
+        "outline": outline,
     }
     return result

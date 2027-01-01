@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { Logger } from "@nestjs/common";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { join, startApp, type TestApp } from "../testing.js";
 
 const info = { sex: "male", heightCm: 175, weightKg: 68, age: 30 };
@@ -8,6 +10,13 @@ const photo = { front: "front-photo", side: "side-photo" };
 const tapeWaist = 77.2;
 const inputBody = { heightCm: info.heightCm, shoulderCm: 0.1, chestGirthCm: 0.1, waistGirthCm: tapeWaist, hipGirthCm: 0.1, inseamCm: 0.1 };
 const values = { shoulderCm: 41.7, chestGirthCm: 102.4, waistGirthCm: 88.6, hipGirthCm: 99.3 };
+type MeasureExample = {
+  body: { heightCm: number; shoulderCm: number; chestGirthCm: number; waistGirthCm: number; hipGirthCm: number; inseamCm: number; armLengthCm: number; thighGirthCm: number };
+  photoParts: string[];
+  errorCm: Record<string, number | null>;
+  outline: { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] };
+};
+const example = JSON.parse(readFileSync(new URL("../../../body-3d/tests/measure-result.json", import.meta.url), "utf8")) as MeasureExample;
 
 type MeasureRequest = { info: typeof info; front: string; side: string };
 type Reply = { status?: number; body?: unknown; text?: string; destroy?: boolean; hold?: Promise<void> };
@@ -27,6 +36,7 @@ const measureReply = (photoParts: string[], body = values): Reply => ({
     errorCm: { shoulderCm: photoParts.includes("shoulderCm") ? 1.1 : null, chestGirthCm: 2.2, waistGirthCm: 2.6, hipGirthCm: 1.6 },
   },
 });
+const exampleReply = (photoParts: string[] = example.photoParts): Reply => ({ status: 200, body: { ...example, photoParts } });
 
 let reply: (request: MeasureRequest) => Reply | Promise<Reply>;
 const received: MeasureRequest[] = [];
@@ -103,6 +113,78 @@ test("사진으로 잰 부위만 photo로 저장하고, 직접 잰 값과 짐작
     expect.objectContaining({ part: "hip_girth", cm: values.hipGirthCm }),
     expect.objectContaining({ part: "shoulder", cm: values.shoulderCm }),
   ]));
+});
+
+test("새 칸이 없는 옛 답을 받으면 photoOnly의 셋은 모두 null이다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  const sent = await postPhotos(cookie);
+  expect(sent.status).toBe(200);
+  expect(sent.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+});
+
+test("예시 파일을 그대로 받으면 다리 길이와 photoOnly를 저장하고, 내 정보에도 같게 나온다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  reply = () => exampleReply();
+  const sent = await postPhotos(cookie);
+  expect(sent.status).toBe(200);
+  expect(sent.body.body.inseamCm).toBe(example.body.inseamCm);
+  expect(sent.body.photoParts).toEqual(["shoulderCm", "chestGirthCm", "hipGirthCm", "inseamCm"]);
+  expect(sent.body.photoOnly).toEqual({ armLengthCm: example.body.armLengthCm, thighGirthCm: example.body.thighGirthCm, outline: example.outline });
+  expect(await me(cookie)).toEqual(sent.body);
+});
+
+test("다리를 줄자로 잰 손님이 사진을 보내면 줄자 값과 measuredParts를 유지한다", async () => {
+  const { cookie } = await join(app);
+  const tapeInseam = 80.5;
+  await app.ask("PUT", "/me/body", { cookie, body: { info, body: { ...inputBody, inseamCm: tapeInseam }, measuredParts: ["waistGirthCm", "inseamCm"], preference: "snug" } });
+  reply = () => exampleReply();
+  const sent = await postPhotos(cookie);
+  expect(sent.status).toBe(200);
+  expect(sent.body.body.inseamCm).toBe(tapeInseam);
+  expect(sent.body.measuredParts).toEqual(["waistGirthCm", "inseamCm"]);
+  expect(sent.body.photoParts).not.toContain("inseamCm");
+});
+
+test("팔과 허벅지 숫자가 있지만 photoParts에 없으면 photoOnly에 저장하지 않는다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  reply = () => exampleReply(["shoulderCm"]);
+  const sent = await postPhotos(cookie);
+  expect(sent.status).toBe(200);
+  expect(sent.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: example.outline });
+});
+
+test("다시 잰 답에 팔과 윤곽이 없으면 옛 값을 남기지 않고 null로 바꾼다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  reply = () => exampleReply();
+  expect((await postPhotos(cookie)).status).toBe(200);
+  reply = () => ({
+    status: 200,
+    body: {
+      body: { ...example.body, armLengthCm: null, thighGirthCm: null },
+      photoParts: ["shoulderCm"],
+      errorCm: { shoulderCm: 1.1, chestGirthCm: 2.2, waistGirthCm: 2.6, hipGirthCm: 1.6 },
+      outline: null,
+    },
+  });
+  const second = await postPhotos(cookie);
+  expect(second.status).toBe(200);
+  expect(second.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+});
+
+test("키를 바꾸면 photoOnly를 비우고, 핏 취향만 바꾸면 남긴다", async () => {
+  const { cookie } = await join(app);
+  const put = (change: object) => app.ask("PUT", "/me/body", { cookie, body: { info, body: inputBody, measuredParts: ["waistGirthCm"], preference: "snug", ...change } });
+  await saveBody(cookie);
+  reply = () => exampleReply();
+  await postPhotos(cookie);
+  const kept = await put({ preference: "relaxed" });
+  expect(kept.body.photoOnly).toEqual({ armLengthCm: example.body.armLengthCm, thighGirthCm: example.body.thighGirthCm, outline: example.outline });
+  const cleared = await put({ info: { ...info, heightCm: 176 } });
+  expect(cleared.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
 });
 
 test("다시 보내면 줄을 늘리지 않고 photoParts에 있는 값만 고친다", async () => {
@@ -207,7 +289,6 @@ test("체형 서버가 500을 주거나, 답의 모양이 틀리거나, 연결�
   const failures: (() => Reply)[] = [
     () => ({ status: 500, body: { code: "INTERNAL_SERVER_ERROR", message: "서버에 문제가 생겼어요." } }),
     () => ({ status: 200, text: "not json" }),
-    () => ({ status: 200, body: { body: { ...values, inseamCm: 80 }, photoParts: ["shoulderCm"] } }),
     () => ({ status: 200, body: { body: { ...values, inseamCm: null }, photoParts: ["inseamCm"] } }),
     () => measureReply(["shoulderCm"], { ...values, shoulderCm: 300 }),
     () => ({ destroy: true }),
@@ -221,6 +302,56 @@ test("체형 서버가 500을 주거나, 답의 모양이 틀리거나, 연결�
     expect((await app.ask("GET", "/me", { cookie })).status).toBe(200);
   }
   expect(await me(cookie)).toEqual(profileBefore);
+});
+
+test("photoParts에 있는 부위의 값이 없거나 null이면 503이다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  const profileBefore = await me(cookie);
+  const cases: Reply[] = [
+    { status: 200, body: { body: { ...values, inseamCm: null }, photoParts: ["inseamCm"] } },
+    { status: 200, body: { body: { ...values, inseamCm: null, armLengthCm: null }, photoParts: ["armLengthCm"] } },
+    { status: 200, body: { body: { ...values, inseamCm: null }, photoParts: ["armLengthCm"] } },
+    { status: 200, body: { body: { ...values, inseamCm: null, thighGirthCm: null }, photoParts: ["thighGirthCm"] } },
+  ];
+  for (const each of cases) {
+    reply = () => each;
+    expect(await postPhotos(cookie)).toMatchObject({ status: 503, body: { code: "BODY_SERVER_UNAVAILABLE" } });
+  }
+  expect(await me(cookie)).toEqual(profileBefore);
+});
+
+test("윤곽의 배열이 20개가 아니면 503이다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  const profileBefore = await me(cookie);
+  for (const key of ["levels", "frontWidthCm", "sideDepthCm"] as const) {
+    reply = () => ({ status: 200, body: { ...example, outline: { ...example.outline, [key]: example.outline[key].slice(0, 19) } } });
+    expect(await postPhotos(cookie)).toMatchObject({ status: 503, body: { code: "BODY_SERVER_UNAVAILABLE" } });
+  }
+  expect(await me(cookie)).toEqual(profileBefore);
+});
+
+test("503일 때는 까닭만 warn으로 남기고 치수와 사진은 남기지 않는다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  const warnings = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+  try {
+    const cases: [Reply, string][] = [
+      [{ status: 500, body: { code: "INTERNAL_SERVER_ERROR", message: "서버에 문제가 생겼어요." } }, "bad_status"],
+      [{ status: 200, text: "not json" }, "bad_shape"],
+      [{ status: 200, body: { ...example, outline: { ...example.outline, levels: example.outline.levels.slice(0, 19) } } }, "bad_shape"],
+      [{ destroy: true }, "unreachable"],
+    ];
+    for (const [answer, reason] of cases) {
+      warnings.mockClear();
+      reply = () => answer;
+      expect(await postPhotos(cookie)).toMatchObject({ status: 503 });
+      expect(warnings.mock.calls).toEqual([[reason]]);
+    }
+  } finally {
+    warnings.mockRestore();
+  }
 });
 
 test("로그인하지 않으면 401", async () => {

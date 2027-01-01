@@ -192,3 +192,79 @@ def test_model_file_matches_measurement():
     for k, m in sizes.PHOTO_MODEL["models"].items():
         assert len(m["basic"]) == 4 and len(m["photo"]) == 2 * len(photo.WIDTHS) + 3
         assert set(sizes.PHOTO_MODEL["shift"][k]) == {"f", "m"}
+
+
+def test_limb_model_shape():
+    inseam, thigh = sizes.LIMB_MODEL["inseam"], sizes.LIMB_MODEL["thigh"]
+    assert len(inseam["info"]["coef"]) == 17 and inseam["info"]["mae"] > 0
+    assert len(inseam["photo"]["coef"]) == 5 and inseam["photo"]["mae"] > 0
+    assert len(thigh["info"]["coef"]) == 17 and thigh["info"]["mae"] > 0
+
+
+def test_limb_guess_ranges_and_thigh_grows_with_weight():
+    inseam, thigh = sizes.LIMB_MODEL["inseam"]["info"], sizes.LIMB_MODEL["thigh"]["info"]
+    for height in range(140, 201):
+        for female in (0.0, 1.0):
+            W, A = np.meshgrid(np.arange(30, 151), np.arange(18, 91))
+            W, A = W.ravel(), A.ravel()
+            bmi = W / (height / 100) ** 2
+            ok = (bmi >= 16) & (bmi <= 40)
+            W, A = W[ok], A[ok]
+            if not len(W):
+                continue
+            X = sizes.terms(np.c_[np.full(len(W), height), W, A, np.full(len(W), female)])
+            ins = inseam["intercept"] + X @ np.array(inseam["coef"])
+            th = thigh["intercept"] + X @ np.array(thigh["coef"])
+            assert ((ins >= 15) & (ins <= 250)).all(), (height, female)
+            assert ((th >= 0) & (th <= 300)).all(), (height, female)
+            for age in np.unique(A):
+                sel = A == age
+                order = np.argsort(W[sel])
+                assert (np.diff(th[sel][order]) > 0).all(), (height, female, age)
+
+
+def test_inseam_uses_photo_when_close():
+    basic = [163, 55, 28, True]
+    m = sizes.LIMB_MODEL["inseam"]
+    guess = float(m["info"]["intercept"] + np.dot(m["info"]["coef"], sizes.terms([basic])[0]))
+    leg = 60.0
+    want = guess + m["photo"]["intercept"] + np.dot(m["photo"]["coef"], [*basic, leg])
+    assert sizes.inseam(basic, leg) == round(want, 1)
+    assert sizes.inseam_mae() == m["photo"]["mae"]
+
+
+def test_inseam_limit_compared_before_rounding():
+    basic = [163, 55, 28, True]
+    m = sizes.LIMB_MODEL["inseam"]["photo"]
+    limit = m["limit"]
+    guess = float(sizes.LIMB_MODEL["inseam"]["info"]["intercept"]
+                  + np.dot(sizes.LIMB_MODEL["inseam"]["info"]["coef"], sizes.terms([basic])[0]))
+    base = m["intercept"] + np.dot(m["coef"][:4], basic)
+    # 0.04는 반올림한 값끼리 빼면 limit 이하로 보이는 경우다
+    for delta, kept in ((limit - 0.01, True), (limit, True), (limit + 0.01, False),
+                        (limit + 0.04, False), (-limit - 0.01, False)):
+        leg = (delta - base) / m["coef"][4]
+        got = sizes.inseam(basic, leg)
+        if kept:
+            assert got == round(guess + delta, 1)
+        else:
+            assert got is None
+
+
+def test_inseam_not_used_returns_none(monkeypatch):
+    monkeypatch.setitem(sizes.LIMB_MODEL["inseam"]["photo"], "use", False)
+    assert sizes.inseam([163, 55, 28, True], 60.0) is None
+
+
+@pytest.mark.parametrize("leg", [float("nan"), float("inf"), float("-inf")])
+def test_inseam_non_finite_is_none(leg):
+    assert sizes.inseam([163, 55, 28, True], leg) is None
+
+
+def test_thigh_guess_and_mae():
+    m = sizes.LIMB_MODEL["thigh"]["info"]
+    for basic in ([163, 55, 28, True], [170, 75, 28, False]):
+        want = float(m["intercept"] + np.dot(m["coef"], sizes.terms([basic])[0]))
+        assert sizes.thigh(basic) == round(want, 1)
+    assert sizes.thigh_mae() == m["mae"]
+    assert sizes.thigh([163, 55, 28, True]) != sizes.thigh([163, 55, 28, False])

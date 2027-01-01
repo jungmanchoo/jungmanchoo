@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Connection } from "../db.js";
-import type { BodyMeasurement, BodyProfile as SavedProfile } from "../generated/prisma/client.js";
+import { Prisma, type BodyMeasurement, type BodyProfile as SavedProfile } from "../generated/prisma/client.js";
 import { FitPreference, Sex } from "../generated/prisma/enums.js";
 import { type GuessedPart, guessCm } from "./size-model.js";
 
@@ -17,6 +17,17 @@ const info = z.object({
   weightKg: z.number("몸무게를 적어 주세요.").min(30, "몸무게는 30부터 180까지예요.").max(180, "몸무게는 30부터 180까지예요."),
   age: z.int("나이는 정수예요.").min(14, "나이는 14부터 100까지예요.").max(100, "나이는 14부터 100까지예요."),
 });
+export const outlineSchema = z.object({
+  levels: z.array(z.number().gt(0).lt(2)).length(20),
+  frontWidthCm: z.array(z.number().gt(0).lt(300)).length(20),
+  sideDepthCm: z.array(z.number().gt(0).lt(300)).length(20),
+});
+const savedPhotoOnlySchema = z.object({
+  info,
+  armLengthCm: z.number().gt(0).lt(300).nullable(),
+  thighGirthCm: z.number().gt(0).lt(300).nullable(),
+  outline: outlineSchema.nullable(),
+});
 export const bodySchema = z.object({
   info,
   body: z.object({ heightCm: cm, shoulderCm: cm, chestGirthCm: cm, waistGirthCm: cm, hipGirthCm: cm, inseamCm: cm }),
@@ -31,7 +42,16 @@ export const bodySchema = z.object({
 });
 export type BodyProfileInput = z.infer<typeof bodySchema>;
 /** docs/api.md 2번의 BodyProfile. photoParts는 body의 값이 사진으로 잰 값인 부위 */
-export type BodyProfile = BodyProfileInput & { photoParts: BodyPart[]; updatedAt: string };
+export type BodyProfile = BodyProfileInput & {
+  photoParts: BodyPart[];
+  /** 사진으로만 구한 값. 사진을 보낸 적이 없거나 저장된 info가 지금과 다르면 셋 다 null */
+  photoOnly: {
+    armLengthCm: number | null;
+    thighGirthCm: number | null;
+    outline: { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] } | null;
+  };
+  updatedAt: string;
+};
 
 /** 키와 몸무게로 짐작한 치수. 화면이 보여 준 값과 같게 web/src/features/fit/body.ts의 estimateBody와 같은 식을 쓴다. 고칠 때 함께 고친다. */
 function estimate(info: BodyProfileInput["info"]): Record<BodyPart, number> {
@@ -47,10 +67,15 @@ export async function saveBody(tx: Connection, userId: string, { info, body, mea
   const profile = { ...info, preference };
   const old = await tx.bodyProfile.findUnique({ where: { userId } });
   // 사진 치수는 그때의 성별, 키, 몸무게, 나이를 함께 써서 구한 값이라, 하나라도 바뀌면 맞지 않는다.
-  if (old && (Object.keys(info) as (keyof typeof info)[]).some((key) => old[key] !== info[key])) {
+  const infoChanged = !!old && (Object.keys(info) as (keyof typeof info)[]).some((key) => old[key] !== info[key]);
+  if (infoChanged) {
     await tx.bodyMeasurement.deleteMany({ where: { userId, source: "photo" } });
   }
-  await tx.bodyProfile.upsert({ where: { userId }, create: { userId, ...profile }, update: profile });
+  await tx.bodyProfile.upsert({
+    where: { userId },
+    create: { userId, ...profile },
+    update: infoChanged ? { ...profile, photoOnly: Prisma.DbNull } : profile,
+  });
 
   const next = [...new Set(measuredParts)].map((part) => ({ userId, part: partNames[part], source: "tape" as const, cm: body[part] }));
   // 값이 그대로인 줄은 남겨서 잰 때(measured_at)를 지킨다.
@@ -62,15 +87,21 @@ export async function saveBody(tx: Connection, userId: string, { info, body, mea
 }
 
 /** 부위마다 직접 잰 값, 사진으로 잰 값, 짐작한 값 순서로 먼저 있는 것을 준다. */
-export function toBodyProfile({ sex, heightCm, weightKg, age, preference, updatedAt }: SavedProfile, measurements: BodyMeasurement[]): BodyProfile {
+export function toBodyProfile({ sex, heightCm, weightKg, age, preference, updatedAt, photoOnly }: SavedProfile, measurements: BodyMeasurement[]): BodyProfile {
   const info = { sex, heightCm, weightKg, age };
   const find = (part: BodyPart, source: BodyMeasurement["source"]) => measurements.find((line) => line.part === partNames[part] && line.source === source)?.cm;
   const guessed = estimate(info);
   const body = Object.fromEntries(parts.map((part) => [part, find(part, "tape") ?? find(part, "photo") ?? guessed[part]])) as Record<BodyPart, number>;
   const measuredParts = parts.filter((part) => find(part, "tape") !== undefined);
+  const stored = savedPhotoOnlySchema.safeParse(photoOnly);
+  const saved =
+    stored.success && (Object.keys(info) as (keyof typeof info)[]).every((key) => stored.data.info[key] === info[key])
+      ? { armLengthCm: stored.data.armLengthCm, thighGirthCm: stored.data.thighGirthCm, outline: stored.data.outline }
+      : { armLengthCm: null, thighGirthCm: null, outline: null };
   return {
     info, body: { heightCm, ...body }, measuredParts, preference,
     photoParts: parts.filter((part) => !measuredParts.includes(part) && find(part, "photo") !== undefined),
+    photoOnly: saved,
     updatedAt: updatedAt.toISOString(),
   };
 }
