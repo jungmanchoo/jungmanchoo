@@ -126,6 +126,8 @@ model Product {
   price           Int
   /// 지금 파는 가격. 할인하지 않으면 price와 같습니다.
   salePrice       Int            @map("sale_price")
+  /// 두 가격의 돈. KRW, GBP처럼 세 글자입니다. KRW가 아니면 판매 중(selling)으로 바꿀 수 없습니다.
+  currency        String         @default("KRW")
   fabric          String         @default("")
   note            String         @default("")
   status          ProductStatus  @default(review)
