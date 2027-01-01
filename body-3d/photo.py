@@ -157,7 +157,8 @@ def ellipse(w, d):
 
 
 def measure(front, side, height):
-    """(부위별 타원 둘레 cm, WIDTHS 높이의 앞모습 너비와 옆모습 두께 cm, 앞모습 어깨 관절 사이 cm)"""
+    """(부위별 타원 둘레 cm, WIDTHS 높이의 앞모습 너비와 옆모습 두께 cm, 앞모습 어깨 관절 사이 cm,
+    앞모습의 골반에서 발목까지 관절 사이 cm)"""
     views = []
     for im, view in ((front, "front"), (side, "side")):
         im, mask, p = silhouette(im, view)
@@ -177,5 +178,9 @@ def measure(front, side, height):
         sizes = [[(s[2] - s[1]) / v[3] for s, v in zip(row, views)] for row in spans]
         i = int(choose([ellipse(*s) for s in sizes]))
         girths[key] = ellipse(*sizes[i])
-    shoulder_joint = float(np.hypot(*(views[0][2][11] - views[0][2][12])) / views[0][3])
-    return girths, widths, shoulder_joint
+    p = views[0][2]
+    shoulder_joint = float(np.hypot(*(p[11] - p[12])) / views[0][3])
+    # 골반-무릎-발목을 이은 길이의 좌우 평균. 식을 만들 때와 같아야 한다
+    leg = float(np.mean([np.hypot(*(p[hip] - p[knee])) + np.hypot(*(p[knee] - p[ankle]))
+                         for hip, knee, ankle in ((23, 25, 27), (24, 26, 28))]) / views[0][3])
+    return girths, widths, shoulder_joint, leg

@@ -9,6 +9,7 @@ GIRTHS = ("bust", "waist", "hips")
 SIZE_MODEL = json.loads((HERE / "size_model.json").read_text(encoding="utf-8"))
 PHOTO_MODEL = json.loads((HERE / "photo_model.json").read_text(encoding="utf-8"))
 SHOULDER_MODEL = json.loads((HERE / "shoulder_model.json").read_text(encoding="utf-8"))
+LIMB_MODEL = json.loads((HERE / "limb_model.json").read_text(encoding="utf-8"))
 # 식을 만든 사진 1,242장에서 가장 큰 차이가 2.18cm였다.
 SHOULDER_LIMIT = 2.5
 
@@ -63,3 +64,32 @@ def shoulder(basic, joint=None):
 def shoulder_mae(sex):
     """사진으로 잰 어깨너비의 평균 오차(cm)."""
     return SHOULDER_MODEL["f" if sex == "female" else "m"]["mae"]
+
+
+def _limb_value(model, basic):
+    return float(model["intercept"] + np.dot(model["coef"], terms([basic])[0]))
+
+
+def inseam(basic, leg):
+    """사진으로 구한 다리 안쪽 길이(cm). 사진 식을 쓰지 않거나 짐작과 너무 다르면 None."""
+    guess = _limb_value(LIMB_MODEL["inseam"]["info"], basic)
+    m = LIMB_MODEL["inseam"]["photo"]
+    value = guess + m["intercept"] + np.dot(m["coef"], [*basic, leg])
+    if not m["use"] or not np.isfinite(value) or abs(value - guess) > m["limit"]:
+        return None
+    return round(float(value), 1)
+
+
+def inseam_mae():
+    """사진으로 잰 다리 안쪽 길이의 평균 오차(cm)."""
+    return LIMB_MODEL["inseam"]["photo"]["mae"]
+
+
+def thigh(basic):
+    """기본 정보만 쓴 허벅지 둘레 짐작값(cm)."""
+    return round(_limb_value(LIMB_MODEL["thigh"]["info"], basic), 1)
+
+
+def thigh_mae():
+    """허벅지 둘레 짐작값의 평균 오차(cm)."""
+    return LIMB_MODEL["thigh"]["info"]["mae"]

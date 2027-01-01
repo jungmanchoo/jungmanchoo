@@ -1064,9 +1064,9 @@ type MeasureResult = {
     chestGirthCm: number;
     waistGirthCm: number;
     hipGirthCm: number;
-    inseamCm: number | null; // 15~250. 지금 체형 서버는 다음 PR까지 늘 null
+    inseamCm: number | null; // 15~250. 재지 못했으면 null
     armLengthCm: number | null;  // 지금은 늘 null
-    thighGirthCm: number | null; // 지금은 늘 null
+    thighGirthCm: number | null; // 지금은 늘 기본 정보로 짐작한 값
   };
   outline: Outline | null; // 사진으로 구한 윤곽. 없으면 null
   photoParts: (BodyPart | "armLengthCm" | "thighGirthCm")[]; // 사진을 써서 구한 부위. outline은 들어가지 않고, 여기에 없는 값은 기본 정보로 짐작한 값
@@ -1075,18 +1075,22 @@ type MeasureResult = {
     chestGirthCm: number;
     waistGirthCm: number;
     hipGirthCm: number;
+    inseamCm: number | null;
+    armLengthCm: number | null;
+    thighGirthCm: number | null;
   };
 };
 ```
 
 - `body`의 `inseamCm`은 `null`이거나 15~250cm입니다. 껄룩이 서버가 읽는 범위입니다.
 - `armLengthCm`, `thighGirthCm`, `outline`은 없거나 `null`이어도 됩니다. 너비, 두께, 길이는 0보다 크고 300보다 작고, `levels`는 0보다 크고 2보다 작으며 윤곽의 배열은 셋 다 20개입니다. `levels`는 어깨 관절이 0, 골반 관절이 1인 비율이고, `frontWidthCm`은 그 높이에서 앞모습의 너비, `sideDepthCm`은 옆모습의 두께입니다.
-- 팔과 허벅지는 칸만 만들고 지금은 늘 `null`입니다. 체형 서버는 다음 PR까지 `inseamCm`도 늘 `null`로 답합니다.
-- 사진을 쓰면 `photoParts`는 어깨, 가슴, 허리, 엉덩이입니다. 사진으로 구한 둘레가 짐작한 값과 7cm 넘게 다르면 사진을 잘못 잰 것으로 보고, 네 값을 모두 짐작한 값으로 주며 `photoParts`는 `[]`입니다. 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 주고, `photoParts`에서 어깨를 빼며 `errorCm.shoulderCm`은 `null`입니다. 이때 둘레는 사진으로 구한 값을 그대로 쓰고 `photoParts`에는 가슴, 허리, 엉덩이만 남습니다.
+- 팔은 칸만 만들고 지금은 늘 `null`입니다. 허벅지는 기본 정보로 짐작한 값이라 `photoParts`에 들어가지 않고, 쇼핑몰 서버는 저장하지 않습니다.
+- 사진으로 구한 다리 안쪽 길이가 기본 정보로 짐작한 값과 1.6cm 넘게 다르면 `inseamCm`과 `errorCm.inseamCm`은 `null`이고 `photoParts`에서 빠집니다. 둘레와 윤곽은 그대로 줍니다.
+- 사진을 쓰면 `photoParts`는 어깨, 가슴, 허리, 엉덩이, 다리 안쪽입니다. 사진으로 구한 둘레가 짐작한 값과 7cm 넘게 다르면 사진을 잘못 잰 것으로 보고, 어깨와 세 둘레를 모두 짐작한 값으로 주며 `photoParts`는 `[]`, `inseamCm`과 `outline`은 `null`입니다. 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 주고, `photoParts`에서 어깨를 빼며 `errorCm.shoulderCm`은 `null`입니다. 이때 나머지는 사진으로 구한 값을 그대로 씁니다.
 - `photoParts`에는 사진으로 구한 부위의 이름만 들어가고 `outline`은 넣지 않습니다. `photoParts`에 있는데 값이 없거나 `null`이면 쇼핑몰 서버는 모양이 틀린 것으로 보고 503 `BODY_SERVER_UNAVAILABLE`을 답합니다.
 - 쇼핑몰 서버는 `photoParts`에 있는 부위만 사진으로 잰 값(`photo`)으로 저장합니다.
 - 나이는 18~90세, 키는 140~200cm, 몸무게는 30~150kg만 받습니다.
-- 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다.
+- 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm, 다리 안쪽 1.4cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다.
 - 그래픽카드가 없으면 8코어로 10초쯤, 2코어로 19초쯤 걸리고 메모리를 2.7GB까지 씁니다(#78). 한 번에 한 사람씩 잽니다.
 - 사진은 메모리에서만 다루고, 답을 보내면 버립니다. 파일과 로그에 남기지 않습니다.
 - 손님 체형의 3D 파일(GLB)은 아직 주지 않습니다. 30일 발표에는 미리 정한 체형 10개를 씁니다.
