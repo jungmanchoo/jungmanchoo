@@ -308,12 +308,24 @@ rollback() {
   fi
 }
 
+# 손님의 요청처럼 앞단을 거쳐 서비스마다 물어본다. Docker는 계속 죽었다 켜지는 컨테이너도 켜져 있다고 하므로 상태가 아니라 답을 본다.
+# aws/stack.yml의 SiteFailures가 FAIL로 시작하는 줄을 센다. 배포가 끝난 상태는 바꾸지 않는다.
+report() {
+  local code=$? s url silent=
+  for s in $SERVICES; do
+    case $s in web) url=301/ ;; api) url=401/health ;; clerk) url=501/health ;; esac
+    curl -fsS -m 10 -o /dev/null "http://127.0.0.1:$url" 2>/dev/null || silent+=" $s"
+  done
+  [[ $code == 0 && -z $silent ]] || echo "FAIL 배포가 $code(으)로 끝났습니다. 답하지 않는 서비스:${silent:- 없음}"
+}
+
 command=${1:-run}
 if [[ $command != run && " web api clerk " != *" ${2:-} "* ]] || [[ ! $command =~ ^(run|rollback|retry|restart)$ ]]; then
   echo "사용법: $0 | $0 rollback web|api|clerk | $0 retry web|api|clerk | $0 restart web|api|clerk" >&2
   exit 2
 fi
 
+[[ $command != run ]] || trap report EXIT
 # 직접 실행하다 SSH가 끊겨도 바꾸던 것을 끝까지 마친다.
 trap '' HUP
 mkdir -p "$STATE_DIR"

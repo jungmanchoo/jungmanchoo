@@ -83,6 +83,84 @@ test("모든 behavior에 Gate가 붙어 있다", () => {
   assert.equal(gates, behaviors);
 });
 
+// 이름이 name인 자원의 줄들. 다음 자원이나 주석 앞까지다.
+const resource = (name) => stack.match(new RegExp(`^  ${name}:\\n((?:    .*\\n|\\n)+)`, "m"))[1];
+
+test("서버를 켜는 함수는 우리 CloudFront만 부르고, 이 서버를 켜는 것 말고는 하지 못한다", () => {
+  assert.match(resource("WakerUrl"), /AuthType: AWS_IAM,/);
+  assert.match(resource("WakerAccess"), /OriginAccessControlOriginType: lambda, SigningBehavior: always/);
+  assert.equal(stack.match(/Type: AWS::Lambda::Url\n/g).length, 1);
+  const allowed = [...stack.matchAll(/^  (\w+):\n    Type: AWS::Lambda::Permission\n/gm)].map(([, name]) => resource(name));
+  assert.deepEqual(allowed.map((text) => text.match(/Action: (.+)/)[1]).sort(), ["lambda:InvokeFunction", "lambda:InvokeFunctionUrl"]);
+  for (const text of allowed) {
+    assert.match(text, /^ +Principal: cloudfront\.amazonaws\.com$/m);
+    assert.match(text, /^ +SourceArn: !Sub "arn:aws:cloudfront::\$\{AWS::AccountId\}:distribution\/\$\{Site\}"$/m);
+  }
+  const role = resource("WakerRole");
+  // 다른 정책을 붙이거나 Action을 여러 줄로 적으면 아래에서 못 본다.
+  assert.doesNotMatch(role, /ManagedPolicyArns|NotAction|Action:\s*$/m);
+  assert.deepEqual([...role.matchAll(/Action: (\[[^\]]*\]|"[^"]*"|[^,}\n]+)/g)].map(([, value]) => value.replaceAll('"', "")), [
+    "sts:AssumeRole",
+    "ec2:StartInstances",
+    "cloudwatch:PutMetricData",
+    "[logs:CreateLogStream, logs:PutLogEvents]",
+  ]);
+  assert.ok(role.includes('"logs:PutLogEvents"], Resource: !GetAtt WakerLogs.Arn}\n'));
+  assert.match(role, /Action: "ec2:StartInstances", Resource: !Sub "arn:aws:ec2:[^"*]+:instance\/\$\{Server\}"\}/);
+  // 서명하지 않으면 함수가 403으로 막아 서버가 켜지지 않는다.
+  assert.match(stack, /^ +- Id: waker\n +DomainName: .*WakerUrl\.FunctionUrl.*\n +OriginAccessControlId: !Ref WakerAccess$/m);
+  // 손님의 쿠키와 글을 함수에 넘기지 않는다.
+  const [waking] = stack.match(/^ {10}- PathPattern: \/waking\n(?: {12}.*\n)+/m);
+  assert.match(waking, /AllowedMethods: \[GET, HEAD\]\n/);
+  assert.doesNotMatch(waking, /OriginRequestPolicyId/);
+});
+
+test("서버에 닿지 못할 때만 켜는 화면을 보여 주고 기억해 두지 않는다", () => {
+  const pages = stack.match(/^ +- \{ErrorCode: .*\}$/gm).map((line) => line.trim());
+  // 503은 api가 스스로 답하므로 넣으면 안 된다.
+  assert.deepEqual(pages, [502, 504].map((code) => `- {ErrorCode: ${code}, ResponseCode: 503, ResponsePagePath: /waking, ErrorCachingMinTTL: 0}`));
+});
+
+test("서버 안에서 전원을 꺼도 디스크가 지워지지 않는다", () => {
+  assert.match(resource("Server"), /^ +InstanceInitiatedShutdownBehavior: stop$/m);
+});
+
+/** 켜는 화면의 스크립트를 돌린다. answers는 주소마다 차례로 받을 상태이고, 마지막 것이 되풀이된다. */
+async function wait(address, answers, minutes = 1) {
+  const [, script] = resource("Waker").match(/<script>\n([\s\S]+?)<\/script>/);
+  const went = [], words = {}, timers = [];
+  let now = 0;
+  const url = new URL(address);
+  const run = new Function("location", "fetch", "setTimeout", "document", "Date", "AbortSignal", script);
+  run(
+    { pathname: url.pathname, href: url.href, reload: () => went.push("reload"), replace: (to) => went.push(to) },
+    async (to) => { const list = answers[to] ?? [0]; const status = list.length > 1 ? list.shift() : list[0]; if (!status) throw new TypeError("no answer"); return { status }; },
+    (next, after) => timers.push([next, after]),
+    { getElementById: (id) => (words[id] ??= {}) },
+    { now: () => now },
+    AbortSignal,
+  );
+  while (timers.length && now <= minutes * 60_000) { const [next, after] = timers.shift(); now += after; await next(); }
+  return { went, words, asking: timers.length > 0 };
+}
+
+test("켜는 화면은 서버가 답하면 보려던 주소를 다시 연다", async () => {
+  const page = "https://shop.example/products/1?a=b";
+  assert.deepEqual((await wait(page, { "/api/health": [503, 0, 200], [page]: [200] })).went, ["reload"]);
+  // 켜진 뒤에도 없는 주소면 404다. 기다리게 하지 않는다.
+  assert.deepEqual((await wait(page, { "/api/health": [200], [page]: [404] })).went, ["reload"]);
+  // api만 켜졌으면 더 기다린다.
+  const half = await wait(page, { "/api/health": [200], [page]: [503] });
+  assert.deepEqual([half.went, half.asking], [[], true]);
+  assert.deepEqual((await wait("https://shop.example/waking", { "/api/health": [200], "/": [200] })).went, ["/"]);
+});
+
+test("켜는 화면은 10분이 지나면 그만 묻고 알리라고 적는다", async () => {
+  const { went, words, asking } = await wait("https://shop.example/", {}, 15);
+  assert.deepEqual([went, asking], [[], false]);
+  assert.match(words.text.textContent, /관리자에게 알려 주세요/);
+});
+
 test("개발하는 동안 사진과 3D 파일은 CloudFront와 브라우저가 매번 바뀌었는지 묻는다", () => {
   const [photos] = stack.match(/^ {10}- PathPattern: \/photos\/\*\n(?: {12}.*\n)+/m);
   assert.match(photos, /CachePolicyId: !Ref PhotosCache\n +ResponseHeadersPolicyId: !Ref PhotosFresh\n/);
