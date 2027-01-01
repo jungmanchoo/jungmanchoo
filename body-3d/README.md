@@ -74,9 +74,13 @@ python -m pytest -q
 2. 어깨에서 골반 아래까지 20개 높이에서 앞모습의 너비와 옆모습의 두께를 잽니다.
 3. 키, 몸무게, 나이, 성별로 둘레를 짐작하고(`size_model.json`), 사진의 값으로 고칩니다(`photo_model.json`). 어깨너비는 사진 속 두 어깨 관절 사이를 함께 씁니다(`shoulder_model.json`).
 4. 짐작한 값과 7cm 넘게 다르면 사진을 버리고 짐작한 값을 줍니다(`sizes.py`). 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 쓰고 `photoParts`에서 뺍니다.
+5. 다리 안쪽 길이는 기본 정보로 짐작한 값을 앞모습의 골반, 무릎, 발목 관절 사이 길이로 고칩니다(`limb_model.json`). 짐작한 값과 1.6cm 넘게 다르면 `null`로 줍니다. 허벅지둘레는 짐작한 값만 주고, 팔 길이는 늘 `null`입니다.
+6. 2번에서 잰 20개 높이의 너비와 두께를 `outline`으로 줍니다.
 
-계산식은 `jungmanchoo/body-type-analysis` 레포에서 만들었습니다. `photo.py`의 `WIDTHS`를 바꾸면 그 레포에서 식을 다시 만들어야 합니다. 식은 BiRefNet으로 딴 윤곽으로 만들었고, 지금 쓰는 BiRefNet_lite와의 치수 차이는 1cm 안입니다(`docs/progress/2026-12-25-body-cpu-speed.md`).
+다리 값이 나쁘면 `limb_model.json`의 `inseam.photo.use`를 `false`로 바꾸고 이미지를 다시 만듭니다. 그러면 다리를 늘 `null`로 줍니다.
+
+다리와 허벅지 식은 무헌의 실험용 레포에서, 나머지 계산식은 `jungmanchoo/body-type-analysis` 레포에서 만들었습니다. `photo.py`의 `WIDTHS`를 바꾸면 그 레포에서 식을 다시 만들어야 합니다. 둘레와 어깨 식은 BiRefNet으로 딴 윤곽으로 만들었고, 지금 쓰는 BiRefNet_lite와의 치수 차이는 1cm 안입니다(`docs/progress/2026-12-25-body-cpu-speed.md`).
 
 ## 자료 출처
-- 사진 보정식과 어깨 식은 한국지능정보사회진흥원(NIA)의 사업결과인 [AI-Hub 자료](https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=560)로 학습했습니다. 이 출처를 함께 밝혀야 합니다.
-- 기본 정보로 둘레를 짐작하는 식은 [사이즈코리아](https://sizekorea.kr/) 8차 조사로 만들었습니다.
+- 사진 보정식과 어깨, 다리 식은 한국지능정보사회진흥원(NIA)의 사업결과인 [AI-Hub 자료](https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=560)로 학습했습니다. 이 출처를 함께 밝혀야 합니다.
+- 기본 정보로 둘레와 다리 안쪽 길이를 짐작하는 식은 [사이즈코리아](https://sizekorea.kr/) 8차 조사로 만들었습니다.

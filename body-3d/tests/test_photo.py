@@ -151,12 +151,41 @@ def test_measure_geometry(monkeypatch):
 
     monkeypatch.setattr(photo, "silhouette", fake)
     im = np.zeros((500, 1000, 3), np.uint8)
-    girths, widths, shoulder = photo.measure(im, im, 199.5)
+    girths, widths, shoulder, leg = photo.measure(im, im, 199.5)
     assert widths[0] == pytest.approx([40.0] * len(photo.WIDTHS))
     assert widths[1] == pytest.approx([20.0] * len(photo.WIDTHS))
     for k in ("bust", "waist", "hips"):
         assert girths[k] == pytest.approx(photo.ellipse(40, 20))
     assert shoulder == pytest.approx(30.0)
+    assert leg == pytest.approx((90.0 + 90.0) / 2.0)
+
+
+def test_measure_leg_is_front_diagonal_mean_and_ignores_side(monkeypatch):
+    front = np.zeros((420, 200), bool)
+    front[10:410, 60:140] = True
+    side = np.zeros((420, 200), bool)
+    side[10:410, 80:120] = True
+
+    def fake(side_knee_y):
+        def run(im, view):
+            if view == "front":
+                im_, mask, p = _view_data(30, front)
+                p[23], p[25], p[27] = (60, 200), (90, 290), (120, 400)
+                p[24], p[26], p[28] = (140, 200), (120, 300), (110, 380)
+            else:
+                im_, mask, p = _view_data(2, side)
+                p[25], p[26], p[27], p[28] = (80, side_knee_y), (120, side_knee_y), (70, 410), (130, 410)
+            return im_, mask, p
+        return run
+
+    monkeypatch.setattr(photo, "silhouette", fake(300))
+    im = np.zeros((420, 200, 3), np.uint8)
+    girths, widths, shoulder, leg = photo.measure(im, im, 199.5)
+    # z는 앞모습 행 높이 차 399 / 199.5 = 2. 왼쪽과 오른쪽을 각각 2D 거리로 더한 뒤 평균 낸다.
+    want = (np.hypot(30, 90) + np.hypot(30, 110) + np.hypot(20, 100) + np.hypot(10, 80)) / 2 / 2.0
+    assert leg == pytest.approx(want)
+    monkeypatch.setattr(photo, "silhouette", fake(100))
+    assert photo.measure(im, im, 199.5)[3] == pytest.approx(want)
 
 
 @pytest.mark.parametrize("bad_view", ["front", "side"])

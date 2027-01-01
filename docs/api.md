@@ -65,16 +65,19 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - 가입과 로그인은 두 명씩 처리하고 나머지는 온 순서대로 기다립니다. 처리 중이거나 기다리는 사람이 500명이면 그다음 사람에게 429 `TOO_MANY_REQUESTS`를 답합니다.
 - 체형은 가입한 뒤 `PUT /me/body`로 따로 보냅니다. 건너뛰면 `bodyProfile`이 `null`입니다.
 - 서버는 `body`에서 `measuredParts`에 있는 부위만 직접 잰 값으로 저장합니다. 나머지 부위의 숫자는 쓰지 않습니다. 화면이 받은 값을 그대로 다시 보내도 사진으로 잰 값이 바뀌지 않습니다.
-- `info`의 네 값(성별, 키, 몸무게, 나이) 가운데 하나라도 바뀌면 사진으로 잰 값을 모두 지웁니다. 사진 치수는 그 네 값을 함께 써서 구한 값이기 때문입니다. `preference`나 직접 잰 값만 바꾸면 남습니다.
+- `info`의 네 값(성별, 키, 몸무게, 나이) 가운데 하나라도 바뀌면 사진으로 잰 값과 `photoOnly`를 모두 지웁니다. 사진 치수는 그 네 값을 함께 써서 구한 값이기 때문입니다. `preference`나 직접 잰 값만 바꾸면 남습니다.
 - `measuredParts`에서 빠진 부위는 직접 잰 값을 지웁니다.
 - 답의 `body`는 부위마다 직접 잰 값, 사진으로 잰 값, 키와 몸무게로 짐작한 값 순서로 먼저 있는 것을 줍니다. 짐작한 값은 서버가 계산합니다. 화면의 `estimateBody`와 같은 식이고, 어깨와 둘레는 체형 분석 서버(`body-3d/`)가 사진 없이 짐작하는 식입니다. 다리 안쪽 길이는 키의 0.45배입니다.
 - `shoulderCm`은 양쪽 어깨뼈 바깥쪽 끝 사이를 곧게 잰 너비입니다. 옷의 어깨너비와 견줄 때는 4cm를 더합니다.
 - 키는 130~210cm, 몸무게는 30~180kg, 나이는 14~100세(정수)만 받습니다. 직접 잰 치수는 15~250cm만 받습니다. `body.heightCm`은 쓰지 않고 `info.heightCm`을 저장합니다.
 - `personalized`가 `false`면 추천에 치수를 쓰지 않습니다.
 - `POST /me/body/photos`는 저장된 `info`와 사진 두 장을 11번의 체형 분석 서버로 보내고, `photoParts`에 있는 부위만 `photo`로 저장합니다. 직접 잰 값(`measuredParts`)과 짐작한 값은 그대로 두고, `photoParts`에 없는 부위의 옛 `photo` 줄도 그대로 둡니다. 답은 200이고 `BodyProfile`입니다.
+- 다리 안쪽 길이는 `inseam` 부위에 `photo`로 저장합니다. 팔, 허벅지, 윤곽은 `body_profiles`의 `photo_only`에 `{ info, armLengthCm, thighGirthCm, outline }`으로 저장하고, 사진을 다시 잴 때마다 통째로 바꿉니다. `photoParts`에 없는 팔과 허벅지는 짐작한 값이라 `null`로 저장합니다.
+- `photoParts`에는 지금 네 부위와 `inseamCm`만 들어갑니다. `measuredParts`에 `armLengthCm`이나 `thighGirthCm`을 보내면 400입니다. `photoOnly`의 `armLengthCm`과 `thighGirthCm`은 지금은 늘 `null`입니다.
+- `photo_only`에 저장된 `info`가 지금과 다르거나 저장된 값이 읽히지 않으면 답의 `photoOnly`는 셋 다 `null`입니다. 사진을 보낸 적이 없어도 셋 다 `null`입니다.
 - 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
 - 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
-- 체형 서버에 닿지 못하거나, 60초 안에 답이 없거나, 답의 모양이 틀리면 503 `BODY_SERVER_UNAVAILABLE`입니다.
+- 체형 서버에 닿지 못하거나 60초 안에 답이 없으면 503 `BODY_SERVER_UNAVAILABLE`입니다. 400, 413, 422가 아닌 다른 상태나 답의 모양이 틀려도 503입니다. 이때 까닭만 `unreachable`, `bad_status`, `bad_shape` 가운데 하나로 로그에 `warn`을 남기고 치수와 사진은 남기지 않습니다.
 - 사진은 저장하지 않습니다. 사진과 치수는 로그에 남기지 않습니다.
 - 동시에 체형 서버의 답을 기다리는 요청은 5개까지 받습니다. 넘으면 429 `TOO_MANY_REQUESTS`입니다.
 
@@ -115,8 +118,14 @@ type BodyProfileInput = {
   measuredParts: BodyPart[]; // 직접 잰 부위
   preference: "snug" | "relaxed" | "oversized";
 };
+type Outline = { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] }; // 20개씩. levels는 어깨 관절이 0, 골반 관절이 1인 비율
 type BodyProfile = BodyProfileInput & {
-  photoParts: BodyPart[]; // body의 값이 사진으로 잰 값인 부위. measuredParts에도 여기에도 없으면 짐작한 값
+  photoParts: BodyPart[]; // body의 값이 사진으로 잰 값인 부위. measuredParts에도 여기에도 없으면 짐작한 값. 지금은 네 부위와 inseamCm만 들어감
+  photoOnly: {
+    armLengthCm: number | null; // 지금은 늘 null
+    thighGirthCm: number | null; // 지금은 늘 null
+    outline: Outline | null;    // 사진으로 구한 윤곽. 없으면 null
+  };
   updatedAt: string;
 };
 
@@ -1055,22 +1064,33 @@ type MeasureResult = {
     chestGirthCm: number;
     waistGirthCm: number;
     hipGirthCm: number;
-    inseamCm: null;   // 재지 못함
+    inseamCm: number | null; // 15~250. 재지 못했으면 null
+    armLengthCm: number | null;  // 지금은 늘 null
+    thighGirthCm: number | null; // 지금은 늘 기본 정보로 짐작한 값
   };
-  photoParts: BodyPart[]; // 사진을 써서 구한 부위. 여기에 없는 값은 기본 정보로 짐작한 값
+  outline: Outline | null; // 사진으로 구한 윤곽. 없으면 null
+  photoParts: (BodyPart | "armLengthCm" | "thighGirthCm")[]; // 사진을 써서 구한 부위. outline은 들어가지 않고, 여기에 없는 값은 기본 정보로 짐작한 값
   errorCm: {              // 평균 오차. 모르면 null
     shoulderCm: number | null;
     chestGirthCm: number;
     waistGirthCm: number;
     hipGirthCm: number;
+    inseamCm: number | null;
+    armLengthCm: number | null;
+    thighGirthCm: number | null;
   };
 };
 ```
 
-- 사진을 쓰면 `photoParts`는 어깨, 가슴, 허리, 엉덩이입니다. 사진으로 구한 둘레가 짐작한 값과 7cm 넘게 다르면 사진을 잘못 잰 것으로 보고, 네 값을 모두 짐작한 값으로 주며 `photoParts`는 `[]`입니다. 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 주고, `photoParts`에서 어깨를 빼며 `errorCm.shoulderCm`은 `null`입니다. 이때 둘레는 사진으로 구한 값을 그대로 쓰고 `photoParts`에는 가슴, 허리, 엉덩이만 남습니다.
+- `body`의 `inseamCm`은 `null`이거나 15~250cm입니다. 껄룩이 서버가 읽는 범위입니다.
+- `armLengthCm`, `thighGirthCm`, `outline`은 없거나 `null`이어도 됩니다. 너비, 두께, 길이는 0보다 크고 300보다 작고, `levels`는 0보다 크고 2보다 작으며 윤곽의 배열은 셋 다 20개입니다. `levels`는 어깨 관절이 0, 골반 관절이 1인 비율이고, `frontWidthCm`은 그 높이에서 앞모습의 너비, `sideDepthCm`은 옆모습의 두께입니다.
+- 팔은 칸만 만들고 지금은 늘 `null`입니다. 허벅지는 기본 정보로 짐작한 값이라 `photoParts`에 들어가지 않고, 쇼핑몰 서버는 저장하지 않습니다.
+- 사진으로 구한 다리 안쪽 길이가 기본 정보로 짐작한 값과 1.6cm 넘게 다르면 `inseamCm`과 `errorCm.inseamCm`은 `null`이고 `photoParts`에서 빠집니다. 둘레와 윤곽은 그대로 줍니다.
+- 사진을 쓰면 `photoParts`는 어깨, 가슴, 허리, 엉덩이, 다리 안쪽입니다. 사진으로 구한 둘레가 짐작한 값과 7cm 넘게 다르면 사진을 잘못 잰 것으로 보고, 어깨와 세 둘레를 모두 짐작한 값으로 주며 `photoParts`는 `[]`, `inseamCm`과 `outline`은 `null`입니다. 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 주고, `photoParts`에서 어깨를 빼며 `errorCm.shoulderCm`은 `null`입니다. 이때 나머지는 사진으로 구한 값을 그대로 씁니다.
+- `photoParts`에는 사진으로 구한 부위의 이름만 들어가고 `outline`은 넣지 않습니다. `photoParts`에 있는데 값이 없거나 `null`이면 쇼핑몰 서버는 모양이 틀린 것으로 보고 503 `BODY_SERVER_UNAVAILABLE`을 답합니다.
 - 쇼핑몰 서버는 `photoParts`에 있는 부위만 사진으로 잰 값(`photo`)으로 저장합니다.
 - 나이는 18~90세, 키는 140~200cm, 몸무게는 30~150kg만 받습니다.
-- 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다.
+- 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm, 다리 안쪽 1.4cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다. 다리는 한 명만 견줬고 2~4cm 길게 나왔습니다.
 - 그래픽카드가 없으면 8코어로 10초쯤, 2코어로 19초쯤 걸리고 메모리를 2.7GB까지 씁니다(#78). 한 번에 한 사람씩 잽니다.
 - 사진은 메모리에서만 다루고, 답을 보내면 버립니다. 파일과 로그에 남기지 않습니다.
 - 손님 체형의 3D 파일(GLB)은 아직 주지 않습니다. 30일 발표에는 미리 정한 체형 10개를 씁니다.
@@ -1088,7 +1108,7 @@ type MeasureResult = {
 
 413과 422의 `details`는 `{ view: "front" | "side" | null }`입니다. 어느 사진 때문인지 모르면 `null`입니다.
 
-사진으로 잰 값은 직접 잰 값과 따로 저장하고, 2번의 `photoParts`로 알려 줍니다. `measuredParts`에는 넣지 않습니다.
+사진으로 잰 값은 직접 잰 값과 따로 저장하고, 2번의 `photoParts`로 알려 줍니다. `measuredParts`에는 넣지 않습니다. 다리 안쪽 길이는 `inseam` 부위에 저장하고, 팔, 허벅지, 윤곽은 `photoOnly`에 저장합니다.
 
 ## 12. 3D (은기 님, 동환 님이 채울 칸)
 
@@ -1150,7 +1170,7 @@ type BodyModel = {
 
 | 채울 것 | 답 |
 |---|---|
-| 옷 만들기를 부탁하는 주소와 메서드 | (초안) 쇼핑몰 서버가 3D 서버에 `POST /garments`로 부탁하고 `{ id }`를 바로 받음(202). 지금 있는 코드는 내 컴퓨터에서만 열리는 `POST /make` |
+| 옷 만들기를 부탁하는 주소와 메서드 | (초안) 쇼핑몰 서버가 3D 서버에 `POST /garments`로 부탁하고 `{ id }`를 바로 받음(202). 아직 없음. 지금은 사람이 명령어로 만들어 S3에 올림 |
 | 꼭 필요한 값(사진, 치수, 원단) | 필수: 옷만 나온 앞면 사진, 옷 종류, 성별, 사이즈별 치수. 선택: 뒷면 사진(없으면 앞면으로 대신함), 혼용률, 무게(g/m²) |
 | 다 됐을 때 알려 주는 방법 | (초안) 쇼핑몰 서버가 2초마다 `GET /garments/:id`로 확인. 답은 `ModelState` |
 | 결과 파일의 형식과 나누는 단위(상품마다, 사이즈마다, 색마다) | GLB. 체형, 상품, 색, 사이즈마다 하나. 착용감 값은 `.bin` 파일로 따로 줌 |
@@ -1158,6 +1178,52 @@ type BodyModel = {
 | 화면이 옷을 입히려면 `Body` 말고 더 필요한 값 | 성별, 손님 체형의 3D 파일(GLB). 체형 분석이 만든 것을 씀 |
 | 핏 결과(여유, 압력)를 주는지, 어떤 모양인지 | 줌. 여유는 부위마다 `{ garment, body, ease }`(cm). 압력은 옷의 점마다 kPa 값이고 서기, 걷기, 계단, 앉기, 뛰기로 나뉨. 상의, 바지, 원피스에 있음. 상품 화면에는 아직 보내지 않고 `/fitting/` 화면이 직접 읽음 |
 | 이 표의 담당 | 은기(3D 옷, 핏, 압력), 동환(사진과 치수를 3D로 넘기기) |
+
+### 피팅 서버: 내 치수로 옷 입히기
+
+손님의 치수로 몸을 만들고 그 몸에 옷을 입힌 GLB를 줍니다. 코드는 `3D_graphics` 저장소의 `pipeline.py serve`입니다. 아래는 2027-01-01에 셔츠, 재킷, 바지 한 벌씩 불러 보고 적었습니다. 쇼핑몰 서버와는 아직 잇지 않았습니다.
+
+```
+GET /fit?product=&size=&gender=&height=&weight=&waist=     FitResult (200)
+GET /asset/:file                                           GLB (200)
+```
+
+| 값 | 필수 | 설명 |
+|---|---|---|
+| `product` | O | 3D 옷의 번호(`satur_4727`). 상품의 UUID가 아님. S3의 `products.json`에서 그 상품의 `garment` |
+| `size` | O | 치수표의 사이즈. `S(28)`처럼 적은 것은 `S-28` |
+| `gender` | O | `f` 여자, `m` 남자, `k` 아동 |
+| `height`, `weight` | O | 키 140~200cm, 몸무게 35~160kg. 아동은 100~165cm, 14~70kg |
+| `waist` | | 허리둘레 50~150cm. 없으면 키와 몸무게로 어림함 |
+
+```ts
+type FitResult = {
+  product: string; name: string; size: string;
+  version: number;           // 옷을 고쳐 다시 만들 때마다 오름
+  body: string;              // "167cm/57kg"
+  glb: string;               // "/asset/….glb". 몸과 옷이 함께 들어 있음
+  fit: Record<string, { garment: number; body: number; ease: number }>; // 부위마다 옷, 몸, 여유(cm)
+  notes: string[];           // 만드는 사람이 보는 글. 손님에게 보여 주지 않음
+  cached: boolean;           // 전에 만들어 둔 것이면 true
+  outdated: boolean; message: string;
+  avatar_new: boolean; avatar_seconds: number; garment_seconds: number;
+};
+```
+
+- **걸리는 시간:** 코어 2개에서 새 몸에 입힐 때 38초, 같은 몸의 다른 사이즈가 23초, 만들어 둔 것이 0.01초였습니다(셔츠). 만들어 둔 몸에 입힐 때 재킷은 16초, 바지는 6초였습니다. 다 만들 때까지 답하지 않으므로 기다리는 시간을 60초보다 길게 둡니다.
+- **한 번에 하나:** 요청을 차례로 처리합니다. 둘이 함께 부르면 두 번째는 앞의 것이 끝난 뒤에 시작합니다.
+- **틀린 값:** 400과 `{ error: "없는 사이즈: XS (가능: M, L, XL, 2XL)" }`. 여자 옷을 남자 몸에 부르면 400과 `{ error: "이 상품은 f 전용" }`입니다. 남자 옷을 여자 몸에 불러도 같습니다. 이 서버의 오류에는 아직 `code`가 없습니다. 쇼핑몰 서버가 맞춰서 바꿉니다. 없는 파일은 404입니다.
+- **개인 정보:** 치수가 주소에 들어가므로 로그에 남을 수 있습니다. 손님에게 열기 전에 `POST`의 본문으로 바꿉니다.
+- **이을 때 할 것:** 지금은 그 컴퓨터 안(`127.0.0.1`)에서만 열리고 로그인 확인이 없습니다. 밖에 바로 열지 말고, 쇼핑몰 서버가 로그인한 손님의 치수로 부르고 답을 전합니다.
+
+아직 안 되는 것은 아래와 같습니다.
+
+| 안 되는 것 | 지금은 |
+|---|---|
+| 가슴, 엉덩이, 어깨, 다리와 팔 길이, 높이마다 잰 너비와 두께로 몸 맞추기 | 키, 몸무게, 허리만 씀 |
+| 새로 만든 몸의 착용감(압력) | `fit`의 여유만 줌. 압력은 미리 만든 체형에만 있음 |
+| 판매자가 올린 사진으로 바로 옷 만들기 | 사람이 `from_db.py`와 `pipeline.py sync`로 만듦 |
+| 후드, 가디건, 블라우스, 원피스를 DB에서 가져와 만들기 | 건너뜀 |
 
 ## 13. 파일 올리기
 
