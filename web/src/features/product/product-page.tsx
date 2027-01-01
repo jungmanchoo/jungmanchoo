@@ -21,7 +21,7 @@ import { sitAdvice } from "@/features/fit/sit-fit";
 import { type AvatarGroup, AvatarView } from "@/features/fit/avatar-view";
 import { FittingLink } from "@/features/fit/fitting-link";
 import { pairWith } from "@/features/fit/dress-up";
-import { type Fitting, isSimilar, useFitting, useLists } from "@/features/fit/fitting-list";
+import { type Fitting, isSimilar, useFitting, useLists, waitFor3d } from "@/features/fit/fitting-list";
 import { pickScene, rooms } from "@/features/fit/scene";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { Magnifier } from "@/features/fit/magnifier";
@@ -284,8 +284,11 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
   const inCart = add.isSuccess && cart?.some((line) => line.product.id === product.id);
   const isSoldOut = left === 0;
 
+  /** 고른 사이즈와 색을 서버에 알린다. 피팅 서버가 이것을 보고 손님의 몸에 그 옷부터 입힌다. 알리지 못해도 고르는 일은 그대로 된다. */
+  const askFitting = (size: Size, colorName: string) => { if (member) { waitFor3d(); void api.tryProduct({ productId: product.id, size, colorName, hemCutCm: 0 }).catch(() => {}); } };
   const pickSize = (next: Size) => {
     useClerk.getState().pickSize(product.id, next);
+    askFitting(next, colorName);
     if (next === size) return;
     if (next !== shownSize) setLastSize(shownSize);
     setPickedSize(next);
@@ -298,7 +301,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
     add.mutate(chosen, { onSuccess: () => navigator.vibrate?.(10) });
   };
   // 상의를 고르면 겉옷을 벗겨야 고른 옷이 보인다.
-  const tryOn = () => { const slot = slotOf(kind); wear(slot, chosen); if (slot === "top") wear("outer", null); router.push("/closet"); };
+  const tryOn = () => { askFitting(shownSize, colorName); const slot = slotOf(kind); wear(slot, chosen); if (slot === "top") wear("outer", null); router.push("/closet"); };
   const startJoin = () => { set({ returnTo: `/products/${product.id}` }); router.push("/join"); };
 
   // 살 수 있고 몸에 맞으면 담기를 진하게 보여 준다. 입어 보기는 늘 파란색이다.
@@ -312,7 +315,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
         : isSoldOut ? <Button tone="yellow" aria-pressed={!!waiting} onClick={() => setWaiting(waiting ? "" : "yes")} className="flex-1 whitespace-nowrap !px-3">{waiting ? <><Check size={20} />알림 신청 완료</> : "재입고 알림 신청"}</Button>
         : <Button tone={canBuy ? "dark" : "line"} disabled={add.isPending} onClick={putInCart} className="flex-1 whitespace-nowrap !px-3">{misfit ? "그래도 담기" : reserve ? "예약해서 담기" : "장바구니에 담기"}</Button>}
       {member
-        ? <Button tone="wear" onClick={tryOn} className="flex-1 !px-3 leading-tight"><span><span className="whitespace-nowrap">내 옷장에서</span> <span className="whitespace-nowrap">{avatar?.garment && "3D로 "}입어 보기</span></span></Button>
+        ? <Button tone="wear" onClick={tryOn} className="flex-1 !px-3 leading-tight"><span className="whitespace-nowrap">가상 피팅룸 가기</span></Button>
         : <Button tone="wear" onClick={startJoin} className="flex-1 whitespace-nowrap !px-3">내 몸에 입혀 보기</Button>}
     </>
   );
@@ -369,7 +372,7 @@ function ProductDetail({ product, stock, viewerCount, similarBodies }: Detail) {
             {askedSize && <p role="alert" className="mt-2 font-bold text-alert">사이즈를 골라 주세요.</p>}
             {misfit && <p role="status" className="mt-2 font-bold text-alert">{size} 사이즈는 {problemOf(misfit)}.{best.wearable && <button type="button" onClick={() => pickSize(best.garment.size)} className="ml-2 min-h-11 text-ink underline underline-offset-4">{best.garment.size} 고르기</button>}</p>}
           </fieldset>
-          <div className="mt-5" data-clerk={`color:${colorName}`}><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
+          <div className="mt-5" data-clerk={`color:${colorName}`}><Choices legend="색" value={colorName} onChange={(value) => { setColorName(value); if (size) askFitting(size, value); add.reset(); }} options={product.colors.map(({ name }) => ({ value: name, label: name }))} /></div>
           {add.error && <p role="alert" className="mt-4 rounded-xl border-2 border-alert px-4 py-3 font-bold">담지 못했어요. {add.error.message}</p>}
           <div className="mt-6 flex gap-2 max-lg:hidden">{actions}</div>
           <MoreActions product={product} />
