@@ -87,7 +87,7 @@ const HP={1:[1,2,3,4],2:[5,6,7,8],3:[9,10,11,12],4:[13,14,15,16],5:[17,18,19,20]
 const palm=(w,i,k)=>{const y=i.clone().add(k).multiplyScalar(.5).sub(w).normalize(),x=i.clone().sub(k);x.addScaledVector(y,-x.dot(y)).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))};
 // 손목은 아래팔을 기준으로 돌린다. 손 사진과 아바타의 팔은 때가 달라서, 손의 방향을 그대로 쓰면 팔이 빨리 움직일 때 손만 뒤처져 꺾인다.
 // 손바닥이 뒤집히는 회전은 사람처럼 아래팔 전체가 나눠 돌고, 손목은 사람이 굽힐 수 있는 만큼만 굽힌다
-const FLEX=65*R,SIDE=25*R,ROLL=150*R;
+const FLEX=65*R,SIDE=25*R,ROLL=210*R;
 export function camHands(A,m,dt,arm){const H=A.hands_;if(!H)return;const B=A.body.skeleton,W=H.wr??=["L","R"].map((s,n)=>{const g=n=>B.bones.findIndex(q=>clean(q.name)===n),i=g("wrist"+s),P=n=>{const k=g(n);return k<0?null:V().setFromMatrixPosition(B.boneInverses[k].clone().invert())};if(i<0||!P("finger21"+s)||!P("finger51"+s))return null;
     const w=P("wrist"+s),bend={};for(let f=1;f<=5;f++){const c=[f>1?w:P("finger11"+s),P(`finger${f}${f>1?1:2}${s}`),P(`finger${f}${f>1?2:3}${s}`),f>1?P(`finger${f}3${s}`):null];const a=(p,q,r)=>p&&q&&r?q.clone().sub(p).angleTo(r.clone().sub(q)):0;bend[f]=f>1?[0,a(c[0],c[1],c[2]),a(c[1],c[2],c[3]),a(c[1],c[2],c[3])]:[0,0,a(c[0],c[1],c[2]),0]}
     const l=A.limbs[6+n],low=B.bones[g("lowerarm02"+s)]??null,bq=k=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(B.boneInverses[k].clone().invert())),pq=bq(B.bones.indexOf(B.bones[i].parent));
@@ -100,7 +100,7 @@ export function camHands(A,m,dt,arm){const H=A.hands_;if(!H)return;const B=A.bod
         // 굽힘은 손바닥 폭을 축으로, 옆으로 꺾임은 손바닥에 수직인 축으로 나눠 각각 막는다
         const S=2*Math.acos(Math.min(1,sw.w)),r=Math.sin(S/2)>1e-4?V(sw.x,sw.y,sw.z).multiplyScalar(S/Math.sin(S/2)):V(),xw=V(1,0,0).applyQuaternion(h.palm0).applyQuaternion(tw).addScaledVector(a,0);xw.addScaledVector(a,-xw.dot(a)).normalize();const zw=a.clone().cross(xw),fl=r.dot(xw),sd=r.dot(zw),e=Math.hypot(fl/FLEX,sd/SIDE);
         // 사람 손목으로 될 수 없는 모양이면 잘못 읽은 것이다. 세 번 이어질 때만 막은 값으로 따라간다
-        const wrong=e>1.6;if(!wrong||++h.odd>2){if(!wrong)h.odd=0;const q=1/Math.max(1,e);h.to={fl:fl*q,sd:sd*q,roll:T.MathUtils.clamp(roll,-ROLL,ROLL)};h.xw=V(1,0,0).applyQuaternion(h.palm0);h.xw.addScaledVector(a,-h.xw.dot(a)).normalize()}}
+        const wrong=e>1.6;if(!wrong||++h.odd>2){if(!wrong)h.odd=0;const q=1/Math.max(1,e);h.to={fl:fl*q,sd:sd*q,roll:T.MathUtils.clamp(roll+2*Math.PI*Math.round(((h.q?.roll??0)-roll)/(2*Math.PI)),-ROLL,ROLL)/* 반 바퀴 근처에서는 읽은 각도가 +180도와 -180도를 오간다. 지금 손목 각도와 가까운 쪽으로 읽어야 손이 반대로 돌지 않는다 */};h.xw=V(1,0,0).applyQuaternion(h.palm0);h.xw.addScaledVector(a,-h.xw.dot(a)).normalize()}}
         for(let f=1;f<=5;f++){const I=HP[f],a=(x,y,z)=>v[y].clone().sub(v[x]).angleTo(v[z].clone().sub(v[y])),g=f>1?[0,a(0,I[0],I[1]),a(I[0],I[1],I[2]),a(I[1],I[2],I[3])]:[0,0,a(1,2,3),a(2,3,4)];h.t??={};h.t[f]=g.map((x,j)=>T.MathUtils.clamp(x-h.bend[f][j],-.15,1.75))}}
       const e=1-Math.exp(-dt*9);if(h.to){h.q??={fl:0,sd:0,roll:0};for(const c of["fl","sd","roll"])h.q[c]+=(h.to[c]-h.q[c])*e}for(let f=1;f<=5;f++)h.c[f]=h.t[f].map((x,j)=>{const o=h.c[f]?.[j]??0;return o+(x-o)*e})}
     if(h.q){const a=h.ax,q=(x,y)=>new T.Quaternion().setFromAxisAngle(x,y),part=h.low?.5:0,r1=q(a,h.q.roll*h.k*part),r2=q(a,h.q.roll*h.k*(1-part)),z=a.clone().cross(h.xw),b=h.xw.clone().multiplyScalar(h.q.fl*h.k).addScaledVector(z,h.q.sd*h.k),L=b.length(),bendQ=L>1e-5?q(b.multiplyScalar(1/L),L):new T.Quaternion();
