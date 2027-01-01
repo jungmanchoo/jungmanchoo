@@ -100,11 +100,11 @@ class Waker(unittest.TestCase):
         self.assert_page(answer)
         self.assertIsNone(raised)
 
-    def test_새벽_예약이_켜면_조용히_끝난다(self):
+    def test_아침_예약이_켜면_조용히_끝난다(self):
         _, raised, counted = self.call(SCHEDULE)
         self.assertEqual((raised, counted), (None, []))
 
-    def test_새벽_예약이_켜지_못하면_세고_오류로_끝나_다시_불린다(self):
+    def test_아침_예약이_켜지_못하면_세고_오류로_끝나_다시_불린다(self):
         for code in ("IncorrectInstanceState", "InsufficientInstanceCapacity"):
             with self.subTest(code=code):
                 error = Refused(code)

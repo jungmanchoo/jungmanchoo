@@ -465,7 +465,7 @@ Resources:
 
 
           def handler(event, context):
-              # 새벽 예약만 이 값을 보낸다. 손님의 요청은 함수 주소가 정해진 모양으로 감싸서 흉내 낼 수 없다.
+              # 아침 예약만 이 값을 보낸다. 손님의 요청은 함수 주소가 정해진 모양으로 감싸서 흉내 낼 수 없다.
               scheduled = event.get("source") == "schedule"
               try:
                   boto3.client("ec2", config=CONFIG).start_instances(InstanceIds=[os.environ["SERVER"]])
