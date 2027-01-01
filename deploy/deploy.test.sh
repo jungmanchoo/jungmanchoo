@@ -578,6 +578,12 @@ code() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
 expect no-viewer "$(code http://127.0.0.1:8480/)-$(code -H 'CloudFront-Viewer-Address: x' http://127.0.0.1:8480/)" 400-400
 expect photos "$(code -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' http://127.0.0.1:8480/photos/a.jpg)" 404
 head -c 7000000 /dev/zero > "$work/big"; expect big "$(code -H 'CloudFront-Viewer-Address: 203.0.113.7:4321' --data-binary @"$work/big" http://127.0.0.1:8480/api/me/body/photos)" 413
+# idle.sh가 보는 기록. idle.sh가 보내는 요청을 그대로 보낸다.
+front_log() { docker logs jungmanchoo-test-front-1 2>/dev/null; }
+before=$(front_log | grep -cx visit); seen http://127.0.0.1:8480/products/1 > /dev/null; expect visit "$(($(front_log | grep -cx visit) - before))" 1
+probe=$(grep -o "curl .*/idle-probe" "$here/aws/idle.sh" | sed 's/127.0.0.1\/idle/127.0.0.1:8480\/idle/'); before=$(front_log | grep -cx visit)
+bash -c "$probe"; expect probe-code "$?" 0; expect probe "$(front_log | tail -1)-$(($(front_log | grep -cx visit) - before))" probe-0
+expect no-address "$(front_log | grep -c -e 203.0.113.7 -e products)" 0
 expect certificate "$(aws config --format json | jq -c '[.services[]|select(.environment.NODE_EXTRA_CA_CERTS=="/rds.pem" and any(.volumes[];.target=="/rds.pem"))]|length')" 4
 expect clerk-shop "$(aws config --format json | jq -r '.services["clerk-a"].environment.SHOP_API_URL')" "http://front:4000"
 docker rm -f jungmanchoo-test-fake > /dev/null; aws down -v > /dev/null 2>&1

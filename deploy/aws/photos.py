@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S3의 원본(original/)을 줄여 small/에 같은 이름으로 넣습니다. CloudFront는 small에서 먼저 찾습니다.
 
-webp는 1분마다 돌며 새 파일을 줄이고 치우는 일을 합니다. avif는 새벽에 돌며 WebP로 넣은 사진을 AVIF로 바꿉니다.
+webp는 1분마다 돌며 새 파일을 줄이고 치우는 일을 합니다. avif는 23시 10분에 돌며 WebP로 넣은 사진을 AVIF로 바꿉니다.
 왜 이렇게 하는지는 docs/specs/aws.md와 docs/specs/photo-formats.md에 있습니다.
 
 사용법: BUCKET=버킷 photos.py webp|avif [models.json을 둘 폴더]

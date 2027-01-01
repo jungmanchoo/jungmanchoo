@@ -61,7 +61,7 @@ sudo docker compose -f /srv/jungmanchoo/compose.yml up -d --no-deps --wait front
 ```
 
 ### 발표할 때 자동 배포 끄기
-발표하는 동안 화면이 새 버전으로 바뀌지 않게 자동 배포를 끕니다.
+발표하는 동안 화면이 새 버전으로 바뀌지 않게 자동 배포를 끕니다. AWS 서버에서는 자동 멈춤부터 끕니다([`aws/README.md`](aws/README.md)의 "서버 멈추고 켜기"). 서버가 멈췄다 켜지면 자동 배포도 다시 켜지기 때문입니다.
 
 ```bash
 # 끄기
@@ -168,7 +168,7 @@ sudo systemctl enable --now jungmanchoo-photos@webp.timer jungmanchoo-photos@avi
 ```
 
 ### 백업 되돌리기
-백업은 매일 새벽 3시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
+백업은 매일 23시에 앱 서버에 만들고 14일 동안 둡니다. 껄룩이의 옷(`clerk` schema)은 다시 넣을 수 있어서 백업하지 않습니다. 임시 데이터베이스에 먼저 복원해서 확인합니다. DB 서버로 백업 파일을 옮긴 뒤 실행합니다.
 
 ```bash
 sudo docker exec jungmanchoo-db createdb -U postgres -O team restore_test

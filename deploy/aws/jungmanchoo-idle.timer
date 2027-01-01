@@ -1,0 +1,9 @@
+[Unit]
+Description=Check every 5 minutes whether this server can stop
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
