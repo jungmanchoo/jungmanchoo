@@ -109,7 +109,10 @@ function choose(lists: Lists, product: Product, member: Member | null): Fitting 
   };
 }
 
-const useLists = () => useQuery({ queryKey: ["fitting-list"], queryFn: load, staleTime: Infinity, retry: false });
+/** 사이즈를 고르면 그 옷을 손님의 몸에 입히기 시작한다. 다 되면 저절로 나오게 3분(임시 값) 동안만 목록을 5초마다 다시 읽는다. */
+let waitsUntil = 0;
+export const waitFor3d = () => { waitsUntil = Date.now() + 180_000; };
+const useLists = () => useQuery({ queryKey: ["fitting-list"], queryFn: load, staleTime: Infinity, retry: false, refetchInterval: () => (Date.now() < waitsUntil ? 5000 : false) });
 
 /** 이 손님에게 보여 줄 3D. 목록을 읽는 동안은 undefined, 서버에 3D가 없으면 null */
 export function useFitting(product: Product, member: Member | null): Fitting | null | undefined {
