@@ -304,7 +304,7 @@ function footLock(dt){const L=A.limbs,sc=A.scale,P=[0,1].map(q=>{const a=L[q].bo
     const on=plantOn&&step===2&&f.sp<(f.at?.16:.09)&&p.y-low<.05*sc;if(on){f.at??=p.clone().add(f.e).setY(0);f.e.set(f.at.x-p.x,0,f.at.z-p.z);if(f.e.length()>.12*sc){f.e.setLength(.12*sc);f.at.copy(p).add(f.e).setY(0)}}else{f.at=null;f.e.multiplyScalar(Math.exp(-dt*9))}
     if(f.e.lengthSq()<1e-8)continue;const A1=L[q],B1=L[q+2],l1=A1.len*sc,l2=B1.len*sc,to=p.clone().add(f.e).sub(a),D=T.MathUtils.clamp(to.length(),.3*(l1+l2),(l1+l2)*.9995),u=to.normalize(),pole=A1.cur.clone().addScaledVector(u,-A1.cur.dot(u));if(pole.lengthSq()<1e-5)pole.copy(V(0,0,1).applyQuaternion(A.root.quaternion)).addScaledVector(u,-pole.dot(u));pole.normalize();
     const c=(l1*l1+D*D-l2*l2)/(2*l1*D),h=Math.sqrt(Math.max(0,1-c*c));A1.free=A1.cur.clone();B1.free=B1.cur.clone();A1.cur=u.clone().multiplyScalar(c).addScaledVector(pole,h).normalize();B1.cur=u.multiplyScalar(D).addScaledVector(A1.cur,-l1).normalize();
-    for(const l of[A1,B1]){const r=A.root.quaternion,w=new T.Quaternion().setFromUnitVectors(l.rest.clone().applyQuaternion(r),l.cur).multiply(r).multiply(l.q);l.bone.quaternion.copy(l.bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(w));l.bone.updateMatrixWorld(true)}}newImg=false}
+    for(const l of[A1,B1]){const r=A.root.quaternion,w=swing(l,r).multiply(r).multiply(l.q);l.bone.quaternion.copy(l.bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(w));l.bone.updateMatrixWorld(true)}}newImg=false}
 let newImg=false;
 let stand=0;const squat={k:0,d:null};function crouch(dt){if(source!=="cam"||arOn||step<2||!lm||!A.limbs[0].cur){if(step<2)stand=0;squat.k=0;return}
   const h=[23,24].map(i=>lm[i+4].y-lm[i].y),m=Math.max(...h);stand=Math.max(stand*(1-.005*dt),m);const r=m/(stand||1),want=(lm[27].visibility??1)+(lm[28].visibility??1)>.2?1-T.MathUtils.smoothstep(r,.40,.52):squat.k;squat.k+=(want-squat.k)*(1-Math.exp(-dt*12));if(squat.k<.02)return;
@@ -383,7 +383,7 @@ function pose(dt){curl0=null;follow();if(limitOn){falseLeg();hiddenLeg(dt)}strai
     // 화면에서 골반, 무릎, 발목이 멈춰 있으면 다리도 멈춘다. 가만히 서 있어도 읽은 값이 조금씩 떨려 발이 바닥에서 미끄러지던 것을 막는다
     let hold=1;if(n<4&&!arOn&&source==="cam"&&img&&limitOn){const g=n%2,m=Math.max(...[23,25,27].map(i=>legV[i+g]??0));hold=.05+.95*T.MathUtils.smoothstep(m,.04,.13)}
     l.cur=l.cur?l.cur.lerp(d,ease*hold).normalize():d;
-    const w=new T.Quaternion().setFromUnitVectors(rd,l.cur).multiply(rq).multiply(l.q);
+    const w=swing(l,rq).multiply(rq).multiply(l.q);
     const pq=l.bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
     l.bone.quaternion.copy(pq.multiply(w));l.bone.updateMatrixWorld(true);
   }
@@ -531,7 +531,9 @@ function got(r,at){const ok=!!r.worldLandmarks?.[0]&&sane(r.landmarks[0]);if(ok)
   if(r.worldLandmarks?.[0]){raws[shown]=r.landmarks[0];use(...unturn(r.worldLandmarks[0],/* 손 사진은 고치지 않은 값(raws)으로 자른다 */arOn&&source==="cam"?wrists.fix(r.landmarks[0],ratio(),performance.now()):r.landmarks[0],at??performance.now(),arOn),at);misses=0}else{raws[shown]=null;if(++misses>20){lm=null;say("사람이 보이지 않습니다. 전신이 나오게 서 주세요")}}}
 const palmC=new OffscreenCanvas(256,256),px2=palmC.getContext("2d",{alpha:false});
 // 손 사진을 찍은 순간의 아래팔 방향. 손목은 이것을 기준으로 얼마나 돌았는지만 쓴다
-function armNow(k){const l=A?.limbs[6+k];if(!l?.cur)return null;const q=A.root.quaternion;return new T.Quaternion().setFromUnitVectors(l.rest.clone().applyQuaternion(q),l.cur).multiply(q)}
+/* 처음 자세에서 지금 방향까지 간 회전. 아래팔은 위팔이 돈 것을 먼저 따라 돌고, 거기서 팔꿈치가 굽은 만큼만 더 돈다. 위팔과 아래팔을 따로 돌리면 팔을 들거나 펼 때 둘 사이가 50~150도 비틀려 소매가 꽈배기처럼 꼬였다 */
+function swing(l,q){const n=A.limbs.indexOf(l),u=n>5?A.limbs[n-2]:null,R=u?.cur?swing(u,q):new T.Quaternion();return new T.Quaternion().setFromUnitVectors(l.rest.clone().applyQuaternion(q).applyQuaternion(R).normalize(),l.cur).multiply(R)}
+function armNow(k){const l=A?.limbs[6+k];if(!l?.cur)return null;const q=A.root.quaternion;return swing(l,q).multiply(q)}
 // 손 자리는 눌러 준 값이 아니라 그 장면에서 읽은 값으로 자른다(빨리 움직이면 눌러 준 값은 손보다 뒤에 있다). 조금 넓게 잘라야 흐린 손도 잡힌다
 const wrists=new Wrist(),ratio=()=>(cam.videoWidth||16)/(cam.videoHeight||9);const imgNow=()=>img;async function readHand(c,w){const far=farHand===w,arm0=armNow(w-15),img=raws[ring.indexOf(c)]??imgNow(),a=img[w],b=img[w+4],W=c.width,H=c.height,sh=Math.hypot((img[11].x-img[12].x)*W,(img[11].y-img[12].y)*H),z=Math.max(80,sh*.95,Math.hypot((a.x-img[w-2].x)*W,(a.y-img[w-2].y)*H)*1.05)*1.3,x0=(a.x+(b.x-a.x)*.8)*W-z/2,y0=(a.y+(b.y-a.y)*.8)*H-z/2;px2.fillRect(0,0,256,256);px2.drawImage(c,x0,y0,z,z,0,0,256,256);palming=true;const ax=a.x,ay=a.y,D3=await handNet.read(palmC,0),r=D3.landmarks?.[0];palming=false;if(source!=="cam")return;if(!arOn&&r&&Math.hypot(x0+r[0].x*z-ax*W,y0+r[0].y*z-ay*H)<z*.23)hand3[w-15]={m:D3.worldLandmarks[0],at:performance.now(),d:arm0};if(arOn&&r)wrists.saw(w,img,{x:(x0+r[0].x*z)/W,y:(y0+r[0].y*z)/H},W/H,performance.now());seenN.ms+=(D3.ms-seenN.ms)*.15;if(!far)gotHand(w,r&&r.map(p=>({x:(x0+p.x*z)/W,y:(y0+p.y*z)/H})))}
 /* 몸 읽기(약 33ms)가 카메라 한 장(33ms)보다 조금 늦어 다음 장면을 놓치면 지연이 늘어난다. 손 읽기와 화면 그리기가 같은 GPU 를 나눠 쓰므로, 나란히 볼 때는 둘을 조금 줄여 몸 읽기에 힘을 준다 */
