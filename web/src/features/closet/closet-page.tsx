@@ -16,6 +16,7 @@ import { canWear3d, useLists } from "@/features/fit/fitting-list";
 import { GuessMark } from "@/features/fit/guess-mark";
 import { mendText } from "@/features/fit/mending";
 import { actGroups, hasDress, pickScene, placeOf, type Room, rooms, tasteScenes } from "@/features/fit/scene";
+import { TakeOff } from "@/features/fit/other-clothes";
 import { Magnifier } from "@/features/fit/magnifier";
 import { Mannequin } from "@/features/fit/mannequin";
 import { alertNames } from "@/features/shell/wish-alert";
@@ -27,7 +28,7 @@ import { NeedsBody, refit, Worn } from "@/features/shell/parts";
 import { useKept } from "@/features/shell/place";
 import { shows } from "@/features/shell/unready";
 import { showLooklog } from "@/features/community/looklog";
-import { ClosetAvatar, ClosetCamera } from "./closet-avatar";
+import { ClosetAvatar, ClosetCamera, ClosetCompare } from "./closet-avatar";
 import { FriendPicker } from "./friend-picker";
 import { useOwned } from "./use-owned";
 import type { Taste } from "@/features/today/looks";
@@ -261,6 +262,15 @@ export function ClosetPage() {
             {fittings && <div className="absolute left-3 top-3 z-2 flex flex-col items-start gap-2">
               {wornCount > 0 && <><StageSwitch isOn={hasFeel} onChange={setHasFeel}>착용감</StageSwitch><StageSwitch isOn={hasSpace} onChange={setHasSpace}>여유</StageSwitch></>}
               <button type="button" aria-label="빛에 비추기" title="빛에 비추기" aria-pressed={isGlowing} onClick={() => setIsGlowing(!isGlowing)} className="grid size-11 place-items-center rounded-full border-2 border-ink bg-white aria-pressed:bg-sun"><Lightbulb aria-hidden size={20} /></button>
+              {slots.map((slot) => {
+                const item = wearing[slot]!, own = findProduct(item.productId)!;
+                return (
+                  <div key={slot} className="relative size-16">
+                    <button type="button" aria-label={`${own.name} 살펴보기`} aria-pressed={slot === current} onClick={() => setSelected(slot)} className="size-full rounded-xl border-2 border-stone-300 bg-white p-1 aria-pressed:border-ink"><ProductPicture product={own} color={own.colors.find(({ name }) => name === item.colorName)} className="size-full" /></button>
+                    <TakeOff name={own.name} onClick={() => wear(slot, null)} />
+                  </div>
+                );
+              })}
             </div>}
           </div> : <Magnifier>
           <div className="relative" style={{ background: backdrops[backdrop].background }}>
@@ -299,6 +309,7 @@ export function ClosetPage() {
               <button type="button" aria-label={`${product.name} 벗기`} onClick={() => wear(current, null)} className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-stone-300 hover:border-ink"><X size={20} /></button>
             </div>
             <div className="mt-4"><Choices legend="사이즈" value={choice.size} onChange={(size: Size) => change({ size, hemCutCm: 0, mend: undefined })} options={product.sizes.map(({ size }) => ({ value: size, label: size }))} /></div>
+            {fittings && <ClosetCompare lists={fittings} member={member} outfit={wearing} choice={choice} />}
             {!fit.known && <p className="mt-5 rounded-xl bg-stone-100 px-4 py-3">이 사이즈는 치수를 다 알지 못해서 {UNKNOWN_FIT}.</p>}
             <dl className="mt-5 border-b border-stone-200">
               {fit.lines.map((line) => {
