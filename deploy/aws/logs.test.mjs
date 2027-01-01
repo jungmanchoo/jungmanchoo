@@ -12,7 +12,8 @@ const programs = [...list.matchAll(/"([^"]+)"/g)].map(([, name]) => name);
 
 // 이름이 name인 자원의 줄들. 다음 자원이나 주석, 빈 줄 앞까지다.
 const resource = (name) => stack.match(new RegExp(`^  ${name}:\\n((?:    .*\\n)+)`, "m"))[1];
-const groups = Object.fromEntries(
+// waker는 서버 밖에서 도는 함수의 것이라 rsyslog와 서버의 권한에 없어야 한다.
+const { waker, ...groups } = Object.fromEntries(
   [...stack.matchAll(/^  (\w+):\n    Type: AWS::Logs::LogGroup\n    Properties: \{LogGroupName: !Sub "\/\$\{AWS::StackName\}\/(\w+)", RetentionInDays: 14\}$/gm)]
     .map(([, id, name]) => [name, id]),
 );
@@ -26,7 +27,8 @@ test("rsyslog의 로그마다 agent의 항목과 14일 보관하는 로그 그�
     names.map((name) => ({ file_path: `/var/log/jungmanchoo/jungmanchoo-${name}.log`, log_group_name: `/jungmanchoo/${name}`, log_stream_name: "{instance_id}" })),
   );
   assert.deepEqual(Object.keys(groups).sort(), [...names].sort());
-  assert.equal(stack.match(/Type: AWS::Logs::LogGroup/g).length, names.length);
+  assert.equal(waker, "WakerLogs");
+  assert.equal(stack.match(/Type: AWS::Logs::LogGroup/g).length, names.length + 1);
 });
 
 test("서버는 그 로그 그룹과 우리 namespace에만 쓴다", () => {
@@ -77,9 +79,35 @@ test("api가 ERROR를 남기면 알리고, 다른 줄은 세지 않는다", () =
   for (const part of [`MetricName: ${metric}\n`, "Namespace: !Ref AWS::StackName\n", "AlarmActions: [!Ref Alerts]\n"]) assert.ok(alarm.includes(part), part);
 });
 
+test("멈춘 서버에는 조용하고, 켜진 서버의 디스크 지표가 끊기면 알린다", () => {
+  const alarm = resource("SilentAlarm");
+  // StatusCheckFailed의 값은 정상일 때 0이다. 개수를 세지 않으면 agent가 죽어도 울리지 않는다.
+  assert.equal(alarm.match(/Stat: SampleCount\n/g).length, 2);
+  for (const part of ["Expression: IF(up, disk, 0)\n", "MetricName: StatusCheckFailed\n", "ComparisonOperator: LessThanThreshold\n", "TreatMissingData: notBreaching\n"]) assert.ok(alarm.includes(part), part);
+});
+
+test("deploy.sh가 남긴 FAIL 줄만 세고, 이어질 때 알린다", () => {
+  const filter = resource("SiteFailures");
+  assert.ok(filter.includes("LogGroupName: !Ref DeployLogs\n"));
+  const [, words] = filter.match(/FilterPattern: '"([^"]+)"'\n/);
+  const [, said] = read("../deploy.sh").match(/echo "(FAIL [^$]+)\$/);
+  const line = "2026-12-31T16:33:50.2+00:00 host jungmanchoo-deploy[5758]: ";
+  assert.ok(`${line}${said}`.includes(words));
+  assert.ok(!`${line}web: 새 버전이 켜졌습니다.`.includes(words));
+  assert.ok(!`${line}web: FAIL `.includes(words));
+  const alarm = resource("SiteAlarm");
+  for (const part of ["AlarmActions: [!Ref Alerts]\n", "MetricName: site_failures\n", "EvaluationPeriods: 4\n", "DatapointsToAlarm: 3\n", "TreatMissingData: notBreaching\n"]) assert.ok(alarm.includes(part), part);
+  assert.ok(filter.includes("MetricName: site_failures,"));
+});
+
+test("켜지 못한 것을 Waker가 센 이름 그대로 본다", () => {
+  const [, name] = stack.match(/"MetricName": "(\w+)"/);
+  for (const part of [`MetricName: ${name}\n`, "AlarmActions: [!Ref Alerts]\n"]) assert.ok(resource("WakeAlarm").includes(part), part);
+});
+
 test("AlertEmail이 비어 있으면 알림과 예산을 만들지 않는다", () => {
   const made = [...stack.matchAll(/^  (\w+):\n    Type: AWS::(SNS::Topic|CloudWatch::Alarm|Logs::MetricFilter|Budgets::Budget)\n(.*)$/gm)];
-  assert.equal(made.length, 11);
+  assert.equal(made.length, 14);
   for (const [, id, , next] of made) assert.equal(next, "    Condition: HasAlerts", id);
   assert.match(stack, /^  AlertEmail:\n    Type: String\n    Default: ""$/m);
 });

@@ -5,7 +5,7 @@ set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
-mkdir "$work/bin"
+mkdir "$work/bin" "$work/alert"
 failures=0
 
 # 가짜 docker. 상태는 $FAKE 폴더의 파일로 정한다.
@@ -104,6 +104,17 @@ esac
 FAKE_DOCKER
 # 가짜 sleep. 앞단을 기다리는 시간을 없앤다.
 printf '#!/bin/sh\n' > "$work/bin/sleep"
+# 가짜 curl. 배포가 끝날 때 앞단을 거쳐 서비스에 묻는 것에 답한다. 켜져 있는 컨테이너라도 silent-이름이 있으면 답하지 않는다.
+cat > "$work/bin/curl" <<'FAKE_CURL'
+#!/usr/bin/env bash
+case ${*: -1} in
+  http://127.0.0.1:301/) s=web ;; http://127.0.0.1:401/health) s=api ;; http://127.0.0.1:501/health) s=clerk ;;
+  *) echo "fake curl: $*" >&2; exit 99 ;;
+esac
+box=$(cat "$FAKE/loaded/$s" 2>/dev/null)
+[[ -n $box && -e $FAKE/box/$box && ! -e $FAKE/sick/$box && ! -e $FAKE/dead/$box && ! -e $FAKE/silent-$s ]] || exit 22
+FAKE_CURL
+chmod +x "$work/bin/curl"
 cat > "$work/backup.sh" <<'FAKE_BACKUP'
 #!/usr/bin/env bash
 echo backup >> "$FAKE/steps"
@@ -145,6 +156,19 @@ run; expect code "$code" 0; expect web "$(running web)" "$(image web 1)"; expect
 
 begin "바뀐 것이 없으면 다시 켜지 않음"
 run; run; expect code "$code" 0; expect starts "$(starts web)" 1; expect silent "$(wc -l < "$work/out")" 0
+
+fails() { grep '^FAIL ' "$work/out" | sed 's/.*서비스: *//' | paste -sd,; }
+begin "Docker는 켜져 있다고 해도 답하지 않으면 FAIL을 한 줄 남기고, 끝난 상태는 그대로 둠"
+run; touch "$FAKE/silent-web"; run; expect code "$code" 0; expect web "$(fails)" web
+# 앞단이 계속 죽었다 켜지면 셋 다 답하지 않는다.
+touch "$FAKE/silent-api" "$FAKE/silent-clerk"; run; expect all "$(fails)" "web api clerk"
+rm "$FAKE/silent-web" "$FAKE/silent-api"; SERVICES="web api" run; expect turned-off "$(fails)" ""
+run restart web; expect by-hand "$(fails)" ""
+
+begin "배포하지 못하면 모두 답해도 FAIL을 남김"
+run; touch "$FAKE/offline"; run; expect code "$code" 1; expect offline "$(fails)" 없음
+rm "$FAKE/offline"; printf '#!/bin/sh\nexit 1\n' > "$work/bin/flock"; chmod +x "$work/bin/flock"
+run; rm "$work/bin/flock"; expect locked-code "$code" 1; expect locked "$(fails)" 없음
 
 begin "새 버전으로 바꾸고 오래된 이미지만 지움"
 run; echo 2 > "$FAKE/latest-web"
@@ -435,7 +459,7 @@ cat > "$work/bin/journalctl" <<'FAKE_JOURNALCTL'
 #!/usr/bin/env bash
 [[ "$*" != *"-t jungmanchoo-deploy _SYSTEMD_INVOCATION_ID=this-run" ]] || cat "$FAKE/journal"
 FAKE_JOURNALCTL
-cat > "$work/bin/curl" <<'FAKE_CURL'
+cat > "$work/alert/curl" <<'FAKE_CURL'
 #!/usr/bin/env bash
 [[ ! -e $FAKE/offline ]] || { printf 000; exit 7; }
 echo "$*" >> "$FAKE/args"
@@ -443,14 +467,14 @@ cat "${*: -1}" > "$FAKE/config"
 jq -c . >> "$FAKE/posts"
 cat "$FAKE/answer" 2>/dev/null || printf 204
 FAKE_CURL
-chmod +x "$work/bin/journalctl" "$work/bin/curl"
+chmod +x "$work/bin/journalctl" "$work/alert/curl"
 url=https://team.example:8443/hooks/deploys token=0123456789abcdef0123456789abcdef
 begin_alert() {
   begin "$1"
   printf 'ALERT_URL=%s\nALERT_TOKEN=%s\n' "$url" "$token" > "$FAKE/alert.env"
   echo "web: 새 버전이 켜지지 않았습니다" > "$FAKE/journal"
 }
-alert() { PATH="$work/bin:$PATH" ALERT_ENV="$FAKE/alert.env" SERVICE_RESULT=$2 INVOCATION_ID=this-run bash "$here/alert.sh" "$1" > "$work/out" 2>&1; code=$?; }
+alert() { PATH="$work/alert:$work/bin:$PATH" ALERT_ENV="$FAKE/alert.env" SERVICE_RESULT=$2 INVOCATION_ID=this-run bash "$here/alert.sh" "$1" > "$work/out" 2>&1; code=$?; }
 posts() { cat "$FAKE/posts" 2>/dev/null; }
 
 begin_alert "배포가 실패하면 deploy.sh가 쓴 줄만 보냄"

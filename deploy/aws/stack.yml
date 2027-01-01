@@ -147,6 +147,8 @@ Resources:
       SecurityGroupIds: [!Ref ServerGroup]
       IamInstanceProfile: !Ref ServerProfile
       DisableApiTermination: true
+      # 서버 안에서 전원을 끄면 멈추기만 한다. terminate면 디스크까지 지워지고, 위의 줄은 그것을 막지 못한다.
+      InstanceInitiatedShutdownBehavior: stop
       # 컨테이너 안에서는 서버의 권한을 얻지 못하게 한 칸만 허용한다.
       MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
       BlockDeviceMappings:
@@ -326,6 +328,9 @@ Resources:
         Origins:
           - Id: server
             DomainName: !GetAtt Server.PrivateDnsName
+            # 서버가 멈췄을 때 6초 만에 /waking으로 넘어간다. 기본값이면 30초 걸린다.
+            ConnectionAttempts: 2
+            ConnectionTimeout: 3
             # api가 사진 재기를 60초까지 기다린다. 그보다 짧으면 CloudFront가 먼저 끊는다.
             VpcOriginConfig: {VpcOriginId: !GetAtt ServerOrigin.Id, OriginReadTimeout: 90}
           - Id: original
@@ -338,6 +343,10 @@ Resources:
             OriginPath: /small
             OriginAccessControlId: !Ref PhotosAccess
             S3OriginConfig: {}
+          - Id: waker
+            DomainName: !Select [2, !Split ["/", !GetAtt WakerUrl.FunctionUrl]]
+            OriginAccessControlId: !Ref WakerAccess
+            CustomOriginConfig: {OriginProtocolPolicy: https-only}
         # 아래의 긴 번호는 AWS가 만들어 둔 정책이다. 모든 behavior에 Gate를 붙인다. 하나라도 빠지면 그 주소는 비밀번호 없이 열린다.
         DefaultCacheBehavior:
           TargetOriginId: server
@@ -364,6 +373,135 @@ Resources:
             CachePolicyId: !Ref PhotosCache
             ResponseHeadersPolicyId: !Ref PhotosFresh
             FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
+          # 서버를 켜는 곳. 손님의 쿠키를 넘기지 않게 OriginRequestPolicy를 두지 않는다.
+          - PathPattern: /waking
+            TargetOriginId: waker
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # CachingDisabled
+            FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Gate.FunctionARN}]
+        # 서버에 닿지 못하면 /waking의 답을 대신 보여 준다. Gate를 지난 요청만 여기까지 온다. 503은 api가 스스로 답하기도 해서 건드리지 않는다.
+        CustomErrorResponses:
+          - {ErrorCode: 502, ResponseCode: 503, ResponsePagePath: /waking, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 504, ResponseCode: 503, ResponsePagePath: /waking, ErrorCachingMinTTL: 0}
+
+  # 멈춘 서버를 켜고 "켜는 중" 화면을 돌려준다. 어떻게 움직여야 하는지는 docs/specs/aws-idle-stop.md에 있다.
+  WakerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: waker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "ec2:StartInstances", Resource: !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}"}
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition: {StringEquals: {"cloudwatch:namespace": !Ref "AWS::StackName"}}
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt WakerLogs.Arn}
+  WakerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/${AWS::StackName}/waker", RetentionInDays: 14}
+  Waker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      # CloudFront는 30초까지 기다린다.
+      Timeout: 28
+      Role: !GetAtt WakerRole.Arn
+      LoggingConfig: {LogGroup: !Ref WakerLogs}
+      Environment: {Variables: {SERVER: !Ref Server, NAMESPACE: !Ref "AWS::StackName"}}
+      Code:
+        # waker_test.py가 아래 코드를 그대로 꺼내 시험한다.
+        ZipFile: |
+          import os
+          import boto3
+          from botocore.config import Config
+
+          # 기본값(60초)이면 AWS가 답하지 않을 때 화면을 돌려주거나 실패를 세기 전에 함수가 끝난다.
+          CONFIG = Config(connect_timeout=2, read_timeout=4, retries={"total_max_attempts": 2, "mode": "standard"})
+
+          PAGE = """<!doctype html>
+          <html lang="ko">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>서버를 켜는 중</title>
+          <style>body { display: grid; place-content: center; min-height: 90vh; margin: 0; padding: 1rem; font-family: system-ui, sans-serif; text-align: center }</style>
+          <h1 id="title">서버를 켜는 중입니다</h1>
+          <p id="text" role="status">1분쯤 기다리면 보려던 화면으로 넘어갑니다.</p>
+          <p><a href="">다시 열기</a></p>
+          <script>
+          const until = Date.now() + 10 * 60 * 1000;
+          // 여기로 바로 들어왔으면 첫 화면으로 보낸다.
+          const wanted = location.pathname === '/waking' ? '/' : location.href;
+          const ask = async (url) => {
+            try { return (await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(40000) })).status; } catch { return 0; }
+          };
+          async function check() {
+            // 없는 주소(404)에서도 넘어가야 해서, 보려던 주소는 서버가 답했는지만 본다.
+            if (await ask('/api/health') === 200 && ![0, 502, 503, 504].includes(await ask(wanted))) {
+              if (wanted === '/') location.replace('/'); else location.reload();
+              return;
+            }
+            if (Date.now() < until) { setTimeout(check, 5000); return; }
+            document.getElementById('title').textContent = '서버가 켜지지 않았습니다';
+            document.getElementById('text').textContent = '10분 동안 기다렸지만 켜지지 않았습니다. 관리자에게 알려 주세요.';
+          }
+          setTimeout(check, 5000);
+          </script>
+          """
+
+
+          def count_failure():
+              try:
+                  boto3.client("cloudwatch", config=CONFIG).put_metric_data(Namespace=os.environ["NAMESPACE"], MetricData=[{"MetricName": "wake_failures", "Value": 1}])
+              except Exception as error:
+                  print("실패를 세지 못했습니다:", error)
+
+
+          def handler(event, context):
+              # 새벽 예약만 이 값을 보낸다. 손님의 요청은 함수 주소가 정해진 모양으로 감싸서 흉내 낼 수 없다.
+              scheduled = event.get("source") == "schedule"
+              try:
+                  boto3.client("ec2", config=CONFIG).start_instances(InstanceIds=[os.environ["SERVER"]])
+              except Exception as error:
+                  code = (getattr(error, "response", None) or {}).get("Error", {}).get("Code")
+                  # 멈추는 중이면 아직 켤 수 없다. 손님의 화면은 곧 다시 묻지만 예약은 한 번뿐이다.
+                  if scheduled or code != "IncorrectInstanceState":
+                      print("서버를 켜지 못했습니다:", error)
+                      count_failure()
+                  if scheduled:
+                      raise
+              return {"statusCode": 200, "headers": {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"}, "body": PAGE}
+  # AWS_IAM: 우리 CloudFront가 서명한 요청만 받는다. NONE으로 바꾸면 비밀번호 없이 누구나 서버를 켠다.
+  WakerUrl:
+    Type: AWS::Lambda::Url
+    Properties: {AuthType: AWS_IAM, TargetFunctionArn: !GetAtt Waker.Arn}
+  WakerAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig: {Name: !Sub "${AWS::StackName}-waker", OriginAccessControlOriginType: lambda, SigningBehavior: always, SigningProtocol: sigv4}
+  # 함수 주소로 부르려면 두 권한이 모두 있어야 한다.
+  WakerFromSiteUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunctionUrl
+      FunctionName: !GetAtt Waker.Arn
+      FunctionUrlAuthType: AWS_IAM
+      Principal: cloudfront.amazonaws.com
+      SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}"
+  WakerFromSite:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt Waker.Arn
+      Principal: cloudfront.amazonaws.com
+      SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}"
 
   # 팀원. 이 그룹에 넣은 사람은 DB 열기, 로그 보기, 옷 사진과 3D 파일 올리기만 할 수 있다.
   DbDoor:
@@ -477,21 +615,38 @@ Resources:
       Threshold: 90
       ComparisonOperator: GreaterThanThreshold
       AlarmActions: [!Ref Alerts]
-  # 서버가 꺼지거나 agent가 죽으면 위의 두 알림은 조용하다. 디스크 지표가 끊긴 것을 따로 본다.
+  # agent가 죽으면 위의 두 알림은 조용하다. 서버가 켜져 있는데 디스크 지표가 끊긴 것을 따로 본다.
+  # up은 서버가 켜져 있을 때만 있는 지표라, 일부러 멈춘 서버에서는 값이 없어 울리지 않는다. StatusCheckFailed의 값은 정상일 때 0이라 개수를 센다.
   SilentAlarm:
     Type: AWS::CloudWatch::Alarm
     Condition: HasAlerts
     Properties:
-      AlarmDescription: No disk metric for 30 minutes (server or agent is down)
-      Namespace: !Ref AWS::StackName
-      MetricName: disk_used_percent
-      Dimensions: [{Name: InstanceId, Value: !Ref Server}]
-      Statistic: SampleCount
-      Period: 300
+      AlarmDescription: No disk metric for 30 minutes while the server runs (agent is down)
+      Metrics:
+        - Id: alive
+          Expression: IF(up, disk, 0)
+        - Id: up
+          ReturnData: false
+          MetricStat:
+            Stat: SampleCount
+            Period: 300
+            Metric:
+              Namespace: AWS/EC2
+              MetricName: StatusCheckFailed
+              Dimensions: [{Name: InstanceId, Value: !Ref Server}]
+        - Id: disk
+          ReturnData: false
+          MetricStat:
+            Stat: SampleCount
+            Period: 300
+            Metric:
+              Namespace: !Ref AWS::StackName
+              MetricName: disk_used_percent
+              Dimensions: [{Name: InstanceId, Value: !Ref Server}]
       EvaluationPeriods: 6
       Threshold: 1
       ComparisonOperator: LessThanThreshold
-      TreatMissingData: breaching
+      TreatMissingData: notBreaching
       AlarmActions: [!Ref Alerts]
   StatusAlarm:
     Type: AWS::CloudWatch::Alarm
@@ -566,6 +721,44 @@ Resources:
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions: [!Ref Alerts]
+  # deploy.sh가 1분마다 web, api, clerk에 물어보고, 답이 없으면 남기는 줄. 켜지는 동안이나 잠깐 끊긴 것은 알리지 않는다.
+  SiteFailures:
+    Type: AWS::Logs::MetricFilter
+    Condition: HasAlerts
+    Properties:
+      LogGroupName: !Ref DeployLogs
+      FilterPattern: '"]: FAIL "'
+      MetricTransformations: [{MetricNamespace: !Ref "AWS::StackName", MetricName: site_failures, MetricValue: "1"}]
+  SiteAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: web, api or clerk does not answer, or deploys keep failing
+      Namespace: !Ref AWS::StackName
+      MetricName: site_failures
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 4
+      DatapointsToAlarm: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  # 멈춘 서버를 켜지 못한 것. Waker가 센다.
+  WakeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlerts
+    Properties:
+      AlarmDescription: The stopped server could not be started
+      Namespace: !Ref AWS::StackName
+      MetricName: wake_failures
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
   # 서버, DB, 트래픽을 한 화면에서 본다. CloudFront의 지표는 us-east-1에만 있다.
   Dashboard:
     Type: AWS::CloudWatch::Dashboard
@@ -575,7 +768,7 @@ Resources:
       DashboardBody: !Sub |
         {"widgets": [
           {"type": "alarm", "x": 0, "y": 0, "width": 24, "height": 3, "properties": {"title": "알림", "alarms": [
-            "${StatusAlarm.Arn}", "${SilentAlarm.Arn}", "${DiskAlarm.Arn}", "${MemoryAlarm.Arn}", "${DbStorageAlarm.Arn}", "${ApiAlarm.Arn}", "${SmallAlarm.Arn}"
+            "${StatusAlarm.Arn}", "${SilentAlarm.Arn}", "${DiskAlarm.Arn}", "${MemoryAlarm.Arn}", "${DbStorageAlarm.Arn}", "${ApiAlarm.Arn}", "${SmallAlarm.Arn}", "${SiteAlarm.Arn}", "${WakeAlarm.Arn}"
           ]}},
           {"type": "metric", "x": 0, "y": 3, "width": 8, "height": 6, "properties": {"title": "서버 CPU (%)", "region": "${AWS::Region}", "period": 300, "yAxis": {"left": {"min": 0, "max": 100}}, "metrics": [
             ["AWS/EC2", "CPUUtilization", "InstanceId", "${Server}", {"label": "평균", "stat": "Average"}],

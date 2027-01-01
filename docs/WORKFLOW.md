@@ -20,6 +20,7 @@
 | DB 표와 바꾸는 순서 | [`api/prisma/README.md`](../api/prisma/README.md) | 초안 |
 | 팀 서버에 배포하고 DB를 백업하는 방법 | [`deploy/README.md`](../deploy/README.md), 지금 상태는 [`deploy/HANDOFF.md`](../deploy/HANDOFF.md) | 최신 |
 | 팀 서버를 AWS로 옮기는 방법 | [`specs/aws.md`](specs/aws.md) | 옮김. `body-3d`만 남음 |
+| 쓰지 않을 때 AWS 서버를 멈추고 다시 켜는 방법 | [`specs/aws-idle-stop.md`](specs/aws-idle-stop.md) | 켜는 쪽만 만듦. 멈추는 쪽은 아직 |
 | AWS로 옮기는 날에 따라 할 순서 | [`deploy/aws/move.md`](../deploy/aws/move.md) | 옮김. 되돌리기와 치우기만 남음 |
 | 회의에서 정한 것 | [회의록](https://github.com/jungmanchoo/jungmanchoo/discussions/categories/회의록) | 회의마다 추가 |
 

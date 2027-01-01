@@ -89,6 +89,21 @@ etag=$(aws cloudfront-keyvaluestore describe-key-value-store --kvs-arn "$store" 
 aws cloudfront-keyvaluestore put-key --kvs-arn "$store" --if-match "$etag" --key basic --value "$(printf 'team:%s' "$password" | base64 | tr -d '\n')"
 ```
 
+## 서버 멈추고 켜기
+서버가 멈춰 있을 때 비밀번호를 아는 사람이 사이트에 들어오면 저절로 켜집니다. "서버를 켜는 중입니다"가 나오고, 켜지면 보려던 화면으로 넘어갑니다. 2027-01-01에 한 번 재니 켜지는 데 16초 걸렸습니다. 쓰지 않을 때 저절로 멈추는 것은 아직 만들지 않았습니다. 어떻게 움직이는지는 [`docs/specs/aws-idle-stop.md`](../../docs/specs/aws-idle-stop.md)에 있습니다.
+
+관리자가 직접 멈추고 켤 때는 아래를 씁니다. 배포나 백업이 도는 동안에는 멈추지 않습니다. 멈춰 둬도 누가 사이트에 들어오면 켜집니다.
+
+```bash
+aws ec2 stop-instances --instance-ids 서버-번호
+aws ec2 start-instances --instance-ids 서버-번호
+```
+
+- **DB가 열리지 않으면** 서버가 멈춘 것일 수 있습니다. DB도 이 서버를 거쳐 엽니다. 사이트에 들어가 켜진 것을 보고 다시 엽니다.
+- **켜지지 않으면** AWS에 빈 서버가 없는 것일 수 있습니다(`InsufficientInstanceCapacity`). 멈춘 서버는 자리를 맡아 두지 않습니다. 몇 분 뒤 다시 켜 보고, 급하면 `aws ec2 modify-instance-attribute --instance-id 서버-번호 --instance-type m7i.large`로 종류를 바꿔 켭니다. 이 종류는 더 비싸니, 나중에 서버를 멈추고 `stack.yml`에 적힌 `m7i-flex.large`로 되돌립니다.
+- 껄룩이와 나누던 대화는 서버를 멈추면 사라집니다. 배포할 때와 같습니다.
+- 켜는 함수의 기록은 CloudWatch의 로그 그룹 `/jungmanchoo/waker`에 14일 동안 있습니다.
+
 ## 팀원 더하기
 IAM 사용자를 `TeamGroup` 출력에 나온 그룹에 넣습니다. DB 열기, 로그 보기, 옷 사진과 3D 파일 올리기만 됩니다. 다른 그룹이나 정책에 권한이 더 있으면 그 권한도 그대로 남으니 함께 봅니다.
 
@@ -129,7 +144,9 @@ aws logs tail /jungmanchoo/api --region ap-northeast-2 --since 1h
 |---|---|
 | 디스크 | 루트 디스크를 80% 넘게 씀 |
 | 메모리 | 90% 넘게 15분 |
-| 서버 | EC2 상태 확인이 3분 실패하거나, 디스크 지표가 30분쯤 끊김(서버나 agent가 멈춤) |
+| 서버 | EC2 상태 확인이 3분 실패하거나, 서버가 켜져 있는데 디스크 지표가 30분쯤 끊김(agent가 멈춤) |
+| 사이트 | `web`, `api`, `clerk` 가운데 답하지 않는 것이 있거나 배포가 실패하는 일이 20분 가운데 15분쯤 이어짐 |
+| 켜기 | 멈춘 서버를 켜지 못함 |
 | DB | 남은 공간이 4GB 아래 |
 | 쇼핑몰 서버 | `api`의 로그에 `ERROR`가 나옴. DB가 끊긴 것도 이것으로 앎. 체형 서버가 꺼졌을 때 손님이 사진을 재도 옴. `api`가 아예 꺼진 것은 배포 알림이 알림 |
 | 사진 줄이기 | 로그에 `FAIL`로 시작하는 줄이 나옴. 다른 까닭으로 작업이 죽는 것은 알리지 않음 |
@@ -137,7 +154,14 @@ aws logs tail /jungmanchoo/api --region ap-northeast-2 --since 1h
 
 agent를 켜기 전에는 30분쯤 뒤에 "디스크 지표가 끊김"이 한 번 옵니다.
 
-요금은 서울 리전에서 지표 하나에 한 달 0.30달러, 알람 하나에 0.10달러, 로그는 받을 때 GB에 0.76달러입니다(2026-12-31 [AWS 가격표](https://aws.amazon.com/cloudwatch/pricing/)). 여기서는 지표 2개(사진 실패나 `api` 오류가 있던 시간에는 4개까지)와 알람 7개라, 무료 범위(지표 10개, 알람 10개, 로그 5GB)를 다른 데서 쓰지 않으면 0달러이고 무료 범위가 없어도 한 달 1.9달러에 로그 값을 더한 정도입니다. 알림 메일과 작업이 없는 예산은 이 규모에서 무료입니다.
+알리지 못하는 것도 있습니다.
+- 서버가 멈춘 것. 일부러 멈춘 것과 AWS의 사정으로 멈춘 것을 가리지 못합니다. 누가 사이트에 들어오면 켜집니다.
+- 서버는 정상인데 CloudFront가 닿지 못하거나 `front.conf`가 잘못돼 사이트가 열리지 않는 것
+- 자동 배포 타이머를 꺼 둔 동안 사이트가 죽은 것. 사이트에 물어보는 일을 `deploy.sh`가 하기 때문입니다.
+- 켜 달라는 요청은 받아들여졌는데 서버가 곧 다시 멈추거나, 켜는 함수가 돌지 못한 것. 손님의 화면에 10분 뒤 관리자에게 알리라고 나옵니다.
+- 배포가 멈춘 채 끝나지 않는 것. 20분 뒤 시간이 다 돼 끊기면 kjg-t1에는 실패로 나오지만 메일은 오지 않습니다.
+
+요금은 서울 리전에서 지표 하나에 한 달 0.30달러, 알람 하나에 0.10달러, 로그는 받을 때 GB에 0.76달러입니다(2026-12-31 [AWS 가격표](https://aws.amazon.com/cloudwatch/pricing/)). 여기서는 지표 2개(사진 실패, `api` 오류, 사이트나 켜기의 실패가 있던 시간에는 6개까지)와 알람 9개라, 무료 범위(지표 10개, 알람 10개, 로그 5GB)를 다른 데서 쓰지 않으면 0달러이고 무료 범위가 없어도 한 달 2.8달러에 로그 값을 더한 정도입니다. 알림 메일과 작업이 없는 예산은 이 규모에서 무료입니다.
 
 ## 지우기
 DB와 버킷에는 손님의 값과 사진이 있습니다. 스택을 지워도 DB는 마지막 스냅샷이, 버킷은 그대로 남습니다. 남은 스냅샷과 버킷은 직접 지울 때까지 요금이 나갑니다. 삭제 방지 셋을 먼저 풉니다.
@@ -152,8 +176,9 @@ aws cloudformation delete-stack --stack-name jungmanchoo
 
 ## 확인
 ```bash
-node --test deploy/aws/gate.test.mjs   # 비밀번호와 사진 고르기
+node --test deploy/aws/gate.test.mjs   # 비밀번호와 사진 고르기, 켜는 화면
 python3 deploy/aws/env_test.py         # 비밀 값을 파일로 옮기기
+python3 deploy/aws/waker_test.py       # 멈춘 서버를 켜는 함수
 bash deploy/aws/install.test.sh        # 설치. 우분투 컨테이너 안에서 합니다
 node --test deploy/aws/logs.test.mjs   # 로그, 지표, 서버의 쓰기 권한
 uvx cfn-lint -r ap-northeast-2 -t deploy/aws/stack.yml
