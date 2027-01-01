@@ -7,11 +7,11 @@
 - 자동 배포, 매일 새벽 3시의 백업, 사진 줄이기가 켜져 있습니다. 옮긴 날 백업을 한 번 만들어 봤습니다. [V] (`systemctl list-timers 'jungmanchoo-*'`, `/var/backups/jungmanchoo`) RDS도 스스로 7일치를 둡니다.
 - `api`가 쓰는 표가 바뀌면 새 `api`를 켜기 전에 백업하고 공유 DB의 표를 스스로 바꿉니다(#180). #194의 표로 확인했습니다. 서버마다 새 버전을 먼저 켜고 요청을 넘겨서, 바꿔 켜는 동안 끊기지 않게 했습니다(#398). 내 컴퓨터에서는 확인했고, 앱 서버에서는 아직 확인하지 않았습니다. [?] (`deploy.sh`, `front/default.conf`)
 - 서버를 다시 켰을 때 서비스가 스스로 돌아오는지는 AWS에서 확인하지 않았습니다. 옛 앱 서버에서는 됐습니다. [?]
-- `web`, `api`, `clerk`를 배포합니다. 화면은 `/clerk/clerk/messages`로 껄룩이에게 묻습니다(#189). 앞단(`aws/front.conf`)이 앞의 `/clerk`를 떼므로, 넘기는 주소 끝에는 `/clerk`를 붙이지 않습니다. [V] (`compose.yml`, `web/Dockerfile`, 12월 27일에 팀 서버의 화면에서 확인)
-- 서버의 메모리 8GB 가운데 1GB쯤 씁니다. [V]
+- `web`, `api`, `clerk`, `body-3d`를 배포합니다. 화면은 `/clerk/clerk/messages`로 껄룩이에게 묻습니다(#189). 앞단(`aws/front.conf`)이 앞의 `/clerk`를 떼므로, 넘기는 주소 끝에는 `/clerk`를 붙이지 않습니다. [V] (`compose.yml`, `web/Dockerfile`, 12월 27일에 팀 서버의 화면에서 확인)
+- 서버의 메모리 8GB 가운데 2~3.3GB를 씁니다. 체형 서버가 사진을 잰 뒤에 많이 씁니다. [V] (`free -m`, 2027-01-01)
 - 껄룩이의 옷은 공유 DB의 `clerk` schema에 있습니다. 크롤링한 110벌은 사람이 넣었고, 바뀐 상품은 껄룩이가 1분마다 받아 반영합니다(#425). 반영하는 것은 팀 서버에서 확인하지 않았습니다. [V] (공유 DB 조회, `clerk/src/garments/sync.ts`)
 - 바뀐 상품을 잘못 반영하면 `deploy.sh rollback clerk`로 되돌린 다음 옷을 다시 넣습니다. 되돌리기만 하면 숨은 옷이 돌아오지 않습니다. 껄룩이를 고친 PR이 합쳐지면 다시 반영하므로 #425의 PR을 먼저 되돌립니다. [I]
-- `api`는 무헌의 노트북에서 도는 체형 서버를 부릅니다. 노트북이 꺼지면 사진 재기만 503입니다. [V] (`BODY_SERVER_URL`)
+- 체형 서버(`body-3d`)도 이 서버에서 돌고, `api`가 `http://front:8000`으로 부릅니다. 2027-01-01에 무헌의 노트북에서 옮겼습니다. 사진을 재는 동안 화면과 `api`는 느려지지 않았고, 서버의 메모리는 43%까지 썼습니다. 노트북으로 되돌리는 방법은 [`README.md`](README.md)에 있습니다. [V] ([`2027-01-01-deploy-body-aws-on.md`](../docs/progress/2027-01-01-deploy-body-aws-on.md))
 - 공유 DB에 쇼핑몰 표가 있고, 크롤링한 옷 149벌이 들어 있습니다. 판매 중이 110벌이고, 아동복과 지금 파는지 모르는 옷 39벌은 `review`로 두어 손님에게 보이지 않습니다. 재고와 바지 안쪽 기장은 몰라서 `null`입니다. [V] (공유 DB 조회)
 - 옷 사진과 3D 파일은 S3에 있고 CloudFront가 바로 내보냅니다. DB의 사진 주소는 서버 이름 없이 `/photos/`로 시작합니다. 원본은 `original/`에 넣고, 줄인 것은 서버가 `small/`에 만듭니다. [V] ([`aws.md`](../docs/specs/aws.md))
 - 넣은 사진은 1분마다 WebP로, 새벽 4시에 AVIF로 바뀝니다. AVIF는 AWS에서 아직 돌지 않았습니다. [?] ([`photo-formats.md`](../docs/specs/photo-formats.md))
