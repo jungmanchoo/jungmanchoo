@@ -11,10 +11,9 @@
 | [`web/public/fitting/`](web/README.md#3d-피팅-화면), [`web/fitting-engine/`](web/fitting-engine) | 가상 피팅 화면과 옷 움직임 엔진 | Three.js, C(WebAssembly) | 아바타와 웹캠에 입혀 볼 수 있음 |
 | [`api/`](api/README.md) | 쇼핑몰 서버 | NestJS, TypeScript, PostgreSQL | 뼈대만 있음 |
 | [`clerk/`](clerk/README.md) | 껄룩이(AI 점원) 서버 | NestJS, TypeScript, PostgreSQL(pgvector) | 만드는 중 |
-| [`body-3d/`](body-3d/README.md) | 체형 분석과 3D 변환 | Python, FastAPI | 체형 분석만 있음 |
+| [`body-3d/`](body-3d/README.md) | 체형 분석 (사진으로 치수 재기) | Python, FastAPI | 사진 두 장으로 잴 수 있음 |
+| [`3D_graphics`](https://github.com/jungmanchoo/3D_graphics) (다른 레포) | 3D 변환: 상품 사진과 치수표로 3D 옷 만들기, 손님의 몸에 입히기, 착용감 계산 | Python, Three.js, C(WebAssembly) | 상의, 바지, 치마를 만들 수 있음 |
 | [`deploy/`](deploy/README.md) | 팀 서버 배포와 DB 백업 | Docker, Bash, systemd | 준비하는 중 |
-
-상품 사진과 치수표로 3D 옷을 만들고 착용감을 계산하는 코드는 다른 레포인 [`3D_graphics`](https://github.com/jungmanchoo/3D_graphics)에 있습니다.
 
 ## 실행
 화면은 Node.js 22 이상과 pnpm이 필요하고, 아래처럼 켭니다. 서버에 필요한 버전과 실행 방법은 [`api/README.md`](api/README.md), [`clerk/README.md`](clerk/README.md), [`body-3d/README.md`](body-3d/README.md)에 있습니다.
