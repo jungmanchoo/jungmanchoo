@@ -26,6 +26,8 @@ export const backdrops = {
 const products = new Map<string, ChatProduct>();
 const add = (id: string, brand: string, name: string, salePrice: number, kind: Kind, cloth: Cloth, reason: string, detail: Detail = {}) => { products.set(id, { id, brand, name, salePrice, kind, cloth, reason, photo: photo(id), ...detail }); return id; };
 export const hasProduct = (id: string) => products.has(id);
+/** 예시 옷의 상품 상세. 실제 상품의 번호와 겹치지 않게 주소를 나눈다. */
+export const samplePage = (id: string) => `/v2/products/sample/${id}`;
 export const productOf = (id: string) => products.get(id)!;
 
 const slow = "느린 옷장", four = "오후 네 시", south = "남쪽 창문", edge = "모서리 스튜디오", hill = "산 아래 상점", walk = "걷는 사람";
@@ -53,6 +55,14 @@ const chino = add("chino", south, "치노 팬츠", 59000, "pants", "cotton", "�
 const loafer = add("loafer", walk, "레더 로퍼", 169000, "shoes", "leather", "격식과 편안함을 모두 챙겨요");
 const canvas = add("canvas", walk, "캔버스 스니커즈", 69000, "shoes", "cotton", "편하게 매일 신기 좋아요");
 const belt = add("belt", walk, "레더 벨트", 49000, "belt", "leather", "허리선을 잡아줘요");
+// 홈의 예시에만 나오는 옷
+add("cardigan", slow, "니트 가디건", 79000, "top", "wool", "걸치기 쉬워요");
+add("turtle", slow, "터틀넥 니트", 72000, "top", "wool", "목까지 따뜻해요");
+add("rib", four, "골지 니트", 58000, "top", "wool", "몸을 따라 자연스럽게 떨어져요");
+add("cashmere", edge, "캐시미어 니트", 159000, "top", "cashmere", "부드러운 인상을 줘요");
+add("mohair", four, "모헤어 니트", 98000, "top", "wool", "포근해 보여요");
+add("duffle", four, "더플 코트", 229000, "outer", "wool", "편하게 입기 좋은 코트예요");
+add("balmacaan", south, "발마칸 코트", 259000, "outer", "wool", "품이 넉넉해 겹쳐 입기 좋아요");
 
 /** 손님의 말 한 번. about은 그 말을 하며 보던 예시 옷이다. product는 상품 상세에서 물은 실제 상품이고, answer는 그 상품으로 계산한 답이다. */
 export type Turn = { text: string; about?: string; product?: { id: string; name: string }; answer?: string };

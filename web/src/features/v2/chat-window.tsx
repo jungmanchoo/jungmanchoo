@@ -12,7 +12,7 @@ import { chipStyle } from "./chat-product";
 import { addTurn, closeChat, newChat, startNewChat, useAddedTurns, useChatWindow, useFirstTurn } from "./chat-store";
 import { TurnPart } from "./chat-turn";
 import { questions } from "./home-parts";
-import { moreQuestions, needsBody, newChatKey, productQuestions, titleOf, type Turn } from "./sample-chat";
+import { type ChatProduct, hasProduct, moreQuestions, needsBody, newChatKey, productOf, productQuestions, titleOf, type Turn } from "./sample-chat";
 
 const sizeQuestion = productQuestions[0];
 
@@ -27,10 +27,13 @@ function useSizeAnswer(product?: Product) {
   return best.wearable ? `${best.garment.size} 사이즈를 추천해요. ${fitReason(best)}` : `맞는 사이즈가 없어요. ${best.garment.size} 사이즈는 ${problemOf(best)}.`;
 }
 
+const nameOf = (turn?: Turn) => turn?.product?.name ?? (turn?.about && productOf(turn.about).name);
+
 const HeadButton = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => <button type="button" aria-label={label} title={label} onClick={onClick} className="grid h-11 w-10.5 shrink-0 place-items-center rounded-full hover:bg-ink/6">{children}</button>;
 
-/** product는 지금 보고 있는 상품이다. */
-function Window({ product }: { product?: Product }) {
+/** product는 지금 보고 있는 실제 상품, sample은 예시 옷이다. */
+function Window({ product, sample }: { product?: Product; sample?: ChatProduct }) {
+  const seen = product ?? sample;
   const router = useRouter();
   const { isBig, first, asked } = useChatWindow();
   const chat = newChatKey(first ?? "");
@@ -42,7 +45,7 @@ function Window({ product }: { product?: Product }) {
   const body = useRef<HTMLDivElement>(null);
 
   const ask = (text: string) => {
-    const turn: Turn = { text, product: product && { id: product.id, name: product.name }, answer: text === sizeQuestion ? sizeAnswer : undefined };
+    const turn: Turn = { text, about: sample?.id, product: product && { id: product.id, name: product.name }, answer: text === sizeQuestion ? sizeAnswer : undefined };
     if (first !== undefined) return addTurn(chat, turn);
     startNewChat(text, turn);
     useChatWindow.setState({ first: text });
@@ -73,9 +76,9 @@ function Window({ product }: { product?: Product }) {
     const href = first === undefined ? "/v2/chat/new" : `${newChat(first)}${openId ? `&open=${openId}` : ""}`;
     if ((window.history.state as { chatWindow?: boolean } | null)?.chatWindow) router.replace(href); else router.push(href);
   };
-  const left = product ? productQuestions.filter((text) => !turns.some((turn) => turn.product?.id === product.id && turn.text === text))
+  const left = seen ? productQuestions.filter((text) => !turns.some((turn) => (turn.product?.id ?? turn.about) === seen.id && turn.text === text))
     : turns.length > 0 ? moreQuestions(turns).map(({ text }) => text) : questions.map(({ text }) => text);
-  const title = first === undefined ? "새 채팅" : start?.product?.name ?? titleOf(first);
+  const title = first === undefined ? "새 채팅" : nameOf(start) ?? titleOf(first);
   return (
     <section ref={box} tabIndex={-1} role="dialog" aria-label="AI 채팅" className={`fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[20px] bg-white shadow-[0_18px_60px_#00000040] outline-none transition-[width,height,translate] duration-[280ms] ease-out motion-reduce:transition-none max-lg:starting:translate-y-20 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[calc(100dvh-48px)] lg:rounded-[20px] ${isBig ? "h-[calc(100dvh-104px)] lg:h-[900px] lg:w-[720px]" : "h-[min(520px,calc(100dvh-104px))] lg:h-[630px] lg:w-[408px]"}`}>
       <header className="flex h-15 shrink-0 items-center border-b border-ink/12 pl-4.5 pr-2 lg:pl-5.5">
@@ -86,12 +89,12 @@ function Window({ product }: { product?: Product }) {
         <HeadButton label="닫기" onClick={closeChat}><X size={23} /></HeadButton>
       </header>
       <div ref={body} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-5 lg:px-6">
-        {turns.length === 0 && <p className="mb-5 text-xl font-bold leading-[1.35] tracking-[-0.04em]">{product ? <>이 옷에 대해<br />무엇이 궁금하세요?</> : <>어떤 옷을 찾으세요?<br />편하게 말해주세요</>}</p>}
-        <ol aria-live="polite">{turns.map((turn, index) => <li key={index} className="not-first:mt-7"><TurnPart turn={turn} before={turns[index - 1]} onOpen={goFull} /></li>)}</ol>
+        {turns.length === 0 && <p className="mb-5 text-xl font-bold leading-[1.35] tracking-[-0.04em]">{seen ? <>이 옷에 대해<br />무엇이 궁금하세요?</> : <>어떤 옷을 찾으세요?<br />편하게 말해주세요</>}</p>}
+        <ol aria-live="polite">{turns.map((turn, index) => <li key={index} className="not-first:mt-7">{turn.about && turns[index - 1]?.about !== turn.about && <p className="mb-1.5 text-right text-[15px] text-[#5c5650]">{productOf(turn.about).name}</p>}<TurnPart turn={turn} before={turns[index - 1]} onOpen={goFull} /></li>)}</ol>
         <div className={`flex flex-wrap gap-2 ${turns.length > 0 ? "mt-4.5" : ""} ${isBig ? "" : "flex-col items-start"}`}>{left.map((text) => <button key={text} type="button" onClick={() => ask(text)} className={chipStyle}>{text}</button>)}</div>
         <p className="mt-6 text-[15px] text-[#5c5650]">새로 만드는 중이에요. 대화와 추천한 옷은 예시예요.</p>
       </div>
-      {product && <p className="shrink-0 truncate px-4.5 pt-3 text-[15px] text-[#5c5650] lg:px-6">보고 있는 상품 · {product.name}</p>}
+      {seen && <p className="shrink-0 truncate px-4.5 pt-3 text-[15px] text-[#5c5650] lg:px-6">보고 있는 상품 · {seen.name}</p>}
       <AskBox label="AI에게 물어보기" hint="무엇이든 물어보세요" onAsk={ask} className="mx-3 mb-[calc(12px+env(safe-area-inset-bottom))] mt-2.5 h-14 shrink-0 rounded-full border border-ink lg:mx-4 lg:mb-4" />
     </section>
   );
@@ -101,6 +104,7 @@ const ProductWindow = ({ id }: { id: string }) => <Window product={useProduct(id
 
 /** 다른 화면 위에 뜨는 AI 채팅 창. 웹은 오른쪽 아래, 휴대폰은 화면 아래에 뜬다. 명세는 docs/specs/web-v2.md의 "AI 채팅 창" */
 export function ChatWindow() {
-  const id = /^\/v2\/products\/([^/]+)/.exec(usePathname())?.[1];
+  const [, isSample, id] = /^\/v2\/products\/(sample\/)?([^/]+)/.exec(usePathname()) ?? [];
+  if (isSample) return <Window sample={hasProduct(id) ? productOf(id) : undefined} />;
   return id ? <ProductWindow id={decodeURIComponent(id)} /> : <Window />;
 }

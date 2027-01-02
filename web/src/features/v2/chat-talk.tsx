@@ -88,20 +88,21 @@ export function Talk({ chat, first }: { chat: string; first: string }) {
   const talk = useRef<HTMLOListElement>(null);
   const justAsked = useRef(false);
 
-  /** 채팅 목록의 "대화에서 본 옷"으로 왔으면 그 옷을 추천한 곳으로 옮긴다. 대화 안에서 연 창은 기록에 panelDepth가 있어서 옮기지 않는다. */
+  /** 옷의 창이 열린 채 들어왔으면 그 옷을 추천한 곳으로 옮긴다. */
   const findPick = () => {
-    if (!shown.openId || (window.history.state as { panelDepth?: number } | null)?.panelDepth) return false;
+    if (!shown.openId) return false;
     const pick = talk.current?.querySelector(`[data-pick="${CSS.escape(shown.openId)}"]`);
     pick?.scrollIntoView({ block: "center", inline: "center" });
     return !!pick;
   };
   // 나눈 대화는 마지막 대화부터, 방금 시작한 대화는 위에서부터 보여 준다.
   useKeptScroll(chat, () => { if (!findPick() && (added.length > 0 || chatOf(chat))) window.scrollTo(0, document.documentElement.scrollHeight); });
-  // 보고 있는 대화의 옷을 목록에서 누르면 화면이 그대로라서 따로 옮긴다.
+  // 보고 있는 대화의 옷을 목록에서 누르면 화면이 그대로라서 따로 옮긴다. 대화 안에서 연 창은 기록에 panelDepth가 있어서 옮기지 않는다.
   const lastOpen = useRef(shown.openId);
   useEffect(() => {
     if (lastOpen.current === shown.openId) return;
     lastOpen.current = shown.openId;
+    if ((window.history.state as { panelDepth?: number } | null)?.panelDepth) return;
     const frame = requestAnimationFrame(findPick);
     return () => cancelAnimationFrame(frame);
   }, [shown.openId]);

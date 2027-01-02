@@ -1,5 +1,6 @@
 "use client";
 import { ArrowLeft, X } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { useMyName } from "@/features/shell/shop-store";
 import { won } from "@/features/catalog/sample-products";
@@ -7,7 +8,7 @@ import { AskBox } from "./ask-box";
 import { pressSampleWish, useSampleWishes } from "./chat-store";
 import { tellUnready } from "./notice";
 import { HeartButton, heartAt, Words } from "./product-card";
-import { backdrops, type ChatProduct, colorsOf, fitNotes, goesWith, materialOf, needsBody, type Pick, productOf, productQuestions, reviewsOf, similarTo, sizesOf, sizeTableOf } from "./sample-chat";
+import { backdrops, type ChatProduct, colorsOf, fitNotes, goesWith, materialOf, needsBody, type Pick, productOf, productQuestions, reviewsOf, samplePage, similarTo, sizesOf, sizeTableOf } from "./sample-chat";
 import { photo } from "./sample-home";
 
 export function SampleHeart({ product: { id, name }, className = heartAt.normal }: { product: ChatProduct; className?: string }) {
@@ -37,7 +38,7 @@ export const PickRow = ({ picks, openId, onOpen, className = "w-[150px]", hasRea
 
 const viewNames = ["3D 아바타", "모델 착용", "상품만"];
 
-function Picture({ product }: { product: ChatProduct }) {
+export function Picture({ product, className = "h-[300px] lg:h-[400px]" }: { product: ChatProduct; className?: string }) {
   const isMember = useMyName() !== null;
   const [chosen, setChosen] = useState<number>();
   // 몸을 모르는 손님에게는 모델이 입은 모습부터 보여 준다.
@@ -45,7 +46,7 @@ function Picture({ product }: { product: ChatProduct }) {
   const { views } = product;
   const cutout = view === 0 ? views?.avatar : view === 2 ? views?.only : undefined;
   return (
-    <div className="relative h-[300px] overflow-hidden lg:h-[400px]" style={{ background: backdrops[product.backdrop ?? "camel"] }}>
+    <div className={`relative overflow-hidden ${className}`} style={{ background: backdrops[product.backdrop ?? "camel"] }}>
       {cutout
         ? <img key={view} src={photo(cutout)} alt={`${product.name} ${viewNames[view]}`} className={`enter absolute left-1/2 max-w-none -translate-x-1/2 drop-shadow-[12px_8px_12px_#00000038] ${view === 0 ? "top-[7%] h-[112%]" : "top-[9%] h-[66%]"}`} />
         : <img key={view} src={view === 1 && views?.model ? photo(views.model) : product.photo} alt={`${product.name} ${viewNames[view]}`} className="enter absolute inset-0 size-full object-cover object-[50%_30%]" />}
@@ -57,7 +58,7 @@ function Picture({ product }: { product: ChatProduct }) {
   );
 }
 
-type Choice = { color: string; size?: string };
+export type Choice = { color: string; size?: string };
 type ChooserProps = { product: ChatProduct; choice: Choice; onChoose: (choice: Choice) => void };
 
 export const ColorDots = ({ colors, value, onPick }: { colors: [name: string, code: string][]; value: string; onPick: (name: string) => void }) => (
@@ -78,9 +79,9 @@ export const SizeButtons = ({ sizes, value, onPick, notes = {}, children }: { si
   </div>
 );
 
-const Colors = ({ product, choice, onChoose }: ChooserProps) => <ColorDots colors={colorsOf(product)} value={choice.color} onPick={(color) => onChoose({ ...choice, color })} />;
+export const Colors = ({ product, choice, onChoose }: ChooserProps) => <ColorDots colors={colorsOf(product)} value={choice.color} onPick={(color) => onChoose({ ...choice, color })} />;
 
-function Sizes({ product: { kind }, choice, onChoose }: ChooserProps) {
+export function Sizes({ product: { kind }, choice, onChoose }: ChooserProps) {
   const isMember = useMyName() !== null;
   const sizes = sizesOf(kind);
   return <SizeButtons sizes={sizes} value={choice.size} onPick={(size) => onChoose({ ...choice, size })} notes={isMember && sizes[1] ? { [sizes[1]]: "추천" } : {}}>{isMember ? fitNotes[kind] : needsBody}</SizeButtons>;
@@ -90,7 +91,7 @@ const titleStyle = "mb-2 text-[17px] font-bold tracking-[-0.03em] lg:text-[19px]
 export const rowStyle = "h-12.5 border-b border-ink/12";
 export const headStyle = "text-left font-normal text-[#5c5650]";
 
-function Facts({ product }: { product: ChatProduct }) {
+export function Facts({ product }: { product: ChatProduct }) {
   const isMember = useMyName() !== null;
   const sizes = sizesOf(product.kind);
   const marked = (index: number) => (isMember && index === 1 ? "bg-[#f2f2f2] font-bold" : "");
@@ -107,7 +108,7 @@ function Facts({ product }: { product: ChatProduct }) {
   );
 }
 
-const Others = ({ title, ids, onOpen }: { title: string; ids: string[]; onOpen: (id: string) => void }) => ids.length > 0 && (
+export const Others = ({ title, ids, onOpen }: { title: string; ids: string[]; onOpen: (id: string) => void }) => ids.length > 0 && (
   <section>
     <h3 className={titleStyle}>{title}</h3>
     <ul className="grid grid-cols-3 gap-[9px] lg:gap-3">{ids.map(productOf).map(({ id, name, photo, salePrice }) => <li key={id}><button type="button" onClick={() => onOpen(id)} className="press-card block w-full text-left text-[15px] lg:text-base"><img src={photo} alt="" className="mb-2 aspect-[5/6] w-full object-cover" /><span className="block font-medium">{name}</span><b>{won(salePrice)}</b></button></li>)}</ul>
@@ -171,7 +172,7 @@ export function ProductPanel({ product, onBack, onOpen, onAsk }: { product: Chat
         <hr className="border-ink/12" />
         <Others title="세트로 입기 좋은 옷" ids={goesWith(product)} onOpen={onOpen} />
         <Others title="비슷한 옷" ids={similarTo(product)} onOpen={onOpen} />
-        <button type="button" onClick={() => tellUnready("새 상품 페이지는")} className="press h-14 w-full rounded-[10px] border border-ink font-bold hover:bg-ink/6 lg:text-[17px]">상품 페이지에서 모두 보기</button>
+        <Link href={samplePage(product.id)} className="press flex h-14 w-full items-center justify-center rounded-[10px] border border-ink font-bold hover:bg-ink/6 lg:text-[17px]">상품 페이지에서 모두 보기</Link>
         <p className="text-[15px] text-[#5c5650]">예시 상품이에요. 가격과 치수, 추천 사이즈, 리뷰는 실제 값이 아니에요.</p>
       </div>
       <AskBox label="이 옷에 대해 물어보기" hint="이 옷에 대해 물어보세요" onAsk={onAsk} className="mx-3 mb-3 mt-2.5 h-14 shrink-0 rounded-full border border-ink lg:hidden" />

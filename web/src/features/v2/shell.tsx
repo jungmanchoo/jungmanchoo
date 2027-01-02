@@ -114,7 +114,7 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 /** 앞에 보던 우리 화면이 있으면 그리로 돌아간다. 없으면 링크의 주소로 간다. */
-const goBack = (event: { preventDefault: () => void }) => { if (window.navigation?.canGoBack) { event.preventDefault(); window.history.back(); } };
+export const goBack = (event: { preventDefault: () => void }) => { if (window.navigation?.canGoBack) { event.preventDefault(); window.history.back(); } };
 
 /** 휴대폰의 위쪽 줄. 채팅과 상품 상세는 제목이 있어서 그 화면에서 그린다. toLast면 뒤로를 눌렀을 때 바로 앞 화면으로 간다. */
 export function TopBar({ title, backTo, toLast = false }: { title?: string; backTo?: string; toLast?: boolean }) {

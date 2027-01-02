@@ -13,12 +13,12 @@ import { Icon } from "./icon";
 import { type Tab, tabs } from "./list-query";
 import { tellUnready } from "./notice";
 import { Card, gridStyle, Photo, Price, ProductLink, WishButton, Words } from "./product-card";
+import { samplePage } from "./sample-chat";
 import type { Figure, Hero, Look, SampleProduct, Shelf } from "./sample-home";
 
-/** 임시: 예시 옷은 상세 화면이 없고 저장할 수도 없어서, 찜 단추 없이 같은 종류의 목록으로 보낸다. */
-const sampleHref = ({ kind }: SampleProduct) => `/v2?tab=${kind === "pants" ? "bottom" : kind}`;
+/** 임시: 예시 옷은 저장할 수 없어서 찜 단추 없이 예시 상세로 보낸다. */
 const SampleCard = ({ product }: { product: SampleProduct }) => (
-  <Link href={sampleHref(product)} className="press-card block"><img src={product.photo} alt="" loading="lazy" className="mb-3 block aspect-[5/6] w-full bg-[#f2f2f2] object-cover" /><Words product={{ ...product, salePercent: 0 }} /></Link>
+  <Link href={samplePage(product.id)} className="press-card block"><img src={product.photo} alt="" loading="lazy" className="mb-3 block aspect-[5/6] w-full bg-[#f2f2f2] object-cover" /><Words product={{ ...product, salePercent: 0 }} /></Link>
 );
 
 const Heading = ({ title, note, children }: { title: string; note?: string; children?: ReactNode }) => (
