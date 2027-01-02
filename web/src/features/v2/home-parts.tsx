@@ -83,7 +83,7 @@ export function KindBar({ tab, q }: { tab?: Tab; q: string }) {
   const [isFinding, setIsFinding] = useState(false);
   const findsHere = isFinding || q !== "";
   useEffect(() => { if (isFinding) bar.current?.querySelector("input")?.focus(); }, [isFinding]);
-  const close = () => { setIsFinding(false); if (q) router.push("/v2", { scroll: false }); };
+  const close = () => { setIsFinding(false); if (q) router.push(tab ? `/v2?tab=${tab}` : "/v2", { scroll: false }); };
   const style = "flex h-full items-center whitespace-nowrap border-b-4 border-transparent pt-1 font-medium text-[#5c5650] hover:border-ink/20 aria-[current]:border-ink aria-[current]:font-bold aria-[current]:text-ink lg:text-[17px]";
   const link = (label: string, href: string, on: boolean) => <li key={label}><Link href={href} scroll={false} onClick={() => setIsFinding(false)} aria-current={on ? "page" : undefined} className={style}>{label}</Link></li>;
   return (
