@@ -79,7 +79,7 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   }, [open]);
   return (
     <dialog ref={dialog} aria-label="메뉴" onClose={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="m-0 h-dvh max-h-none w-[min(332px,86vw)] max-w-none rounded-r-[20px] bg-white text-ink transition-transform duration-[280ms] ease-out motion-reduce:transition-none backdrop:bg-black/50 open:translate-x-0 starting:open:-translate-x-full">
+      className="phone-menu m-0 h-dvh max-h-none w-[min(332px,86vw)] max-w-none rounded-r-[20px] bg-white text-ink transition-transform duration-[280ms] ease-out motion-reduce:transition-none backdrop:bg-black/50 open:translate-x-0 starting:open:-translate-x-full">
       <div className="flex h-full flex-col overflow-y-auto px-3.5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3.5">
         <div className="mb-7 flex h-11 shrink-0 items-center justify-between pl-2.5"><Logo href="/v2" /><button type="button" aria-label="메뉴 닫기" onClick={onClose} className="grid size-11 place-items-center"><X size={24} /></button></div>
         {/* 지금 있는 화면을 눌러도 닫히게, 주소가 아니라 누른 것을 보고 닫는다. */}
