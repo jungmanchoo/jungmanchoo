@@ -1,16 +1,24 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import { AccountFrame } from "./account-parts";
 import { stylePairs } from "./sample-account";
+
+/** 사진을 빠르게 두 번 누르면 아직 못 본 다음 사진까지 골라져서, 고른 뒤 이만큼은 누름을 받지 않는다. */
+const PICK_GAP_MS = 400;
 
 /** 새 디자인의 스타일 테스트. 모양만 있다. 명세는 docs/specs/web-v2.md의 "가입한 뒤" */
 export function StyleTestPage() {
   const router = useRouter();
   const [nth, setNth] = useState(0);
   const now = `${nth + 1} / ${stylePairs.length}`;
+  const pickedAt = useRef(-PICK_GAP_MS);
   /** 임시: 무엇을 골랐는지 기억하지 않는다. */
-  const pick = () => { if (nth + 1 < stylePairs.length) setNth(nth + 1); else router.replace("/v2/join/result"); };
+  const pick = ({ timeStamp }: MouseEvent) => {
+    if (timeStamp - pickedAt.current < PICK_GAP_MS) return;
+    pickedAt.current = timeStamp;
+    if (nth + 1 < stylePairs.length) setNth(nth + 1); else router.replace("/v2/join/result");
+  };
   return (
     <AccountFrame title="스타일 테스트" sub="더 입고 싶은 쪽을 골라주세요" note="사진과 결과는 예시예요. 고른 것은 저장되지 않아요." backTo="/v2/join/body" width="max-w-190" onSkip={() => router.push("/v2")}>
       <div className="flex items-center gap-4">

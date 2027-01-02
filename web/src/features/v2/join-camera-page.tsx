@@ -34,8 +34,8 @@ export function JoinCameraPage() {
     if (isOff) return;
     const timer = window.setTimeout(() => {
       if (nth < shots.length) setNth(nth + 1);
-      // 내 스타일을 만들면 그리로 보낸다.
-      else { tellUnready("스타일 리포트는"); router.push("/v2"); }
+      // 내 스타일을 만들면 그리로 보낸다. 뒤로 가도 촬영이 다시 시작되지 않게 기록을 바꿔 쓴다.
+      else { tellUnready("스타일 리포트는"); router.replace("/v2"); }
     }, nth < shots.length ? SHOT_MS : MEASURE_MS);
     return () => window.clearTimeout(timer);
   }, [isOff, nth, router]);

@@ -26,9 +26,12 @@ function isBirth(text: string) {
 }
 const emailProblem = (email: string) => (!email.trim() ? "이메일을 적어주세요" : isEmail(email) ? undefined : "이메일을 끝까지 적어주세요");
 
+/** 비우면 정해 주는 이름을 쓰니 괜찮다. */
+const nicknameProblem = (nickname: string) => (nickname && (nickname.length < 2 || nickname.length > 12) ? "2자에서 12자 사이로 적어주세요" : nickname === takenNickname ? "이미 쓰고 있는 닉네임이에요" : undefined);
+
 const checkDraft = ({ name, nickname, email, password, birth }: Draft): Partial<Draft> => ({
   ...(name.trim() ? {} : { name: "이름을 적어주세요" }),
-  ...(nickname.trim() === takenNickname ? { nickname: "이미 쓰고 있는 닉네임이에요" } : {}),
+  ...(nicknameProblem(nickname.trim()) ? { nickname: nicknameProblem(nickname.trim()) } : {}),
   ...(emailProblem(email) ? { email: emailProblem(email) } : {}),
   ...(password.length >= 8 ? {} : { password: password ? "8자 이상 적어주세요" : "비밀번호를 적어주세요" }),
   ...(isBirth(birth) ? {} : { birth: birth ? "생년월일을 20010315처럼 적어주세요" : "생년월일을 적어주세요" }),

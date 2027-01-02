@@ -2,7 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Sex } from "@/features/fit/body";
-import { AccountFrame, AgreeRow, Field, noSave, Pair } from "./account-parts";
+import { AccountFrame, AgreeRow, AlertText, Field, noSave, Pair } from "./account-parts";
 import { sunButton } from "./order-parts";
 import { sampleBody, useJoining } from "./sample-account";
 import { useTermsWindow } from "./terms-window";
@@ -30,9 +30,9 @@ export function JoinBodyPage() {
   /** 임시: 적은 값을 저장하지 않는다. 이을 때 useSaveBody로 보낸다. */
   const next = () => {
     setTriedOnce(true);
-    const wrong = problems.sex ? "join-sex-first" : problems.height ? "join-height" : problems.weight && "join-weight";
+    const wrong = problems.sex ? "join-sex-first" : problems.height ? "join-height" : problems.weight ? "join-weight" : !agreed && "terms-body";
     if (wrong) { document.getElementById(wrong)?.focus(); return; }
-    useJoining.setState({ hasBody: true, agreedBody: agreed });
+    useJoining.setState({ hasBody: true, agreedBody: true });
     if (isForCamera) router.replace("/v2/join/camera"); else router.push("/v2/join/style");
   };
   const digits = (set: (text: string) => void) => (event: { target: { value: string } }) => set(event.target.value.replace(/\D/g, ""));
@@ -46,7 +46,7 @@ export function JoinBodyPage() {
             <Field id="join-weight" label="몸무게" unit="kg" inputMode="numeric" placeholder="몸무게" maxLength={3} value={weight} error={errors.weight} onChange={digits(setWeight)} />
           </div>
         </div>
-        {!agreedBefore && <div className="mt-3"><AgreeRow term="body" checked={agreed} onCheck={setAgreed} onOpen={open} /></div>}
+        {!agreedBefore && <div className="mt-3"><AgreeRow term="body" checked={agreed} invalid={triedOnce && !agreed} onCheck={setAgreed} onOpen={open} />{triedOnce && !agreed && <AlertText>체형 정보 수집에 동의해주세요</AlertText>}</div>}
         <button type="submit" className={`${sunButton} press h-14 w-full ${agreedBefore ? "mt-5.5" : "mt-3"}`}>다음</button>
       </form>
       {termsWindow}
