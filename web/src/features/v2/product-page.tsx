@@ -1,7 +1,8 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/api/client";
 import type { ProductDetail } from "@/api/contract";
 import { useAddToCart, useProduct, useProductList, useReviews } from "@/api/queries";
@@ -175,6 +176,26 @@ const backToList = (event: { preventDefault: () => void }) => {
   if (before === new URL(lastListHref(), window.location.origin).href) { event.preventDefault(); window.history.back(); }
 };
 
+/** 휴대폰의 사이즈 고르는 창. 열린 것을 주소에 적어, 브라우저의 뒤로 가기로 창만 닫힌다. */
+function useSizeSheet() {
+  const isOpen = useSearchParams().has("size");
+  // 뒤로 가는 동안 닫기를 또 눌러도 상품 화면에서 나가지 않게 한다.
+  const isClosing = useRef(false);
+  useEffect(() => { isClosing.current = false; }, [isOpen]);
+  // 보던 자리의 이름표(place.tsx)는 이어 준다. 기록을 통째로 넘기면 Next.js가 주소가 바뀐 것을 모른다.
+  const placeNow = () => ({ place: window.history.state?.place });
+  const address = (on: boolean) => { const url = new URL(window.location.href); if (on) url.searchParams.set("size", ""); else url.searchParams.delete("size"); return url; };
+  return {
+    isOpen,
+    open: () => window.history.pushState({ ...placeNow(), sizeSheet: true }, "", address(true)),
+    close: () => {
+      if (!isOpen || isClosing.current) return;
+      if (window.history.state?.sizeSheet) { isClosing.current = true; window.history.back(); }
+      else window.history.replaceState(placeNow(), "", address(false));
+    },
+  };
+}
+
 function Detail({ product, stock }: ProductDetail) {
   usePlace();
   const { member, personalized } = useShop();
@@ -194,7 +215,7 @@ function Detail({ product, stock }: ProductDetail) {
   const size = pickedSize ?? (sizes.length === 1 ? sizes[0] : best?.wearable ? best.garment.size : undefined);
   const garment = product.sizes.find((item) => item.size === size);
   const [asksSize, setAsksSize] = useState(false);
-  const [isSheetOpen, setSheetOpen] = useState(false);
+  const sheet = useSizeSheet();
 
   // 재고를 모르면 품절로 보지 않는다.
   const isSoldOut = (of?: string) => stock.find((item) => item.size === of && item.colorName === color)?.left === 0;
@@ -203,10 +224,10 @@ function Detail({ product, stock }: ProductDetail) {
   const addToCart = () => {
     if (!size) {
       if (window.matchMedia("(width >= 64rem)").matches) setAsksSize(true);
-      else setSheetOpen(true);
+      else sheet.open();
       return;
     }
-    add.mutate({ productId: product.id, size, colorName: color, hemCutCm: 0 }, { onSuccess: () => { setSheetOpen(false); navigator.vibrate?.(10); } });
+    add.mutate({ productId: product.id, size, colorName: color, hemCutCm: 0 }, { onSuccess: () => { sheet.close(); navigator.vibrate?.(10); } });
   };
 
   const addLabel = isSoldOut(size) ? "품절" : add.isSuccess ? "담았어요" : "장바구니 담기";
@@ -261,7 +282,14 @@ function Detail({ product, stock }: ProductDetail) {
         </div>
       </section>
       <section id="reviews" className={sectionStyle}><h2 className={`mb-1 ${titleStyle}`}>리뷰 {reviews?.length ?? product.reviewCount}</h2><Reviews productId={product.id} heightCm={advised?.info.heightCm} /></section>
-      <section id="lookbook" className={sectionStyle}><h2 className={`mb-1 ${titleStyle}`}>룩북</h2><Lookbook /></section>
+      <section id="lookbook" className={sectionStyle}>
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h2 className={titleStyle}>룩북</h2>
+          {/* 임시: 룩로그를 새로 만들면 잇는다. */}
+          <button type="button" onClick={() => tellUnready("룩로그는")} className="press -my-2 flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-bold lg:text-base">룩 더 보기<ChevronRight size={18} strokeWidth={2.2} /></button>
+        </div>
+        <Lookbook />
+      </section>
       <section id="questions" className={sectionStyle}>
         <h2 className={`mb-4 ${titleStyle} lg:mb-5`}>문의</h2>
         <div className={columnsStyle}>
@@ -274,10 +302,10 @@ function Detail({ product, stock }: ProductDetail) {
       {similar.length + together.length > 0 && <div className={`mt-11 border-t border-ink/12 lg:mt-14 ${columnsStyle}`}><Others title="함께 많이 산 옷" products={together} /><Others title="비슷한 옷" products={similar} /></div>}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/12 bg-white px-4 pb-[calc(11px+env(safe-area-inset-bottom))] pt-[11px] lg:hidden">
-        {!isSheetOpen && failed}
+        {!sheet.isOpen && failed}
         <div className="flex gap-2">{actions}</div>
       </div>
-      <Sheet title={product.name} open={isSheetOpen} onClose={() => setSheetOpen(false)}
+      <Sheet title={product.name} open={sheet.isOpen} onClose={sheet.close}
         action={<button type="button" disabled={!size || cannotAdd} onClick={addToCart} className="h-14 w-full rounded-[10px] bg-ink text-[17px] font-bold text-white disabled:cursor-default disabled:opacity-40">{addLabel}</button>}>
         <p className="-mt-3"><Price product={product} /></p>
         {chooser}
