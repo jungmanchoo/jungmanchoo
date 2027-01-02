@@ -24,9 +24,10 @@ export const useSampleWishes = () => useSampleWish((state) => state.ids);
 export const pressSampleWish = (id: string) => useSampleWish.setState(({ ids }) => ({ ids: ids.includes(id) ? ids.filter((wished) => wished !== id) : [...ids, id] }));
 
 /** 임시: 이어서 물은 말을 이 탭에만 남겨, 새로고침하거나 나갔다 와도 보이게 한다. 서버가 대화를 저장하면 지운다. */
-const useAdded = create<{ turns: Record<string, Turn[]>; /** 새로고침하기 직전에 보던 자리 */ place?: { chat: string; top: number } }>()(persist(() => ({ turns: {} }), { name: "v2-chat-turns", storage: createJSONStorage(() => sessionStorage) }));
+const useAdded = create<{ turns: Record<string, Turn[]>; /** 상품을 보며 시작한 대화의 첫 말 */ firsts: Record<string, Turn>; /** 새로고침하기 직전에 보던 자리 */ place?: { chat: string; top: number } }>()(persist(() => ({ turns: {}, firsts: {} }), { name: "v2-chat-turns", storage: createJSONStorage(() => sessionStorage) }));
 const none: Turn[] = [];
 export const useAddedTurns = (chat: string) => useAdded((state) => state.turns[chat] ?? none);
+export const useFirstTurn = (chat: string) => useAdded((state): Turn | undefined => state.firsts[chat]);
 export const addTurn = (chat: string, turn: Turn) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [chat]: [...(turns[chat] ?? none), turn] } }));
 /** 주소를 적어 나갔다가 다시 들어온 때는 보던 자리로 되돌리지 않는다. */
 const isReloaded = () => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type !== "navigate";
@@ -45,7 +46,21 @@ export function useKeptScroll(chat: string, onEnter: () => void) {
   }, [chat]);
 }
 /** 같은 말로 새 대화를 열면 앞서 이어 물은 것 없이 시작한다. */
-export const startNewChat = (text: string) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [newChatKey(text)]: none } }));
+export const startNewChat = (text: string, first: Turn = { text }) => useAdded.setState(({ turns, firsts }) => ({ turns: { ...turns, [newChatKey(text)]: none }, firsts: { ...firsts, [newChatKey(text)]: first } }));
+
+type ChatWindow = { isOpen: boolean; isBig: boolean; /** 창에서 나누는 대화를 연 말. 없으면 새 대화다. */ first?: string; /** 창이 열리면 바로 물을 말 */ asked?: string };
+/** 다른 화면 위에 뜨는 AI 채팅 창. 화면을 옮겨도 대화가 이어진다. */
+export const useChatWindow = create<ChatWindow>()(() => ({ isOpen: false, isBig: false }));
+const isPushed = () => !!(window.history.state as { chatWindow?: boolean } | null)?.chatWindow;
+/** 휴대폰에서는 뒤로 가기로 창만 닫히게 기록을 하나 쌓는다. 주소는 그대로다. */
+export function openChat(asked?: string) {
+  if (!useChatWindow.getState().isOpen && !matchMedia("(min-width: 1024px)").matches) window.history.pushState({ place: window.history.state?.place, chatWindow: true }, "");
+  useChatWindow.setState({ isOpen: true, asked });
+}
+export function closeChat() {
+  useChatWindow.setState({ isOpen: false });
+  if (isPushed()) window.history.back();
+}
 
 /** 물어본 말로 새 대화를 여는 주소 */
 export const newChat = (text: string) => `/v2/chat/new?q=${encodeURIComponent(text)}`;

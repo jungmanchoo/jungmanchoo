@@ -7,8 +7,8 @@ import { useMyName } from "@/features/shell/shop-store";
 import { AskBox } from "./ask-box";
 import { ChatListPanel } from "./chat-list";
 import { chipStyle, PanelFrame, PickRow, ProductPanel, SampleHeart } from "./chat-product";
-import { addTurn, newChat, startNewChat, useAddedTurns, useChatList, useKeptScroll, useSampleWishes } from "./chat-store";
-import { Clerk } from "./clerk";
+import { addTurn, newChat, startNewChat, useAddedTurns, useFirstTurn, useChatList, useKeptScroll, useSampleWishes } from "./chat-store";
+import { TurnPart } from "./chat-turn";
 import { questions } from "./home-parts";
 import { answerTo, chatOf, colorsOf, hasProduct, moreQuestions, productOf, productQuestions, sizesOf, titleOf, triedOn, type Turn } from "./sample-chat";
 import { TopBar } from "./shell";
@@ -32,17 +32,6 @@ function AskedProduct({ id, onOpen }: { id: string; onOpen: (id: string) => void
     </div>
   );
 }
-
-const TurnPart = ({ turn, openId, onOpen }: { turn: Turn; openId?: string; onOpen: (id: string) => void }) => {
-  const answer = answerTo(turn, useMyName() !== null);
-  return (
-    <>
-      <p className="ml-auto w-fit max-w-[78%] rounded-[19px_19px_6px_19px] bg-ink px-[17px] py-[11px] text-white lg:text-[17px]">{turn.text}</p>
-      <div className="my-4.5 flex items-end gap-2.5"><Clerk className="size-10" /><p className="rounded-[19px_19px_19px_6px] bg-[#f2f2f2] px-4 py-3 leading-[1.45] lg:text-[17px]"><span className="sr-only">껄룩이: </span>{answer.text}</p></div>
-      {answer.picks && <PickRow picks={answer.picks} openId={openId} onOpen={onOpen} className="w-[168px] lg:w-[172px]" />}
-    </>
-  );
-};
 
 function Tray({ turns, looked, onOpen, onJump, onClose }: { turns: Turn[]; looked: string[]; onOpen: (id: string) => void; onJump: (index: number) => void; onClose: () => void }) {
   const wishes = useSampleWishes();
@@ -89,7 +78,8 @@ function usePanel() {
 /** 대화 하나. first는 이 대화를 연 말이고, chat은 이어 물은 말을 남길 이름이다. */
 export function Talk({ chat, first }: { chat: string; first: string }) {
   const added = useAddedTurns(chat);
-  const turns: Turn[] = [{ text: first }, ...added];
+  const start = useFirstTurn(chat);
+  const turns: Turn[] = [start ?? { text: first }, ...added];
   const shown = usePanel();
   const [looked, setLooked] = useState<string[]>([]);
   const isWide = useIsWide();
@@ -166,7 +156,7 @@ export function Talk({ chat, first }: { chat: string; first: string }) {
         </header>
         <div className="mx-auto w-full max-w-[832px] flex-1 px-4 pb-8 pt-5 lg:px-7 lg:pt-8.5">
           <ol ref={talk} aria-live="polite">
-            {turns.map((turn, index) => <li key={index} className="scroll-mt-19 not-first:mt-7.5 lg:scroll-mt-22">{turn.about && turns[index - 1]?.about !== turn.about && <AskedProduct id={turn.about} onOpen={open} />}<TurnPart turn={turn} openId={openId} onOpen={open} /></li>)}
+            {turns.map((turn, index) => <li key={index} className="scroll-mt-19 not-first:mt-7.5 lg:scroll-mt-22">{turn.about && turns[index - 1]?.about !== turn.about && <AskedProduct id={turn.about} onOpen={open} />}<TurnPart turn={turn} before={turns[index - 1]} openId={openId} onOpen={open} /></li>)}
           </ol>
           {about && left.length > 0
             ? <><h2 className={headingStyle}>{productOf(about).name}에 대해 {left.length < productQuestions.length && "더 "}물어보기</h2><div className="flex flex-wrap gap-2 max-lg:flex-col max-lg:items-start">{left.map((text) => <button key={text} type="button" onClick={() => ask(text, about)} className={chipStyle}>{text}</button>)}</div></>

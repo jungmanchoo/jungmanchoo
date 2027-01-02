@@ -6,7 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCart } from "@/api/queries";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Logo } from "@/features/shell/site-shell";
-import { useChatList } from "./chat-store";
+import { openChat, useChatList, useChatWindow } from "./chat-store";
+import { ChatWindow } from "./chat-window";
 import { Clerk } from "./clerk";
 import { Icon } from "./icon";
 import { Notice, tellUnready } from "./notice";
@@ -134,23 +135,27 @@ export function TopBar({ title, backTo, toLast = false }: { title?: string; back
   );
 }
 
-/** isRaised면 휴대폰에서 화면 아래의 단추 줄 위로 올린다. */
-const ChatButton = ({ isRaised }: { isRaised: boolean }) => (
-  <Link href="/v2/chat/new" className={`press fixed right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
+/** isRaised면 휴대폰에서 화면 아래의 단추 줄 위로 올린다. 창이 열린 동안은 숨긴다. */
+const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boolean }) => (
+  <button type="button" aria-haspopup="dialog" onClick={() => openChat()} className={`fixed ${isHidden ? "invisible" : ""} right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
     <Clerk className="size-10 lg:size-11" />AI 채팅
-  </Link>
+  </button>
 );
 
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const inChat = isChat(path), inProduct = isProduct(path);
+  const isChatOpen = useChatWindow((state) => state.isOpen);
+  // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
+  useEffect(() => { if (inChat || !matchMedia("(min-width: 1024px)").matches) useChatWindow.setState({ isOpen: false }); }, [path, inChat]);
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
       {!inChat && !inProduct && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
-      {!inChat && <ChatButton isRaised={inProduct} />}
+      {!inChat && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
+      {!inChat && isChatOpen && <ChatWindow />}
       <Notice />
     </div>
   );

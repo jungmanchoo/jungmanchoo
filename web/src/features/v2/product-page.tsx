@@ -18,6 +18,7 @@ import { usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { Sheet } from "@/features/shell/ui";
 import { chipStyle, ColorDots, headStyle, rowStyle, SizeButtons } from "./chat-product";
+import { openChat } from "./chat-store";
 import { tellUnready } from "./notice";
 import { HeartButton, lastListHref, Photo, Price, ProductLink } from "./product-card";
 import { backdrops, needsBody } from "./sample-chat";
@@ -293,8 +294,7 @@ function Detail({ product, stock }: ProductDetail) {
       <section id="questions" className={sectionStyle}>
         <h2 className={`mb-4 ${titleStyle} lg:mb-5`}>문의</h2>
         <div className={columnsStyle}>
-          {/* 임시: 다른 화면 위에 뜨는 AI 채팅 창을 만들면 그 창에서 답한다. */}
-          <div><h3 className={`${smallTitle} mb-3.5!`}>누르면 AI가 바로 답해줘요</h3><div className="flex flex-wrap gap-2">{questions.map((text) => <button key={text} type="button" onClick={() => tellUnready("상품 문의는")} className={chipStyle}>{text}</button>)}</div></div>
+          <div><h3 className={`${smallTitle} mb-3.5!`}>누르면 AI가 바로 답해줘요</h3><div className="flex flex-wrap gap-2">{questions.map((text) => <button key={text} type="button" onClick={() => openChat(text)} className={chipStyle}>{text}</button>)}</div></div>
           {/* 임시: 배송비와 교환, 반품의 기준을 팀이 정하면 적는다(docs/api.md의 정하지 않은 것). */}
           <div className="max-lg:mt-8"><h3 className={smallTitle}>배송 · 교환</h3><table className="w-full"><tbody><Row name="배송비">준비 중</Row>{reserve && <Row name="보내는 날">{reserve}</Row>}<Row name="교환 · 반품">준비 중</Row></tbody></table></div>
         </div>
