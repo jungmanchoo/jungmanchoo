@@ -7,7 +7,7 @@ import { useMyName } from "@/features/shell/shop-store";
 import { AskBox } from "./ask-box";
 import { ChatListPanel } from "./chat-list";
 import { chipStyle, PanelFrame, PickRow, ProductPanel, SampleHeart } from "./chat-product";
-import { addTurn, newChat, startNewChat, useAddedTurns, useChatList, useSampleWishes } from "./chat-store";
+import { addTurn, newChat, startNewChat, useAddedTurns, useChatList, useKeptScroll, useSampleWishes } from "./chat-store";
 import { Clerk } from "./clerk";
 import { questions } from "./home-parts";
 import { answerTo, colorsOf, hasProduct, moreQuestions, productOf, productQuestions, sizesOf, titleOf, triedOn, type Turn } from "./sample-chat";
@@ -90,6 +90,7 @@ function usePanel() {
 export function Talk({ chat, first }: { chat: string; first: string }) {
   const added = useAddedTurns(chat);
   const turns: Turn[] = [{ text: first }, ...added];
+  useKeptScroll(chat);
   const shown = usePanel();
   const [looked, setLooked] = useState<string[]>([]);
   const isWide = useIsWide();

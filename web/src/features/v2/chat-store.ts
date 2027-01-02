@@ -1,4 +1,5 @@
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { newChatKey, type Turn } from "./sample-chat";
@@ -23,10 +24,22 @@ export const useSampleWishes = () => useSampleWish((state) => state.ids);
 export const pressSampleWish = (id: string) => useSampleWish.setState(({ ids }) => ({ ids: ids.includes(id) ? ids.filter((wished) => wished !== id) : [...ids, id] }));
 
 /** 임시: 이어서 물은 말을 이 탭에만 남겨, 새로고침하거나 나갔다 와도 보이게 한다. 서버가 대화를 저장하면 지운다. */
-const useAdded = create<{ turns: Record<string, Turn[]> }>()(persist(() => ({ turns: {} }), { name: "v2-chat-turns", storage: createJSONStorage(() => sessionStorage) }));
+const useAdded = create<{ turns: Record<string, Turn[]>; /** 새로고침하기 직전에 보던 자리 */ place?: { chat: string; top: number } }>()(persist(() => ({ turns: {} }), { name: "v2-chat-turns", storage: createJSONStorage(() => sessionStorage) }));
 const none: Turn[] = [];
 export const useAddedTurns = (chat: string) => useAdded((state) => state.turns[chat] ?? none);
 export const addTurn = (chat: string, turn: Turn) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [chat]: [...(turns[chat] ?? none), turn] } }));
+/** 새로고침하면 이어 물은 말은 화면이 처음 그려진 뒤에 나온다. 브라우저가 되돌릴 자리가 그때는 없어서, 보던 자리를 직접 기억했다가 되돌린다. */
+export function useKeptScroll(chat: string) {
+  const top = useRef<number>(undefined);
+  useEffect(() => {
+    const { place } = useAdded.getState();
+    if (place) { if (place.chat === chat) top.current = place.top; useAdded.setState({ place: undefined }); }
+    const frame = requestAnimationFrame(() => { if (top.current !== undefined) window.scrollTo(0, top.current); top.current = undefined; });
+    const save = () => useAdded.setState({ place: { chat, top: window.scrollY } });
+    window.addEventListener("pagehide", save);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("pagehide", save); };
+  }, [chat]);
+}
 /** 같은 말로 새 대화를 열면 앞서 이어 물은 것 없이 시작한다. */
 export const startNewChat = (text: string) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [newChatKey(text)]: none } }));
 
