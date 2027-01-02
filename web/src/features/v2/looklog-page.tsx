@@ -9,7 +9,6 @@ import { usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { BackLink, LikeButton, lineButton, pageStyle, pageTitle, partTitle, quiet, SampleNote, Tags, yellowButton } from "./looklog-parts";
 import { MY_ID, restoreMine, useLooklog, usePosts } from "./looklog-store";
-import { tellUnready } from "./notice";
 import { hasProduct, productOf, samplePage } from "./sample-chat";
 import { days, findPosts, outfits, type Post } from "./sample-looklog";
 import { goBack, TopBar } from "./shell";
@@ -56,10 +55,10 @@ const PostCard = ({ post }: { post: Post }) => (
   </article>
 );
 
-/** 임시: 새 체형 촬영과 스타일 테스트(#639의 로그인과 가입)가 합쳐지면 /v2/join/camera와 /v2/join/style로 잇는다. */
+/** 체형이나 취향이 없는 손님에게 권하는 것. 촬영은 키와 몸무게가 있어야 해서 체형 정보부터 시작한다. */
 const needs = {
-  body: { title: "내 체형을 먼저 알려주세요", note: "체형을 찍으면 나와 비슷한 체형의 룩만 모아볼 수 있어요", button: "체형 촬영하기", start: () => tellUnready("체형 촬영은") },
-  taste: { title: "내 스타일을 먼저 찾아보세요", note: "사진을 여덟 번 고르면 비슷한 스타일의 룩만 모아볼 수 있어요", button: "스타일 테스트 하기", start: () => tellUnready("스타일 테스트는") },
+  body: { title: "내 체형을 먼저 알려주세요", note: "체형을 찍으면 나와 비슷한 체형의 룩만 모아볼 수 있어요", button: "체형 촬영하기", href: "/v2/join/body?next=camera" },
+  taste: { title: "내 스타일을 먼저 찾아보세요", note: "사진을 여덟 번 고르면 비슷한 스타일의 룩만 모아볼 수 있어요", button: "스타일 테스트 하기", href: "/v2/join/style" },
 };
 
 /** 방금 올리거나 지운 것을 한 번만 알린다. 화면을 나갔다 오면 사라진다. */
@@ -142,7 +141,7 @@ export function LooklogPage() {
         {need && (
           <div role="status" className="flex items-center justify-between gap-x-5 gap-y-3 rounded-2xl bg-[#f2f2f2] p-4.5 max-lg:flex-col max-lg:items-stretch lg:px-6 lg:py-5">
             <p><b className="block text-xl tracking-[-0.035em]">{needs[need].title}</b><span className={quiet}>{needs[need].note}</span></p>
-            <button type="button" onClick={needs[need].start} className={`${yellowButton} max-lg:h-12.5!`}>{needs[need].button}</button>
+            <Link href={needs[need].href} className={`${yellowButton} max-lg:h-12.5!`}>{needs[need].button}</Link>
           </div>
         )}
         {found.length > 0

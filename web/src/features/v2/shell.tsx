@@ -28,6 +28,8 @@ const isChat = (path: string) => path === "/v2/chat" || path.startsWith("/v2/cha
 const isProduct = (path: string) => path.startsWith("/v2/products/");
 /** 장바구니, 주문, 주문 완료는 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추를 두지 않는다. */
 const isOrdering = (path: string) => ["/v2/cart", "/v2/checkout", "/v2/orders/"].some((start) => path.startsWith(start));
+/** 로그인, 가입과 가입한 뒤의 화면도 위쪽 줄을 그 화면에서 그리고 AI 채팅 단추를 두지 않는다. */
+const isAccount = (path: string) => path === "/v2/login" || path.startsWith("/v2/join");
 /** 내 스타일과 그 안의 리포트. 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추와 창을 띄우지 않는다. 리포트의 넘기는 단추를 가리기 때문이다. */
 const isStyle = (path: string) => path.startsWith("/v2/style");
 /** 룩로그는 위쪽 줄을 그 화면에서 그린다. 피그마대로 목록에만 AI 채팅 단추를 두고, 룩 상세와 올리기에서는 창도 띄우지 않는다. */
@@ -156,7 +158,7 @@ const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boole
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path), inStyle = isStyle(path) || path.startsWith("/v2/looklog/");
+  const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path) || isAccount(path), inStyle = isStyle(path) || path.startsWith("/v2/looklog/");
   useSkipClosedChat();
   const isChatOpen = useChatWindow((state) => state.isOpen);
   // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
