@@ -15,6 +15,7 @@ type MeasureExample = {
   photoParts: string[];
   errorCm: Record<string, number | null>;
   outline: { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] };
+  limbWidths: Record<string, number | null>;
 };
 const example = JSON.parse(readFileSync(new URL("../../../body-3d/tests/measure-result.json", import.meta.url), "utf8")) as MeasureExample;
 
@@ -115,12 +116,12 @@ test("사진으로 잰 부위만 photo로 저장하고, 직접 잰 값과 짐작
   ]));
 });
 
-test("새 칸이 없는 옛 답을 받으면 photoOnly의 셋은 모두 null이다", async () => {
+test("새 칸이 없는 옛 답을 받으면 photoOnly는 모두 null이다", async () => {
   const { cookie } = await join(app);
   await saveBody(cookie);
   const sent = await postPhotos(cookie);
   expect(sent.status).toBe(200);
-  expect(sent.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+  expect(sent.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null, limbWidths: null });
 });
 
 test("예시 파일을 그대로 받으면 다리 길이와 photoOnly를 저장하고, 내 정보에도 같게 나온다", async () => {
@@ -131,7 +132,7 @@ test("예시 파일을 그대로 받으면 다리 길이와 photoOnly를 저장�
   expect(sent.status).toBe(200);
   expect(sent.body.body.inseamCm).toBe(example.body.inseamCm);
   expect(sent.body.photoParts).toEqual(["shoulderCm", "chestGirthCm", "hipGirthCm", "inseamCm"]);
-  expect(sent.body.photoOnly).toEqual({ armLengthCm: example.body.armLengthCm, thighGirthCm: example.body.thighGirthCm, outline: example.outline });
+  expect(sent.body.photoOnly).toEqual({ armLengthCm: example.body.armLengthCm, thighGirthCm: example.body.thighGirthCm, outline: example.outline, limbWidths: example.limbWidths });
   expect(await me(cookie)).toEqual(sent.body);
 });
 
@@ -153,7 +154,7 @@ test("팔과 허벅지 숫자가 있지만 photoParts에 없으면 photoOnly에 
   reply = () => exampleReply(["shoulderCm"]);
   const sent = await postPhotos(cookie);
   expect(sent.status).toBe(200);
-  expect(sent.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: example.outline });
+  expect(sent.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: example.outline, limbWidths: example.limbWidths });
 });
 
 test("다시 잰 답에 팔과 윤곽이 없으면 옛 값을 남기지 않고 null로 바꾼다", async () => {
@@ -172,7 +173,7 @@ test("다시 잰 답에 팔과 윤곽이 없으면 옛 값을 남기지 않고 n
   });
   const second = await postPhotos(cookie);
   expect(second.status).toBe(200);
-  expect(second.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+  expect(second.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null, limbWidths: null });
 });
 
 test("키를 바꾸면 photoOnly를 비우고, 핏 취향만 바꾸면 남긴다", async () => {
@@ -182,9 +183,9 @@ test("키를 바꾸면 photoOnly를 비우고, 핏 취향만 바꾸면 남긴다
   reply = () => exampleReply();
   await postPhotos(cookie);
   const kept = await put({ preference: "relaxed" });
-  expect(kept.body.photoOnly).toEqual({ armLengthCm: example.body.armLengthCm, thighGirthCm: example.body.thighGirthCm, outline: example.outline });
+  expect(kept.body.photoOnly).toEqual({ armLengthCm: example.body.armLengthCm, thighGirthCm: example.body.thighGirthCm, outline: example.outline, limbWidths: example.limbWidths });
   const cleared = await put({ info: { ...info, heightCm: 176 } });
-  expect(cleared.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+  expect(cleared.body.photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null, limbWidths: null });
 });
 
 test("다시 보내면 줄을 늘리지 않고 photoParts에 있는 값만 고친다", async () => {
@@ -319,6 +320,20 @@ test("photoParts에 있는 부위의 값이 없거나 null이면 503이다", asy
     expect(await postPhotos(cookie)).toMatchObject({ status: 503, body: { code: "BODY_SERVER_UNAVAILABLE" } });
   }
   expect(await me(cookie)).toEqual(profileBefore);
+});
+
+test("재지 못한 팔다리 너비는 null로 저장하고, 칸이 빠지거나 0이면 503이다", async () => {
+  const { cookie } = await join(app);
+  await saveBody(cookie);
+  const limbWidths = { ...example.limbWidths, upperArmCm: null };
+  reply = () => ({ status: 200, body: { ...example, limbWidths } });
+  expect((await postPhotos(cookie)).body.photoOnly.limbWidths).toEqual(limbWidths);
+  const saved = await me(cookie);
+  for (const calfCm of [undefined, 0]) {
+    reply = () => ({ status: 200, body: { ...example, limbWidths: { ...limbWidths, calfCm } } });
+    expect(await postPhotos(cookie)).toMatchObject({ status: 503, body: { code: "BODY_SERVER_UNAVAILABLE" } });
+  }
+  expect(await me(cookie)).toEqual(saved);
 });
 
 test("윤곽의 배열이 20개가 아니면 503이다", async () => {

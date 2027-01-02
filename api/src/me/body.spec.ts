@@ -72,16 +72,19 @@ test("로그인하지 않았거나 값이 틀리면 저장하지 않는다", asy
   expect(await me(cookie)).toBeNull();
 });
 
-test("저장된 photoOnly의 info가 지금과 다르거나 모양이 틀리면 셋 다 null로 준다", async () => {
+test("저장된 photoOnly의 info가 지금과 다르거나 모양이 틀리면 모두 null로 준다", async () => {
   const { id: userId, cookie } = await join(app);
   await save(cookie, input);
   const outline = { levels: Array.from({ length: 20 }, (_, index) => 0.2 + index * 0.05), frontWidthCm: Array(20).fill(30), sideDepthCm: Array(20).fill(20) };
   await app.db.bodyProfile.update({ where: { userId }, data: { photoOnly: { info: { ...info, heightCm: 180 }, armLengthCm: 57.1, thighGirthCm: 58.2, outline } } });
-  expect((await me(cookie)).photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+  expect((await me(cookie)).photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null, limbWidths: null });
   await app.db.bodyProfile.update({ where: { userId }, data: { photoOnly: { info, armLengthCm: 57.1, thighGirthCm: 58.2, outline } } });
-  expect((await me(cookie)).photoOnly).toEqual({ armLengthCm: 57.1, thighGirthCm: 58.2, outline });
+  expect((await me(cookie)).photoOnly).toEqual({ armLengthCm: 57.1, thighGirthCm: 58.2, outline, limbWidths: null });
+  const limbWidths = { upperArmCm: null, forearmCm: 8.9, wristCm: 5.1, thighCm: 16.2, calfCm: 10.8 };
+  await app.db.bodyProfile.update({ where: { userId }, data: { photoOnly: { info, armLengthCm: 57.1, thighGirthCm: 58.2, outline, limbWidths } } });
+  expect((await me(cookie)).photoOnly.limbWidths).toEqual(limbWidths);
   await app.db.bodyProfile.update({ where: { userId }, data: { photoOnly: { info, armLengthCm: "wrong" } } });
-  expect((await me(cookie)).photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null });
+  expect((await me(cookie)).photoOnly).toEqual({ armLengthCm: null, thighGirthCm: null, outline: null, limbWidths: null });
 });
 
 test("가장 크거나 작은 손님도 저장된다", async () => {

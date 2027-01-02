@@ -30,6 +30,9 @@ INFO = {"sex": "female", "heightCm": 163, "weightKg": 55, "age": 28}
 BODY = {"info": INFO, "front": PNG, "side": PNG}
 WIDTHS = [[9.0] + [30.0] * (len(photo.WIDTHS) - 1), [7.0] + [22.0] * (len(photo.WIDTHS) - 1)]
 
+ARM = 50.0  # 여성과 남성 모두 팔 길이 식이 버리지 않는 값
+LIMBS = {"upperArmCm": 9.64, "forearmCm": None, "wristCm": 5.0, "thighCm": 16.0, "calfCm": 10.8}
+
 
 def _post(body):
     return client.post("/measure", content=json.dumps(body, ensure_ascii=False),
@@ -48,7 +51,7 @@ def stub_photo(monkeypatch):
     models = {k: {"intercept": 1.0, "basic": [0.0] * 4, "photo": [0.0] * (2 * n + 3)}
               for k in sizes.GIRTHS}
     monkeypatch.setitem(sizes.PHOTO_MODEL, "models", models)
-    monkeypatch.setattr(photo, "measure", lambda f, s, h: (raw, WIDTHS, 38.1, 60.0))
+    monkeypatch.setattr(photo, "measure", lambda f, s, h: (raw, WIDTHS, 38.1, 60.0, ARM, LIMBS))
     return {"guess": guess, "raw": raw, "leg": 60.0}
 
 
@@ -61,7 +64,7 @@ def test_measure_contract_shape(stub_photo):
     r = _post(BODY)
     assert r.status_code == 200, r.text
     data = r.json()
-    assert set(data) == {"body", "photoParts", "errorCm", "outline"}
+    assert set(data) == {"body", "photoParts", "errorCm", "outline", "limbWidths"}
     assert set(data["body"]) == {"heightCm", "shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm",
                                  "inseamCm", "armLengthCm", "thighGirthCm"}
     assert set(data["errorCm"]) == {"shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm",
@@ -69,9 +72,9 @@ def test_measure_contract_shape(stub_photo):
     assert data["body"]["heightCm"] == 163
     basic = [163, 55, 28, True]
     assert data["body"]["inseamCm"] == sizes.inseam(basic, stub_photo["leg"])
-    assert data["body"]["armLengthCm"] is None
+    assert data["body"]["armLengthCm"] == sizes.arm(basic, ARM) is not None
     assert data["body"]["thighGirthCm"] == sizes.thigh(basic)
-    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm"]
+    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm", "armLengthCm"]
     assert data["body"]["shoulderCm"] == round(sizes.shoulder(basic, 38.1), 1)
     base = sizes.size_girths(basic)
     for k, key in (("bust", "chestGirthCm"), ("waist", "waistGirthCm"), ("hips", "hipGirthCm")):
@@ -79,11 +82,12 @@ def test_measure_contract_shape(stub_photo):
         assert data["errorCm"][key] == sizes.PHOTO_MODEL["mae"][k]
     assert data["errorCm"]["shoulderCm"] == sizes.shoulder_mae("female") == 1.0
     assert data["errorCm"]["inseamCm"] == sizes.inseam_mae()
-    assert data["errorCm"]["armLengthCm"] is None
+    assert data["errorCm"]["armLengthCm"] == sizes.arm_mae()
     assert data["errorCm"]["thighGirthCm"] == sizes.thigh_mae()
     assert data["outline"]["levels"] == [round(float(v), 2) for v in photo.WIDTHS]
     assert data["outline"]["frontWidthCm"] == [round(float(v), 1) for v in WIDTHS[0]]
     assert data["outline"]["sideDepthCm"] == [round(float(v), 1) for v in WIDTHS[1]]
+    assert data["limbWidths"] == {**LIMBS, "upperArmCm": 9.6}
     assert "NaN" not in r.text
 
 
@@ -91,10 +95,10 @@ def test_measure_shape_matches_shared_example(stub_photo):
     want = json.loads((Path(__file__).parent / "measure-result.json").read_text(encoding="utf-8"))
     got = _post(BODY).json()
     assert set(got) == set(want)
-    for key in ("body", "errorCm", "outline"):
+    for key in ("body", "errorCm", "outline", "limbWidths"):
         assert set(got[key]) == set(want[key])
         for name, value in want[key].items():
-            if name == "armLengthCm":
+            if name == "forearmCm":  # 재지 못한 부위는 null이다
                 assert got[key][name] is None
             else:
                 assert type(got[key][name]) is type(value), (key, name)
@@ -110,20 +114,28 @@ def test_inseam_just_inside_and_outside_limit(stub_photo, monkeypatch):
     base = m["intercept"] + np.dot(m["coef"][:4], basic)
     for offset, kept in ((m["limit"] - 0.01, True), (m["limit"] + 0.01, False)):
         leg = (offset - base) / m["coef"][4]
-        monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, 38.1, leg))
+        monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, 38.1, leg, ARM, LIMBS))
         r = _post(BODY)
         assert r.status_code == 200, r.text
         data = r.json()
         if kept:
             assert data["body"]["inseamCm"] == sizes.inseam(basic, leg)
             assert data["errorCm"]["inseamCm"] == sizes.inseam_mae()
-            assert data["photoParts"][-1] == "inseamCm"
+            assert "inseamCm" in data["photoParts"]
         else:
             assert data["body"]["inseamCm"] is None
             assert data["errorCm"]["inseamCm"] is None
             assert "inseamCm" not in data["photoParts"]
         assert data["outline"] is not None
         assert data["body"]["thighGirthCm"] == sizes.thigh(basic)
+
+
+def test_arm_far_from_guess_is_null_and_keeps_the_rest(stub_photo, monkeypatch):
+    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, 38.1, 60.0, 90.0, LIMBS))
+    data = _post(BODY).json()
+    assert data["body"]["armLengthCm"] is None and data["errorCm"]["armLengthCm"] is None
+    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm"]
+    assert data["limbWidths"]["calfCm"] == 10.8
 
 
 def test_inseam_not_used_keeps_outline_and_thigh(stub_photo, monkeypatch):
@@ -133,7 +145,7 @@ def test_inseam_not_used_keeps_outline_and_thigh(stub_photo, monkeypatch):
     data = r.json()
     basic = [163, 55, 28, True]
     assert data["body"]["inseamCm"] is None and data["errorCm"]["inseamCm"] is None
-    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm"]
+    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm", "armLengthCm"]
     assert data["body"]["thighGirthCm"] == sizes.thigh(basic)
     assert data["errorCm"]["thighGirthCm"] == sizes.thigh_mae()
     assert data["outline"] is not None and len(data["outline"]["levels"]) == 20
@@ -182,7 +194,7 @@ def test_refused_photo_uses_estimate_and_info_shoulder(stub_photo, monkeypatch):
     assert data["body"]["armLengthCm"] is None and data["errorCm"]["armLengthCm"] is None
     assert data["body"]["thighGirthCm"] == sizes.thigh(basic)
     assert data["errorCm"]["thighGirthCm"] == sizes.thigh_mae()
-    assert data["outline"] is None
+    assert data["outline"] is None and data["limbWidths"] is None
 
 
 @pytest.mark.parametrize("sex,mae", [("female", 1.0), ("male", 1.13)])
@@ -203,13 +215,13 @@ def _joint_for_shoulder(sex, shoulder):
 
 @pytest.mark.parametrize("sex,joint", [("female", 25.0), ("female", 55.0), ("male", 25.0), ("male", 55.0)])
 def test_shoulder_far_from_info_uses_info_shoulder(stub_photo, monkeypatch, sex, joint):
-    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, joint, stub_photo["leg"]))
+    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, joint, stub_photo["leg"], ARM, LIMBS))
     r = _post({"info": {**INFO, "sex": sex}, "front": PNG, "side": PNG})
     assert r.status_code == 200, r.text
     data = r.json()
     basic = [163, 55, 28, sex == "female"]
     assert data["body"]["shoulderCm"] == round(sizes.shoulder(basic), 1)
-    assert data["photoParts"] == ["chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm"]
+    assert data["photoParts"] == ["chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm", "armLengthCm"]
     assert data["errorCm"]["shoulderCm"] is None
     base = sizes.size_girths(basic)
     for k, key in (("bust", "chestGirthCm"), ("waist", "waistGirthCm"), ("hips", "hipGirthCm")):
@@ -221,12 +233,12 @@ def test_shoulder_far_from_info_uses_info_shoulder(stub_photo, monkeypatch, sex,
 def test_shoulder_just_inside_limit_uses_photo_shoulder(stub_photo, monkeypatch, sex):
     basic = [163, 55, 28, sex == "female"]
     joint = _joint_for_shoulder(sex, sizes.shoulder(basic) + sizes.SHOULDER_LIMIT - 0.01)
-    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, joint, stub_photo["leg"]))
+    monkeypatch.setattr(photo, "measure", lambda f, s, h: (stub_photo["raw"], WIDTHS, joint, stub_photo["leg"], ARM, LIMBS))
     r = _post({"info": {**INFO, "sex": sex}, "front": PNG, "side": PNG})
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["body"]["shoulderCm"] == round(sizes.shoulder(basic, joint), 1)
-    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm"]
+    assert data["photoParts"] == ["shoulderCm", "chestGirthCm", "waistGirthCm", "hipGirthCm", "inseamCm", "armLengthCm"]
     assert data["errorCm"]["shoulderCm"] == sizes.shoulder_mae(sex)
 
 
