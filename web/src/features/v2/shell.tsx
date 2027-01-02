@@ -47,10 +47,10 @@ function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[n
 
 const useCartCount = () => useCart().data?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
-/** 로그인을 마치면 보던 화면으로 돌아온다. */
+/** 로그인을 마치면 보던 화면으로 돌아온다. 로그인이나 가입 화면에서 눌렀으면 그 전에 보던 화면을 그대로 둔다. */
+const rememberPage = () => { const { pathname, search } = window.location; if (!isAccount(pathname)) useShop.getState().set({ returnTo: pathname + search }); };
 export function LoginLink({ className = "rounded-[10px] bg-ink text-white" }: { className?: string }) {
-  const setShop = useShop((state) => state.set);
-  return <Link href="/login" onClick={() => setShop({ returnTo: window.location.pathname + window.location.search })} className={`press flex items-center justify-center font-bold ${className}`}>로그인 / 회원가입</Link>;
+  return <Link href="/v2/login" onClick={rememberPage} className={`press flex items-center justify-center font-bold ${className}`}>로그인 / 회원가입</Link>;
 }
 
 /** 손님의 사진을 받는 곳이 없어서 이름의 첫 글자를 보여 준다. 마이페이지에서 기본 이미지로 바꾸면 껄룩이가 나온다. */
@@ -93,7 +93,7 @@ function SideMenu() {
       </nav>
       <div className="mt-auto border-t border-ink/12 pt-3.5">
         {name ? <Link href="/v2/me" aria-label="마이페이지" aria-current={path === "/v2/me" ? "page" : undefined} className={`press py-1.5 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate">{name}</span>{path === "/v2/me" ? <ChevronRight size={20} /> : <Icon name="more" className="size-5" />}</>}</Link>
-          : folded ? <Link href="/login" aria-label="로그인 / 회원가입" className="press flex justify-center rounded-[10px]"><Face name={name} /></Link>
+          : folded ? <Link href="/v2/login" onClick={rememberPage} aria-label="로그인 / 회원가입" className="press flex justify-center rounded-[10px]"><Face name={name} /></Link>
           : <LoginLink className="mx-2 h-12.5 rounded-[10px] bg-ink text-white" />}
       </div>
     </aside>
