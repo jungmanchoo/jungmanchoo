@@ -45,7 +45,9 @@ export function SearchBox({ v2 }: { v2?: boolean }) {
     setText(word);
     if (word) put({ searches: [word, ...searches.filter((item) => item !== word)].slice(0, 5) });
     const q = encodeURIComponent(word);
-    if (v2) router.push(word ? `/v2?q=${q}` : "/v2?tab=all", { scroll: false });
+    // 검색을 닫으면 보던 탭으로 돌아가게 탭도 주소에 남긴다.
+    const tab = params.get("tab");
+    if (v2) router.push(word ? `/v2?q=${q}${tab ? `&tab=${encodeURIComponent(tab)}` : ""}` : "/v2?tab=all", { scroll: false });
     else router.push(word ? `/search?q=${q}` : "/list/all");
   };
   /** 직접 적어서 찾은 말만 센다. 추천 키워드나 순위를 누른 것까지 세면 이미 보이는 말만 계속 올라간다. 누른 말이 검색창에 채워진 채로 Enter를 눌러도 세지 않는다. */
