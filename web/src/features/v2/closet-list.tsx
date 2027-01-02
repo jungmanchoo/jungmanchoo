@@ -108,7 +108,7 @@ function Choices({ worn, size, isShort, isInBag, onShort, onWear, onSize, onBag 
   const [{ name, price, color, size: best }] = worn.pieces;
   const long = isShort ? "lg:hidden" : "";
   return (
-    <section aria-label="고른 옷" className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-center border-t border-ink/12 px-5 pb-[env(safe-area-inset-bottom)] lg:block lg:pb-5">
+    <section aria-label="고른 옷" className="relative grid shrink-0 grid-cols-2 gap-x-2 items-center border-t border-ink/12 px-5 pb-[env(safe-area-inset-bottom)] lg:block lg:pb-5">
       <button type="button" aria-label="고른 옷 정보" aria-expanded={!isShort} onClick={onShort} className="mx-auto mb-1 hidden h-5.5 w-13 place-items-center rounded-full bg-(--milk) hover:bg-white lg:grid"><ChevronDown size={20} strokeWidth={1.8} className={isShort ? "rotate-180" : ""} /></button>
       <p className={`text-[#48433e] max-lg:hidden ${long}`}>{worn.brand}</p>
       <div className="col-span-2 row-start-2 h-[66px] border-t border-ink/12 pr-36 pt-2.5 leading-[1.4] lg:flex lg:h-auto lg:items-baseline lg:justify-between lg:gap-2 lg:border-0 lg:p-0"><h2 className="truncate font-semibold tracking-[-0.03em] lg:text-[22px] lg:tracking-[-0.045em]">{name}</h2><b className="block whitespace-nowrap text-lg tracking-[-0.03em] lg:font-semibold">{won(price)}</b></div>
@@ -120,7 +120,7 @@ function Choices({ worn, size, isShort, isInBag, onShort, onWear, onSize, onBag 
       </div>
       <div className={`flex h-[62px] items-center lg:mt-2.5 lg:h-auto ${long}`}>
         <span className="w-13 shrink-0 text-[#48433e] max-lg:hidden">사이즈</span>
-        <div role="group" aria-label="사이즈" className="closet-tape ml-auto flex h-13 w-[190px] gap-1 rounded-[14px] px-1 pb-1 pt-[11px] lg:-mr-5 lg:h-14.5 lg:w-auto lg:flex-1 lg:gap-[5px] lg:rounded-r-none lg:pb-1.5 lg:pl-2.5 lg:pr-1.5 lg:pt-4">
+        <div role="group" aria-label="사이즈" className="closet-tape flex h-13 w-full gap-1 rounded-[14px] px-1 pb-1 pt-[11px] lg:-mr-5 lg:h-14.5 lg:w-auto lg:flex-1 lg:gap-[5px] lg:rounded-r-none lg:pb-1.5 lg:pl-2.5 lg:pr-1.5 lg:pt-4">
           {closetSizes.map((name) => <button key={name} type="button" aria-pressed={name === size} onClick={() => onSize(name)} className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#fffbe9] text-[17px] font-semibold leading-none shadow-[0_1px_4px_#0000002e] aria-pressed:bg-ink aria-pressed:text-sun lg:text-[19px] ${name === best ? "flex-[1.8]" : "flex-1"}`}>{name}{name === best && <small className="text-[15px]">추천</small>}</button>)}
         </div>
       </div>

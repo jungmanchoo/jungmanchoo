@@ -109,8 +109,8 @@ export function ClosetRoom({ worn, size, popup, onToggle, isFolded, isLow, onFol
 
       {/* 휴대폰은 보기 고르기가 위쪽, 도구가 오른쪽 세로줄에 따로 놓이고, 웹은 아래의 한 줄로 모인다. */}
       <div className={`lg:absolute lg:bottom-5 lg:left-1/2 lg:z-2 lg:flex lg:h-18 lg:-translate-x-1/2 lg:items-center lg:gap-2.5 lg:rounded-full lg:bg-(--glass) lg:px-2.5 lg:shadow-[inset_0_1px_#ffffff8c,0_8px_26px_#0000002b] lg:backdrop-blur-[30px] ${isFolded ? "" : "lg:max-[1330px]:left-5 lg:max-[1330px]:translate-x-0"}`}>
-        <div role="group" aria-label="보기" className="absolute left-1/2 top-[9px] z-2 flex h-12 -translate-x-1/2 rounded-full bg-(--glass) shadow-[inset_0_1px_#ffffff8c,0_8px_26px_#0000002b] lg:static lg:h-13 lg:translate-x-0 lg:bg-(--milk) lg:shadow-none">
-          {["3D 아바타", "AR 거울"].map((name, index) => <button key={name} type="button" aria-pressed={isMirror === (index === 1)} onClick={() => onMirror(index === 1)} className="h-full whitespace-nowrap rounded-full px-[15px] font-semibold aria-pressed:bg-ink aria-pressed:text-white">{name}</button>)}
+        <div role="group" aria-label="보기" className="absolute left-1/2 top-[11px] z-2 flex h-11 -translate-x-1/2 rounded-full bg-(--glass) shadow-[inset_0_1px_#ffffff8c,0_8px_26px_#0000002b] lg:static lg:h-13 lg:translate-x-0 lg:bg-(--milk) lg:shadow-none">
+          {["3D 아바타", "AR 거울"].map((name, index) => <button key={name} type="button" aria-pressed={isMirror === (index === 1)} onClick={() => onMirror(index === 1)} className="h-full whitespace-nowrap rounded-full px-3 text-[15px] font-semibold tracking-[-0.04em] lg:px-[15px] lg:text-base lg:tracking-normal aria-pressed:bg-ink aria-pressed:text-white">{name}</button>)}
         </div>
         <div role="group" aria-label="도구" className="absolute right-3 top-16 z-2 flex flex-col items-center gap-1 max-lg:[@media(height<=740px)]:gap-0.5 lg:static lg:flex-row lg:gap-0.5">
           {!isMirror && <>{tool("pose", "pose", "포즈")}{tool("tuck", "tuck", "넣어 입기", () => tellUnready("넣어 입은 모습은"))}{tool("feel", "feel", "착용감")}</>}
