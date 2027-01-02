@@ -11,7 +11,9 @@ export const sampleBody = { sex: sampleMember.info.sex, heightCm: String(sampleM
 /** 이 이메일로 로그인하면 틀렸을 때의 모양이, 가입하면 이미 가입한 때의 모양이 나온다. 나머지는 모두 맞다고 본다. */
 export const takenEmail = "used@example.com";
 /** 가입할 때 이미 쓰고 있는 닉네임의 모양이 나온다. */
-export const takenNickname = "니트조아";
+const takenNickname = "니트조아";
+/** 비우면 정해 주는 이름을 쓰니 괜찮다. */
+export const nicknameProblem = (nickname: string) => (nickname && (nickname.length < 2 || nickname.length > 12) ? "2자에서 12자 사이로 적어주세요" : nickname === takenNickname ? "이미 쓰고 있는 닉네임이에요" : undefined);
 
 /** 가입하는 동안만 기억하는 것. 새로고침하면 지워진다. */
 export const useJoining = create<{ /** 가입할 때 체형 정보에 동의했는지 */ agreedBody: boolean; /** 체형 정보를 적었는지 */ hasBody: boolean }>()(() => ({ agreedBody: false, hasBody: false }));

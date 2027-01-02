@@ -6,7 +6,7 @@ import { useShop } from "@/features/shell/shop-store";
 import { AccountFrame, AgreeRow, AlertText, Field, noSave, OtherWay, Pair, RoundCheck } from "./account-parts";
 import { tellUnready } from "./notice";
 import { lineButton, sunButton } from "./order-parts";
-import { sampleJoin, takenEmail, takenNickname, useJoining } from "./sample-account";
+import { nicknameProblem, sampleJoin, takenEmail, useJoining } from "./sample-account";
 import { type TermsKey, termsKeys, termsOf } from "./terms";
 import { useTermsWindow } from "./terms-window";
 
@@ -25,9 +25,6 @@ function isBirth(text: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day) && date.getTime() < Date.now();
 }
 const emailProblem = (email: string) => (!email.trim() ? "이메일을 적어주세요" : isEmail(email) ? undefined : "이메일을 끝까지 적어주세요");
-
-/** 비우면 정해 주는 이름을 쓰니 괜찮다. */
-const nicknameProblem = (nickname: string) => (nickname && (nickname.length < 2 || nickname.length > 12) ? "2자에서 12자 사이로 적어주세요" : nickname === takenNickname ? "이미 쓰고 있는 닉네임이에요" : undefined);
 
 const checkDraft = ({ name, nickname, email, password, birth }: Draft): Partial<Draft> => ({
   ...(name.trim() ? {} : { name: "이름을 적어주세요" }),
