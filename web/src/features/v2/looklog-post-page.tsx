@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { won } from "@/features/catalog/sample-products";
 import { backIfFrom, BackLink, columnsStyle, LikeButton, lineButton, NicknameWindow, pageStyle, partTitle, quiet, SampleNote, Tags, textButton, useNicknameWindow, yellowButton } from "./looklog-parts";
-import { removeMine, useLooklog, usePosts } from "./looklog-store";
+import { pressSave, removeMine, useLooklog, usePosts } from "./looklog-store";
 import { tellUnready } from "./notice";
 import type { WornItem } from "./sample-looklog";
+import { Icon } from "./icon";
 import { TopBar } from "./shell";
 
 /** 그 옷의 상품 상세로 간다. 상품 상세가 없는 예시 옷은 "준비 중"을 알린다. */
@@ -20,6 +21,7 @@ export function LooklogPostPage({ id }: { id: string }) {
   const router = useRouter();
   const nicknameWindow = useNicknameWindow();
   const nickname = useLooklog((state) => state.nickname);
+  const isSaved = useLooklog((state) => state.saved.includes(id));
   const found = usePosts().find((post) => post.id === id);
   // 지우면 목록으로 옮기는 동안 보던 룩이 사라져 보이지 않게, 처음 본 것을 그린다.
   const [post] = useState(found);
@@ -61,6 +63,12 @@ export function LooklogPostPage({ id }: { id: string }) {
               <LikeButton post={shown} className="h-12 rounded-xl border-[1.5px] border-[#a39c94] px-4 hover:border-ink" />
             </div>
             {post.text && <p className="whitespace-pre-line leading-[1.7] wrap-anywhere lg:text-lg">{post.text}</p>}
+            {!post.isMine && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <button type="button" aria-pressed={isSaved} onClick={() => pressSave(id)} className={`${lineButton} gap-2 ${isSaved ? "border-ink! bg-sun!" : ""}`}><Icon name="bookmark" className="size-5" />{isSaved ? "옷장에 저장했어요" : "옷장에 이 룩 저장"}</button>
+                {isSaved && <Link href="/v2/closet?tab=book" className={`inline-flex items-center ${textButton}`}>내 옷장에서 보기</Link>}
+              </div>
+            )}
             {post.items.length > 0 && (
               <section>
                 <h2 className={`border-b-[1.5px] border-ink pb-3 ${partTitle}`}>입은 옷<span className={`ml-2 text-[17px] font-normal tracking-[-0.02em] ${quiet}`}>{post.items.length}벌</span></h2>

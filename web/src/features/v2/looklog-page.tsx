@@ -45,13 +45,13 @@ function SortMenu({ isNewFirst, onPick, className }: { isNewFirst: boolean; onPi
   );
 }
 
+/** 이름이 길어 줄이 바뀌어도 옆 카드와 태그 높이가 맞게 줄을 함께 쓴다(subgrid). 휴대폰은 좁아서 좋아요를 이름 옆이 아니라 태그 옆에 둔다. */
 const PostCard = ({ post }: { post: Post }) => (
-  <article className="min-w-0">
-    <Link href={`/v2/looklog/${post.id}`} aria-label={`${post.who}의 룩 보기`} className="press-card group block overflow-hidden bg-[#f2f2f2]"><img src={post.photo} alt="" className="aspect-[300/380] w-full object-cover transition-[scale] duration-500 group-hover:scale-[1.035]" /></Link>
-    <div className="flex justify-between gap-1.5 pt-2.5">
-      <div className="min-w-0 text-base"><b className="block text-[17px] font-semibold tracking-[-0.03em] wrap-anywhere lg:text-lg">{post.who}</b><Tags post={post} tags={post.tags.filter((tag) => days.some((day) => day === tag))} /></div>
-      <LikeButton post={post} className="-mt-2 h-11 px-0.5" />
-    </div>
+  <article className="row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-subgrid gap-x-1.5 gap-y-0">
+    <Link href={`/v2/looklog/${post.id}`} aria-label={`${post.who}의 룩 보기`} className="press-card group col-span-2 block overflow-hidden bg-[#f2f2f2]"><img src={post.photo} alt="" className="aspect-[300/380] w-full object-cover transition-[scale] duration-500 group-hover:scale-[1.035]" /></Link>
+    <b className="col-span-2 pt-2.5 text-[17px] font-semibold tracking-[-0.03em] wrap-anywhere lg:col-span-1 lg:text-lg">{post.who}</b>
+    <LikeButton post={post} className="col-start-2 row-start-3 -my-2.5 h-11 self-start lg:row-start-2 lg:-mb-2 lg:mt-0.5" />
+    <div className="col-start-1 row-start-3 text-base lg:col-span-2"><Tags post={post} tags={post.tags.filter((tag) => days.some((day) => day === tag))} /></div>
   </article>
 );
 

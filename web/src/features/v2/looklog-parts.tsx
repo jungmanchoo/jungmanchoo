@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Heart } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -31,12 +31,20 @@ export const backIfFrom = (path: string) => (event: { preventDefault: () => void
   if (before && new URL(before).pathname === path) { event.preventDefault(); window.history.back(); }
 };
 
+/** 좋아요에 쓰는 고양이 발바닥. isOn이면 안을 채운다. */
+const Paw = ({ isOn }: { isOn: boolean }) => (
+  <svg aria-hidden viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" strokeLinejoin="round" fill={isOn ? "currentColor" : "none"} className={`size-[23px] shrink-0 ${isOn ? "pop text-[#e0244a]" : "group-hover/like:text-[#e0244a]"}`}>
+    <ellipse cx="4.3" cy="11.2" rx="1.9" ry="2.5" transform="rotate(-24 4.3 11.2)" /><ellipse cx="9" cy="5.6" rx="2" ry="2.8" transform="rotate(-7 9 5.6)" /><ellipse cx="15" cy="5.6" rx="2" ry="2.8" transform="rotate(7 15 5.6)" /><ellipse cx="19.7" cy="11.2" rx="1.9" ry="2.5" transform="rotate(24 19.7 11.2)" />
+    <path d="M12 11.4c-2.6 0-3.5 2-4.9 3.5-1.2 1.3-1.7 2.4-1.3 3.7.5 1.7 2.4 2.3 4 1.8 1.5-.5 2.9-.5 4.4 0 1.6.5 3.5-.1 4-1.8.4-1.3-.1-2.4-1.3-3.7-1.4-1.5-2.3-3.5-4.9-3.5Z" />
+  </svg>
+);
+
 export function LikeButton({ post, className = "" }: { post: Post; className?: string }) {
   const isOn = useLooklog((state) => state.likes.includes(post.id));
   const count = post.likes + (isOn ? 1 : 0);
   return (
     <button type="button" aria-pressed={isOn} aria-label={`${post.who}의 룩 좋아요 ${count}개`} onClick={() => pressLike(post.id)} className={`group/like flex shrink-0 items-center gap-1.5 font-semibold tabular-nums ${className}`}>
-      <Heart key={String(isOn)} size={21} strokeWidth={1.9} className={isOn ? "pop fill-[#e0244a] text-[#e0244a]" : "group-hover/like:text-[#e0244a]"} />{count}
+      <Paw key={String(isOn)} isOn={isOn} />{count}
     </button>
   );
 }
