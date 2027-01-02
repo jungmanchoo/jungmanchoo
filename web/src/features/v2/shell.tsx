@@ -14,13 +14,12 @@ import { Clerk } from "./clerk";
 import { Icon } from "./icon";
 import { Notice, tellUnready } from "./notice";
 
-/** href가 없으면 아직 없는 화면이라 "준비 중"을 알린다. 새 화면을 만들면 unready를 /v2 주소로 바꾼다(docs/specs/web-v2.md). */
 const places = [
   { label: "홈", icon: "home", href: "/v2" },
   { label: "채팅", icon: "chat", href: "/v2/chat" },
   { label: "내 옷장", icon: "closet", href: "/v2/closet" },
   { label: "내 스타일", icon: "style", href: "/v2/style" },
-  { label: "룩로그", icon: "looklog", unready: "룩로그는" },
+  { label: "룩로그", icon: "looklog", href: "/v2/looklog" },
 ] as const;
 
 const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-ink/6 aria-[current]:bg-ink aria-[current]:text-white";
@@ -33,15 +32,14 @@ const isOrdering = (path: string) => ["/v2/cart", "/v2/checkout", "/v2/orders/"]
 const isAccount = (path: string) => path === "/v2/login" || path.startsWith("/v2/join");
 /** 내 스타일과 그 안의 리포트. 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추와 창을 띄우지 않는다. 리포트의 넘기는 단추를 가리기 때문이다. */
 const isStyle = (path: string) => path.startsWith("/v2/style");
-const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : href === "/v2/style" ? isStyle(path) : path === href || (href === "/v2" && isProduct(path)));
+/** 룩로그는 위쪽 줄을 그 화면에서 그린다. 피그마대로 목록에만 AI 채팅 단추를 두고, 룩 상세와 올리기에서는 창도 띄우지 않는다. */
+const isLooklog = (path: string) => path === "/v2/looklog" || path.startsWith("/v2/looklog/");
+const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : href === "/v2/style" ? isStyle(path) : href === "/v2/looklog" ? isLooklog(path) : path === href || (href === "/v2" && isProduct(path)));
 
 function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
   const path = usePathname();
-  const inside = <><Icon name={place.icon} /><span className={folded ? "sr-only" : "whitespace-nowrap"}>{place.label}</span>{"unready" in place && !folded && <span className="ml-auto rounded-full bg-ink/8 px-2 text-[13px] leading-6">준비 중</span>}</>;
-  const style = `${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"} ${className}`;
-  return "href" in place
-    ? <Link href={place.href} title={folded ? place.label : undefined} aria-current={isHere(path, place.href) ? "page" : undefined} className={`press ${style}`}>{inside}</Link>
-    : <button type="button" title={folded ? place.label : undefined} onClick={() => tellUnready(place.unready)} className={style}>{inside}</button>;
+  const inside = <><Icon name={place.icon} /><span className={folded ? "sr-only" : "whitespace-nowrap"}>{place.label}</span></>;
+  return <Link href={place.href} title={folded ? place.label : undefined} aria-current={isHere(path, place.href) ? "page" : undefined} className={`press ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"} ${className}`}>{inside}</Link>;
 }
 
 /** 임시: 새 마이페이지를 만들면 링크로 바꾼다. */
@@ -160,7 +158,7 @@ const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boole
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path) || isAccount(path), inStyle = isStyle(path);
+  const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path) || isAccount(path), inStyle = isStyle(path) || path.startsWith("/v2/looklog/");
   useSkipClosedChat();
   const isChatOpen = useChatWindow((state) => state.isOpen);
   // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
@@ -170,7 +168,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
-      {!inChat && !inProduct && !inOrder && !inStyle && <TopBar />}
+      {!inChat && !inProduct && !inOrder && !inStyle && !isLooklog(path) && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
       {!inChat && !inOrder && !inStyle && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
       {!inChat && !inStyle && isChatOpen && <ChatWindow />}
