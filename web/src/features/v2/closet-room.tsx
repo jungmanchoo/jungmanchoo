@@ -5,7 +5,7 @@ import type { useClosetPlace } from "./closet-place";
 import { Icon } from "./icon";
 import { tellUnready } from "./notice";
 import { photo } from "./sample-home";
-import { type ClosetLook, feelNotes, fitsWell, sayOf, spoken } from "./sample-closet";
+import { type ClosetLook, feelOf, sayOf, spoken } from "./sample-closet";
 
 /** 방에서 하나만 열리는 것. tips는 옷 정보, bag은 담은 뒤의 안내, worn은 휴대폰의 입은 옷 목록이다. */
 export type Popup = "pose" | "tuck" | "feel" | "tips" | "bag" | "worn";
@@ -58,14 +58,18 @@ function Worn({ worn, isOpen, inChat, onBag }: { worn: ClosetLook; isOpen: boole
 
 const Rows = ({ rows }: { rows: string[][] }) => <>{rows.map(([name, value]) => <span key={name} className="mt-[3px] flex gap-3.5 leading-[1.45]"><span className="shrink-0 text-[#48433e]">{name}</span><span>{value}</span></span>)}</>;
 
+export const Bagged = ({ onUndo }: { onUndo: () => void }) => <><b className="mb-1.5 block font-bold lg:text-[17px]">장바구니에 담았어요</b><p className="mb-1 text-[15px] text-[#48433e]">예시라서 실제로 담기지는 않아요</p><button type="button" onClick={onUndo} className="font-semibold underline underline-offset-4">되돌리기</button></>;
+
 /** 껄룩이의 말. 누르면 옷 정보가 펼쳐진다. */
 function Say({ worn, size, popup, isMic, isMirror, isSimilar, onToggle }: { worn: ClosetLook; size: string; popup?: Popup; isMic: boolean; isMirror: boolean; isSimilar: boolean; onToggle: (name: Popup) => void }) {
-  const line = "max-w-[192px] rounded-[19px_19px_7px_19px] bg-(--talk) px-3.5 py-2 text-left font-medium leading-[1.35] shadow-[0_6px_18px_#00000026] lg:max-w-[340px] lg:text-[17px]";
-  const card = "block max-w-[236px] rounded-[22px_22px_7px_22px] bg-(--talk) px-4 pb-3.5 pt-3 text-left shadow-[0_8px_24px_#00000030] lg:max-w-[330px] lg:px-4.5 lg:pb-4 lg:pt-3.5";
+  // 휴대폰에서는 왼쪽의 옷장 단추와 오른쪽의 도구 사이에 들어가는 너비(152px를 뺀 나머지)로 둔다.
+  const line = "pointer-events-auto max-w-[min(192px,calc(100vw-152px))] rounded-[19px_19px_7px_19px] bg-(--talk) px-3.5 py-2 text-left font-medium leading-[1.35] shadow-[0_6px_18px_#00000026] lg:max-w-[340px] lg:text-[17px]";
+  const card = "pointer-events-auto block max-[359px]:max-h-[200px] max-[359px]:overflow-y-auto max-w-[min(236px,calc(100vw-152px))] rounded-[22px_22px_7px_22px] bg-(--talk) px-4 pb-3.5 pt-3 text-left shadow-[0_8px_24px_#00000030] lg:max-w-[330px] lg:px-4.5 lg:pb-4 lg:pt-3.5";
   const title = "mb-1.5 block font-bold lg:text-[17px]";
-  if (popup === "bag") return <div role="status" className={card}><b className={title}>장바구니에 담았어요</b><p className="mb-1 text-[15px] text-[#48433e]">예시라서 실제로 담기지는 않아요</p><button type="button" onClick={() => onToggle("bag")} className="font-semibold underline underline-offset-4">되돌리기</button></div>;
-  if (popup === "feel") return <div role="status" className={card}><b className={title}>{fitsWell(worn.pieces[0].size)}</b><Rows rows={feelNotes} /></div>;
-  if (isMic) return <div className="flex flex-col items-end gap-1.5"><p className="whitespace-nowrap rounded-[19px_19px_6px_19px] bg-ink px-4 pb-3 pt-2.5 text-lg font-bold leading-[1.35] tracking-[-0.03em] text-white lg:px-5 lg:text-[22px]"><small className="block text-sm font-medium tracking-normal text-[#d8d2ca]">듣고 있어요</small>“{spoken.ask}”</p><p className={`${line} whitespace-nowrap`}>{spoken.answer}</p></div>;
+  if (popup === "bag") return <div role="status" className={card}><Bagged onUndo={() => onToggle("bag")} /></div>;
+  const feel = feelOf(worn, size);
+  if (popup === "feel") return <div role="status" className={card}><b className={title}>{feel.title}</b><Rows rows={feel.notes} /></div>;
+  if (isMic) return <div className="flex flex-col items-end gap-1.5"><p className="max-w-[calc(100vw-152px)] rounded-[19px_19px_6px_19px] lg:max-w-none lg:whitespace-nowrap bg-ink px-4 pb-3 pt-2.5 text-lg font-bold leading-[1.35] tracking-[-0.03em] text-white lg:px-5 lg:text-[22px]"><small className="block text-sm font-medium tracking-normal text-[#d8d2ca]">듣고 있어요</small>“{spoken.ask}”</p><p className={line}>{spoken.answer}</p></div>;
   if (popup === "tips") return <button type="button" aria-expanded onClick={() => onToggle("tips")} className={card}><b className={title}>{sayOf(worn, size)}</b><Rows rows={[["리뷰", worn.review], ["소재", worn.cloth], ["세탁", worn.wash]]} /></button>;
   if (isMirror) return <p className={line}>두 걸음 물러서면 전신이 보여요</p>;
   if (isSimilar) return <p role="status" className={`${line} lg:max-w-[232px]`}>비슷한 옷 6개 꺼내뒀어요. <span className="max-lg:hidden">오른쪽 옷장에서</span><span className="lg:hidden">아래에서</span> 눌러보세요</p>;
@@ -124,9 +128,10 @@ export function ClosetRoom({ worn, size, popup, onToggle, isFolded, isLow, onFol
       <button type="button" aria-label={inChat ? "옷장으로 돌아가기" : isLow ? "옷장 펼치기" : "옷장 접기"} onClick={() => (inChat ? place.close() : onFold(!isLow))}
         className={`absolute bottom-[calc(var(--sheet)+10px)] left-3 z-2 grid size-14 place-items-center rounded-full shadow-[0_6px_18px_#00000033] lg:hidden ${isLow || inChat ? "bg-(--talk)" : "bg-ink text-white"}`}><Icon name="wardrobe" className="size-7" /></button>
 
-      <div className="absolute bottom-[calc(var(--sheet)+10px)] right-3 z-2 flex items-end gap-2 lg:bottom-5 lg:right-5 lg:flex-col lg:gap-2.5">
+      {/* 감싼 칸은 눌리지 않게 두어, 말풍선 옆의 빈 곳이 도구를 막지 않는다. */}
+      <div className="pointer-events-none absolute bottom-[calc(var(--sheet)+10px)] right-3 z-2 flex items-end gap-2 lg:bottom-5 lg:right-5 lg:flex-col lg:gap-2.5">
         {!inChat && popup !== "worn" && <Say worn={worn} size={size} popup={popup} isMic={isMic} isMirror={isMirror} isSimilar={place.tab === "similar"} onToggle={onToggle} />}
-        <button type="button" aria-label={inChat ? "대화 닫기" : "껄룩이와 대화하기"} aria-expanded={inChat} onClick={() => (inChat ? place.close() : place.show("chat"))} className={`shrink-0 rounded-full shadow-[0_6px_18px_#00000033] ${inChat ? "max-lg:ring-4 max-lg:ring-ink" : ""}`}><Clerk className="size-14 lg:size-17" /></button>
+        <button type="button" aria-label={inChat ? "대화 닫기" : "껄룩이와 대화하기"} aria-expanded={inChat} onClick={() => (inChat ? place.close() : place.show("chat"))} className={`pointer-events-auto shrink-0 rounded-full shadow-[0_6px_18px_#00000033] ${inChat ? "max-lg:ring-4 max-lg:ring-ink" : ""}`}><Clerk className="size-14 lg:size-17" /></button>
       </div>
     </section>
   );

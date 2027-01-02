@@ -1,5 +1,5 @@
 import { AlignJustify, ChevronDown, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { won } from "@/features/catalog/sample-products";
 import { pressSampleWish, useSampleWishes } from "./chat-store";
 import type { useClosetPlace } from "./closet-place";
@@ -7,7 +7,7 @@ import { wordStyle } from "./closet-room";
 import { Icon } from "./icon";
 import { tellUnready } from "./notice";
 import { HeartButton } from "./product-card";
-import { type ClosetItem, closetKinds, type ClosetLook, closetSizes, type ClosetTab, closetTabs, lookbooks, similarItems, withAnd } from "./sample-closet";
+import { type ClosetItem, closetKinds, type ClosetLook, closetSizes, type ClosetTab, closetTabs, lookbooks, lookOf, similarItems, withAnd } from "./sample-closet";
 
 type Place = ReturnType<typeof useClosetPlace>;
 
@@ -15,11 +15,11 @@ const chip = "flex h-11 shrink-0 items-center justify-center whitespace-nowrap r
 const chosen = "bg-ink! text-white";
 
 /** 처음에는 네 묶음, 하나를 고르면 그 묶음의 종류가 나온다. */
-function Tabs({ place: { tab, kind, showTab } }: { place: Place }) {
+function Tabs({ place: { tab, kind, picks, showTab } }: { place: Place }) {
   const close = <button type="button" aria-label="모든 옷 보기" onClick={() => showTab(null)} className={`${chip} w-11 px-0! lg:w-10`}><X size={27} strokeWidth={1.6} /></button>;
   return (
-    <nav aria-label="옷장 고르기" className="no-bar flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 lg:gap-[5px] lg:px-5 lg:py-3">
-      {!tab ? (Object.keys(closetTabs) as ClosetTab[]).map((name) => <button key={name} type="button" onClick={() => showTab(name)} className={`${chip} max-lg:flex-auto max-lg:px-2`}>{closetTabs[name]}</button>)
+    <nav aria-label="옷장 고르기" className={`no-bar flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 ${!tab && picks !== null ? "lg:flex-wrap" : ""} lg:gap-[5px] lg:px-5 lg:py-3`}>
+      {!tab ? <>{picks !== null && <button type="button" onClick={() => showTab("similar")} className={chip}>껄룩이 추천</button>}{(Object.keys(closetTabs) as ClosetTab[]).map((name) => <button key={name} type="button" onClick={() => showTab(name)} className={`${chip} max-lg:flex-auto max-lg:px-2`}>{closetTabs[name]}</button>)}</>
         : tab === "similar" ? <>{close}<span className={`${chip} ${chosen}`}>껄룩이 추천</span></>
         : <>
           {close}
@@ -30,7 +30,24 @@ function Tabs({ place: { tab, kind, showTab } }: { place: Place }) {
   );
 }
 
-const circle = "aspect-square w-full rounded-full object-cover object-[50%_30%] transition-shadow";
+type CellProps = { photo: string; name: string; /** 이름 아래의 글. 가격이나 룩북의 옷 수 */ note?: string; isWorn?: boolean; isPicked?: boolean; inRows: boolean; /** 휴대폰의 작은 사진 아래에도 이름을 보여 준다. */ showsName?: boolean; onPress: () => void; children?: ReactNode };
+
+/** 목록의 한 칸. 내 옷, 껄룩이 추천, 룩북이 함께 쓴다. */
+const Cell = ({ photo, name, note, isWorn, isPicked, inRows, showsName, onPress, children }: CellProps) => (
+  <li className="relative">
+    <button type="button" aria-current={isPicked} onClick={onPress} className={`press-card w-full ${inRows ? "flex items-center gap-4 text-left" : "block text-center"}`}>
+      <span className={`relative block ${inRows ? "w-19 shrink-0" : ""}`}>
+        <img src={photo} alt="" className={`aspect-square w-full rounded-full object-cover object-[50%_30%] transition-shadow ${isPicked ? "shadow-[0_0_0_3px_var(--pane),0_0_0_7px_var(--buy)]" : "hover:shadow-[0_0_0_3px_var(--pane),0_0_0_6px_#ffffffd0]"}`} />
+        {isWorn && <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-sun px-2 text-[15px] font-semibold leading-6 tracking-[-0.04em] text-ink shadow-[0_0_0_2px_var(--pane)] lg:px-2.5 lg:shadow-[0_0_0_3px_var(--pane)]">입는 중</span>}
+      </span>
+      <span className={inRows ? "min-w-0" : "mt-2.5 block lg:mt-3"}>
+        <span className={`block truncate font-semibold tracking-[-0.03em] lg:text-[17px] ${inRows ? "" : showsName ? "max-lg:tracking-[-0.06em]" : "max-lg:sr-only"}`}>{name}</span>
+        {note && <span className={`block text-[15px] tracking-[-0.03em] lg:text-base lg:text-[#48433e] ${showsName && !inRows ? "max-lg:sr-only" : ""}`}>{note}</span>}
+      </span>
+    </button>
+    {children}
+  </li>
+);
 
 type ListProps = {
   items: ClosetItem[]; worn: ClosetLook; size: string; place: Place;
@@ -46,12 +63,11 @@ export function ClosetList({ items, worn, size, place, isFolded, isLow, isHidden
   const wishes = useSampleWishes();
   const { tab, kind } = place;
   const tall = isTall && !isLow;
-  const rows = inRows && tab !== "similar";
   const lowered = isLow ? "max-lg:hidden" : "";
-  const shown = items.filter((item) => !tab || tab === "similar" || (item.from === tab && (!kind || item.kind === kind)));
-  const cell = `press-card block w-full ${rows ? "flex items-center gap-4 text-left" : "text-center"}`;
-  const pictureBox = `relative block ${rows ? "w-19 shrink-0" : ""}`;
-  const word = `truncate font-semibold tracking-[-0.03em] lg:text-[17px] ${rows ? "block" : "mt-3 block max-lg:sr-only"}`;
+  const shown = items.filter((item) => !tab || (item.from === tab && (!kind || item.kind === kind)));
+  const inSimilar = tab === "similar";
+  /** 추천을 받을 때 입고 있던 옷. 그 뒤에 갈아입어도 추천은 그대로다. */
+  const asked = lookOf(place.picks ?? "");
   const wear = ({ look, name, isPicked, isWorn }: ClosetItem) => { if (look) onWear(look); else if (!isPicked) tellUnready(isWorn ? "입은 옷을 벗거나 바꾸기는" : `${name} 입어보기는`); };
   return (
     <aside aria-label="옷장" className={`absolute inset-x-0 bottom-0 z-4 flex flex-col bg-(--pane) transition-[height] duration-[400ms] lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:bg-(--glass) lg:pt-3.5 lg:shadow-[inset_1px_0_#ffffff80] lg:backdrop-blur-[30px] ${tall ? "h-[calc(100%-56px)]" : "h-(--sheet)"} ${isLow ? "" : "rounded-t-[26px] pt-6 lg:rounded-none"} ${isFolded ? "lg:hidden" : ""} ${isHidden ? "max-lg:hidden" : ""}`}>
@@ -60,30 +76,22 @@ export function ClosetList({ items, worn, size, place, isFolded, isLow, isHidden
 
       <div className={`flex min-h-0 flex-1 flex-col ${lowered}`}>
         <Tabs place={place} />
-        {tab === "similar" ? <h2 className="shrink-0 px-4 pb-2.5 font-semibold lg:px-5 lg:pb-3 lg:text-[17px]">{withAnd(worn.pieces[0].name)} 비슷한 옷</h2> : (
-          <div className={`shrink-0 items-center justify-between pb-2 pl-5 pr-2 lg:flex ${tall ? "flex" : "hidden"}`}>
-            <button type="button" onClick={() => tellUnready("순서 바꾸기는")} className="flex h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline lg:h-10">최근순<ChevronDown size={15} strokeWidth={2.4} /></button>
-            <span role="group" aria-label="보는 방법" className="flex">
-              <button type="button" aria-label="사진으로 보기" aria-pressed={!rows} onClick={() => setInRows(false)} className="grid size-11 place-items-center not-aria-pressed:opacity-40 hover:opacity-100 lg:size-10"><Icon name="dots" className="size-[17px]" /></button>
-              <button type="button" aria-label="목록으로 보기" aria-pressed={rows} onClick={() => setInRows(true)} className="grid size-11 place-items-center not-aria-pressed:opacity-40 hover:opacity-100 lg:size-10"><AlignJustify size={20} strokeWidth={1.8} /></button>
-            </span>
-          </div>
-        )}
+        <div className={`shrink-0 items-center justify-between pb-2 pl-5 pr-2 lg:flex ${tall || inSimilar ? "flex" : "hidden"}`}>
+          {inSimilar ? <h2 className="min-w-0 truncate font-semibold tracking-[-0.03em]">{withAnd(asked.pieces[0].name)} 비슷한 옷</h2>
+            : <button type="button" onClick={() => tellUnready("순서 바꾸기는")} className="flex h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline lg:h-10">최근순<ChevronDown size={15} strokeWidth={2.4} /></button>}
+          <span role="group" aria-label="보는 방법" className={`shrink-0 lg:flex ${tall ? "flex" : "hidden"}`}>
+            <button type="button" aria-label="사진으로 보기" aria-pressed={!inRows} onClick={() => setInRows(false)} className="grid size-11 place-items-center not-aria-pressed:opacity-40 hover:opacity-100 lg:size-10"><Icon name="dots" className="size-[17px]" /></button>
+            <button type="button" aria-label="목록으로 보기" aria-pressed={inRows} onClick={() => setInRows(true)} className="grid size-11 place-items-center not-aria-pressed:opacity-40 hover:opacity-100 lg:size-10"><AlignJustify size={20} strokeWidth={1.8} /></button>
+          </span>
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2.5 [scrollbar-color:#17130f40_transparent] [scrollbar-width:thin] lg:pl-5 lg:pr-3">
-          <ul className={`grid ${rows ? "grid-cols-1 gap-4" : `gap-x-2.5 gap-y-3.5 lg:grid-cols-2 lg:gap-x-3.5 lg:gap-y-4.5 ${tab === "similar" ? "grid-cols-3" : "grid-cols-4"}`}`}>
-            {tab === "book" ? lookbooks.map(({ id, name, count, photo }) => (
-              <li key={id}><button type="button" onClick={() => tellUnready("룩북 입어보기는")} className={cell}><span className={pictureBox}><img src={photo} alt="" className={circle} /></span><span className="min-w-0"><span className={`block truncate font-semibold tracking-[-0.06em] lg:text-[17px] lg:tracking-[-0.03em] ${rows ? "" : "mt-2 lg:mt-3"}`}>{name}</span><span className={`text-[#48433e] ${rows ? "" : "max-lg:sr-only"}`}>옷 {count}벌</span></span></button></li>
-            )) : tab === "similar" ? <>
-              <li className="text-center"><span className="relative block"><img src={worn.cover} alt="" className={`${circle} shadow-[0_0_0_3px_var(--pane),0_0_0_7px_var(--buy)]`} /><WornMark /></span><span className={word}>{worn.pieces[0].name}</span><span className="block text-[15px] max-lg:mt-2.5 lg:text-base lg:text-[#48433e]">입고 있던 옷</span></li>
-              {similarItems.map(({ id, name, price, photo }) => (
-                <li key={id} className="relative"><button type="button" onClick={() => tellUnready(`${name} 입어보기는`)} className={cell}><span className={pictureBox}><img src={photo} alt="" className={circle} /></span><span className={word}>{name}</span><span className="block text-[15px] max-lg:mt-2.5 lg:text-base lg:text-[#48433e]">{won(price)}</span></button><HeartButton name={name} wished={wishes.includes(id)} onPress={() => pressSampleWish(id)} className="right-1 top-1 size-7.5 shadow-[0_2px_8px_#0000001a]" /></li>
-              ))}
-            </> : shown.map((item) => (
-              <li key={item.id}><button type="button" aria-current={item.isPicked} onClick={() => wear(item)} className={cell}>
-                <span className={pictureBox}><img src={item.photo} alt="" className={`${circle} ${item.isPicked ? "shadow-[0_0_0_3px_var(--pane),0_0_0_7px_var(--buy)]" : "hover:shadow-[0_0_0_3px_var(--pane),0_0_0_6px_#ffffffd0]"}`} />{item.isWorn && <WornMark />}</span>
-                <span className={word}>{item.name}</span>
-              </button></li>
-            ))}
+          <ul className={`grid ${inRows ? "grid-cols-1 gap-4" : "grid-cols-4 gap-x-2.5 gap-y-3.5 lg:grid-cols-2 lg:gap-x-3.5 lg:gap-y-4.5"}`}>
+            {tab === "book" ? lookbooks.map(({ id, name, count, photo }) => <Cell key={id} photo={photo} name={name} note={`옷 ${count}벌`} inRows={inRows} showsName onPress={() => tellUnready("룩북 입어보기는")} />)
+              : inSimilar ? <>
+                <Cell photo={asked.cover} name={asked.pieces[0].name} note={won(asked.pieces[0].price)} isWorn={asked.id === worn.id} isPicked={asked.id === worn.id} inRows={inRows} onPress={() => { if (asked.id !== worn.id) onWear(asked.id); }} />
+                {similarItems.map(({ id, name, price, photo }) => <Cell key={id} photo={photo} name={name} note={won(price)} inRows={inRows} onPress={() => tellUnready(`${name} 입어보기는`)}><HeartButton name={name} wished={wishes.includes(id)} onPress={() => pressSampleWish(id)} className={`size-7.5 shadow-[0_2px_8px_#0000001a] ${inRows ? "right-2 top-5.5" : "-right-1 -top-1 lg:right-1 lg:top-1"}`} /></Cell>)}
+              </>
+              : shown.map((item) => <Cell key={item.id} photo={item.photo} name={item.name} isWorn={item.isWorn} isPicked={item.isPicked} inRows={inRows} onPress={() => wear(item)} />)}
           </ul>
           {!tab || tab === "book" || tab === "similar" || shown.length > 0 ? null : <p className="py-6 text-center text-[#48433e]">여기에는 아직 옷이 없어요</p>}
           <p className="mt-7 text-[15px] leading-normal text-[#48433e]">새로 만드는 중인 화면이에요. 옷과 사람, 추천 사이즈는 예시예요.</p>
@@ -95,21 +103,19 @@ export function ClosetList({ items, worn, size, place, isFolded, isLow, isHidden
   );
 }
 
-const WornMark = () => <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-sun px-2 text-[15px] font-semibold leading-6 tracking-[-0.04em] text-ink shadow-[0_0_0_2px_var(--pane)] lg:px-2.5 lg:shadow-[0_0_0_3px_var(--pane)]">입는 중</span>;
-
 /** 고른 옷의 색과 사이즈. 휴대폰은 늘 화면 아래에 붙어 있다. isShort면 웹에서 이름과 가격만 남는다. */
 function Choices({ worn, size, isShort, isInBag, onShort, onWear, onSize, onBag }: { worn: ClosetLook; size: string; isShort: boolean; isInBag: boolean; onShort: () => void; onWear: ListProps["onWear"]; onSize: (size: string) => void; onBag: () => void }) {
   const [{ name, price, color, size: best }] = worn.pieces;
   const long = isShort ? "lg:hidden" : "";
   return (
-    <section aria-label="고른 옷" className="relative grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center border-t border-ink/12 px-5 pb-[env(safe-area-inset-bottom)] lg:block lg:pb-5">
+    <section aria-label="고른 옷" className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-center border-t border-ink/12 px-5 pb-[env(safe-area-inset-bottom)] lg:block lg:pb-5">
       <button type="button" aria-label="고른 옷 정보" aria-expanded={!isShort} onClick={onShort} className="mx-auto mb-1 hidden h-5.5 w-13 place-items-center rounded-full bg-(--milk) hover:bg-white lg:grid"><ChevronDown size={20} strokeWidth={1.8} className={isShort ? "rotate-180" : ""} /></button>
       <p className={`text-[#48433e] max-lg:hidden ${long}`}>{worn.brand}</p>
       <div className="col-span-2 row-start-2 h-[66px] border-t border-ink/12 pr-36 pt-2.5 leading-[1.4] lg:flex lg:h-auto lg:items-baseline lg:justify-between lg:gap-2 lg:border-0 lg:p-0"><h2 className="truncate font-semibold tracking-[-0.03em] lg:text-[22px] lg:tracking-[-0.045em]">{name}</h2><b className="block whitespace-nowrap text-lg tracking-[-0.03em] lg:font-semibold">{won(price)}</b></div>
-      <div className={`flex items-center lg:mt-2.5 ${long}`}>
-        <span className="w-13 shrink-0 text-[#48433e] max-lg:hidden">색상</span>
-        <div role="group" aria-label="색상" className="flex gap-3.5 pl-1 lg:gap-3 lg:pl-[3px]">
-          {worn.colors.map(({ name: other, photo, code, look }) => <button key={other} type="button" aria-label={other} title={other} aria-pressed={other === color} onClick={() => { if (other === color) return; if (look) onWear(look, true); else tellUnready("다른 색으로 입은 모습은"); }} className="relative size-7 overflow-hidden rounded-full shadow-[inset_0_0_0_1px_#17130f33] outline-offset-3 after:absolute after:-inset-2 after:content-[''] aria-pressed:outline-[2.5px] aria-pressed:outline-ink lg:size-8.5" style={{ background: code }}>{photo && <img src={photo} alt="" className="size-full rounded-full object-cover" />}</button>)}
+      <div className={`flex min-w-0 items-center lg:mt-2.5 lg:items-start ${long}`}>
+        <span className="w-13 shrink-0 text-[#48433e] max-lg:hidden lg:leading-10">색상</span>
+        <div role="group" aria-label="색상" className="no-bar -ml-1 flex gap-3.5 overflow-x-auto overscroll-x-contain px-2 py-2 lg:ml-0 lg:flex-wrap lg:gap-3 lg:overflow-visible lg:py-1 lg:pl-[3px] lg:pr-0">
+          {worn.colors.map(({ name: other, photo, code, look }) => <button key={other} type="button" aria-label={other} title={other} aria-pressed={other === color} onClick={() => { if (other === color) return; if (look) onWear(look, true); else tellUnready("다른 색으로 입은 모습은"); }} className="relative size-7 shrink-0 rounded-full shadow-[inset_0_0_0_1px_#17130f33] outline-offset-3 after:absolute after:-inset-2 after:content-[''] aria-pressed:outline-[2.5px] aria-pressed:outline-ink lg:size-8.5" style={{ background: code }}>{photo && <img src={photo} alt="" className="size-full rounded-full object-cover" />}</button>)}
         </div>
       </div>
       <div className={`flex h-[62px] items-center lg:mt-2.5 lg:h-auto ${long}`}>

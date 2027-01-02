@@ -100,7 +100,6 @@ export const similarItems = ([["가는 줄 맨투맨", 35000], ["노란 줄 티�
   .map(([name, price], index) => ({ id: `similar-${index + 1}`, name, price, photo: closetPhoto(`similar-${index + 1}`) }));
 
 export const closetSizes = ["S", "M", "L"];
-export const feelNotes = [["어깨", "4cm 내려와요"], ["가슴", "넉넉해요"], ["길이", "골반을 덮어요"]];
 export const spoken = { ask: "바지만 검은색으로 바꿔줘", answer: "검은 바지로 바꿔볼게요" };
 export const firstQuestion = "소개팅에 입어도 돼?";
 export const sampleAnswer = (worn: ClosetLook, text: string) => (text === worn.question ? "괜찮아요. 색이 서로 잘 어울려요." : "아직 예시 화면이라 정해 둔 질문에만 답할 수 있어요.");
@@ -108,7 +107,13 @@ export const sampleAnswer = (worn: ClosetLook, text: string) => (text === worn.q
 const hasFinal = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0;
 export const withAnd = (word: string) => `${word}${hasFinal(word) ? "과" : "와"}`;
 const sizeSubject = (size: string) => (size === "S" ? "S가" : `${size}이`);
-export const fitsWell = (size: string) => `${sizeSubject(size)} 잘 맞아요`;
+/** 추천 사이즈와 견준 착용감. 작은 사이즈, 추천 사이즈, 큰 사이즈의 글이 다르다. */
+export const feelOf = (worn: ClosetLook, size: string) => {
+  const gap = closetSizes.indexOf(size) - closetSizes.indexOf(worn.pieces[0].size);
+  if (gap < 0) return { title: `${sizeSubject(size)} 작아요`, notes: [["어깨", "당겨요"], ["가슴", "조여요"], ["길이", "골반 위로 올라와요"]] };
+  if (gap > 0) return { title: `${sizeSubject(size)} 커요`, notes: [["어깨", "많이 내려와요"], ["가슴", "많이 남아요"], ["길이", "허벅지를 덮어요"]] };
+  return { title: `${sizeSubject(size)} 잘 맞아요`, notes: [["어깨", "4cm 내려와요"], ["가슴", "넉넉해요"], ["길이", "골반을 덮어요"]] };
+};
 /** 추천과 다른 사이즈를 고르면 추천 사이즈가 나은 이유를 말한다. */
 export const sayOf = (worn: ClosetLook, size: string) => {
   const best = worn.pieces[0].size;

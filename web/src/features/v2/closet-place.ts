@@ -17,15 +17,18 @@ export function useClosetPlace() {
     return url;
   };
   const change = (values: Record<string, string | null>) => window.history.replaceState({ closetDepth: depth() }, "", address(values));
+  const picks = params.get("picks");
   return {
-    tab: tab !== null && tab in closetTabs ? (tab as ClosetTab) : tab === "similar" ? "similar" as const : undefined,
+    /** 껄룩이가 비슷한 옷을 골라 준 코디의 번호. 다른 목록을 봐도 남고, 다시 추천받으면 바뀐다. */
+    picks,
+    tab: tab !== null && tab in closetTabs ? (tab as ClosetTab) : tab === "similar" && picks !== null ? "similar" as const : undefined,
     kind: closetKinds.find((kind) => kind === params.get("kind")),
     isMirror: params.get("view") === "ar",
     open: windows.find((name) => name === params.get("open")),
-    showTab: (next: ClosetTab | null, kind: ClosetKind | null = null) => change({ tab: next, kind }),
+    showTab: (next: ClosetTab | "similar" | null, kind: ClosetKind | null = null) => change({ tab: next, kind }),
     showMirror: (on: boolean) => change({ view: on ? "ar" : null }),
     /** 대화를 닫고 그 자리에 비슷한 옷을 꺼낸다. */
-    showSimilar: () => change({ tab: "similar", kind: null, open: null }),
+    showSimilar: (look: string) => change({ tab: "similar", picks: look, kind: null, open: null }),
     show: (name: ClosetWindow) => {
       if (params.has("open")) change({ open: name });
       else window.history.pushState({ closetDepth: depth() + 1 }, "", address({ open: name }));

@@ -20,7 +20,7 @@ function Window({ label, onClose, className, children }: { label: string; onClos
 const sheet = "mx-0 mb-0 mt-auto w-full max-w-none rounded-t-[28px] lg:m-auto lg:w-[440px] lg:rounded-[28px]";
 
 /** 입은 옷 가운데 담을 것을 고른다. */
-export function BagWindow({ worn, size, onClose, onDone }: { worn: ClosetLook; size: string; onClose: () => void; onDone: () => void }) {
+export function BagWindow({ worn, size, onClose, onDone }: { worn: ClosetLook; size: string; onClose: () => void; onDone: (names: string[]) => void }) {
   const [picked, setPicked] = useState(worn.pieces.map(({ name }) => name));
   return (
     <Window label="장바구니에 담을 옷 고르기" onClose={onClose} className={`${sheet} max-lg:h-[55dvh] max-lg:backdrop:bg-transparent`}>
@@ -41,7 +41,7 @@ export function BagWindow({ worn, size, onClose, onDone }: { worn: ClosetLook; s
             </label></li>
           ))}
         </ul>
-        <div className="mt-3.5 flex shrink-0 gap-2"><button type="button" onClick={onClose} className={light}>취소</button><button type="button" disabled={picked.length === 0} onClick={onDone} className={`${main} flex-2`}>{picked.length}개 담기</button></div>
+        <div className="mt-3.5 flex shrink-0 gap-2"><button type="button" onClick={onClose} className={light}>취소</button><button type="button" disabled={picked.length === 0} onClick={() => onDone(picked)} className={`${main} flex-2`}>{picked.length}개 담기</button></div>
       </div>
     </Window>
   );

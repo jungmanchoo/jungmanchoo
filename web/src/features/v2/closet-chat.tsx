@@ -1,6 +1,7 @@
 import { ArrowUp, Mic, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Clerk } from "./clerk";
+import { Bagged } from "./closet-room";
 import { tellUnready } from "./notice";
 import { type ClosetLook, firstQuestion, sampleAnswer } from "./sample-closet";
 
@@ -8,7 +9,7 @@ const said = "max-w-full rounded-[19px_19px_19px_6px] bg-(--milk) px-3.5 py-2.5 
 const answerRow = "flex items-end gap-2";
 
 /** 입은 옷을 두고 나누는 대화. 웹은 껄룩이 위에 뜨는 창, 휴대폰은 옷장 자리에 나온다. 옷을 갈아입으면 key로 새로 시작한다. */
-export function ClosetChat({ worn, isFolded, onClose, onSimilar }: { worn: ClosetLook; isFolded: boolean; onClose: () => void; onSimilar: () => void }) {
+export function ClosetChat({ worn, isFolded, isBagged, onUndo, onClose, onSimilar }: { worn: ClosetLook; isFolded: boolean; isBagged: boolean; onUndo: () => void; onClose: () => void; onSimilar: () => void }) {
   const [asked, setAsked] = useState<string[]>([]);
   const [text, setText] = useState("");
   const panel = useRef<HTMLElement>(null);
@@ -38,6 +39,7 @@ export function ClosetChat({ worn, isFolded, onClose, onSimilar }: { worn: Close
         <div className={answerRow}><Clerk className="size-9" /><p className={said}>{worn.advice}</p></div>
         {asked.map((question, index) => <div key={index} className="space-y-2.5">{mine(question)}<div className={answerRow}><Clerk className="size-9" /><p className={said}>{sampleAnswer(worn, question)}</p></div></div>)}
       </div>
+      {isBagged && <div role="status" className="mb-2.5 shrink-0 rounded-[18px] bg-(--milk) px-4 py-2.5"><Bagged onUndo={onUndo} /></div>}
       <div className="mb-2.5 flex shrink-0 gap-1.5">{!asked.includes(worn.question) && <button type="button" onClick={() => ask(worn.question)} className={chip}>{worn.question}</button>}<button type="button" onClick={onSimilar} className={chip}>비슷한 옷 추천해줘</button></div>
       <form onSubmit={submit} className="flex h-14 shrink-0 items-center rounded-full border border-ink/35 bg-(--milk) pl-5 pr-1.5 focus-within:border-ink">
         <input value={text} onChange={(event) => setText(event.target.value)} aria-label="껄룩이에게 묻기" placeholder="옷이나 핏을 물어보세요" enterKeyHint="send" className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#48433e] lg:text-[17px]" />
