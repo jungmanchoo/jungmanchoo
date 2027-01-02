@@ -69,9 +69,8 @@ export function OutfitPage({ id }: { id: string }) {
         <div className={columnsStyle}>
           <CoverPicture cover={cover} at="inPage" className="h-[434px] w-full lg:h-[740px]" />
           <div className="flex min-w-0 flex-col px-4 pt-5.5 lg:px-0 lg:pt-0.5">
-            {from && <p className={`mb-1 text-[15px] font-medium ${quiet}`}>{from}</p>}
             <h2 className="text-balance text-2xl font-bold leading-[1.35] tracking-[-0.04em] lg:text-[36px]">{title}</h2>
-            <p className={`mt-1 lg:text-lg ${quiet}`}>{note}</p>
+            <p className={`mt-1 lg:text-lg ${quiet}`}>{from && `${from} · `}{note}</p>
             <div className="mt-5 lg:order-last lg:mt-6">
               <div className="grid grid-cols-[3fr_4fr] gap-2 lg:gap-2.5">
                 <button type="button" aria-pressed={isSaved} onClick={() => { if (isMine) tell("이미 내 룩북에 있는 코디예요"); else pressSave(id); }} className="press h-13.5 rounded-[10px] border border-ink bg-white font-bold hover:bg-ink/6 aria-pressed:bg-sun lg:h-15 lg:text-[17px]">{isSaved ? "룩북에 있어요" : "룩북에 저장"}</button>

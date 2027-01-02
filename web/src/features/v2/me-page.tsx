@@ -8,6 +8,7 @@ import { useMyName } from "@/features/shell/shop-store";
 import { AlertText, noSave } from "./account-parts";
 import { forgetChats } from "./chat-store";
 import { Addresses, Cards, Graphics, Profile, Settings } from "./me-account";
+import { useLooklog } from "./looklog-store";
 import { MyReviews, Orders } from "./me-orders";
 import { smallLine } from "./me-parts";
 import { PageTitle, pageStyle, quiet, sunButton } from "./order-parts";
@@ -46,7 +47,8 @@ function Tabs({ now }: { now: string }) {
   );
 }
 
-const forgetCustomer = () => { useMeSample.setState(useMeSample.getInitialState(), true); forgetChats(); };
+/** 로그아웃하면 이 탭에만 둔 것을 비운다. 다음 손님에게 보이면 안 된다. */
+const forgetCustomer = () => { useMeSample.setState(useMeSample.getInitialState(), true); useLooklog.setState(useLooklog.getInitialState(), true); forgetChats(); };
 
 function Guest() {
   return (

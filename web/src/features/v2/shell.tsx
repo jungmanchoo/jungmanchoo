@@ -153,9 +153,9 @@ export function TopBar({ title, backTo, toLast = false, hasCart = true }: { titl
   );
 }
 
-/** isRaised면 휴대폰에서 화면 아래의 단추 줄 위로 올린다. 창이 열린 동안은 숨긴다. */
-const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boolean }) => (
-  <button type="button" aria-haspopup="dialog" onClick={() => openChat()} className={`fixed ${isHidden ? "invisible" : ""} right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
+/** isRaised면 휴대폰에서, isOverOutfit이면 웹에서 그 화면의 단추 줄 위로 올린다. 창이 열린 동안은 숨긴다. */
+const ChatButton = ({ isRaised, isOverOutfit, isHidden }: { isRaised: boolean; isOverOutfit: boolean; isHidden: boolean }) => (
+  <button type="button" aria-haspopup="dialog" onClick={() => openChat()} className={`fixed ${isHidden ? "invisible" : ""} right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] ${isOverOutfit ? "lg:bottom-[118px]" : "lg:bottom-7"} lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
     <Clerk className="size-10 lg:size-11" />AI 채팅
   </button>
 );
@@ -175,7 +175,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
       <SideMenu />
       {!inChat && !inProduct && !inOrder && !inStyle && !isLooklog(path) && !isOutfit(path) && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
-      {!inChat && !inOrder && !inStyle && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
+      {!inChat && !inOrder && !inStyle && <ChatButton isRaised={inProduct} isOverOutfit={isOutfit(path)} isHidden={isChatOpen} />}
       {!inChat && !inOrder && !inStyle && isChatOpen && <ChatWindow />}
       <Notice />
     </div>
