@@ -61,7 +61,7 @@ export function ExitWindow({ worn, onClose, onLeave }: { worn: ClosetLook; onClo
   );
 }
 
-export function PhotoWindow({ worn, onClose }: { worn: ClosetLook; onClose: () => void }) {
+export function PhotoWindow({ worn, onClose, onShare }: { worn: ClosetLook; onClose: () => void; onShare: () => void }) {
   return (
     <Window label="찍은 사진" onClose={onClose} className="m-auto w-[min(380px,calc(100vw-32px))] rounded-[28px]">
       <div className="p-6 text-center">
@@ -69,7 +69,7 @@ export function PhotoWindow({ worn, onClose }: { worn: ClosetLook; onClose: () =
         <h2 className="text-2xl font-bold tracking-[-0.045em]">사진을 저장했어요</h2>
         <p className="mt-1 text-[17px] text-[#48433e]">이 룩을 룩로그에도 올릴까요?</p>
         <p className="mb-4 mt-1 text-[15px] text-[#48433e]">예시라서 실제로 저장되지는 않아요</p>
-        <div className="flex gap-2"><button type="button" onClick={onClose} className={light}>나중에 하기</button><button type="button" onClick={() => { onClose(); tellUnready("룩로그에 올리기는"); }} className={`${main} flex-1`}>올리기</button></div>
+        <div className="flex gap-2"><button type="button" onClick={onClose} className={light}>나중에 하기</button><button type="button" onClick={onShare} className={`${main} flex-1`}>올리기</button></div>
       </div>
     </Window>
   );
