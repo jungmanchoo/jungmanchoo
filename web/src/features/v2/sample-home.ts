@@ -4,7 +4,7 @@ import type { GarmentKind } from "@/features/catalog/catalog-types";
 
 export type SampleProduct = { id: string; brand: string; name: string; salePrice: number; kind: GarmentKind; photo: string };
 
-const photo = (name: string) => `/v2/photos/${name}.webp`;
+export const photo = (name: string) => `/v2/photos/${name}.webp`;
 const make = (id: string, brand: string, name: string, salePrice: number, kind: GarmentKind): SampleProduct => ({ id, brand, name, salePrice, kind, photo: photo(id) });
 
 const slow = "느린 옷장", four = "오후 네 시", south = "남쪽 창문", edge = "모서리 스튜디오", hill = "산 아래 상점";

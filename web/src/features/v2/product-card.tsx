@@ -5,14 +5,17 @@ import { ProductPicture, useWishPress } from "@/features/catalog/product-card";
 import { openProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
 
+export const HeartButton = ({ name, wished, onPress, className }: { name: string; wished: boolean; onPress: () => void; className: string }) => (
+  <button type="button" aria-pressed={wished} aria-label={`${name} 찜`} onClick={onPress}
+    className={`absolute grid place-items-center rounded-full border border-white/48 bg-white/50 backdrop-blur-sm after:absolute after:-inset-2 after:content-[''] hover:bg-white/80 ${className}`}>
+    <img key={String(wished)} src={`/v2/icons/${wished ? "heart-on" : "heart"}.svg`} alt="" className={wished ? "pop w-[59%]" : "w-[53%]"} />
+  </button>
+);
+export const heartAt = { normal: "right-2 top-2 size-8 shadow-[0_2px_8px_#0000001a]", small: "right-1 top-1 size-7" };
+
 export function WishButton({ product, small }: { product: Product; small?: boolean }) {
   const { wished, press } = useWishPress(product);
-  return (
-    <button type="button" aria-pressed={wished} aria-label={`${product.name} 찜`} onClick={press}
-      className={`absolute grid place-items-center rounded-full border border-white/48 bg-white/50 backdrop-blur-sm after:absolute after:-inset-2 after:content-[''] hover:bg-white/80 ${small ? "right-1 top-1 size-7" : "right-2 top-2 size-8 shadow-[0_2px_8px_#0000001a]"}`}>
-      <img key={String(wished)} src={`/v2/icons/${wished ? "heart-on" : "heart"}.svg`} alt="" className={`${wished ? "pop" : ""} ${small ? "size-[15px]" : wished ? "size-[19px]" : "size-[17px]"}`} />
-    </button>
-  );
+  return <HeartButton name={product.name} wished={wished} onPress={press} className={small ? heartAt.small : heartAt.normal} />;
 }
 
 /** 상품 화면으로 가는 링크. 새 상품 화면을 만들면 주소를 바꾼다. */

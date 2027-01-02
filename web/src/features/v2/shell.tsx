@@ -1,18 +1,20 @@
 "use client";
-import { ChevronRight, UserRound, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCart } from "@/api/queries";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Logo } from "@/features/shell/site-shell";
+import { useChatList } from "./chat-store";
+import { Clerk } from "./clerk";
 import { Icon } from "./icon";
 import { Notice, tellUnready } from "./notice";
 
 /** href가 없으면 아직 없는 화면이라 "준비 중"을 알린다. 새 화면을 만들면 지금 사이트의 주소를 /v2 주소로 바꾼다(docs/specs/web-v2.md). */
 const places = [
   { label: "홈", icon: "home", href: "/v2" },
-  { label: "채팅", icon: "chat", unready: "채팅은" },
+  { label: "채팅", icon: "chat", href: "/v2/chat" },
   { label: "내 옷장", icon: "closet", href: "/closet" },
   { label: "내 스타일", icon: "style", href: "/report" },
   { label: "룩로그", icon: "looklog", unready: "룩로그는", badge: "준비 중" },
@@ -20,12 +22,15 @@ const places = [
 
 const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-ink/6 aria-[current]:bg-ink aria-[current]:text-white";
 
+const isChat = (path: string) => path === "/v2/chat" || path.startsWith("/v2/chat/");
+const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : path === href);
+
 function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
   const path = usePathname();
   const inside = <><Icon name={place.icon} /><span className={folded ? "sr-only" : "whitespace-nowrap"}>{place.label}</span>{"badge" in place && !folded && <span className="ml-auto rounded-full bg-ink/8 px-2 text-[13px] leading-6">{place.badge}</span>}</>;
   const style = `${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"} ${className}`;
   return "href" in place
-    ? <Link href={place.href} title={folded ? place.label : undefined} aria-current={path === place.href ? "page" : undefined} className={`press ${style}`}>{inside}</Link>
+    ? <Link href={place.href} title={folded ? place.label : undefined} aria-current={isHere(path, place.href) ? "page" : undefined} className={`press ${style}`}>{inside}</Link>
     : <button type="button" title={folded ? place.label : undefined} onClick={() => tellUnready(place.unready)} className={style}>{inside}</button>;
 }
 
@@ -41,7 +46,12 @@ function LoginLink({ className = "" }: { className?: string }) {
 const Face = ({ name }: { name: string | null }) => <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full font-bold ${name ? "bg-sun" : "bg-ink/6"}`}>{name ? name[0] : <UserRound size={20} />}</span>;
 
 function SideMenu() {
-  const [folded, setFolded] = useState(false);
+  const path = usePathname();
+  const inChat = isChat(path);
+  // 채팅에 들어가면 접히고 나오면 펼쳐진다. 손님이 직접 접거나 편 것은 그 안에서만 이어진다.
+  const [choice, setChoice] = useState({ inChat, folded: inChat });
+  const folded = choice.inChat === inChat ? choice.folded : inChat;
+  const list = useChatList();
   const name = useMyName();
   const cartCount = useCartCount();
   const line = <hr className="mx-3 my-3 border-ink/12" />;
@@ -49,10 +59,14 @@ function SideMenu() {
     <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-ink/12 px-3.5 pb-4 pt-5.5 max-lg:hidden ${folded ? "w-[77px]" : "w-[241px]"}`}>
       <div className={`mb-6 flex h-10 shrink-0 items-center ${folded ? "justify-center" : "justify-between pl-2.5"}`}>
         {!folded && <Logo href="/v2" />}
-        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => setFolded(!folded)} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
+        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => setChoice({ inChat, folded: !folded })} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
       </div>
       <nav aria-label="메뉴">
-        {places.slice(0, 2).map((place) => <PlaceItem key={place.label} place={place} folded={folded} className="h-12" />)}
+        <PlaceItem place={places[0]} folded={folded} className="h-12" />
+        {/* 채팅 안에서 다시 누르면 보던 대화를 둔 채 옆에 채팅 목록을 여닫는다. */}
+        {inChat
+          ? <button type="button" title={folded ? "채팅" : undefined} aria-current="page" aria-expanded={list.isOpen} onClick={() => list.setOpen(!list.isOpen)} className={`h-12 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"}`}><Icon name="chat" /><span className={folded ? "sr-only" : ""}>채팅</span></button>
+          : <PlaceItem place={places[1]} folded={folded} className="h-12" />}
         {line}
         {places.slice(2).map((place) => <PlaceItem key={place.label} place={place} folded={folded} className="h-12" />)}
         {line}
@@ -93,14 +107,17 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-function TopBar() {
+/** 휴대폰의 위쪽 줄. 채팅 화면은 제목이 대화마다 달라서 그 화면에서 그린다. */
+export function TopBar({ title, backTo }: { title?: string; backTo?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const cartCount = useCartCount();
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-ink/12 bg-white px-1.5 lg:hidden">
-      <button type="button" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setIsOpen(true)} className="grid size-11 place-items-center"><Icon name="menu" className="size-[25px]" /></button>
-      <Logo href="/v2" />
-      <Link href="/cart" aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="press relative grid size-11 place-items-center">
+      {backTo
+        ? <Link href={backTo} aria-label="뒤로" className="press grid size-11 shrink-0 place-items-center"><ArrowLeft size={25} /></Link>
+        : <button type="button" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setIsOpen(true)} className="grid size-11 shrink-0 place-items-center"><Icon name="menu" className="size-[25px]" /></button>}
+      {title ? <h1 className="min-w-0 truncate px-2 text-[17px] font-bold">{title}</h1> : <Logo href="/v2" />}
+      <Link href="/cart" aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="press relative grid size-11 shrink-0 place-items-center">
         <Icon name="bag" className="size-[25px]" />
         {cartCount > 0 && <span className="absolute right-0 top-px grid h-[21px] min-w-[21px] place-items-center rounded-full bg-ink px-1 text-[13px] font-medium leading-none text-white">{cartCount}</span>}
       </Link>
@@ -110,18 +127,21 @@ function TopBar() {
 }
 
 const ChatButton = () => (
-  <button type="button" onClick={() => tellUnready("AI 채팅은")} className="fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]">
-    <span className="relative size-10 overflow-hidden rounded-full bg-sun lg:size-11"><img src="/v2/photos/clerk.webp" alt="" className="absolute left-[-66%] top-[-7%] w-[248%] max-w-none" /></span>AI 채팅
-  </button>
+  <Link href="/v2/chat/new" className="press fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]">
+    <Clerk className="size-10 lg:size-11" />AI 채팅
+  </Link>
 );
 
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
-export const V2Shell = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
-    <SideMenu />
-    <TopBar />
-    <main className="min-w-0 flex-1">{children}</main>
-    <ChatButton />
-    <Notice />
-  </div>
-);
+export function V2Shell({ children }: { children: ReactNode }) {
+  const inChat = isChat(usePathname());
+  return (
+    <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
+      <SideMenu />
+      {!inChat && <TopBar />}
+      <main className="min-w-0 flex-1">{children}</main>
+      {!inChat && <ChatButton />}
+      <Notice />
+    </div>
+  );
+}
