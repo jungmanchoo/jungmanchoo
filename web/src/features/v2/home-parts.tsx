@@ -13,8 +13,9 @@ import { Icon } from "./icon";
 import { type Tab, tabs } from "./list-query";
 import { tellUnready } from "./notice";
 import { Card, gridStyle, Photo, Price, ProductLink, WishButton, Words } from "./product-card";
-import { samplePage } from "./sample-chat";
-import type { Figure, Hero, Look, SampleProduct, Shelf } from "./sample-home";
+import { backdrops, samplePage } from "./sample-chat";
+import type { Cover, Figure, Hero, Look, SampleProduct, Shelf } from "./sample-home";
+import { outfitPage } from "./sample-outfits";
 
 /** 임시: 예시 옷은 저장할 수 없어서 찜 단추 없이 예시 상세로 보낸다. */
 const SampleCard = ({ product }: { product: SampleProduct }) => (
@@ -41,6 +42,13 @@ function Person({ figure: { src, shadow, at, shadowAt }, className = "", style }
     </div>
   );
 }
+
+/** 코디 사진. 사람은 가운데에 선다. */
+export const CoverPicture = ({ cover, at, className }: { cover: Cover; at: "inCard" | "inPage"; className: string }) => cover.photo !== undefined
+  ? <img src={cover.photo} alt="" className={`block object-cover object-top ${className}`} />
+  : <span className={`relative block overflow-hidden bg-cover bg-center ${cover[at].fillsWidth ? "@container" : ""} ${className}`} style={{ background: cover.wall && backdrops[cover.wall], backgroundImage: cover.backdrop && `url(${cover.backdrop})` }}>
+      <Person figure={cover.figure} className="left-1/2 -translate-x-1/2" style={{ top: `${cover[at].top}%`, height: cover[at].fillsWidth ? `max(${cover[at].height}%, ${(cover.figure.at.h / cover.figure.at.w) * 102}cqw)` : `${cover[at].height}%` }} />
+    </span>;
 
 export const questions = [
   { text: "소개팅 첫인상 좋게", photo: "chip-date" },
@@ -103,19 +111,17 @@ export const Looks = ({ title, looks }: { title: string; looks: Look[] }) => (
   <section className={sectionStyle}>
     <Heading title={title} />
     <ul className="no-bar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 lg:mx-0 lg:grid lg:h-[600px] lg:grid-cols-[1.12fr_1fr] lg:grid-rows-2 lg:gap-4 lg:overflow-visible lg:px-0">
-      {looks.map(({ title, note, figure, frameHeight, backdrop, color, light }, index) => {
+      {looks.map(({ id, title, note, cover, color, light }, index) => {
         const isBig = index === 0;
         return (
           <li key={title} className={`h-[400px] w-[279px] shrink-0 snap-start lg:h-auto lg:w-auto ${isBig ? "lg:row-span-2" : ""}`}>
-            <button type="button" onClick={() => tellUnready("코디 화면은")} className={`press-card flex size-full flex-col overflow-hidden text-left ${isBig ? "" : "lg:flex-row"}`} style={{ background: color }}>
-              <span className={`relative block min-h-0 flex-1 overflow-hidden bg-cover bg-center ${isBig ? "" : "lg:flex-none lg:basis-1/2"}`} style={{ backgroundImage: `url(${backdrop})` }}>
-                <Person figure={figure} className="left-1/2 -translate-x-1/2" style={{ top: percent(figure.at.y, frameHeight), height: percent(figure.at.h, frameHeight) }} />
-              </span>
+            <Link href={outfitPage(id)} className={`press-card flex size-full flex-col overflow-hidden text-left ${isBig ? "" : "lg:flex-row"}`} style={{ background: color }}>
+              <CoverPicture cover={cover} at="inCard" className={`min-h-0 flex-1 ${isBig ? "" : "lg:flex-none lg:basis-1/2"}`} />
               <span className={`flex h-21 shrink-0 flex-col justify-center px-4.5 ${light ? "text-white" : ""} ${isBig ? "lg:h-25 lg:px-6" : "lg:h-auto lg:flex-1 lg:px-6"}`}>
                 <b className={`text-balance text-[21px] leading-[1.35] tracking-[-0.03em] ${isBig ? "lg:text-[28px]" : "lg:text-[22px] lg:leading-[1.3]"}`}>{title}</b>
                 <span className={isBig ? "lg:text-[17px]" : ""}>{note}</span>
               </span>
-            </button>
+            </Link>
           </li>
         );
       })}

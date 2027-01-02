@@ -54,9 +54,6 @@ export function nicknameProblem(text: string, now: string) {
   return name === "껄룩이" || posts.some(({ who }) => who === name) ? "이미 쓰고 있는 닉네임이에요" : undefined;
 }
 
-/** 코디 화면에서 왔을 때의 예시. 코디 화면을 만들면 그 코디의 값으로 바꾼다. */
-export const outfits: Record<string, { name: string; day: Day; style: string }> = { "winter-work": { name: "미니멀한 겨울 출근룩", day: "출근", style: "테일러드룩" } };
-
 export type Filter = { /** 이 옷을 입은 룩만 */ item?: string; onlyMyBody: boolean; onlyMyStyle: boolean; day?: Day; /** 먼저 놓을 스타일 */ firstStyle?: string; isNewFirst: boolean };
 /** 조건에 맞는 룩. 내가 올린 룩은 맨 앞에 온다. */
 export function findPosts(all: Post[], { item, onlyMyBody, onlyMyStyle, day, firstStyle, isNewFirst }: Filter) {

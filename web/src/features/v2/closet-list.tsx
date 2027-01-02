@@ -11,6 +11,8 @@ import { tellUnready } from "./notice";
 import { HeartButton } from "./product-card";
 import { type ClosetItem, closetKinds, type ClosetLook, closetSizes, type ClosetTab, closetTabs, lookbooks, lookOf, similarItems, withAnd } from "./sample-closet";
 import { posts } from "./sample-looklog";
+import { productOf } from "./sample-chat";
+import { outfitOf, outfitPage } from "./sample-outfits";
 
 type Place = ReturnType<typeof useClosetPlace>;
 
@@ -65,8 +67,11 @@ export function ClosetList({ items, worn, size, place, isFolded, isLow, isHidden
   const [isShort, setIsShort] = useState(false);
   const wishes = useSampleWishes();
   const router = useRouter();
-  /** 룩로그에서 저장한 룩. 룩북의 맨 앞에 두고, 누르면 그 룩으로 간다. */
-  const savedPosts = useLooklog((state) => state.saved).flatMap((id) => posts.find((post) => post.id === id) ?? []);
+  /** 룩로그와 코디에서 저장한 룩. 룩북의 맨 앞에 두고, 누르면 그 화면으로 간다. */
+  const savedLooks = useLooklog((state) => state.saved).flatMap((id) => {
+    const post = posts.find((post) => post.id === id), outfit = outfitOf(id);
+    return post ? { id, name: post.who, photo: post.photo, count: post.items.length, href: `/v2/looklog/${id}` } : outfit ? { id, name: outfit.title, photo: productOf(outfit.picks[0].id).photo, count: outfit.picks.length, href: outfitPage(id) } : [];
+  });
   const { tab, kind } = place;
   const tall = isTall && !isLow;
   const lowered = isLow ? "max-lg:hidden" : "";
@@ -92,7 +97,7 @@ export function ClosetList({ items, worn, size, place, isFolded, isLow, isHidden
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2.5 [scrollbar-color:#17130f40_transparent] [scrollbar-width:thin] lg:pl-5 lg:pr-3">
           <ul className={`grid ${inRows ? "grid-cols-1 gap-4" : "grid-cols-4 gap-x-2.5 gap-y-3.5 lg:grid-cols-2 lg:gap-x-3.5 lg:gap-y-4.5"}`}>
-            {tab === "book" ? <>{savedPosts.map(({ id, who, photo, items }) => <Cell key={id} photo={photo} name={who} note={`옷 ${items.length}벌`} inRows={inRows} showsName onPress={() => router.push(`/v2/looklog/${id}`)} />)}{lookbooks.map(({ id, name, count, photo }) => <Cell key={id} photo={photo} name={name} note={`옷 ${count}벌`} inRows={inRows} showsName onPress={() => tellUnready("룩북 입어보기는")} />)}</>
+            {tab === "book" ? <>{savedLooks.map(({ id, name, photo, count, href }) => <Cell key={id} photo={photo} name={name} note={`옷 ${count}벌`} inRows={inRows} showsName onPress={() => router.push(href)} />)}{lookbooks.map(({ id, name, count, photo }) => <Cell key={id} photo={photo} name={name} note={`옷 ${count}벌`} inRows={inRows} showsName onPress={() => tellUnready("룩북 입어보기는")} />)}</>
               : inSimilar ? <>
                 <Cell photo={asked.cover} name={asked.pieces[0].name} note={won(asked.pieces[0].price)} isWorn={asked.id === worn.id} isPicked={asked.id === worn.id} inRows={inRows} onPress={() => { if (asked.id !== worn.id) onWear(asked.id); }} />
                 {similarItems.map(({ id, name, price, photo }) => <Cell key={id} photo={photo} name={name} note={won(price)} inRows={inRows} onPress={() => tellUnready(`${name} 입어보기는`)}><HeartButton name={name} wished={wishes.includes(id)} onPress={() => pressSampleWish(id)} className={`size-7.5 shadow-[0_2px_8px_#0000001a] ${inRows ? "right-2 top-5.5" : "-right-1 -top-1 lg:right-1 lg:top-1"}`} /></Cell>)}

@@ -30,19 +30,31 @@ const figure = (name: string, at: [number, number, number, number], shadowAt: [n
   return { src: photo(name), shadow: photo(`${name}-shadow`), at: box(at), shadowAt: box(shadowAt) };
 };
 
-/** 그림 자리의 높이. 사람 사진의 크기와 위치를 이 높이의 비율로 바꾼다. */
-export type Look = { title: string; note: string; figure: Figure; frameHeight: number; backdrop: string; color: string; light?: boolean };
-const warm: Look = { title: "영하에도 부해 보이지 않게", note: "따뜻하지만 슬림한 조합", figure: figure("look2", [14.74, 23.36, 230.67, 344.55], [-8.34, -9.62, 321, 435]), frameHeight: 292, backdrop: photo("look2-bg"), color: "#c0e3f7" };
-const testedLooks: Look[] = [
-  { title: "미니멀한 겨울 출근룩", note: "차분한 색으로 맞춘 한 벌", figure: figure("look1", [188.68, 24.97, 205.33, 609.41], [165.92, -8.03, 295, 699]), frameHeight: 499.52, backdrop: photo("look1-bg"), color: "#4f0f1e", light: true },
-  warm,
-  { title: "찜한 니트로 3일 코디", note: "니트 하나로 다르게 입기", figure: figure("look3", [6.55, 23.36, 247.05, 303.67], [-16.25, -9.62, 337, 394]), frameHeight: 292, backdrop: photo("look3-bg"), color: "#ffd964" },
-];
-const firstLooks: Look[] = [
-  { title: "새해 첫 출근 준비", note: "단정하게 시작하는 한 벌", figure: figure("look4", [94.17, 24.97, 394.34, 479.53], [70.89, -8.03, 485, 570]), frameHeight: 499.52, backdrop: photo("look4-bg"), color: "#0b3454", light: true },
-  warm,
-  { title: "10만 원으로 한 벌", note: "상의부터 신발까지 알뜰하게", figure: figure("look5", [29.09, 20.44, 201.97, 481.8], [6.27, -12.56, 292, 572]), frameHeight: 292, backdrop: photo("look5-bg"), color: "#2b3213", light: true },
-];
+/** 코디 사진. 배경까지 있는 사진 한 장(photo)이거나, 배경 앞에 사람을 세운다. inCard는 홈의 카드, inPage는 코디 화면과 비슷한 룩북에서 사람의 자리이고, 그림 높이를 100으로 본 값이다. */
+type Spot = { top: number; height: number; /** 옆이 잘린 사진이라 그림 너비만큼은 채운다. */ fillsWidth?: boolean };
+export type Cover = { photo: string } | { photo?: undefined; figure: Figure; backdrop?: string; /** 배경 사진이 없을 때 쓰는 벽의 색 */ wall?: "camel"; inCard: Spot; inPage: Spot };
+type FigureCover = Exclude<Cover, { photo: string }>;
+export type Look = { id: string; title: string; note: string; cover: FigureCover; color: string; light?: boolean };
+
+/** 피그마의 홈 카드에서 사람의 자리(px)를 그림 높이의 비율로 바꾼다. */
+const look = (id: string, title: string, note: string, person: Figure, backdrop: string, frameHeight: number, inPage: Spot, color: string, light = false): Look => ({
+  id, title, note, color, light, cover: { figure: person, backdrop: photo(backdrop), inCard: { top: (person.at.y / frameHeight) * 100, height: (person.at.h / frameHeight) * 100 }, inPage },
+});
+export const looks = {
+  "winter-work": look("winter-work", "미니멀한 겨울 출근룩", "차분한 색으로 맞춘 한 벌", figure("look1", [188.68, 24.97, 205.33, 609.41], [165.92, -8.03, 295, 699]), "look1-bg", 499.52, { top: 5, height: 122 }, "#4f0f1e", true),
+  "warm-slim": look("warm-slim", "영하에도 부해 보이지 않게", "따뜻하지만 슬림한 조합", figure("look2", [14.74, 23.36, 230.67, 344.55], [-8.34, -9.62, 321, 435]), "look2-bg", 292, { top: 8, height: 98 }, "#c0e3f7"),
+  "knit-3days": look("knit-3days", "찜한 니트로 3일 코디", "니트 하나로 다르게 입기", figure("look3", [6.55, 23.36, 247.05, 303.67], [-16.25, -9.62, 337, 394]), "look3-bg", 292, { top: 12, height: 90, fillsWidth: true }, "#ffd964"),
+  "first-work": look("first-work", "새해 첫 출근 준비", "단정하게 시작하는 한 벌", figure("look4", [94.17, 24.97, 394.34, 479.53], [70.89, -8.03, 485, 570]), "look4-bg", 499.52, { top: 15, height: 87 }, "#0b3454", true),
+  "low-price": look("low-price", "20만 원으로 한 벌", "상의부터 신발까지 알뜰하게", figure("look5", [29.09, 20.44, 201.97, 481.8], [6.27, -12.56, 292, 572]), "look5-bg", 292, { top: 6, height: 90 }, "#2b3213", true),
+};
+const testedLooks: Look[] = [looks["winter-work"], looks["warm-slim"], looks["knit-3days"]];
+const firstLooks: Look[] = [looks["first-work"], looks["warm-slim"], looks["low-price"]];
+
+const memberRight = figure("member-right", [974.74, 40, 208.7, 560], [970.42, 8, 289, 640]), heroRight = figure("hero-right", [925.38, 55, 307.42, 545], [921.66, 23, 387, 625]);
+/** 비슷한 룩북의 사진. 홈의 큰 그림에 나오는 사람을 함께 쓴다. */
+const onSky = (person: Figure, inPage: Spot): Cover => ({ figure: person, backdrop: photo("look2-bg"), inCard: inPage, inPage });
+export const walkingCoat = onSky(memberRight, { top: 7, height: 89 });
+export const warmKnit = onSky(heroRight, { top: 9, height: 92 });
 
 export type Hero = { lines: [string, string]; backdrop: string; left: Figure; right: Figure; /** 휴대폰에서는 오른쪽 사람만 나온다. 아래가 잘리기도 한다. */ phone: { height: number; right: number }; light?: boolean };
 export type Shelf = { title: string; note: string; products: SampleProduct[]; /** 앞에 두는 옷. 이 옷에 맞춰 나머지를 골랐다. */ paired?: { label: string; name: string; photo: string } };
@@ -61,7 +73,7 @@ export const guestHome: HomeSample = {
 export const memberHome = (name: string): HomeSample => ({
   hero: {
     lines: [`${name}님, 어떤 옷을 찾으세요?`, "편하게 말해주세요"], backdrop: photo("member-bg"),
-    left: figure("member-left", [-22.92, 40, 297.63, 560], [-27.05, 8, 378, 640]), right: figure("member-right", [974.74, 40, 208.7, 560], [970.42, 8, 289, 640]), phone: { height: 330, right: -11 },
+    left: figure("member-left", [-22.92, 40, 297.63, 560], [-27.05, 8, 378, 640]), right: memberRight, phone: { height: 330, right: -11 },
   },
   looksTitle: "이런 코디는 어때요?", looks: firstLooks, testAfter: 0,
   shelves: [
@@ -73,7 +85,7 @@ export const memberHome = (name: string): HomeSample => ({
 export const testedHome = (name: string): HomeSample => ({
   hero: {
     lines: [`${name}님, 찜해둔 니트에`, "어울리는 바지 찾아볼까요?"], backdrop: photo("hero-bg"), light: true,
-    left: figure("hero-left", [-48.16, 80, 336.11, 520], [-51.91, 48, 416, 600]), right: figure("hero-right", [925.38, 55, 307.42, 545], [921.66, 23, 387, 625]), phone: { height: 172, right: 29 },
+    left: figure("hero-left", [-48.16, 80, 336.11, 520], [-51.91, 48, 416, 600]), right: heroRight, phone: { height: 172, right: 29 },
   },
   looksTitle: `${name}님을 위한 코디 제안`, looks: testedLooks, testAfter: null,
   shelves: [
