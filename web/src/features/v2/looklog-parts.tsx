@@ -31,11 +31,11 @@ export const backIfFrom = (path: string) => (event: { preventDefault: () => void
   if (before && new URL(before).pathname === path) { event.preventDefault(); window.history.back(); }
 };
 
-/** 좋아요에 쓰는 고양이 발바닥. isOn이면 안을 채운다. */
+/** 좋아요에 쓰는 고양이 발바닥 젤리. 누르기 전에는 진한 분홍 테두리만 있고, 누르면(isOn) 안이 분홍색으로 찬다. */
 const Paw = ({ isOn }: { isOn: boolean }) => (
-  <svg aria-hidden viewBox="0 0 24 24" strokeWidth={1.6} stroke="currentColor" strokeLinejoin="round" fill={isOn ? "currentColor" : "none"} className={`size-[23px] shrink-0 ${isOn ? "pop text-[#e0244a]" : "group-hover/like:text-[#e0244a]"}`}>
-    <ellipse cx="4.3" cy="11.2" rx="1.9" ry="2.5" transform="rotate(-24 4.3 11.2)" /><ellipse cx="9" cy="5.6" rx="2" ry="2.8" transform="rotate(-7 9 5.6)" /><ellipse cx="15" cy="5.6" rx="2" ry="2.8" transform="rotate(7 15 5.6)" /><ellipse cx="19.7" cy="11.2" rx="1.9" ry="2.5" transform="rotate(24 19.7 11.2)" />
-    <path d="M12 11.4c-2.6 0-3.5 2-4.9 3.5-1.2 1.3-1.7 2.4-1.3 3.7.5 1.7 2.4 2.3 4 1.8 1.5-.5 2.9-.5 4.4 0 1.6.5 3.5-.1 4-1.8.4-1.3-.1-2.4-1.3-3.7-1.4-1.5-2.3-3.5-4.9-3.5Z" />
+  <svg aria-hidden viewBox="0 0 24 24" strokeWidth={1.5} strokeLinejoin="round" className={`size-6 shrink-0 stroke-[#d93a72] ${isOn ? "pop fill-[#ffa3c0]" : "fill-none group-hover/like:fill-[#ffe6ee]"}`}>
+    <ellipse cx="3.7" cy="11.3" rx="2.1" ry="2.7" transform="rotate(-22 3.7 11.3)" /><ellipse cx="8.8" cy="5.3" rx="2.3" ry="3" transform="rotate(-6 8.8 5.3)" /><ellipse cx="15.2" cy="5.3" rx="2.3" ry="3" transform="rotate(6 15.2 5.3)" /><ellipse cx="20.3" cy="11.3" rx="2.1" ry="2.7" transform="rotate(22 20.3 11.3)" />
+    <path d="M12 11.3c-2.5 0-3.6 1.7-4.8 3.1-1.1 1.2-2.1 2.2-1.9 3.9.2 1.8 1.7 2.8 3.3 2.7 1.3-.1 2.1-.8 3.4-.8s2.1.7 3.4.8c1.6.1 3.1-.9 3.3-2.7.2-1.7-.8-2.7-1.9-3.9-1.2-1.4-2.3-3.1-4.8-3.1Z" />
   </svg>
 );
 
