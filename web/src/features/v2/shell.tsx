@@ -15,7 +15,7 @@ import { Notice, tellUnready } from "./notice";
 const places = [
   { label: "홈", icon: "home", href: "/v2" },
   { label: "채팅", icon: "chat", href: "/v2/chat" },
-  { label: "내 옷장", icon: "closet", href: "/closet" },
+  { label: "내 옷장", icon: "closet", href: "/v2/closet" },
   { label: "내 스타일", icon: "style", href: "/report" },
   { label: "룩로그", icon: "looklog", unready: "룩로그는", badge: "준비 중" },
 ] as const;
@@ -141,6 +141,8 @@ const ChatButton = ({ isRaised }: { isRaised: boolean }) => (
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const inChat = isChat(path), inProduct = isProduct(path);
+  // 옷장은 화면을 모두 쓰고, 메뉴 대신 나가기 단추가 있다.
+  if (path === "/v2/closet") return <div className="text-ink [--color-ink:#17130f] [--color-sun:#ffd23f]"><main>{children}</main><Notice /></div>;
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
