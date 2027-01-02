@@ -124,21 +124,24 @@ function Reviews({ productId, heightCm }: { productId: string; /** 추천을 받
   );
 }
 
-/** 임시: 피그마의 예시다. 룩로그를 새로 만들면 이 옷이 들어간 코디로 바꾸고 "룩 더 보기"를 잇는다. */
-export const Lookbook = () => (
-  <section id="lookbook" className={sectionStyle}>
-    <div className="mb-1 flex items-center justify-between gap-3">
-      <h2 className={titleStyle}>룩북</h2>
-      <button type="button" onClick={() => tellUnready("룩로그는")} className="press -my-2 flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-bold lg:text-base">룩 더 보기<ChevronRight size={18} strokeWidth={2.2} /></button>
-    </div>
-    <p className="mb-4 text-[15px] text-[#5c5650] lg:text-base">예시예요. 이 옷이 들어간 코디를 보여드릴 자리예요</p>
-    <button type="button" onClick={() => tellUnready("룩로그는")} className="press-card relative block w-60 bg-[#bfe2f7] text-left lg:w-[268px]">
-      <span className="block h-[230px] overflow-hidden lg:h-[302px]" style={{ background: backdrops.sky }}><img src={photo("hero-right")} alt="" className="mx-auto mt-[8%] h-[112%] max-w-none" /></span>
-      <span className="absolute left-3.5 top-3.5 rounded-md bg-white px-3 py-1.5 text-[15px] font-bold">룩로그</span>
-      <span className="block px-6 pb-5.5 pt-4.5"><b className="block text-lg leading-snug tracking-[-0.03em] lg:text-xl">포근한 니트 데일리룩</b>손님의 코디</span>
-    </button>
-  </section>
-);
+/** 임시: 코디는 피그마의 예시다. 룩로그를 서버에 이으면 이 옷이 들어간 룩으로 바꾼다. 룩로그의 룩도 예시라서, 예시 옷(sampleId)일 때만 그 옷을 입은 룩으로 좁힌다. */
+export function Lookbook({ sampleId }: { sampleId?: string }) {
+  const href = sampleId ? `/v2/looklog?item=${sampleId}` : "/v2/looklog";
+  return (
+    <section id="lookbook" className={sectionStyle}>
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <h2 className={titleStyle}>룩북</h2>
+        <Link href={href} className="press -my-2 flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-bold lg:text-base">룩 더 보기<ChevronRight size={18} strokeWidth={2.2} /></Link>
+      </div>
+      <p className="mb-4 text-[15px] text-[#5c5650] lg:text-base">예시예요. 이 옷이 들어간 코디를 보여드릴 자리예요</p>
+      <Link href={href} className="press-card relative block w-60 bg-[#bfe2f7] text-left lg:w-[268px]">
+        <span className="block h-[230px] overflow-hidden lg:h-[302px]" style={{ background: backdrops.sky }}><img src={photo("hero-right")} alt="" className="mx-auto mt-[8%] h-[112%] max-w-none" /></span>
+        <span className="absolute left-3.5 top-3.5 rounded-md bg-white px-3 py-1.5 text-[15px] font-bold">룩로그</span>
+        <span className="block px-6 pb-5.5 pt-4.5"><b className="block text-lg leading-snug tracking-[-0.03em] lg:text-xl">포근한 니트 데일리룩</b>손님의 코디</span>
+      </Link>
+    </section>
+  );
+}
 
 /** 임시: 지금 답할 수 있는 질문만 둔다. 껄룩이 서버를 이으면 피그마의 나머지(도착, 교환, 재입고, 세탁)를 더한다. */
 const questions = ["내 체형에 잘 맞을까?"];

@@ -59,7 +59,7 @@ export function SampleProductPage({ id }: { id: string }) {
           <h2 className={`mb-4 ${titleStyle}`}>리뷰 {reviews.length}</h2>
           <ul className="grid gap-3 lg:grid-cols-3">{reviews.map(({ who, text }) => <li key={who} className="rounded-[10px] border border-ink/20 px-4.5 pb-5 pt-4.5"><p className="mb-1.5 text-[15px] text-[#5c5650]">{who}</p><p>{text}</p></li>)}</ul>
         </section>
-        <Lookbook />
+        <Lookbook sampleId={product.id} />
         <section id="questions" className={sectionStyle}>
           <h2 className={`mb-4 ${titleStyle}`}>문의</h2>
           <h3 className={`${smallTitle} mb-3.5!`}>누르면 AI가 바로 답해줘요</h3>

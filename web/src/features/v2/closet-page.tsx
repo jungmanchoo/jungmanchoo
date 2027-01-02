@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ClosetChat } from "./closet-chat";
 import { BagWindow, ExitWindow, PhotoWindow } from "./closet-windows";
@@ -11,6 +12,7 @@ import { closetItems, firstLook, lookOf, themeStyle } from "./sample-closet";
 /** 새 디자인의 내 옷장. 웹은 왼쪽이 방이고 오른쪽이 옷장, 휴대폰은 방 위로 옷장이 올라온다. 아직 모양만 있다(docs/specs/web-v2.md의 "내 옷장"). */
 export function ClosetPage() {
   const place = useClosetPlace();
+  const router = useRouter();
   const [worn, setWorn] = useState(firstLook);
   const [size, setSize] = useState(firstLook.pieces[0].size);
   const [popup, setPopup] = useState<Popup>();
@@ -40,7 +42,7 @@ export function ClosetPage() {
       {inChat && <ClosetChat key={worn.id} worn={worn} isFolded={isFolded} isBagged={popup === "bag"} onUndo={() => setPopup(undefined)} onClose={place.close} onSimilar={() => { setPopup(undefined); setFolded(false); place.showSimilar(worn.id); }} />}
       {place.open === "bag" && <BagWindow worn={worn} size={size} onClose={place.close} onDone={(names) => { place.close(); setBagged(names); setPopup("bag"); }} />}
       {place.open === "exit" && <ExitWindow worn={worn} onClose={place.close} onLeave={place.leave} />}
-      {place.open === "photo" && <PhotoWindow worn={worn} onClose={place.close} />}
+      {place.open === "photo" && <PhotoWindow worn={worn} onClose={place.close} onShare={() => router.replace("/v2/looklog/new")} />}
     </div>
   );
 }
