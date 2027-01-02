@@ -12,7 +12,7 @@ import { chipStyle } from "./chat-product";
 import { addTurn, closeChat, newChat, startNewChat, useAddedTurns, useChatWindow, useFirstTurn } from "./chat-store";
 import { TurnPart } from "./chat-turn";
 import { questions } from "./home-parts";
-import { type ChatProduct, hasProduct, moreQuestions, needsBody, newChatKey, productOf, productQuestions, titleOf, type Turn } from "./sample-chat";
+import { type ChatProduct, hasProduct, moreQuestions, needsBody, newChatKey, productOf, productQuestions, realProductQuestions, titleOf, type Turn } from "./sample-chat";
 
 const sizeQuestion = productQuestions[0];
 
@@ -76,7 +76,7 @@ function Window({ product, sample }: { product?: Product; sample?: ChatProduct }
     const href = first === undefined ? "/v2/chat/new" : `${newChat(first)}${openId ? `&open=${openId}` : ""}`;
     if ((window.history.state as { chatWindow?: boolean } | null)?.chatWindow) router.replace(href); else router.push(href);
   };
-  const left = seen ? productQuestions.filter((text) => !turns.some((turn) => (turn.product?.id ?? turn.about) === seen.id && turn.text === text))
+  const left = seen ? (product ? realProductQuestions : productQuestions).filter((text) => !turns.some((turn) => (turn.product?.id ?? turn.about) === seen.id && turn.text === text))
     : turns.length > 0 ? moreQuestions(turns).map(({ text }) => text) : questions.map(({ text }) => text);
   const title = first === undefined ? "새 채팅" : nameOf(start) ?? titleOf(first);
   return (

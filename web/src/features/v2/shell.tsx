@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCart } from "@/api/queries";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Logo } from "@/features/shell/site-shell";
-import { openChat, useChatList, useChatWindow } from "./chat-store";
+import { openChat, useChatList, useChatWindow, useSkipClosedChat } from "./chat-store";
 import { ChatWindow } from "./chat-window";
 import { Clerk } from "./clerk";
 import { Icon } from "./icon";
@@ -146,6 +146,7 @@ const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boole
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const inChat = isChat(path), inProduct = isProduct(path);
+  useSkipClosedChat();
   const isChatOpen = useChatWindow((state) => state.isOpen);
   // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
   useEffect(() => { if (inChat || !matchMedia("(min-width: 1024px)").matches) useChatWindow.setState({ isOpen: false }); }, [path, inChat]);

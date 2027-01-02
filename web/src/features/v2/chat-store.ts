@@ -57,6 +57,16 @@ export function openChat(asked?: string) {
   if (!useChatWindow.getState().isOpen && !matchMedia("(min-width: 1024px)").matches) window.history.pushState({ place: window.history.state?.place, chatWindow: true }, "");
   useChatWindow.setState({ isOpen: true, asked });
 }
+/** 창을 연 채 다른 화면으로 갔다가 돌아오면 창을 열 때 쌓은 기록이 남아 있다. 한 번 더 돌아가서 뒤로 가기가 헛돌지 않게 한다. */
+export function useSkipClosedChat() {
+  useEffect(() => {
+    const skip = () => { if (isPushed()) window.history.back(); };
+    // 개발 서버에서는 처음에 두 번 실행되므로, 걷힌 것이 돌아가지 않게 미룬다.
+    const first = setTimeout(skip);
+    window.addEventListener("popstate", skip);
+    return () => { clearTimeout(first); window.removeEventListener("popstate", skip); };
+  }, []);
+}
 export function closeChat() {
   useChatWindow.setState({ isOpen: false });
   if (isPushed()) window.history.back();

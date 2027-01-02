@@ -139,7 +139,8 @@ export const Lookbook = () => (
   </section>
 );
 
-const questions = ["지금 주문하면 언제 도착해?", "사이즈가 안 맞으면 교환할 수 있어?", "품절된 색상은 언제 다시 들어와?", "내 체형에 잘 맞을까?", "세탁은 어떻게 해?"];
+/** 임시: 지금 답할 수 있는 질문만 둔다. 껄룩이 서버를 이으면 피그마의 나머지(도착, 교환, 재입고, 세탁)를 더한다. */
+const questions = ["내 체형에 잘 맞을까?"];
 
 function Others({ title, products }: { title: string; products: Product[] }) {
   if (products.length === 0) return null;

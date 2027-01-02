@@ -126,6 +126,8 @@ const materials: Record<Cloth, { name: string; wash: string; say: string }> = {
 
 export const needsBody = "키와 몸무게를 입력하면 사이즈를 추천해드려요";
 export const productQuestions = ["내 체형에 잘 맞을까?", "세탁은 어떻게 해?", "어울리는 바지 추천해줘", "비슷한데 더 저렴한 옷 있어?"];
+/** 실제 상품은 세탁 방법을 몰라서 권하지 않는다. */
+export const realProductQuestions = productQuestions.filter((text) => text !== "세탁은 어떻게 해?");
 
 /** 정해 둔 질문에만 답한다. 알아들은 척하지 않는다. knowsBody는 몸을 아는 손님인지이고, 모르면 사이즈를 추천하지 않는다. */
 export function answerTo({ text, about, answer }: Turn, knowsBody = false): Answer {
