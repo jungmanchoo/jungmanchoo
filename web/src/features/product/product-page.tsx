@@ -45,9 +45,9 @@ const columns: Record<Garment["kind"], [string, string][]> = {
   dress: [["shoulderCm", "어깨너비"], ["chestFlatCm", "가슴단면"], ["sleeveCm", "소매길이"], ["lengthCm", "총장"]],
 };
 
-const cmOf = (garment: Garment, key: string) => (garment as unknown as Record<string, number | null>)[key] ?? null;
+export const cmOf = (garment: Garment, key: string) => (garment as unknown as Record<string, number | null>)[key] ?? null;
 /** 사이즈표에 보여 줄 칸. 어느 사이즈에도 값이 없는 칸은 뺀다. */
-const knownColumns = ({ kind, sizes }: Product) => columns[kind].filter(([key]) => sizes.some((garment) => cmOf(garment, key) !== null));
+export const knownColumns = ({ kind, sizes }: Product) => columns[kind].filter(([key]) => sizes.some((garment) => cmOf(garment, key) !== null));
 
 function FitLines({ fit }: { fit: SizeFit }) {
   return (

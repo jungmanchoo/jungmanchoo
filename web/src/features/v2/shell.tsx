@@ -23,7 +23,8 @@ const places = [
 const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-ink/6 aria-[current]:bg-ink aria-[current]:text-white";
 
 const isChat = (path: string) => path === "/v2/chat" || path.startsWith("/v2/chat/");
-const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : path === href);
+const isProduct = (path: string) => path.startsWith("/v2/products/");
+const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : path === href || (href === "/v2" && isProduct(path)));
 
 function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
   const path = usePathname();
@@ -107,14 +108,17 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-/** 휴대폰의 위쪽 줄. 채팅 화면은 제목이 대화마다 달라서 그 화면에서 그린다. */
-export function TopBar({ title, backTo }: { title?: string; backTo?: string }) {
+/** 앞에 보던 우리 화면이 있으면 그리로 돌아간다. 없으면 링크의 주소로 간다. */
+const goBack = (event: { preventDefault: () => void }) => { if (window.navigation?.canGoBack) { event.preventDefault(); window.history.back(); } };
+
+/** 휴대폰의 위쪽 줄. 채팅과 상품 상세는 제목이 있어서 그 화면에서 그린다. toLast면 뒤로를 눌렀을 때 바로 앞 화면으로 간다. */
+export function TopBar({ title, backTo, toLast = false }: { title?: string; backTo?: string; toLast?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const cartCount = useCartCount();
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-ink/12 bg-white px-1.5 lg:hidden">
       {backTo
-        ? <Link href={backTo} aria-label="뒤로" className="press grid size-11 shrink-0 place-items-center"><ArrowLeft size={25} /></Link>
+        ? <Link href={backTo} onNavigate={toLast ? goBack : undefined} aria-label="뒤로" className="press grid size-11 shrink-0 place-items-center"><ArrowLeft size={25} /></Link>
         : <button type="button" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setIsOpen(true)} className="grid size-11 shrink-0 place-items-center"><Icon name="menu" className="size-[25px]" /></button>}
       {title ? <h1 className="min-w-0 truncate px-2 text-[17px] font-bold">{title}</h1> : <Logo href="/v2" />}
       <Link href="/cart" aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="press relative grid size-11 shrink-0 place-items-center">
@@ -126,21 +130,23 @@ export function TopBar({ title, backTo }: { title?: string; backTo?: string }) {
   );
 }
 
-const ChatButton = () => (
-  <Link href="/v2/chat/new" className="press fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]">
+/** isRaised면 휴대폰에서 화면 아래의 단추 줄 위로 올린다. */
+const ChatButton = ({ isRaised }: { isRaised: boolean }) => (
+  <Link href="/v2/chat/new" className={`press fixed right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
     <Clerk className="size-10 lg:size-11" />AI 채팅
   </Link>
 );
 
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
 export function V2Shell({ children }: { children: ReactNode }) {
-  const inChat = isChat(usePathname());
+  const path = usePathname();
+  const inChat = isChat(path), inProduct = isProduct(path);
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
-      {!inChat && <TopBar />}
+      {!inChat && !inProduct && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
-      {!inChat && <ChatButton />}
+      {!inChat && <ChatButton isRaised={inProduct} />}
       <Notice />
     </div>
   );
