@@ -16,14 +16,14 @@ export function SampleHeart({ product: { id, name }, className = heartAt.normal 
 
 export const chipStyle = "flex min-h-[46px] items-center rounded-full bg-[#f2f2f2] px-4 text-[15px] font-medium hover:bg-[#e6e6e6] lg:text-base";
 
-/** 옆으로 미는 옷 줄. 누르면 상품 상세 창이 열린다. */
+/** 옆으로만 미는 옷 줄. 위아래로 밀면 대화가 움직인다. 누르면 상품 상세 창이 열린다. */
 export const PickRow = ({ picks, openId, onOpen, className = "w-[150px]", hasReason = true }: { picks: Pick[]; openId?: string; onOpen: (id: string) => void; className?: string; hasReason?: boolean }) => (
-  <ul className="no-bar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 lg:-mx-6 lg:scroll-px-6 lg:gap-4 lg:px-6">
+  <ul className="no-bar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto overflow-y-hidden px-4 lg:-mx-6 lg:scroll-px-6 lg:gap-4 lg:px-6">
     {picks.map(({ id, reason }) => {
       const product = productOf(id);
       return (
         <li key={id} className={`relative shrink-0 snap-start ${className}`}>
-          <button type="button" aria-haspopup="dialog" onClick={() => onOpen(id)} className="press-card block w-full text-left">
+          <button type="button" data-pick={id} aria-haspopup="dialog" onClick={() => onOpen(id)} className="press-card block w-full text-left">
             <img src={product.photo} alt="" className={`mb-3 aspect-[5/6] w-full bg-[#f2f2f2] object-cover ${openId === id ? "border-[3px] border-ink p-0.5" : ""}`} />
             {hasReason ? <><Words product={{ ...product, salePercent: 0 }} /><span className="mt-0.5 block text-[15px] leading-[1.35] text-[#5c5650]">{reason}</span></>
               : <><span className="block font-medium leading-[1.4]">{product.name}</span><b className="block">{won(product.salePrice)}</b></>}

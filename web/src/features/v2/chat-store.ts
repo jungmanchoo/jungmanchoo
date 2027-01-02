@@ -28,13 +28,17 @@ const useAdded = create<{ turns: Record<string, Turn[]>; /** 새로고침하기 
 const none: Turn[] = [];
 export const useAddedTurns = (chat: string) => useAdded((state) => state.turns[chat] ?? none);
 export const addTurn = (chat: string, turn: Turn) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [chat]: [...(turns[chat] ?? none), turn] } }));
-/** 새로고침하면 이어 물은 말은 화면이 처음 그려진 뒤에 나온다. 브라우저가 되돌릴 자리가 그때는 없어서, 보던 자리를 직접 기억했다가 되돌린다. */
-export function useKeptScroll(chat: string) {
+/** 주소를 적어 나갔다가 다시 들어온 때는 보던 자리로 되돌리지 않는다. */
+const isReloaded = () => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type !== "navigate";
+/** 새로고침하면 이어 물은 말은 화면이 처음 그려진 뒤에 나온다. 브라우저가 되돌릴 자리가 그때는 없어서, 보던 자리를 직접 기억했다가 되돌린다. 새로고침이 아니면 onEnter가 시작할 자리를 정한다. */
+export function useKeptScroll(chat: string, onEnter: () => void) {
+  const enter = useRef(onEnter);
+  enter.current = onEnter;
   const top = useRef<number>(undefined);
   useEffect(() => {
     const { place } = useAdded.getState();
-    if (place) { if (place.chat === chat) top.current = place.top; useAdded.setState({ place: undefined }); }
-    const frame = requestAnimationFrame(() => { if (top.current !== undefined) window.scrollTo(0, top.current); top.current = undefined; });
+    if (place) { if (place.chat === chat && isReloaded()) top.current = place.top; useAdded.setState({ place: undefined }); }
+    const frame = requestAnimationFrame(() => { if (top.current !== undefined) window.scrollTo(0, top.current); else enter.current(); top.current = undefined; });
     const save = () => useAdded.setState({ place: { chat, top: window.scrollY } });
     window.addEventListener("pagehide", save);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("pagehide", save); };
