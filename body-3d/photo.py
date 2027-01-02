@@ -14,6 +14,10 @@ SEG_MODEL, SEG_REV = "ZhengPeng7/BiRefNet_lite", "2ae66b9b0d60c56f52edeb37328a1f
 LEVELS = {"bust": (np.array([.32]), np.argmin), "waist": (np.arange(.5, .86, .05), np.argmin),
           "hips": (np.arange(.9, 1.16, .05), np.argmax)}
 WIDTHS = np.arange(.2, 1.16, .05)  # 학습식에 넣는 너비·두께의 높이. 바꾸면 photo_model.json까지 다시 만들어야 한다
+# 팔다리의 너비를 재는 곳: 뼈의 양 끝 관절(왼쪽 번호, 오른쪽은 1을 더한다)과 그 사이의 높이(0~1)
+LIMBS = {"upperArmCm": (11, 13, .6), "forearmCm": (13, 15, .3), "wristCm": (13, 15, .95),
+         "thighCm": (23, 25, .5), "calfCm": (25, 27, .3)}
+HAND_CM = 10  # 손 관절이 이보다 가까우면 손까지 허벅지로 잰다. 촬영실 사진 1,248장에서는 가장 가까운 손이 13cm였다
 VIEW = {"front": "앞모습", "side": "옆모습"}
 
 
@@ -151,6 +155,34 @@ def _span(mask, p, t, tol, view=None):
     return y, int(a[s].min()), int(b[s].max())
 
 
+def _limb_width(mask, p, a, b, t, side, hand):
+    """앞모습에서 뼈에 수직으로 잰 너비(픽셀). side는 0이 왼쪽, 1이 오른쪽.
+    몸통이나 반대쪽 다리와 붙어 있거나, 다리에서 hand픽셀 안에 손이 있으면 None."""
+    start, end = p[a + side], p[b + side]
+    bone = end - start
+    length = np.hypot(*bone)
+    if length < 1:
+        return None
+    step = np.arange(-max(mask.shape), max(mask.shape) + .5, .5)
+    line = start + t * bone + step[:, None] * np.array([-bone[1], bone[0]]) / length
+    x, y = np.rint(line).astype(int).T
+    inside = (x >= 0) & (x < mask.shape[1]) & (y >= 0) & (y < mask.shape[0])
+    inside[inside] = mask[y[inside], x[inside]]
+    mid = len(step) // 2
+    if not inside[mid]:
+        return None
+    lo, hi = mid - np.argmin(inside[mid::-1]) + 1, mid + np.argmin(inside[mid:])
+    # 팔은 어깨-골반 선, 다리는 두 다리의 가운데 선을 넘으면 몸통이나 반대쪽 다리까지 잰 것이다
+    top, bottom = (p[11 + side], p[23 + side]) if a < 23 else (p[[23, 24]].mean(0), p[[27, 28]].mean(0))
+    body = np.interp(line[lo:hi, 1], [top[1], bottom[1]], [top[0], bottom[0]])
+    outward = np.sign(p[a + side, 0] - p[a + 1 - side, 0])
+    if ((line[lo:hi, 0] - body) * outward <= 0).any():
+        return None
+    if a >= 23 and np.linalg.norm(line[lo:hi, None] - p[[15, 16, 17, 18, 19, 20, 21, 22]], axis=2).min() < hand:
+        return None
+    return float((hi - lo) / 2)
+
+
 def ellipse(w, d):
     a, b = w / 2, d / 2
     return float(np.pi * (3 * (a + b) - np.sqrt((3 * a + b) * (a + 3 * b))))
@@ -158,7 +190,7 @@ def ellipse(w, d):
 
 def measure(front, side, height):
     """(부위별 타원 둘레 cm, WIDTHS 높이의 앞모습 너비와 옆모습 두께 cm, 앞모습 어깨 관절 사이 cm,
-    앞모습의 골반에서 발목까지 관절 사이 cm)"""
+    앞모습의 골반에서 발목까지 관절 사이 cm, 앞모습의 어깨에서 손목까지 관절 사이 cm, LIMBS 부위의 앞모습 너비 cm나 None)"""
     views = []
     for im, view in ((front, "front"), (side, "side")):
         im, mask, p = silhouette(im, view)
@@ -178,9 +210,15 @@ def measure(front, side, height):
         sizes = [[(s[2] - s[1]) / v[3] for s, v in zip(row, views)] for row in spans]
         i = int(choose([ellipse(*s) for s in sizes]))
         girths[key] = ellipse(*sizes[i])
-    p = views[0][2]
-    shoulder_joint = float(np.hypot(*(p[11] - p[12])) / views[0][3])
-    # 골반-무릎-발목을 이은 길이의 좌우 평균. 식을 만들 때와 같아야 한다
-    leg = float(np.mean([np.hypot(*(p[hip] - p[knee])) + np.hypot(*(p[knee] - p[ankle]))
-                         for hip, knee, ankle in ((23, 25, 27), (24, 26, 28))]) / views[0][3])
-    return girths, widths, shoulder_joint, leg
+    _, mask, p, z = views[0]
+    shoulder_joint = float(np.hypot(*(p[11] - p[12])) / z)
+
+    def bones(a, b, c):
+        """세 관절을 이은 길이의 좌우 평균. 식을 만들 때와 같아야 한다"""
+        return float(np.mean([np.hypot(*(p[a + i] - p[b + i])) + np.hypot(*(p[b + i] - p[c + i])) for i in (0, 1)]) / z)
+
+    limbs = {}
+    for name, (a, b, t) in LIMBS.items():
+        seen = [w for w in (_limb_width(mask, p, a, b, t, side, HAND_CM * z) for side in (0, 1)) if w is not None]
+        limbs[name] = float(np.mean(seen) / z) if seen else None
+    return girths, widths, shoulder_joint, bones(23, 25, 27), bones(11, 13, 15), limbs

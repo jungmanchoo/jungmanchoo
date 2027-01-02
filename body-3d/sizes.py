@@ -70,14 +70,29 @@ def _limb_value(model, basic):
     return float(model["intercept"] + np.dot(model["coef"], terms([basic])[0]))
 
 
-def inseam(basic, leg):
-    """사진으로 구한 다리 안쪽 길이(cm). 사진 식을 쓰지 않거나 짐작과 너무 다르면 None."""
-    guess = _limb_value(LIMB_MODEL["inseam"]["info"], basic)
-    m = LIMB_MODEL["inseam"]["photo"]
-    value = guess + m["intercept"] + np.dot(m["coef"], [*basic, leg])
+def _limb_length(part, basic, joints):
+    """사진으로 구한 길이(cm). 사진 식을 쓰지 않거나 짐작과 너무 다르면 None."""
+    guess = _limb_value(LIMB_MODEL[part]["info"], basic)
+    m = LIMB_MODEL[part]["photo"]
+    value = guess + m["intercept"] + np.dot(m["coef"], [*basic, joints])
     if not m["use"] or not np.isfinite(value) or abs(value - guess) > m["limit"]:
         return None
     return round(float(value), 1)
+
+
+def inseam(basic, leg):
+    """다리 안쪽 길이(cm)나 None. leg는 앞모습의 골반-무릎-발목 관절 사이 길이."""
+    return _limb_length("inseam", basic, leg)
+
+
+def arm(basic, joints):
+    """어깨 끝에서 손목까지의 팔 길이(cm)나 None. joints는 앞모습의 어깨-팔꿈치-손목 관절 사이 길이."""
+    return _limb_length("arm", basic, joints)
+
+
+def arm_mae():
+    """사진으로 잰 팔 길이의 평균 오차(cm)."""
+    return LIMB_MODEL["arm"]["photo"]["mae"]
 
 
 def inseam_mae():

@@ -151,13 +151,111 @@ def test_measure_geometry(monkeypatch):
 
     monkeypatch.setattr(photo, "silhouette", fake)
     im = np.zeros((500, 1000, 3), np.uint8)
-    girths, widths, shoulder, leg = photo.measure(im, im, 199.5)
+    girths, widths, shoulder, leg, arm, limbs = photo.measure(im, im, 199.5)
     assert widths[0] == pytest.approx([40.0] * len(photo.WIDTHS))
     assert widths[1] == pytest.approx([20.0] * len(photo.WIDTHS))
     for k in ("bust", "waist", "hips"):
         assert girths[k] == pytest.approx(photo.ellipse(40, 20))
     assert shoulder == pytest.approx(30.0)
     assert leg == pytest.approx((90.0 + 90.0) / 2.0)
+    assert arm == pytest.approx((60.0 + 50.0) / 2.0)
+    assert limbs == dict.fromkeys(photo.LIMBS)  # 팔과 몸통이 한 덩어리라 모두 재지 못한다
+
+
+def _limb_body():
+    """몸통(x 70~130)에서 떨어진 팔(너비 10)과 다리(너비 16). 왼쪽은 관절 번호가 홀수이고 사진의 오른쪽이다."""
+    mask = np.zeros((420, 200), bool)
+    mask[10:210, 70:130] = True
+    mask[90:220, 30:40] = mask[90:220, 160:170] = True
+    mask[210:400, 80:96] = mask[210:400, 104:120] = True
+    p = np.zeros((33, 2))
+    for i, half, y in ((11, 30, 90), (13, 65, 150), (15, 65, 200), (23, 12, 210), (25, 12, 300), (27, 12, 390)):
+        p[i], p[i + 1] = (99.5 + half, y), (99.5 - half, y)
+    p[11], p[12] = (128, 90), (71, 90)
+    return mask, p
+
+
+def test_limb_width_is_perpendicular_to_the_bone():
+    y, x = np.mgrid[:400, :400]
+    mask = np.abs(x - y - 100) / np.sqrt(2) <= 10.5  # 45도로 벌린, 너비가 21인 팔
+    p = np.zeros((33, 2))
+    p[11], p[12], p[13], p[23], p[24] = (200, 100), (150, 100), (320, 220), (190, 300), (160, 300)
+    assert photo._limb_width(mask, p, 11, 13, .6, 0, 20) == pytest.approx(21, abs=1)
+
+
+@pytest.mark.parametrize("side", [0, 1])
+def test_limb_width_is_none_when_touching(side):
+    mask, p = _limb_body()
+    for name, want in (("forearmCm", 10), ("thighCm", 16), ("calfCm", 16)):
+        assert photo._limb_width(mask, p, *photo.LIMBS[name], side, 20) == pytest.approx(want, abs=.5)
+    mask[150:215, 30:170] = True  # 아래팔이 몸통에 붙음
+    mask[240:270, 80:120] = True  # 허벅지가 서로 붙음
+    assert photo._limb_width(mask, p, *photo.LIMBS["forearmCm"], side, 20) is None
+    assert photo._limb_width(mask, p, *photo.LIMBS["thighCm"], side, 20) is None
+    assert photo._limb_width(mask, p, *photo.LIMBS["calfCm"], side, 20) == pytest.approx(16, abs=.5)
+
+
+@pytest.mark.parametrize("side", [0, 1])
+def test_limb_widths_at_their_levels(side):
+    """아래로 갈수록 가늘어지는 팔다리라서 재는 높이가 바뀌면 값이 달라진다."""
+    y, x = np.mgrid[:500, :700]
+    mask = np.zeros((500, 700), bool)
+    for center in (100, 290, 410, 600):
+        mask |= np.abs(x - center) <= (80 - .15 * y) / 2
+    p = np.zeros((33, 2))
+    for left, half, top in ((11, 250, 100), (13, 250, 200), (15, 250, 300), (23, 60, 200), (25, 60, 300), (27, 60, 400)):
+        p[left], p[left + 1] = (350 + half, top), (350 - half, top)
+    want = {"upperArmCm": 56, "forearmCm": 45.5, "wristCm": 35.75, "thighCm": 42.5, "calfCm": 30.5}
+    got = {name: photo._limb_width(mask, p, *at, side, 20) for name, at in photo.LIMBS.items()}
+    assert got == pytest.approx(want, abs=1.5)
+
+
+@pytest.mark.parametrize("side,body", [(0, slice(105, 170)), (1, slice(30, 95))])
+def test_arm_past_its_own_side_of_the_body_is_none(side, body):
+    mask, p = _limb_body()
+    mask[150:215] = False
+    mask[150:215, body] = True  # 가까운 쪽 어깨-골반 선만 넘고 반대쪽 선에는 닿지 않음
+    assert photo._limb_width(mask, p, *photo.LIMBS["forearmCm"], side, 20) is None
+
+
+@pytest.mark.parametrize("side", [0, 1])
+def test_thigh_with_a_hand_on_it_is_none(side):
+    mask, p = _limb_body()
+    mask[240:270, 120:132] = mask[240:270, 68:80] = True  # 허벅지 바깥에 붙은 손
+    p[19], p[20] = (126, 250), (74, 250)
+    assert photo._limb_width(mask, p, *photo.LIMBS["thighCm"], side, 20) is None
+    assert photo._limb_width(mask, p, *photo.LIMBS["calfCm"], side, 20) == pytest.approx(16, abs=.5)
+
+
+def test_limb_width_is_none_off_the_body_or_without_a_bone():
+    mask, p = _limb_body()
+    p[15] = (500, 900)
+    assert photo._limb_width(mask, p, 13, 15, .95, 0, 20) is None
+    p[15] = p[13]
+    assert photo._limb_width(mask, p, 13, 15, .95, 0, 20) is None
+
+
+def test_measure_limbs_averages_sides_and_uses_the_measured_side(monkeypatch):
+    mask, p = _limb_body()
+    mask[90:220, 30:44] = True  # 사진 왼쪽 팔만 너비 14
+    side_mask = np.zeros((420, 200), bool)
+    side_mask[10:400, 80:120] = True
+
+    def fake(im, view):
+        if view == "front":
+            return im, mask, p
+        return _view_data(2, side_mask)
+
+    monkeypatch.setattr(photo, "silhouette", fake)
+    im = np.zeros((420, 200, 3), np.uint8)
+    limbs = photo.measure(im, im, 389 / 2)[5]  # 1cm에 2픽셀
+    assert limbs["forearmCm"] == pytest.approx(6, abs=.3)
+    assert limbs["calfCm"] == pytest.approx(8, abs=.3)
+    assert limbs["thighCm"] == pytest.approx(8, abs=.3)
+    p[[19, 20]] = (135, 255), (64, 255)  # 두 손이 허벅지에서 8cm쯤 떨어짐
+    assert photo.measure(im, im, 389 / 2)[5]["thighCm"] is None
+    mask[150:215, 30:80] = True  # 그 팔을 몸통에 붙이면 반대쪽만 쓴다
+    assert photo.measure(im, im, 389 / 2)[5]["forearmCm"] == pytest.approx(5, abs=.3)
 
 
 def test_measure_leg_is_front_diagonal_mean_and_ignores_side(monkeypatch):
@@ -180,7 +278,7 @@ def test_measure_leg_is_front_diagonal_mean_and_ignores_side(monkeypatch):
 
     monkeypatch.setattr(photo, "silhouette", fake(300))
     im = np.zeros((420, 200, 3), np.uint8)
-    girths, widths, shoulder, leg = photo.measure(im, im, 199.5)
+    girths, widths, shoulder, leg, arm, limbs = photo.measure(im, im, 199.5)
     # z는 앞모습 행 높이 차 399 / 199.5 = 2. 왼쪽과 오른쪽을 각각 2D 거리로 더한 뒤 평균 낸다.
     want = (np.hypot(30, 90) + np.hypot(30, 110) + np.hypot(20, 100) + np.hypot(10, 80)) / 2 / 2.0
     assert leg == pytest.approx(want)

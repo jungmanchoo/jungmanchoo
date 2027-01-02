@@ -5,7 +5,7 @@ import { changeAlone } from "../cart/cart.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { describe, type ErrorBody } from "../error.filter.js";
-import { type BodyProfile, type BodyProfileInput, outlineSchema, partNames, toBodyProfile } from "./body.js";
+import { type BodyProfile, type BodyProfileInput, limbWidthsSchema, outlineSchema, partNames, toBodyProfile } from "./body.js";
 import { withBody } from "./me.js";
 
 const photoString = z.string("사진을 보내 주세요.").min(1, "사진을 보내 주세요.");
@@ -28,6 +28,7 @@ const measureResultSchema = z.object({
     thighGirthCm: cm.nullable().optional(),
   }),
   outline: outlineSchema.nullable().optional(),
+  limbWidths: limbWidthsSchema.nullable().optional(),
   photoParts: z.array(photoPartSchema),
 }).superRefine(({ body, photoParts }, context) => {
   for (const part of photoParts) {
@@ -148,6 +149,7 @@ async function savePhotos(db: Db, env: Env, userId: string, { front, side }: Pho
       armLengthCm: photoParts.has("armLengthCm") ? result.body.armLengthCm ?? null : null,
       thighGirthCm: photoParts.has("thighGirthCm") ? result.body.thighGirthCm ?? null : null,
       outline: result.outline ?? null,
+      limbWidths: result.limbWidths ?? null,
     };
     await tx.bodyProfile.update({ where: { userId }, data: { updatedAt: now, photoOnly } });
     const { bodyProfile, measurements } = await tx.user.findUniqueOrThrow({ where: { id: userId }, include: withBody });

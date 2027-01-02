@@ -74,9 +74,9 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - 키는 130~210cm, 몸무게는 30~180kg, 나이는 14~100세(정수)만 받습니다. 직접 잰 치수는 15~250cm만 받습니다. `body.heightCm`은 쓰지 않고 `info.heightCm`을 저장합니다.
 - `personalized`가 `false`면 추천에 치수를 쓰지 않습니다.
 - `POST /me/body/photos`는 저장된 `info`와 사진 두 장을 11번의 체형 분석 서버로 보내고, `photoParts`에 있는 부위만 `photo`로 저장합니다. 직접 잰 값(`measuredParts`)과 짐작한 값은 그대로 두고, `photoParts`에 없는 부위의 옛 `photo` 줄도 그대로 둡니다. 답은 200이고 `BodyProfile`입니다.
-- 다리 안쪽 길이는 `inseam` 부위에 `photo`로 저장합니다. 팔, 허벅지, 윤곽은 `body_profiles`의 `photo_only`에 `{ info, armLengthCm, thighGirthCm, outline }`으로 저장하고, 사진을 다시 잴 때마다 통째로 바꿉니다. `photoParts`에 없는 팔과 허벅지는 짐작한 값이라 `null`로 저장합니다.
-- `photoParts`에는 지금 네 부위와 `inseamCm`만 들어갑니다. `measuredParts`에 `armLengthCm`이나 `thighGirthCm`을 보내면 400입니다. `photoOnly`의 `armLengthCm`과 `thighGirthCm`은 지금은 늘 `null`입니다.
-- `photo_only`에 저장된 `info`가 지금과 다르거나 저장된 값이 읽히지 않으면 답의 `photoOnly`는 셋 다 `null`입니다. 사진을 보낸 적이 없어도 셋 다 `null`입니다.
+- 다리 안쪽 길이는 `inseam` 부위에 `photo`로 저장합니다. 팔 길이, 허벅지둘레, 윤곽, 팔다리 너비는 `body_profiles`의 `photo_only`에 `{ info, armLengthCm, thighGirthCm, outline, limbWidths }`로 저장하고, 사진을 다시 잴 때마다 통째로 바꿉니다. `photoParts`에 없는 팔과 허벅지는 짐작한 값이라 `null`로 저장합니다.
+- `photoParts`에는 지금 네 부위와 `inseamCm`만 들어갑니다. `measuredParts`에 `armLengthCm`이나 `thighGirthCm`을 보내면 400입니다. `photoOnly`의 `thighGirthCm`은 지금은 늘 `null`입니다.
+- `photo_only`에 저장된 `info`가 지금과 다르거나 저장된 값이 읽히지 않으면 답의 `photoOnly`는 모두 `null`입니다. 사진을 보낸 적이 없어도 모두 `null`입니다. 팔다리 너비가 생기기 전에 사진을 보낸 손님은 `limbWidths`만 `null`이고, 사진을 다시 보내면 채워집니다.
 - 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
 - 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
 - 체형 서버에 닿지 못하거나 차례가 된 뒤 60초 안에 답이 없으면 503 `BODY_SERVER_UNAVAILABLE`입니다. 400, 413, 422가 아닌 다른 상태나 답의 모양이 틀려도 503입니다. 이때 까닭만 `unreachable`, `bad_status`, `bad_shape` 가운데 하나로 로그에 `warn`을 남기고 치수와 사진은 남기지 않습니다.
@@ -123,12 +123,21 @@ type BodyProfileInput = {
   preference: "snug" | "relaxed" | "oversized";
 };
 type Outline = { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] }; // 20개씩. levels는 어깨 관절이 0, 골반 관절이 1인 비율
+// 앞모습에서 뼈에 수직으로 잰 너비(cm). 좌우 평균이고 옷 두께가 들어 있음. 몸통, 반대쪽 다리, 손에 붙어 재지 못한 부위는 null
+type LimbWidths = {
+  upperArmCm: number | null; // 위팔. 어깨에서 팔꿈치로 60% 내려온 곳
+  forearmCm: number | null;  // 아래팔. 팔꿈치에서 손목으로 30% 내려온 곳
+  wristCm: number | null;    // 손목 바로 위
+  thighCm: number | null;    // 허벅지 가운데. 가장 굵은 곳이 아님
+  calfCm: number | null;     // 종아리. 무릎에서 발목으로 30% 내려온 곳
+};
 type BodyProfile = BodyProfileInput & {
   photoParts: BodyPart[]; // body의 값이 사진으로 잰 값인 부위. measuredParts에도 여기에도 없으면 짐작한 값. 지금은 네 부위와 inseamCm만 들어감
   photoOnly: {
-    armLengthCm: number | null; // 지금은 늘 null
+    armLengthCm: number | null; // 어깨 끝에서 손목까지. 재지 못했으면 null
     thighGirthCm: number | null; // 지금은 늘 null
     outline: Outline | null;    // 사진으로 구한 윤곽. 없으면 null
+    limbWidths: LimbWidths | null; // 사진으로 구한 팔다리 너비. 없으면 null
   };
   updatedAt: string;
 };
@@ -1076,11 +1085,12 @@ type MeasureResult = {
     waistGirthCm: number;
     hipGirthCm: number;
     inseamCm: number | null; // 15~250. 재지 못했으면 null
-    armLengthCm: number | null;  // 지금은 늘 null
+    armLengthCm: number | null;  // 어깨 끝에서 손목까지. 재지 못했으면 null
     thighGirthCm: number | null; // 지금은 늘 기본 정보로 짐작한 값
   };
   outline: Outline | null; // 사진으로 구한 윤곽. 없으면 null
-  photoParts: (BodyPart | "armLengthCm" | "thighGirthCm")[]; // 사진을 써서 구한 부위. outline은 들어가지 않고, 여기에 없는 값은 기본 정보로 짐작한 값
+  limbWidths: LimbWidths | null; // 2번의 LimbWidths. 사진을 쓰지 못했으면 null
+  photoParts: (BodyPart | "armLengthCm" | "thighGirthCm")[]; // 사진을 써서 구한 부위. outline과 limbWidths는 들어가지 않고, 여기에 없는 값은 기본 정보로 짐작한 값
   errorCm: {              // 평균 오차. 모르면 null
     shoulderCm: number | null;
     chestGirthCm: number;
@@ -1094,14 +1104,17 @@ type MeasureResult = {
 ```
 
 - `body`의 `inseamCm`은 `null`이거나 15~250cm입니다. 껄룩이 서버가 읽는 범위입니다.
-- `armLengthCm`, `thighGirthCm`, `outline`은 없거나 `null`이어도 됩니다. 너비, 두께, 길이는 0보다 크고 300보다 작고, `levels`는 0보다 크고 2보다 작으며 윤곽의 배열은 셋 다 20개입니다. `levels`는 어깨 관절이 0, 골반 관절이 1인 비율이고, `frontWidthCm`은 그 높이에서 앞모습의 너비, `sideDepthCm`은 옆모습의 두께입니다.
-- 팔은 칸만 만들고 지금은 늘 `null`입니다. 허벅지는 기본 정보로 짐작한 값이라 `photoParts`에 들어가지 않고, 쇼핑몰 서버는 저장하지 않습니다.
+- `armLengthCm`, `thighGirthCm`, `outline`, `limbWidths`는 없거나 `null`이어도 됩니다. `limbWidths`가 있으면 다섯 칸이 모두 있어야 하고, 재지 못한 칸은 `null`입니다. 너비, 두께, 길이는 0보다 크고 300보다 작고, `levels`는 0보다 크고 2보다 작으며 윤곽의 배열은 셋 다 20개입니다. `levels`는 어깨 관절이 0, 골반 관절이 1인 비율이고, `frontWidthCm`은 그 높이에서 앞모습의 너비, `sideDepthCm`은 옆모습의 두께입니다.
+- 팔 길이가 기본 정보로 짐작한 값과 1.3cm 넘게 다르면 `armLengthCm`과 `errorCm.armLengthCm`은 `null`이고 `photoParts`에서 빠집니다.
+- `limbWidths`는 옷 위로 잰 값입니다. 몸에 붙는 옷에서는 위팔, 손목, 종아리의 너비가 줄자로 잰 둘레를 3.14로 나눈 값과 평균 0.2~0.7cm 달랐습니다. 긴소매 평상복에서는 위팔과 손목이 2~3cm 넓었습니다. 서버는 두꺼운 옷인지 알지 못합니다.
+- 평상복에서는 다섯 명에 한 명쯤 위팔을 재지 못했습니다. 팔을 몸에서 떼고 찍어야 합니다. 이때도 나머지 값은 그대로 줍니다.
+- 허벅지둘레는 기본 정보로 짐작한 값이라 `photoParts`에 들어가지 않고, 쇼핑몰 서버는 저장하지 않습니다.
 - 사진으로 구한 다리 안쪽 길이가 기본 정보로 짐작한 값과 1.6cm 넘게 다르면 `inseamCm`과 `errorCm.inseamCm`은 `null`이고 `photoParts`에서 빠집니다. 둘레와 윤곽은 그대로 줍니다.
-- 사진을 쓰면 `photoParts`는 어깨, 가슴, 허리, 엉덩이, 다리 안쪽입니다. 사진으로 구한 둘레가 짐작한 값과 7cm 넘게 다르면 사진을 잘못 잰 것으로 보고, 어깨와 세 둘레를 모두 짐작한 값으로 주며 `photoParts`는 `[]`, `inseamCm`과 `outline`은 `null`입니다. 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 주고, `photoParts`에서 어깨를 빼며 `errorCm.shoulderCm`은 `null`입니다. 이때 나머지는 사진으로 구한 값을 그대로 씁니다.
-- `photoParts`에는 사진으로 구한 부위의 이름만 들어가고 `outline`은 넣지 않습니다. `photoParts`에 있는데 값이 없거나 `null`이면 쇼핑몰 서버는 모양이 틀린 것으로 보고 503 `BODY_SERVER_UNAVAILABLE`을 답합니다.
+- 사진을 쓰면 `photoParts`는 어깨, 가슴, 허리, 엉덩이, 다리 안쪽, 팔 길이입니다. 사진으로 구한 둘레가 짐작한 값과 7cm 넘게 다르면 사진을 잘못 잰 것으로 보고, 어깨와 세 둘레를 모두 짐작한 값으로 주며 `photoParts`는 `[]`, `inseamCm`, `armLengthCm`, `outline`, `limbWidths`는 `null`입니다. 사진 속 어깨 관절로 구한 어깨너비가 기본 정보로 구한 값과 2.5cm 넘게 다르면 어깨는 기본 정보로 구한 값을 주고, `photoParts`에서 어깨를 빼며 `errorCm.shoulderCm`은 `null`입니다. 이때 나머지는 사진으로 구한 값을 그대로 씁니다.
+- `photoParts`에는 사진으로 구한 부위의 이름만 들어가고 `outline`과 `limbWidths`는 넣지 않습니다. `photoParts`에 있는데 값이 없거나 `null`이면 쇼핑몰 서버는 모양이 틀린 것으로 보고 503 `BODY_SERVER_UNAVAILABLE`을 답합니다.
 - 쇼핑몰 서버는 `photoParts`에 있는 부위만 사진으로 잰 값(`photo`)으로 저장합니다.
 - 나이는 18~90세, 키는 140~200cm, 몸무게는 30~150kg만 받습니다.
-- 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm, 다리 안쪽 1.4cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다. 다리는 한 명만 견줬고 2~4cm 길게 나왔습니다.
+- 평균 오차는 가슴 2.2cm, 허리 2.6cm, 엉덩이 1.6cm, 어깨 1.0~1.1cm, 다리 안쪽 1.4cm, 팔 길이 1.2cm입니다. 촬영실 사진으로 잰 값이고, 드물게 30cm 넘게 틀립니다. 휴대폰 사진의 오차는 모릅니다. 다리는 한 명만 견줬고 2~4cm 길게 나왔습니다.
 - 그래픽카드가 없으면 8코어로 10초쯤, 2코어로 19초쯤 걸리고 메모리를 2.7GB까지 씁니다(#78). 한 번에 한 사람씩 잽니다.
 - 사진은 메모리에서만 다루고, 답을 보내면 버립니다. 파일과 로그에 남기지 않습니다.
 - 손님 체형의 3D 파일(GLB)은 아직 주지 않습니다. 30일 발표에는 미리 정한 체형 10개를 씁니다.
@@ -1119,7 +1132,7 @@ type MeasureResult = {
 
 413과 422의 `details`는 `{ view: "front" | "side" | null }`입니다. 어느 사진 때문인지 모르면 `null`입니다.
 
-사진으로 잰 값은 직접 잰 값과 따로 저장하고, 2번의 `photoParts`로 알려 줍니다. `measuredParts`에는 넣지 않습니다. 다리 안쪽 길이는 `inseam` 부위에 저장하고, 팔, 허벅지, 윤곽은 `photoOnly`에 저장합니다.
+사진으로 잰 값은 직접 잰 값과 따로 저장하고, 2번의 `photoParts`로 알려 줍니다. `measuredParts`에는 넣지 않습니다. 다리 안쪽 길이는 `inseam` 부위에 저장하고, 팔 길이, 윤곽, 팔다리 너비는 `photoOnly`에 저장합니다.
 
 ## 12. 3D
 

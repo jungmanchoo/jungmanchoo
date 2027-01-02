@@ -121,11 +121,13 @@ export type BodyProfileInput = {
 export type BodyProfile = BodyProfileInput & {
   /** body의 값이 사진으로 잰 값인 부위 */
   photoParts: BodyPart[];
-  /** 사진으로만 구한 값. 지금은 armLengthCm과 thighGirthCm이 늘 null이다. */
+  /** 사진으로만 구한 값. 지금은 thighGirthCm이 늘 null이다. */
   photoOnly: {
     armLengthCm: number | null;
     thighGirthCm: number | null;
     outline: { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] } | null;
+    /** 앞모습에서 잰 좌우 평균 너비. 옷 두께가 들어 있다. 재지 못한 부위는 null */
+    limbWidths: { upperArmCm: number | null; forearmCm: number | null; wristCm: number | null; thighCm: number | null; calfCm: number | null } | null;
   };
   updatedAt: string;
 };

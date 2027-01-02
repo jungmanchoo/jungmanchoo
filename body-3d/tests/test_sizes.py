@@ -195,14 +195,15 @@ def test_model_file_matches_measurement():
 
 
 def test_limb_model_shape():
-    inseam, thigh = sizes.LIMB_MODEL["inseam"], sizes.LIMB_MODEL["thigh"]
+    inseam, arm, thigh = (sizes.LIMB_MODEL[part] for part in ("inseam", "arm", "thigh"))
+    assert len(arm["info"]["coef"]) == 17 and len(arm["photo"]["coef"]) == 5
     assert len(inseam["info"]["coef"]) == 17 and inseam["info"]["mae"] > 0
     assert len(inseam["photo"]["coef"]) == 5 and inseam["photo"]["mae"] > 0
     assert len(thigh["info"]["coef"]) == 17 and thigh["info"]["mae"] > 0
 
 
 def test_limb_guess_ranges_and_thigh_grows_with_weight():
-    inseam, thigh = sizes.LIMB_MODEL["inseam"]["info"], sizes.LIMB_MODEL["thigh"]["info"]
+    inseam, arm, thigh = (sizes.LIMB_MODEL[part]["info"] for part in ("inseam", "arm", "thigh"))
     for height in range(140, 201):
         for female in (0.0, 1.0):
             W, A = np.meshgrid(np.arange(30, 151), np.arange(18, 91))
@@ -216,6 +217,8 @@ def test_limb_guess_ranges_and_thigh_grows_with_weight():
             ins = inseam["intercept"] + X @ np.array(inseam["coef"])
             th = thigh["intercept"] + X @ np.array(thigh["coef"])
             assert ((ins >= 15) & (ins <= 250)).all(), (height, female)
+            arms = arm["intercept"] + X @ np.array(arm["coef"])
+            assert ((arms >= 35) & (arms <= 80)).all(), (height, female)
             assert ((th >= 0) & (th <= 300)).all(), (height, female)
             for age in np.unique(A):
                 sel = A == age
@@ -268,3 +271,15 @@ def test_thigh_guess_and_mae():
         assert sizes.thigh(basic) == round(want, 1)
     assert sizes.thigh_mae() == m["mae"]
     assert sizes.thigh([163, 55, 28, True]) != sizes.thigh([163, 55, 28, False])
+
+
+@pytest.mark.parametrize("basic", [[163, 55, 28, True], [175, 70, 30, False]])
+def test_arm_uses_photo_when_close(basic):
+    m = sizes.LIMB_MODEL["arm"]
+    guess = m["info"]["intercept"] + np.dot(m["info"]["coef"], sizes.terms([basic])[0])
+    base = m["photo"]["intercept"] + np.dot(m["photo"]["coef"][:4], basic)
+    joints = (.5 - base) / m["photo"]["coef"][4]
+    assert 40 < guess < 65
+    assert sizes.arm(basic, joints) == round(float(guess + .5), 1)
+    assert sizes.arm(basic, joints + (m["photo"]["limit"] + 1) / m["photo"]["coef"][4]) is None
+    assert sizes.arm_mae() == m["photo"]["mae"] == 1.18

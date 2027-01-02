@@ -199,7 +199,7 @@ async def measure(request: Request):
         async with MEASURE_LOCK:
             if await request.is_disconnected():  # 기다리다 끊긴 요청은 재지 않는다
                 return Response(status_code=499)
-            girths, widths, shoulder_joint, leg = await run_in_threadpool(
+            girths, widths, shoulder_joint, leg, arm_joint, limbs = await run_in_threadpool(
                 _decode_and_measure, req["front"], req["side"], req["height_f"])
     except photo.PhotoError as e:
         return _photo_error(e)
@@ -210,6 +210,7 @@ async def measure(request: Request):
     shoulder_from_photo = used and abs(photo_shoulder - info_shoulder) <= sizes.SHOULDER_LIMIT
     shoulder = round(photo_shoulder if shoulder_from_photo else info_shoulder, 1)
     inseam = sizes.inseam(req["basic"], leg) if used else None
+    arm = sizes.arm(req["basic"], arm_joint) if used else None
     if not used:
         photo_parts = []
     elif shoulder_from_photo:
@@ -218,13 +219,16 @@ async def measure(request: Request):
         photo_parts = ["chestGirthCm", "waistGirthCm", "hipGirthCm"]
     if inseam is not None:
         photo_parts.append("inseamCm")
-    outline = None
+    if arm is not None:
+        photo_parts.append("armLengthCm")
+    outline = limb_widths = None
     if used:
         outline = {
             "levels": [round(float(v), 2) for v in photo.WIDTHS],
             "frontWidthCm": [round(float(v), 1) for v in widths[0]],
             "sideDepthCm": [round(float(v), 1) for v in widths[1]],
         }
+        limb_widths = {name: None if v is None else round(v, 1) for name, v in limbs.items()}
     result = {
         "body": {
             "heightCm": req["height"],
@@ -233,7 +237,7 @@ async def measure(request: Request):
             "waistGirthCm": final["waist"][0],
             "hipGirthCm": final["hips"][0],
             "inseamCm": inseam,
-            "armLengthCm": None,
+            "armLengthCm": arm,
             "thighGirthCm": sizes.thigh(req["basic"]),
         },
         "photoParts": photo_parts,
@@ -243,9 +247,10 @@ async def measure(request: Request):
             "waistGirthCm": final["waist"][1],
             "hipGirthCm": final["hips"][1],
             "inseamCm": sizes.inseam_mae() if inseam is not None else None,
-            "armLengthCm": None,
+            "armLengthCm": sizes.arm_mae() if arm is not None else None,
             "thighGirthCm": sizes.thigh_mae(),
         },
         "outline": outline,
+        "limbWidths": limb_widths,
     }
     return result

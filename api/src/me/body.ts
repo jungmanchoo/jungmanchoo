@@ -22,11 +22,15 @@ export const outlineSchema = z.object({
   frontWidthCm: z.array(z.number().gt(0).lt(300)).length(20),
   sideDepthCm: z.array(z.number().gt(0).lt(300)).length(20),
 });
+const width = z.number().gt(0).lt(300).nullable();
+export const limbWidthsSchema = z.object({ upperArmCm: width, forearmCm: width, wristCm: width, thighCm: width, calfCm: width });
 const savedPhotoOnlySchema = z.object({
   info,
   armLengthCm: z.number().gt(0).lt(300).nullable(),
   thighGirthCm: z.number().gt(0).lt(300).nullable(),
   outline: outlineSchema.nullable(),
+  // 이 칸이 생기기 전에 저장한 값에는 없다.
+  limbWidths: limbWidthsSchema.nullable().default(null),
 });
 export const bodySchema = z.object({
   info,
@@ -44,11 +48,13 @@ export type BodyProfileInput = z.infer<typeof bodySchema>;
 /** docs/api.md 2번의 BodyProfile. photoParts는 body의 값이 사진으로 잰 값인 부위 */
 export type BodyProfile = BodyProfileInput & {
   photoParts: BodyPart[];
-  /** 사진으로만 구한 값. 사진을 보낸 적이 없거나 저장된 info가 지금과 다르면 셋 다 null */
+  /** 사진으로만 구한 값. 사진을 보낸 적이 없거나 저장된 info가 지금과 다르면 모두 null */
   photoOnly: {
     armLengthCm: number | null;
     thighGirthCm: number | null;
     outline: { levels: number[]; frontWidthCm: number[]; sideDepthCm: number[] } | null;
+    /** 앞모습에서 잰 좌우 평균 너비. 옷 두께가 들어 있다. 재지 못한 부위는 null */
+    limbWidths: z.infer<typeof limbWidthsSchema> | null;
   };
   updatedAt: string;
 };
@@ -96,8 +102,8 @@ export function toBodyProfile({ sex, heightCm, weightKg, age, preference, update
   const stored = savedPhotoOnlySchema.safeParse(photoOnly);
   const saved =
     stored.success && (Object.keys(info) as (keyof typeof info)[]).every((key) => stored.data.info[key] === info[key])
-      ? { armLengthCm: stored.data.armLengthCm, thighGirthCm: stored.data.thighGirthCm, outline: stored.data.outline }
-      : { armLengthCm: null, thighGirthCm: null, outline: null };
+      ? { armLengthCm: stored.data.armLengthCm, thighGirthCm: stored.data.thighGirthCm, outline: stored.data.outline, limbWidths: stored.data.limbWidths }
+      : { armLengthCm: null, thighGirthCm: null, outline: null, limbWidths: null };
   return {
     info, body: { heightCm, ...body }, measuredParts, preference,
     photoParts: parts.filter((part) => !measuredParts.includes(part) && find(part, "photo") !== undefined),
