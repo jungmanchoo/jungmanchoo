@@ -10,7 +10,7 @@ type State = {
   isNicknameAsked: boolean;
   mine: MyPost | null;
   likes: string[];
-  /** 내 옷장의 룩북에 저장한 다른 사람의 룩. 나중에 저장한 것이 앞에 온다. */
+  /** 내 옷장의 룩북에 저장한 다른 사람의 룩과 코디의 번호. 나중에 저장한 것이 앞에 온다. */
   saved: string[];
   /** 목록 위에 한 번 보여 줄 알림. 지운 룩은 되돌릴 수 있게 함께 둔다. */
   news: { kind: "posted" } | { kind: "removed"; post: MyPost } | null;

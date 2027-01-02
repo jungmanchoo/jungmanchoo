@@ -10,7 +10,8 @@ import { useShop } from "@/features/shell/shop-store";
 import { BackLink, LikeButton, lineButton, pageStyle, pageTitle, partTitle, quiet, SampleNote, Tags, yellowButton } from "./looklog-parts";
 import { MY_ID, restoreMine, useLooklog, usePosts } from "./looklog-store";
 import { hasProduct, productOf, samplePage } from "./sample-chat";
-import { days, findPosts, outfits, type Post } from "./sample-looklog";
+import { days, findPosts, type Post } from "./sample-looklog";
+import { moodOf, outfitOf, outfitPage } from "./sample-outfits";
 import { goBack, TopBar } from "./shell";
 
 const sorts = { like: "좋아요순", new: "최신순" } as const;
@@ -87,17 +88,17 @@ export function LooklogPage() {
 
   const itemId = params.get("item");
   const item = itemId !== null && hasProduct(itemId) ? productOf(itemId) : undefined;
-  const outfitId = params.get("outfit");
-  const outfit = !item && outfitId !== null && Object.hasOwn(outfits, outfitId) ? outfits[outfitId] : undefined;
-  const origin = item ? { name: item.name, kind: "상품에서", back: "상품으로", href: samplePage(item.id) } : outfit ? { name: outfit.name, kind: "코디에서", back: "코디로", href: "/v2" } : undefined;
+  const outfit = item ? undefined : outfitOf(params.get("outfit") ?? "");
+  const mood = outfit && moodOf(outfit);
+  const origin = item ? { name: item.name, kind: "상품에서", back: "상품으로", href: samplePage(item.id) } : outfit ? { name: outfit.title, kind: "코디에서", back: "코디로", href: outfitPage(outfit.id) } : undefined;
 
   const onlyItem = item !== undefined && params.get("worn") !== "off";
   const onlyMyBody = hasBody && params.get("body") === "on";
   // 처음에는 비슷한 스타일부터 보여 준다. 맞춤 추천을 껐거나 상품, 코디에서 이어서 볼 때는 손님이 눌러야 좁힌다.
   const onlyMyStyle = hasTaste && (params.get("style") ?? (personalized && !origin ? "on" : "off")) === "on";
-  const day = days.find((name) => name === params.get("day")) ?? (params.has("day") ? undefined : outfit?.day);
+  const day = days.find((name) => name === params.get("day")) ?? (params.has("day") ? undefined : mood?.day);
   const isNewFirst = params.get("sort") === "new";
-  const found = findPosts(posts, { item: onlyItem ? item.id : undefined, onlyMyBody, onlyMyStyle, day, firstStyle: outfit?.style, isNewFirst });
+  const found = findPosts(posts, { item: onlyItem ? item.id : undefined, onlyMyBody, onlyMyStyle, day, firstStyle: mood?.style, isNewFirst });
 
   const change = (values: Record<string, string | null>) => {
     const next = new URLSearchParams(params);

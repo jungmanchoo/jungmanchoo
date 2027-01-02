@@ -35,7 +35,9 @@ const isAccount = (path: string) => path === "/v2/login" || path.startsWith("/v2
 const isStyle = (path: string) => path.startsWith("/v2/style");
 /** 룩로그는 위쪽 줄을 그 화면에서 그린다. 피그마대로 목록에만 AI 채팅 단추를 두고, 룩 상세와 올리기에서는 창도 띄우지 않는다. */
 const isLooklog = (path: string) => path === "/v2/looklog" || path.startsWith("/v2/looklog/");
-const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : href === "/v2/style" ? isStyle(path) : href === "/v2/looklog" ? isLooklog(path) : path === href || (href === "/v2" && isProduct(path)));
+/** 코디는 위쪽 줄을 그 화면에서 그린다. */
+const isOutfit = (path: string) => path.startsWith("/v2/outfits/");
+const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : href === "/v2/style" ? isStyle(path) : href === "/v2/looklog" ? isLooklog(path) : path === href || (href === "/v2" && (isProduct(path) || isOutfit(path))));
 
 function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
   const path = usePathname();
@@ -171,7 +173,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
-      {!inChat && !inProduct && !inOrder && !inStyle && !isLooklog(path) && <TopBar />}
+      {!inChat && !inProduct && !inOrder && !inStyle && !isLooklog(path) && !isOutfit(path) && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
       {!inChat && !inOrder && !inStyle && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
       {!inChat && !inOrder && !inStyle && isChatOpen && <ChatWindow />}

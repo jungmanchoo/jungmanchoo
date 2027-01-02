@@ -93,7 +93,8 @@ export function closetItems(worn: ClosetLook): ClosetItem[] {
   ];
 }
 
-export const lookbooks = [{ id: "work", name: "겨울 출근룩", count: 4, photo: closetPhoto("book-1") }, { id: "walk", name: "주말 산책룩", count: 3, photo: closetPhoto("book-2") }];
+/** 번호는 sample-outfits.ts의 코디 번호다. */
+export const lookbooks = [{ id: "my-work", name: "겨울 출근룩", count: 4, photo: closetPhoto("book-1") }, { id: "my-walk", name: "주말 산책룩", count: 3, photo: closetPhoto("book-2") }];
 
 /** 껄룩이가 고른 비슷한 옷. 어떤 옷을 입고 있어도 같은 예시가 나온다. */
 export const similarItems = ([["가는 줄 맨투맨", 35000], ["노란 줄 티셔츠", 29000], ["색동 줄 니트", 62000], ["주머니 줄 티셔츠", 33000], ["브이넥 줄 티셔츠", 27000], ["잔줄 티셔츠", 38000]] as const)
