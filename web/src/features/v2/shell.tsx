@@ -18,7 +18,7 @@ import { Notice, tellUnready } from "./notice";
 const places = [
   { label: "홈", icon: "home", href: "/v2" },
   { label: "채팅", icon: "chat", href: "/v2/chat" },
-  { label: "내 옷장", icon: "closet", unready: "내 옷장은" },
+  { label: "내 옷장", icon: "closet", href: "/v2/closet" },
   { label: "내 스타일", icon: "style", unready: "내 스타일은" },
   { label: "룩로그", icon: "looklog", unready: "룩로그는" },
 ] as const;
@@ -163,6 +163,8 @@ export function V2Shell({ children }: { children: ReactNode }) {
   const isChatOpen = useChatWindow((state) => state.isOpen);
   // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
   useEffect(() => { if (inChat || !matchMedia("(min-width: 1024px)").matches) useChatWindow.setState({ isOpen: false }); }, [path, inChat]);
+  // 옷장은 화면을 모두 쓰고, 메뉴 대신 나가기 단추가 있다. 껄룩이와의 대화도 옷장 안에 따로 있어서 AI 채팅 창을 띄우지 않는다.
+  if (path === "/v2/closet") return <div className="text-ink [--color-ink:#17130f] [--color-sun:#ffd23f]"><main>{children}</main><Notice /></div>;
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />

@@ -14,6 +14,11 @@
   --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
+/* 새 디자인의 옷장. 옷을 갈아입으면 방의 색이 서서히 바뀌도록 색이라고 알려 준다(v2/closet-page.tsx). */
+@property --wall { syntax: "<color>"; inherits: true; initial-value: #efb526; }
+@property --lit { syntax: "<color>"; inherits: true; initial-value: #ffd964; }
+@property --deep { syntax: "<color>"; inherits: true; initial-value: #cf9010; }
+
 @layer base {
   :root { color-scheme: light; }
   html { height: 100%; }
@@ -72,6 +77,12 @@
   .sheet::backdrop { background: rgb(0 0 0 / 0.45); }
   /* 새 가입 화면의 약관 창이 열린 동안 뒤 화면을 멈춘다. */
   html:has(.terms-window[open]) { overflow: hidden; scrollbar-gutter: stable; }
+  /* 새 디자인의 옷장: pane은 옷 색이 섞인 회색, glass는 그 색의 흐린 유리, soft와 talk은 방 위에 뜬 단추와 말풍선 */
+  .closet { --pane: color-mix(in srgb, var(--lit) 26%, #e6e3e0); --glass: color-mix(in srgb, var(--pane) 80%, transparent); --soft: color-mix(in srgb, var(--pane) 45%, #fff); --talk: color-mix(in srgb, var(--pane) 30%, #fff); --milk: #ffffffb0; transition: --wall 0.6s, --lit 0.6s, --deep 0.6s; }
+  /* 껄룩이의 줄자. 짧은 눈금 위에 긴 눈금을 겹친다. */
+  .closet-tape { background: repeating-linear-gradient(90deg, #17130fcc 0 1.5px, transparent 1.5px 10px) 0 0 / 100% 7px no-repeat, repeating-linear-gradient(90deg, #17130fcc 0 1.5px, transparent 1.5px 50px) 0 0 / 100% 12px no-repeat, linear-gradient(#ffdc5e, #ffd23f 30% 78%, #eebd25); }
+  .closet-buy { color: var(--on); background: linear-gradient(color-mix(in srgb, var(--lit) 55%, var(--buy)), var(--buy) 70%); box-shadow: inset 0 1px #ffffff73, 0 6px 16px color-mix(in srgb, var(--buy) 38%, transparent); }
+  .closet-buy:disabled { color: #fff; background: #6f6860; box-shadow: none; cursor: default; }
   /* 새 디자인의 휴대폰 메뉴가 열린 동안 뒤 화면을 멈춘다. 넓은 화면에서는 메뉴가 보이지 않으니 멈추지 않는다. */
   @media (width < 64rem) { html:has(.phone-menu[open]) { overflow: hidden; scrollbar-gutter: stable; } }
 }
