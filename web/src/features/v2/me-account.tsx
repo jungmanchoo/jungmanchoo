@@ -92,12 +92,12 @@ export function Profile() {
   const [triedOnce, setTriedOnce] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const problems: Record<string, string | undefined> = {
-    nickname: draft.nickname.trim() ? nicknameProblem(draft.nickname.trim()) : "닉네임을 적어주세요", name: draft.name.trim() ? undefined : "이름을 적어주세요", phone: phoneProblem(draft.phone),
+    nickname: nicknameProblem(draft.nickname.trim()), name: draft.name.trim() ? undefined : "이름을 적어주세요", phone: phoneProblem(draft.phone),
     ...(isChanging && { oldPassword: draft.oldPassword ? undefined : "지금 비밀번호를 적어주세요", newPassword: draft.newPassword.length >= 8 ? undefined : "8자 이상 적어주세요" }),
   };
   const field = (key: keyof typeof draft, label: string) => ({ id: `profile-${key}`, label, value: draft[key], error: triedOnce ? problems[key] : undefined, onChange: (event: { target: { value: string } }) => { setIsSaved(false); setDraft({ ...draft, [key]: key === "phone" ? phoneShape(event.target.value) : event.target.value }); } });
-  /** 임시: 저장하지 않고 저장했을 때의 모양만 보여 준다. 이름은 서버에 PATCH /me가 있고, 닉네임, 전화번호, 비밀번호 바꾸기는 아직 없다. */
-  const save = (event: FormEvent) => { event.preventDefault(); setTriedOnce(true); if (!goWrong(problems, "profile")) { setIsSaved(true); setIsChanging(false); setTriedOnce(false); setDraft({ ...draft, oldPassword: "", newPassword: "" }); } };
+  /** 임시: 저장하지 않고 저장했을 때의 모양만 보여 준다. 닉네임을 비우면 정해 주는 이름으로 채운다. 이름은 서버에 PATCH /me가 있고, 닉네임, 전화번호, 비밀번호 바꾸기는 아직 없다. */
+  const save = (event: FormEvent) => { event.preventDefault(); setTriedOnce(true); if (!goWrong(problems, "profile")) { setIsSaved(true); setIsChanging(false); setTriedOnce(false); setDraft({ ...draft, nickname: draft.nickname.trim() || sampleProfile.nickname, oldPassword: "", newPassword: "" }); } };
   return (
     <form noValidate onSubmit={save} className="mt-6 max-w-130">
       <div className="flex items-start gap-4.5">
@@ -111,7 +111,7 @@ export function Profile() {
         </div>
       </div>
       <div className="mt-5.5 grid gap-5.5">
-        <Field {...field("nickname", "닉네임")} placeholder="닉네임" maxLength={20} hint="룩로그와 후기에 이름 대신 보여요" />
+        <Field {...field("nickname", "닉네임 (선택)")} placeholder={`비우면 ${sampleProfile.nickname}`} maxLength={20} hint="룩로그와 후기에 이름 대신 보여요" />
         <Field {...field("name", "이름")} placeholder="이름" maxLength={20} />
         {/* 임시: 서버가 이메일을 주지 않아서 예시를 적는다. */}
         <Field id="profile-email" label="이메일" value={sampleLogin.email} disabled hint="로그인할 때 쓰는 이메일이라 바꿀 수 없어요" />

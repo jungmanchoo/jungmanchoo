@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ChevronRight, UserRound, X } from "lucide-react";
+import { ArrowLeft, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -92,7 +92,7 @@ function SideMenu() {
         </Link>
       </nav>
       <div className="mt-auto border-t border-ink/12 pt-3.5">
-        {name ? <Link href="/v2/me" aria-label="마이페이지" aria-current={path === "/v2/me" ? "page" : undefined} className={`press py-1.5 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate">{name}</span>{path === "/v2/me" ? <ChevronRight size={20} /> : <Icon name="more" className="size-5" />}</>}</Link>
+        {name ? <Link href="/v2/me" aria-label="마이페이지" aria-current={path === "/v2/me" ? "page" : undefined} className={`press py-1.5 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-2"}`}><Face name={name} />{!folded && <span className="min-w-0 flex-1 truncate">{name}</span>}</Link>
           : folded ? <Link href="/v2/login" onClick={rememberPage} aria-label="로그인 / 회원가입" className="press flex justify-center rounded-[10px]"><Face name={name} /></Link>
           : <LoginLink className="mx-2 h-12.5 rounded-[10px] bg-ink text-white" />}
       </div>
@@ -117,7 +117,7 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
         <nav aria-label="메뉴" onClick={onClose}>{places.map((place) => <PlaceItem key={place.label} place={place} className="h-13.5" />)}</nav>
         <div className="mt-auto border-t border-ink/12 pt-3.5">
           {!name && <LoginLink className="mb-3 h-12.5 rounded-[10px] bg-ink text-white" />}
-          <Link href="/v2/me" onClick={onClose} aria-current={path === "/v2/me" ? "page" : undefined} className={`press gap-3 px-2 py-1.5 ${itemStyle}`}><Face name={name} /><span>마이페이지</span><ChevronRight size={20} className="ml-auto" /></Link>
+          <Link href="/v2/me" onClick={onClose} aria-current={path === "/v2/me" ? "page" : undefined} className={`press gap-3 px-2 py-1.5 ${itemStyle}`}><Face name={name} /><span>마이페이지</span></Link>
         </div>
       </div>
     </dialog>
@@ -166,7 +166,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
   const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path) || isAccount(path), inStyle = isStyle(path);
   useSkipClosedChat();
   const isChatOpen = useChatWindow((state) => state.isOpen);
-  // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
+  // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있고, 창이 단추를 가리는 화면에서만 숨긴다.
   useEffect(() => { if (inChat || !matchMedia("(min-width: 1024px)").matches) useChatWindow.setState({ isOpen: false }); }, [path, inChat]);
   // 옷장은 화면을 모두 쓰고, 메뉴 대신 나가기 단추가 있다. 껄룩이와의 대화도 옷장 안에 따로 있어서 AI 채팅 창을 띄우지 않는다.
   if (path === "/v2/closet") return <div className="text-ink [--color-ink:#17130f] [--color-sun:#ffd23f]"><main>{children}</main><Notice /></div>;
@@ -176,7 +176,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
       {!inChat && !inProduct && !inOrder && !inStyle && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
       {!inChat && !inOrder && !inStyle && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
-      {!inChat && !inStyle && isChatOpen && <ChatWindow />}
+      {!inChat && !inOrder && !inStyle && isChatOpen && <ChatWindow />}
       <Notice />
     </div>
   );

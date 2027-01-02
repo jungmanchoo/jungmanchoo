@@ -68,12 +68,12 @@ export function checkLogin() {
 const welcome = (me: Me) => { enter(me); if (me.taste) useLife.getState().put({ taste: me.taste }); };
 export const useLogin = () => useMutation({ mutationFn: (input: LoginInput) => api.login(input), onSuccess: welcome });
 export const useSignup = () => useMutation({ mutationFn: (input: SignupInput) => api.signup(input), onSuccess: welcome });
-/** 로그아웃하고 홈(to)으로 간다. 부른 화면이 먼저 사라져도 홈으로 가도록 여기서 옮긴다. */
-export function useLogout(to = "/") {
+/** 로그아웃하고 홈(to)으로 간다. 부른 화면이 먼저 사라져도 홈으로 가도록 여기서 옮긴다. forget은 그 화면들만 기억하던 것을 지운다. */
+export function useLogout(to = "/", forget?: () => void) {
   const router = useRouter();
   return useMutation({
     mutationFn: async () => { if (SERVER) await api.logout(); },
-    onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); router.push(to); },
+    onSuccess: () => { if (SERVER) leave(); else useShop.getState().signOut(); forget?.(); router.push(to); },
   });
 }
 

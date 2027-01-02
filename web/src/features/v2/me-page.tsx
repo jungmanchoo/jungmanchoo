@@ -6,11 +6,13 @@ import { useLogout } from "@/api/queries";
 import { SERVER } from "@/api/server";
 import { useMyName } from "@/features/shell/shop-store";
 import { AlertText, noSave } from "./account-parts";
+import { forgetChats } from "./chat-store";
 import { Addresses, Cards, Graphics, Profile, Settings } from "./me-account";
 import { MyReviews, Orders } from "./me-orders";
 import { smallLine } from "./me-parts";
 import { PageTitle, pageStyle, quiet, sunButton } from "./order-parts";
 import { sampleLogin } from "./sample-account";
+import { useMeSample } from "./sample-me";
 import { LoginLink, TopBar } from "./shell";
 
 /** note는 모양만 있는 탭의 안내. 서버에 이으면 지운다. */
@@ -44,6 +46,8 @@ function Tabs({ now }: { now: string }) {
   );
 }
 
+const forgetCustomer = () => { useMeSample.setState(useMeSample.getInitialState(), true); forgetChats(); };
+
 function Guest() {
   return (
     <div className="max-w-130">
@@ -58,7 +62,7 @@ function Guest() {
 function Mine({ name }: { name: string }) {
   const asked = useSearchParams().get("tab");
   const { key, Body, note } = tabs.find((tab) => tab.key === asked) ?? tabs[0];
-  const logout = useLogout("/v2");
+  const logout = useLogout("/v2", forgetCustomer);
   return (
     <>
       <div className="flex items-center justify-between gap-4">

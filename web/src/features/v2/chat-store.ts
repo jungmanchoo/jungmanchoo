@@ -72,5 +72,12 @@ export function closeChat() {
   if (isPushed()) window.history.back();
 }
 
+/** 로그아웃하면 나눈 대화와 찜한 예시 옷을 지운다. 다음 손님에게 보이면 안 된다. */
+export function forgetChats() {
+  useAdded.setState(useAdded.getInitialState(), true);
+  useSampleWish.setState(useSampleWish.getInitialState(), true);
+  useChatWindow.setState(useChatWindow.getInitialState(), true);
+}
+
 /** 물어본 말로 새 대화를 여는 주소 */
 export const newChat = (text: string) => `/v2/chat/new?q=${encodeURIComponent(text)}`;
