@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import { HttpException, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { changeAlone } from "../cart/cart.js";
@@ -160,14 +161,20 @@ function record({ userId, ahead, enteredAt }: Pick<Turn, "userId" | "ahead" | "e
   logger.log(`photo ${JSON.stringify({ userId, result, ahead, waitMs: (started ?? now) - enteredAt, measureMs: started === undefined ? null : now - started })}`);
 }
 
-/** 떠난 사람을 줄에서 뺀다. 재고 있는 맨 앞은 그대로 둔다. */
+/** 기다리던 사람을 줄에서 뺀다. 재고 있는 맨 앞은 체형 서버가 멈출 수 없어 그대로 둔다. */
+function leave(turn: Turn) {
+  const at = line.indexOf(turn);
+  if (at < 1) return;
+  line.splice(at, 1);
+  record(turn, "LEFT");
+}
+
+/** 한동안 묻지 않은 사람을 줄에서 뺀다. */
 function dropLeft() {
   const now = Date.now();
   for (let i = line.length - 1; i > 0; i--) {
     const turn = line[i]!;
-    if (turn.seenAt === undefined || now - turn.seenAt <= LEFT_MS) continue;
-    line.splice(i, 1);
-    record(turn, "LEFT");
+    if (turn.seenAt !== undefined && now - turn.seenAt > LEFT_MS) leave(turn);
   }
   for (const [userId, { at }] of results) if (now - at > KEEP_RESULT_MS) results.delete(userId);
 }
@@ -192,6 +199,7 @@ function enter(given: Omit<Turn, "ahead" | "enteredAt">, maxLine: number) {
   }
   line.push(turn);
   if (line.length === 1) void work();
+  return turn;
 }
 
 /** 체형이 없는 사람이 줄을 다 기다린 뒤에야 알게 되지 않도록 먼저 본다. */
@@ -201,8 +209,8 @@ async function needBody(db: Db, userId: string) {
 
 const charsOf = ({ front, side }: PhotoInput) => front.length + side.length;
 
-/** docs/api.md 2번의 POST /me/body/photos. 차례를 기다려 다 잰 뒤에 답한다. */
-export async function savePhotosInTurn(db: Db, env: Env, userId: string, photos: PhotoInput): Promise<BodyProfile> {
+/** docs/api.md 2번의 POST /me/body/photos. 차례를 기다려 다 잰 뒤에 답한다. 기다리다 연결이 끊기면 줄에서 뺀다. */
+export async function savePhotosInTurn(db: Db, env: Env, userId: string, photos: PhotoInput, response: ServerResponse): Promise<BodyProfile> {
   await needBody(db, userId);
   return new Promise((resolve, reject) => {
     const run = () => savePhotos(db, env, userId, photos).then((profile) => {
@@ -212,7 +220,10 @@ export async function savePhotosInTurn(db: Db, env: Env, userId: string, photos:
       reject(error);
       return describe(error).body.code;
     });
-    enter({ userId, run, chars: charsOf(photos) }, MAX_HELD);
+    const turn = enter({ userId, run, chars: charsOf(photos) }, MAX_HELD);
+    // 줄에 서기 전에 이미 끊겼으면 close가 다시 오지 않는다.
+    if (response.destroyed) leave(turn);
+    else response.once("close", () => leave(turn));
   });
 }
 

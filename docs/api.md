@@ -81,7 +81,7 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
 - 체형 서버에 닿지 못하거나 차례가 된 뒤 60초 안에 답이 없으면 503 `BODY_SERVER_UNAVAILABLE`입니다. 400, 413, 422가 아닌 다른 상태나 답의 모양이 틀려도 503입니다. 이때 까닭만 `unreachable`, `bad_status`, `bad_shape` 가운데 하나로 로그에 `warn`을 남기고 치수와 사진은 남기지 않습니다.
 - 사진은 저장하지 않습니다. 사진과 치수는 로그에 남기지 않습니다.
-- 사진은 온 순서대로 한 명씩 잽니다. `POST /me/body/photos`는 차례를 기다려 다 잰 뒤에 답하고, 재는 사람까지 줄에 셋이 있으면 바로 429 `TOO_MANY_REQUESTS`입니다.
+- 사진은 온 순서대로 한 명씩 잽니다. `POST /me/body/photos`는 차례를 기다려 다 잰 뒤에 답하고, 재는 사람까지 줄에 셋이 있으면 바로 429 `TOO_MANY_REQUESTS`입니다. 기다리다 요청이 끊기면 줄에서 빠집니다.
 - `POST /me/body/photos/queue`는 줄에 넣고 바로 202를 답합니다. 화면이 2초마다 `GET /me/body/photos/queue`로 앞에 몇 명이 있는지 확인합니다. 줄에는 20명까지 서고, 2분 동안 확인하지 않으면 빠집니다. 재다가 생긴 오류는 `failed`의 `error`로 옵니다. 화면에 붙이는 순서와 로그에 남기는 것은 [`specs/body-photo-queue.md`](specs/body-photo-queue.md)에 있습니다.
 
 | 상태 | code | 언제 |

@@ -505,6 +505,39 @@ test("답을 기다리는 요청은 한 번에 하나씩 재고, 네 번째는 �
   expect(await postPhotos(everyone[0]!)).toMatchObject({ status: 200 });
 });
 
+test("답을 기다리다 끊으면 바로 줄에서 빠지고, 재는 중에 끊으면 끝까지 재고 저장한다", async () => {
+  const [a, left, stays, late] = (await guests(4)) as [Guest, Guest, Guest, Guest];
+  const lines = vi.spyOn(Logger.prototype, "log").mockImplementation(() => {});
+  try {
+    const next = holdReplies();
+    const post = ({ cookie }: Guest, signal: AbortSignal) => app.ask("POST", "/me/body/photos", { cookie, body: photo, signal }).catch(() => "끊음");
+    const reloadA = new AbortController();
+    const reloadLeft = new AbortController();
+    const first = post(a, reloadA.signal);
+    await vi.waitFor(() => expect(received).toHaveLength(1));
+    const second = post(left, reloadLeft.signal);
+    // 답하지 않는 요청이라 줄에 섰는지 물을 수 없어 잠깐 기다린다.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect((await queue(stays.cookie)).body).toMatchObject({ ahead: 2 });
+    expect((await postPhotos(late.cookie)).status).toBe(429);
+
+    reloadA.abort();
+    reloadLeft.abort();
+    expect(await Promise.all([first, second])).toEqual(["끊음", "끊음"]);
+    await vi.waitFor(async () => expect(await look(stays.cookie)).toMatchObject({ status: "waiting", ahead: 1 }));
+    expect(lines.mock.calls.map(([text]) => String(text)).filter((text) => text.includes('"LEFT"'))).toEqual([expect.stringContaining(left.id)]);
+
+    const waiting = postPhotos(late.cookie);
+    for (let i = 0; i < 3; i++) await next();
+    expect((await waiting).status).toBe(200);
+    expect(received).toHaveLength(3);
+    expect((await me(a.cookie)).photoParts).toEqual(["shoulderCm"]);
+    expect((await me(left.cookie)).photoParts).toEqual([]);
+  } finally {
+    lines.mockRestore();
+  }
+});
+
 test("사진 한 번마다 누가, 결과, 기다린 시간을 한 줄로 남기고, 사진과 치수는 남기지 않는다", async () => {
   const [a, wrong, left, held, refused] = (await guests(5)) as [Guest, Guest, Guest, Guest, Guest];
   const lines = vi.spyOn(Logger.prototype, "log").mockImplementation(() => {});
