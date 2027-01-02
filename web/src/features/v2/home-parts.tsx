@@ -13,12 +13,12 @@ import { Icon } from "./icon";
 import { type Tab, tabs } from "./list-query";
 import { tellUnready } from "./notice";
 import { Card, gridStyle, Photo, Price, ProductLink, WishButton, Words } from "./product-card";
+import { samplePage } from "./sample-chat";
 import type { Figure, Hero, Look, SampleProduct, Shelf } from "./sample-home";
 
-/** 임시: 예시 옷은 상세 화면이 없고 저장할 수도 없어서, 찜 단추 없이 같은 종류의 목록으로 보낸다. */
-const sampleHref = ({ kind }: SampleProduct) => `/v2?tab=${kind === "pants" ? "bottom" : kind}`;
+/** 임시: 예시 옷은 저장할 수 없어서 찜 단추 없이 예시 상세로 보낸다. */
 const SampleCard = ({ product }: { product: SampleProduct }) => (
-  <Link href={sampleHref(product)} className="press-card block"><img src={product.photo} alt="" loading="lazy" className="mb-3 block aspect-[5/6] w-full bg-[#f2f2f2] object-cover" /><Words product={{ ...product, salePercent: 0 }} /></Link>
+  <Link href={samplePage(product.id)} className="press-card block"><img src={product.photo} alt="" loading="lazy" className="mb-3 block aspect-[5/6] w-full bg-[#f2f2f2] object-cover" /><Words product={{ ...product, salePercent: 0 }} /></Link>
 );
 
 const Heading = ({ title, note, children }: { title: string; note?: string; children?: ReactNode }) => (
@@ -107,7 +107,7 @@ export const Looks = ({ title, looks }: { title: string; looks: Look[] }) => (
         const isBig = index === 0;
         return (
           <li key={title} className={`h-[400px] w-[279px] shrink-0 snap-start lg:h-auto lg:w-auto ${isBig ? "lg:row-span-2" : ""}`}>
-            <Link href="/styles" className={`press-card flex h-full flex-col overflow-hidden ${isBig ? "" : "lg:flex-row"}`} style={{ background: color }}>
+            <button type="button" onClick={() => tellUnready("코디 화면은")} className={`press-card flex size-full flex-col overflow-hidden text-left ${isBig ? "" : "lg:flex-row"}`} style={{ background: color }}>
               <span className={`relative block min-h-0 flex-1 overflow-hidden bg-cover bg-center ${isBig ? "" : "lg:flex-none lg:basis-1/2"}`} style={{ backgroundImage: `url(${backdrop})` }}>
                 <Person figure={figure} className="left-1/2 -translate-x-1/2" style={{ top: percent(figure.at.y, frameHeight), height: percent(figure.at.h, frameHeight) }} />
               </span>
@@ -115,7 +115,7 @@ export const Looks = ({ title, looks }: { title: string; looks: Look[] }) => (
                 <b className={`text-balance text-[21px] leading-[1.35] tracking-[-0.03em] ${isBig ? "lg:text-[28px]" : "lg:text-[22px] lg:leading-[1.3]"}`}>{title}</b>
                 <span className={isBig ? "lg:text-[17px]" : ""}>{note}</span>
               </span>
-            </Link>
+            </button>
           </li>
         );
       })}
@@ -162,7 +162,7 @@ export const TestBanner = () => (
     <section className="bg-sun px-4 pb-5 pt-6.5 lg:px-10 xl:flex xl:h-44 xl:items-center xl:gap-8 xl:py-0">
       <div className="xl:flex-1"><h2 className="text-2xl font-bold tracking-[-0.04em] lg:text-[30px] lg:leading-[1.25]">1분 만에 내 스타일 찾기</h2><p className="mt-1.5 lg:text-[17px]">마음에 드는 사진을 고르면 내 취향에 맞는 옷을 추천해드려요</p></div>
       <div aria-hidden className="my-3 flex justify-center gap-1 xl:my-0">{[1, 2, 3].map((number) => <img key={number} src={`/v2/photos/test-${number}.webp`} alt="" className="h-25 w-25 object-cover object-top xl:h-[149px] xl:w-[104px]" />)}</div>
-      <Link href="/taste" className="press flex h-14 items-center justify-center rounded-[10px] bg-ink whitespace-nowrap px-6.5 text-[17px] font-bold text-white">테스트 시작하기</Link>
+      <button type="button" onClick={() => tellUnready("스타일 테스트는")} className="flex h-14 items-center justify-center rounded-[10px] bg-ink whitespace-nowrap px-6.5 text-[17px] font-bold text-white max-xl:w-full">테스트 시작하기</button>
     </section>
   </div>
 );

@@ -18,17 +18,18 @@ import { usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { Sheet } from "@/features/shell/ui";
 import { chipStyle, ColorDots, headStyle, rowStyle, SizeButtons } from "./chat-product";
+import { openChat } from "./chat-store";
 import { tellUnready } from "./notice";
 import { HeartButton, lastListHref, Photo, Price, ProductLink } from "./product-card";
 import { backdrops, needsBody } from "./sample-chat";
 import { photo } from "./sample-home";
 import { TopBar } from "./shell";
 
-const pageStyle = "px-4 pb-45 pt-4 lg:px-10 lg:pb-30 lg:pt-6.5";
-const columnsStyle = "lg:grid lg:grid-cols-2 lg:gap-x-11";
-const titleStyle = "text-[21px] font-bold leading-[1.38] tracking-[-0.03em] lg:text-[26px]";
-const smallTitle = "mb-2 font-bold lg:text-[17px]";
-const sectionStyle = "scroll-mt-32 pt-8.5 lg:scroll-mt-18 lg:pt-11";
+export const pageStyle = "px-4 pb-45 pt-4 lg:px-10 lg:pb-30 lg:pt-6.5";
+export const columnsStyle = "lg:grid lg:grid-cols-2 lg:gap-x-11";
+export const titleStyle = "text-[21px] font-bold leading-[1.38] tracking-[-0.03em] lg:text-[26px]";
+export const smallTitle = "mb-2 font-bold lg:text-[17px]";
+export const sectionStyle = "scroll-mt-32 pt-8.5 lg:scroll-mt-18 lg:pt-11";
 
 /** 새 디자인의 상품 상세. 명세는 docs/specs/web-v2.md의 "상품 상세" */
 export function ProductPage({ id }: { id: string }) {
@@ -122,19 +123,24 @@ function Reviews({ productId, heightCm }: { productId: string; /** 추천을 받
   );
 }
 
-/** 임시: 피그마의 예시다. 룩로그를 새로 만들면 이 옷이 들어간 코디로 바꾼다. */
-const Lookbook = () => (
-  <>
+/** 임시: 피그마의 예시다. 룩로그를 새로 만들면 이 옷이 들어간 코디로 바꾸고 "룩 더 보기"를 잇는다. */
+export const Lookbook = () => (
+  <section id="lookbook" className={sectionStyle}>
+    <div className="mb-1 flex items-center justify-between gap-3">
+      <h2 className={titleStyle}>룩북</h2>
+      <button type="button" onClick={() => tellUnready("룩로그는")} className="press -my-2 flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-bold lg:text-base">룩 더 보기<ChevronRight size={18} strokeWidth={2.2} /></button>
+    </div>
     <p className="mb-4 text-[15px] text-[#5c5650] lg:text-base">예시예요. 이 옷이 들어간 코디를 보여드릴 자리예요</p>
     <button type="button" onClick={() => tellUnready("룩로그는")} className="press-card relative block w-60 bg-[#bfe2f7] text-left lg:w-[268px]">
       <span className="block h-[230px] overflow-hidden lg:h-[302px]" style={{ background: backdrops.sky }}><img src={photo("hero-right")} alt="" className="mx-auto mt-[8%] h-[112%] max-w-none" /></span>
       <span className="absolute left-3.5 top-3.5 rounded-md bg-white px-3 py-1.5 text-[15px] font-bold">룩로그</span>
       <span className="block px-6 pb-5.5 pt-4.5"><b className="block text-lg leading-snug tracking-[-0.03em] lg:text-xl">포근한 니트 데일리룩</b>손님의 코디</span>
     </button>
-  </>
+  </section>
 );
 
-const questions = ["지금 주문하면 언제 도착해?", "사이즈가 안 맞으면 교환할 수 있어?", "품절된 색상은 언제 다시 들어와?", "내 체형에 잘 맞을까?", "세탁은 어떻게 해?"];
+/** 임시: 지금 답할 수 있는 질문만 둔다. 껄룩이 서버를 이으면 피그마의 나머지(도착, 교환, 재입고, 세탁)를 더한다. */
+const questions = ["내 체형에 잘 맞을까?"];
 
 function Others({ title, products }: { title: string; products: Product[] }) {
   if (products.length === 0) return null;
@@ -150,7 +156,7 @@ const parts = [["info", "정보"], ["reviews", "리뷰"], ["lookbook", "룩북"]
 type Part = (typeof parts)[number][0];
 
 /** 위에 붙어 있다가 지금 읽는 부분을 진하게 보여 준다. */
-function PartTabs({ reviewCount }: { reviewCount: number }) {
+export function PartTabs({ reviewCount }: { reviewCount: number }) {
   const [now, setNow] = useState<Part>("info");
   useEffect(() => {
     const update = () => {
@@ -282,19 +288,11 @@ function Detail({ product, stock }: ProductDetail) {
         </div>
       </section>
       <section id="reviews" className={sectionStyle}><h2 className={`mb-1 ${titleStyle}`}>리뷰 {reviews?.length ?? product.reviewCount}</h2><Reviews productId={product.id} heightCm={advised?.info.heightCm} /></section>
-      <section id="lookbook" className={sectionStyle}>
-        <div className="mb-1 flex items-center justify-between gap-3">
-          <h2 className={titleStyle}>룩북</h2>
-          {/* 임시: 룩로그를 새로 만들면 잇는다. */}
-          <button type="button" onClick={() => tellUnready("룩로그는")} className="press -my-2 flex min-h-11 shrink-0 items-center gap-1 text-[15px] font-bold lg:text-base">룩 더 보기<ChevronRight size={18} strokeWidth={2.2} /></button>
-        </div>
-        <Lookbook />
-      </section>
+      <Lookbook />
       <section id="questions" className={sectionStyle}>
         <h2 className={`mb-4 ${titleStyle} lg:mb-5`}>문의</h2>
         <div className={columnsStyle}>
-          {/* 임시: 다른 화면 위에 뜨는 AI 채팅 창을 만들면 그 창에서 답한다. */}
-          <div><h3 className={`${smallTitle} mb-3.5!`}>누르면 AI가 바로 답해줘요</h3><div className="flex flex-wrap gap-2">{questions.map((text) => <button key={text} type="button" onClick={() => tellUnready("상품 문의는")} className={chipStyle}>{text}</button>)}</div></div>
+          <div><h3 className={`${smallTitle} mb-3.5!`}>누르면 AI가 바로 답해줘요</h3><div className="flex flex-wrap gap-2">{questions.map((text) => <button key={text} type="button" onClick={() => openChat(text)} className={chipStyle}>{text}</button>)}</div></div>
           {/* 임시: 배송비와 교환, 반품의 기준을 팀이 정하면 적는다(docs/api.md의 정하지 않은 것). */}
           <div className="max-lg:mt-8"><h3 className={smallTitle}>배송 · 교환</h3><table className="w-full"><tbody><Row name="배송비">준비 중</Row>{reserve && <Row name="보내는 날">{reserve}</Row>}<Row name="교환 · 반품">준비 중</Row></tbody></table></div>
         </div>
