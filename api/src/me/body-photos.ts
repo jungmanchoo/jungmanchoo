@@ -188,9 +188,12 @@ async function work() {
   }
 }
 
-/** 줄 끝에 선다. */
+/** 줄 끝에 선다. 한 사람은 한 번만 선다. */
 function enter(given: Omit<Turn, "ahead" | "enteredAt">, maxLine: number) {
   dropLeft();
+  if (line.some(({ userId }) => userId === given.userId)) {
+    throw new HttpException({ code: "PHOTO_IN_QUEUE", message: "먼저 보낸 사진을 재고 있어요. 끝난 뒤에 다시 보내 주세요." }, 409);
+  }
   const turn: Turn = { ...given, ahead: line.length, enteredAt: Date.now() };
   const chars = line.reduce((sum, each) => sum + each.chars, turn.chars);
   if (line.length >= maxLine || chars > MAX_LINE_CHARS) {
@@ -230,10 +233,6 @@ export async function savePhotosInTurn(db: Db, env: Env, userId: string, photos:
 /** docs/api.md 2번의 POST /me/body/photos/queue */
 export async function queuePhotos(db: Db, env: Env, userId: string, photos: PhotoInput): Promise<PhotoQueue> {
   await needBody(db, userId);
-  dropLeft();
-  if (line.some((turn) => turn.userId === userId && turn.seenAt !== undefined)) {
-    throw new HttpException({ code: "PHOTO_IN_QUEUE", message: "먼저 보낸 사진을 재고 있어요. 끝난 뒤에 다시 보내 주세요." }, 409);
-  }
   const finish = (queue: PhotoQueue) => void results.set(userId, { at: Date.now(), queue });
   const run = () => savePhotos(db, env, userId, photos).then(() => {
     finish({ status: "done" });

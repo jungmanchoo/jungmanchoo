@@ -92,7 +92,7 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 | 409 | `BODY_PROFILE_CHANGED` | 재는 동안 키, 몸무게, 나이, 성별이 바뀌어 저장하지 않음 |
 | 413 | `PAYLOAD_TOO_LARGE` | 본문이 5MB를 넘음 |
 | 422 | `PHOTO_NOT_RELIABLE` | 사진으로 치수를 재기 어려움. `details`는 `{ view: null }` |
-| 409 | `PHOTO_IN_QUEUE` | `queue`에만 있음. 먼저 보낸 사진이 아직 줄에 있음 |
+| 409 | `PHOTO_IN_QUEUE` | 먼저 보낸 사진이 아직 줄에 있음. 두 주소 모두 |
 | 429 | `TOO_MANY_REQUESTS` | 줄이 가득 참. `POST /me/body/photos`는 3명, `queue`는 20명이나 사진의 합 4,000만 자 |
 | 503 | `BODY_SERVER_UNAVAILABLE` | 체형 서버에 닿지 못하거나 답의 모양이 틀림 |
 

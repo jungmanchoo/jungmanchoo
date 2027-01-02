@@ -505,6 +505,26 @@ test("답을 기다리는 요청은 한 번에 하나씩 재고, 네 번째는 �
   expect(await postPhotos(everyone[0]!)).toMatchObject({ status: 200 });
 });
 
+test("재는 중에 끊고 또 보내면 어느 주소든 409라서, 다른 두 명의 자리가 남는다", async () => {
+  const [a, b, c] = (await guests(3)) as [Guest, Guest, Guest];
+  const next = holdReplies();
+  const reload = new AbortController();
+  const first = app.ask("POST", "/me/body/photos", { cookie: a.cookie, body: photo, signal: reload.signal }).catch(() => "끊음");
+  await vi.waitFor(() => expect(received).toHaveLength(1));
+  reload.abort();
+  expect(await first).toBe("끊음");
+  // 막지 않으면 답이 오지 않으므로 기다리지 않고 견준다.
+  const again = await Promise.race([postPhotos(a.cookie), new Promise((resolve) => setTimeout(() => resolve("줄에 섬"), 1000))]);
+  expect(again).toMatchObject({ status: 409, body: { code: "PHOTO_IN_QUEUE" } });
+  expect(await queue(a.cookie)).toMatchObject({ status: 409, body: { code: "PHOTO_IN_QUEUE" } });
+
+  const others = [postPhotos(b.cookie), postPhotos(c.cookie)];
+  for (let i = 0; i < 3; i++) await next();
+  expect((await Promise.all(others)).map(({ status }) => status)).toEqual([200, 200]);
+  reply = () => measureReply(["shoulderCm"]);
+  expect((await postPhotos(a.cookie)).status).toBe(200);
+});
+
 test("답을 기다리다 끊으면 바로 줄에서 빠지고, 재는 중에 끊으면 끝까지 재고 저장한다", async () => {
   const [a, left, stays, late] = (await guests(4)) as [Guest, Guest, Guest, Guest];
   const lines = vi.spyOn(Logger.prototype, "log").mockImplementation(() => {});

@@ -111,7 +111,7 @@ D-aws-07부터는 쓰지 않을 때 서버를 멈추는 일이고, [`aws-idle-st
 - 한 것: 시험 환경에서 위의 [V]를 확인하고 지웠습니다. AWS 자원, 앞단, 사진을 줄이는 작업, 로그와 알람, 서버 설치, DB 옮기기의 코드와 옮기는 순서(`deploy/aws/`)를 만들었습니다. (2026-12-31)
 - 연습한 것: AWS에 만들고 DB와 사진을 복사해 새 사이트를 켰습니다. 결과는 [`2026-12-31-aws-rehearsal.md`](../progress/2026-12-31-aws-rehearsal.md)에 있습니다. (2026-12-31)
 - 옮긴 것: 2026-12-31 22:06에 옛 사이트를 닫고 22:09에 새 사이트를 열었습니다. 결과는 [`2026-12-31-aws-moved.md`](../progress/2026-12-31-aws-moved.md)에 있습니다.
-- 체형 서버: 2027-01-01에 켜고 `BODY_SERVER_URL`을 바꿨습니다(#627). 한 명 22.9초, 겹칠 때 뒤 사람 42.3초, 노트북과 치수 차이 0.0cm입니다. 셋이 겹치면 세 번째는 60초에 503입니다. 결과는 [`2027-01-01-deploy-body-aws-on.md`](../progress/2027-01-01-deploy-body-aws-on.md)에 있습니다. [V]
+- 체형 서버: 2027-01-01에 켜고 `BODY_SERVER_URL`을 바꿨습니다(#627). 한 명 22.9초, 겹칠 때 뒤 사람 42.3초, 노트북과 치수 차이 0.0cm입니다. 셋이 겹치면 세 번째는 60초에 503이었고, 2027-01-02에 `api`가 한 명씩 줄을 세우게 고쳤습니다([명세](body-photo-queue.md)). 결과는 [`2027-01-01-deploy-body-aws-on.md`](../progress/2027-01-01-deploy-body-aws-on.md)에 있습니다. [V]
 - 남은 것: 2주 뒤 옛 서버에서 떼껄룩 서비스 제거하기
 - 확인하지 못한 것: 60초에 가까운 답이 CloudFront를 지날 때, 팀원의 권한. [?]
 - ~~정하지 못한 것: 사진 재기를 노트북에서 옮기는 것과 `body-3d` 이미지를 공개하는 것은 무헌과 먼저 이야기합니다.~~ 둘 다 하기로 했습니다(D-aws-07). 이미지에 든 BiRefNet_lite는 MIT, MediaPipe의 관절 모델은 Apache 2.0입니다. [V] (Hugging Face의 모델 카드, [Google의 모델 카드](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf))
