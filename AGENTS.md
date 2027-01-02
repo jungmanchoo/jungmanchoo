@@ -51,6 +51,7 @@ git switch -c feature/짧은-설명 --no-track origin/develop   # 버그는 fix/
 ### 데이터
 - 서버의 응답 모양은 모두 같습니다. 목록은 `{ items, nextCursor, total }`, 오류는 `{ code, message, details }`입니다.
 - 데이터 번호는 UUID, 가격은 원 단위 정수(`39000`), 시간은 UTC로 저장합니다. 쉼표와 "원", 한국 시간은 화면에서 바꿔 보여 줍니다.
+- 크롤링한 해외 옷만 예외로, 가격을 원래 돈의 정수(`480`)로 두고 무슨 돈인지 `products.currency`(`GBP`)에 적습니다. 원화가 아닌 옷은 판매 중으로 바꾸지 않습니다. 팔게 만들 때의 기준은 `docs/api.md` 14번에 있습니다.
 - 모르는 값은 `null`로 둡니다. 0이나 지어낸 값으로 채우지 않습니다. 재고가 `null`이면 품절이 아니라 아직 모르는 것입니다.
 - 쇼핑몰 서버의 주소와 값은 `docs/api.md`가 기준입니다. 화면의 `web/src/api/contract.ts`에는 아직 옛 모양이 남아 있으니(`docs/api.md` 15번) 서버를 만들 때 따르지 않습니다. 값을 바꾸면 둘을 같이 고칩니다.
 - 껄룩이와 주고받는 값은 `web/src/features/clerk/agent-contract.ts`가 기준입니다. 바꾸면 껄룩이 서버와 `docs/api.md` 10번도 같이 고칩니다.

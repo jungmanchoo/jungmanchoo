@@ -72,6 +72,15 @@ test("없는 옷과 아직 팔지 않는 옷은 상세가 404이고 목록에 �
   expect((await ask("/products", { brand: "준비중" })).body).toEqual({ items: [], nextCursor: null, total: 0 });
 });
 
+test("원화가 아닌 옷은 원래 돈으로 저장되지만 판매 중으로 바꿀 수 없다", async () => {
+  const [coat] = await app.shop("해외가게", [{ status: "review", listedAt: null, price: 480, currency: "GBP" }]);
+  expect(coat).toMatchObject({ price: 480, currency: "GBP" });
+  await expect(app.db.product.update({ where: { id: coat.id }, data: { status: "selling", listedAt: new Date() } })).rejects.toThrow("products_currency");
+  await expect(app.shop("돈이름가게", [{ currency: "파운드", status: "review" }])).rejects.toThrow("products_currency");
+  const [shirt] = await app.shop("원화가게", [{}]);
+  expect(shirt).toMatchObject({ status: "selling", currency: "KRW" });
+});
+
 test("팔린 수는 취소한 주문을 빼고, 후기가 여러 개여도 부풀지 않는다", async () => {
   const [shirt] = await shop("집계가게", [{}]);
   await buy(shirt.id, 2, { stars: 5 });
