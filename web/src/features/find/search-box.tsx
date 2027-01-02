@@ -19,12 +19,12 @@ function Matched({ text, word }: { text: string; word: string }) {
   return at < 0 ? text : <>{text.slice(0, at)}<b className="text-alert">{text.slice(at, at + word.length)}</b>{text.slice(at + word.length)}</>;
 }
 
-/** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 인기 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. */
-export function SearchBox() {
+/** 위쪽 검색창. 누르면 최근 검색어, 추천 키워드, 인기 검색어가 열리고, 적는 동안 상품과 브랜드를 보여 준다. v2는 새 디자인의 모양과 주소를 쓴다. 원래 주소로 옮기면 지운다. */
+export function SearchBox({ v2 }: { v2?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const path = usePathname();
-  const search = path === "/search" ? params.get("q") ?? "" : "";
+  const search = path === (v2 ? "/v2" : "/search") ? params.get("q") ?? "" : "";
   const { searches, counted, put } = useLife();
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -44,7 +44,11 @@ export function SearchBox() {
     setIsOpen(false);
     setText(word);
     if (word) put({ searches: [word, ...searches.filter((item) => item !== word)].slice(0, 5) });
-    router.push(word ? `/search?q=${encodeURIComponent(word)}` : "/list/all");
+    const q = encodeURIComponent(word);
+    // 검색을 닫으면 보던 탭으로 돌아가게 탭도 주소에 남긴다.
+    const tab = params.get("tab");
+    if (v2) router.push(word ? `/v2?q=${q}${tab ? `&tab=${encodeURIComponent(tab)}` : ""}` : "/v2?tab=all", { scroll: false });
+    else router.push(word ? `/search?q=${q}` : "/list/all");
   };
   /** 직접 적어서 찾은 말만 센다. 추천 키워드나 순위를 누른 것까지 세면 이미 보이는 말만 계속 올라간다. 누른 말이 검색창에 채워진 채로 Enter를 눌러도 세지 않는다. */
   const count = (word: string) => {
@@ -60,14 +64,14 @@ export function SearchBox() {
   const row = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-stone-100";
 
   return (
-    <form role="search" className="relative order-last w-full md:order-none md:max-w-xl md:flex-1"
+    <form role="search" className={`relative w-full ${v2 ? "" : "order-last md:order-none md:max-w-xl md:flex-1"}`}
       onFocus={() => setIsOpen(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
       onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)} onSubmit={(event) => { event.preventDefault(); if (typed !== search) count(typed); go(typed); }}>
-      <div className="flex h-12 items-center rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun">
+      <div className={`flex items-center ${v2 ? "h-11 flex-row-reverse rounded-[10px] border border-[#8b847c] pl-1 pr-3 focus-within:border-ink lg:h-[46px]" : "h-12 rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun"}`}>
         <label htmlFor="site-search" className="sr-only">상품 검색</label>
-        <input id="site-search" autoComplete="off" value={text} onChange={(event) => { setText(event.target.value); setIsOpen(true); }} placeholder="니트, 데님, 브랜드 이름" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-500" />
+        <input id="site-search" autoComplete="off" value={text} onChange={(event) => { setText(event.target.value); setIsOpen(true); }} placeholder={v2 ? "상품 검색" : "니트, 데님, 브랜드 이름"} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-500" />
         {shows.photoSearch && <Link href="/photo" aria-label="사진으로 찾기" className="press grid size-10 place-items-center rounded-full hover:bg-stone-100"><Camera size={22} /></Link>}
-        <button type="submit" aria-label="검색" className="grid size-10 place-items-center rounded-full hover:bg-stone-100"><Search size={21} strokeWidth={2.4} /></button>
+        <button type="submit" aria-label="검색" className="grid size-10 place-items-center rounded-full hover:bg-stone-100"><Search size={21} strokeWidth={v2 ? 1.8 : 2.4} /></button>
       </div>
       {isOpen && (!typed || brands.length + names.length > 0) && (
         // Safari는 단추를 눌러도 포커스를 주지 않아서, 상자가 포커스를 받아야 고르기 전에 닫히지 않는다.

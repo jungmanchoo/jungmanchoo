@@ -80,6 +80,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
     document.addEventListener("touchstart", listen, { passive: true });
     return () => document.removeEventListener("touchstart", listen);
   }, []);
+  // 새 디자인은 자기 틀을 쓴다(features/v2/shell.tsx). 모든 화면을 옮기면 이 틀을 지운다.
+  if (path === "/v2" || path.startsWith("/v2/")) return ready ? children : null;
   // 카드를 눌러 상품 화면에 오면 사진이 먼저 자리를 잡고 나머지는 뒤이어 나타난다(globals.css의 after-photo).
   const page = <main key={path} className="enter flex-1">{ready ? children : null}</main>;
   // 로그인이나 가입을 마치면 보던 화면으로 돌아온다. 두 화면을 오갈 때는 처음에 보던 곳을 그대로 둔다. 검색어와 거르기도 함께 기억한다.

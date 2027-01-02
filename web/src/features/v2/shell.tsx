@@ -1,0 +1,127 @@
+"use client";
+import { ChevronRight, UserRound, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useCart } from "@/api/queries";
+import { useMyName, useShop } from "@/features/shell/shop-store";
+import { Logo } from "@/features/shell/site-shell";
+import { Icon } from "./icon";
+import { Notice, tellUnready } from "./notice";
+
+/** href가 없으면 아직 없는 화면이라 "준비 중"을 알린다. 새 화면을 만들면 지금 사이트의 주소를 /v2 주소로 바꾼다(docs/specs/web-v2.md). */
+const places = [
+  { label: "홈", icon: "home", href: "/v2" },
+  { label: "채팅", icon: "chat", unready: "채팅은" },
+  { label: "내 옷장", icon: "closet", href: "/closet" },
+  { label: "내 스타일", icon: "style", href: "/report" },
+  { label: "룩로그", icon: "looklog", unready: "룩로그는", badge: "준비 중" },
+] as const;
+
+const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-ink/6 aria-[current]:bg-ink aria-[current]:text-white";
+
+function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
+  const path = usePathname();
+  const inside = <><Icon name={place.icon} /><span className={folded ? "sr-only" : "whitespace-nowrap"}>{place.label}</span>{"badge" in place && !folded && <span className="ml-auto rounded-full bg-ink/8 px-2 text-[13px] leading-6">{place.badge}</span>}</>;
+  const style = `${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"} ${className}`;
+  return "href" in place
+    ? <Link href={place.href} title={folded ? place.label : undefined} aria-current={path === place.href ? "page" : undefined} className={`press ${style}`}>{inside}</Link>
+    : <button type="button" title={folded ? place.label : undefined} onClick={() => tellUnready(place.unready)} className={style}>{inside}</button>;
+}
+
+const useCartCount = () => useCart().data?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+
+/** 로그인을 마치면 보던 화면으로 돌아온다. */
+function LoginLink({ className = "" }: { className?: string }) {
+  const setShop = useShop((state) => state.set);
+  return <Link href="/login" onClick={() => setShop({ returnTo: window.location.pathname + window.location.search })} className={`press flex items-center justify-center rounded-[10px] bg-ink font-bold text-white ${className}`}>로그인 / 회원가입</Link>;
+}
+
+/** 손님의 사진을 받는 곳이 없어서 이름의 첫 글자를 보여 준다. */
+const Face = ({ name }: { name: string | null }) => <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full font-bold ${name ? "bg-sun" : "bg-ink/6"}`}>{name ? name[0] : <UserRound size={20} />}</span>;
+
+function SideMenu() {
+  const [folded, setFolded] = useState(false);
+  const name = useMyName();
+  const cartCount = useCartCount();
+  const line = <hr className="mx-3 my-3 border-ink/12" />;
+  return (
+    <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-ink/12 px-3.5 pb-4 pt-5.5 max-lg:hidden ${folded ? "w-[77px]" : "w-[241px]"}`}>
+      <div className={`mb-6 flex h-10 shrink-0 items-center ${folded ? "justify-center" : "justify-between pl-2.5"}`}>
+        {!folded && <Logo href="/v2" />}
+        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => setFolded(!folded)} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
+      </div>
+      <nav aria-label="메뉴">
+        {places.slice(0, 2).map((place) => <PlaceItem key={place.label} place={place} folded={folded} className="h-12" />)}
+        {line}
+        {places.slice(2).map((place) => <PlaceItem key={place.label} place={place} folded={folded} className="h-12" />)}
+        {line}
+        <Link href="/cart" title={folded ? "장바구니" : undefined} className={`press relative h-12 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"}`}>
+          <Icon name="bag" /><span className={folded ? "sr-only" : ""}>장바구니</span>
+          {cartCount > 0 && <span className={`grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-[15px] leading-none text-white ${folded ? "absolute right-0 top-0 scale-75" : "ml-auto"}`}>{cartCount}</span>}
+        </Link>
+      </nav>
+      <div className="mt-auto border-t border-ink/12 pt-3.5">
+        {name || folded
+          ? <Link href={name ? "/me" : "/login"} aria-label={name ? "마이페이지" : "로그인 / 회원가입"} className={`press flex items-center gap-3 rounded-[10px] ${folded ? "justify-center" : "px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate font-medium">{name}</span><Icon name="more" className="size-5" /></>}</Link>
+          : <LoginLink className="mx-2 h-12.5" />}
+      </div>
+    </aside>
+  );
+}
+
+function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const name = useMyName();
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
+  return (
+    <dialog ref={dialog} aria-label="메뉴" onClose={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      className="phone-menu m-0 h-dvh max-h-none w-[min(332px,86vw)] max-w-none rounded-r-[20px] bg-white text-ink transition-transform duration-[280ms] ease-out motion-reduce:transition-none backdrop:bg-black/50 open:translate-x-0 starting:open:-translate-x-full">
+      <div className="flex h-full flex-col overflow-y-auto px-3.5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3.5">
+        <div className="mb-7 flex h-11 shrink-0 items-center justify-between pl-2.5"><Logo href="/v2" /><button type="button" aria-label="메뉴 닫기" onClick={onClose} className="grid size-11 place-items-center"><X size={24} /></button></div>
+        {/* 지금 있는 화면을 눌러도 닫히게, 주소가 아니라 누른 것을 보고 닫는다. */}
+        <nav aria-label="메뉴" onClick={onClose}>{places.map((place) => <PlaceItem key={place.label} place={place} className="h-13.5" />)}</nav>
+        <div className="mt-auto border-t border-ink/12 pt-3.5">
+          {!name && <LoginLink className="mb-3 h-12.5" />}
+          <Link href="/me" className="press flex items-center gap-3 rounded-[10px] px-2"><Face name={name} /><span className="font-medium">마이페이지</span><ChevronRight size={20} className="ml-auto" /></Link>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function TopBar() {
+  const [isOpen, setIsOpen] = useState(false);
+  const cartCount = useCartCount();
+  return (
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-ink/12 bg-white px-1.5 lg:hidden">
+      <button type="button" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setIsOpen(true)} className="grid size-11 place-items-center"><Icon name="menu" className="size-[25px]" /></button>
+      <Logo href="/v2" />
+      <Link href="/cart" aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="press relative grid size-11 place-items-center">
+        <Icon name="bag" className="size-[25px]" />
+        {cartCount > 0 && <span className="absolute right-0 top-px grid h-[21px] min-w-[21px] place-items-center rounded-full bg-ink px-1 text-[13px] font-medium leading-none text-white">{cartCount}</span>}
+      </Link>
+      <PhoneMenu open={isOpen} onClose={() => setIsOpen(false)} />
+    </header>
+  );
+}
+
+const ChatButton = () => (
+  <button type="button" onClick={() => tellUnready("AI 채팅은")} className="fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]">
+    <span className="relative size-10 overflow-hidden rounded-full bg-sun lg:size-11"><img src="/v2/photos/clerk.webp" alt="" className="absolute left-[-66%] top-[-7%] w-[248%] max-w-none" /></span>AI 채팅
+  </button>
+);
+
+/** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
+export const V2Shell = ({ children }: { children: ReactNode }) => (
+  <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
+    <SideMenu />
+    <TopBar />
+    <main className="min-w-0 flex-1">{children}</main>
+    <ChatButton />
+    <Notice />
+  </div>
+);

@@ -70,6 +70,8 @@
   .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 640px; margin: 0 auto; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: #fff; color: inherit; }
   .sheet[open] { animation: rise 0.36s cubic-bezier(0.2, 0.9, 0.2, 1); }
   .sheet::backdrop { background: rgb(0 0 0 / 0.45); }
+  /* 새 디자인의 휴대폰 메뉴가 열린 동안 뒤 화면을 멈춘다. 넓은 화면에서는 메뉴가 보이지 않으니 멈추지 않는다. */
+  @media (width < 64rem) { html:has(.phone-menu[open]) { overflow: hidden; scrollbar-gutter: stable; } }
 }
 
 @keyframes enter { from { opacity: 0; translate: 0 14px; } }
