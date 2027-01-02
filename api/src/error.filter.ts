@@ -5,7 +5,7 @@ export type ErrorBody = { code: string; message: string; details?: unknown };
 
 const codeOf = (status: number) => HttpStatus[status] ?? "ERROR";
 
-function describe(error: unknown): { status: number; body: ErrorBody } {
+export function describe(error: unknown): { status: number; body: ErrorBody } {
   if (error instanceof HttpException) {
     const status = error.getStatus();
     const given = error.getResponse();

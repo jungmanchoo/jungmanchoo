@@ -55,6 +55,8 @@ GET   /me                                                Me
 PATCH /me              { name?, taste?, personalized? }  Me
 PUT   /me/body         BodyProfileInput                  BodyProfile
 POST  /me/body/photos  { front, side }                   BodyProfile
+POST  /me/body/photos/queue  { front, side }             PhotoQueue (202)
+GET   /me/body/photos/queue                              PhotoQueue
 GET   /me/body/model                                     BodyModel
 GET   /me/settings                                       Settings
 PATCH /me/settings     Settings에서 바꿀 칸만              Settings
@@ -77,9 +79,10 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 - `photo_only`에 저장된 `info`가 지금과 다르거나 저장된 값이 읽히지 않으면 답의 `photoOnly`는 셋 다 `null`입니다. 사진을 보낸 적이 없어도 셋 다 `null`입니다.
 - 본문은 5MB까지 받습니다. 화면이 사진의 긴 쪽을 1600px로 줄여 보냅니다. `front`와 `side`는 base64나 data URL이고 빈 문자열이면 400입니다.
 - 체형 서버의 400, 413, 422는 그 상태와 `code`, `message`, `details`를 그대로 답합니다. 사진의 문제와 키, 나이 같은 범위는 11번에 있습니다.
-- 체형 서버에 닿지 못하거나 60초 안에 답이 없으면 503 `BODY_SERVER_UNAVAILABLE`입니다. 400, 413, 422가 아닌 다른 상태나 답의 모양이 틀려도 503입니다. 이때 까닭만 `unreachable`, `bad_status`, `bad_shape` 가운데 하나로 로그에 `warn`을 남기고 치수와 사진은 남기지 않습니다.
+- 체형 서버에 닿지 못하거나 차례가 된 뒤 60초 안에 답이 없으면 503 `BODY_SERVER_UNAVAILABLE`입니다. 400, 413, 422가 아닌 다른 상태나 답의 모양이 틀려도 503입니다. 이때 까닭만 `unreachable`, `bad_status`, `bad_shape` 가운데 하나로 로그에 `warn`을 남기고 치수와 사진은 남기지 않습니다.
 - 사진은 저장하지 않습니다. 사진과 치수는 로그에 남기지 않습니다.
-- 동시에 체형 서버의 답을 기다리는 요청은 5개까지 받습니다. 넘으면 429 `TOO_MANY_REQUESTS`입니다.
+- 사진은 온 순서대로 한 명씩 잽니다. `POST /me/body/photos`는 차례를 기다려 다 잰 뒤에 답하고, 재는 사람까지 줄에 셋이 있으면 바로 429 `TOO_MANY_REQUESTS`입니다.
+- `POST /me/body/photos/queue`는 줄에 넣고 바로 202를 답합니다. 화면이 2초마다 `GET /me/body/photos/queue`로 앞에 몇 명이 있는지 확인합니다. 줄에는 20명까지 서고, 2분 동안 확인하지 않으면 빠집니다. 재다가 생긴 오류는 `failed`의 `error`로 옵니다. 화면에 붙이는 순서와 로그에 남기는 것은 [`specs/body-photo-queue.md`](specs/body-photo-queue.md)에 있습니다.
 
 | 상태 | code | 언제 |
 |---|---|---|
@@ -89,7 +92,8 @@ PATCH /me/settings     Settings에서 바꿀 칸만              Settings
 | 409 | `BODY_PROFILE_CHANGED` | 재는 동안 키, 몸무게, 나이, 성별이 바뀌어 저장하지 않음 |
 | 413 | `PAYLOAD_TOO_LARGE` | 본문이 5MB를 넘음 |
 | 422 | `PHOTO_NOT_RELIABLE` | 사진으로 치수를 재기 어려움. `details`는 `{ view: null }` |
-| 429 | `TOO_MANY_REQUESTS` | 체형 서버의 답을 기다리는 요청이 5개를 넘음 |
+| 409 | `PHOTO_IN_QUEUE` | `queue`에만 있음. 먼저 보낸 사진이 아직 줄에 있음 |
+| 429 | `TOO_MANY_REQUESTS` | 줄이 가득 참. `POST /me/body/photos`는 3명, `queue`는 20명이나 사진의 합 4,000만 자 |
 | 503 | `BODY_SERVER_UNAVAILABLE` | 체형 서버에 닿지 못하거나 답의 모양이 틀림 |
 
 ```ts
@@ -128,6 +132,12 @@ type BodyProfile = BodyProfileInput & {
   };
   updatedAt: string;
 };
+type PhotoQueue =
+  | { status: "none" }                                        // 줄에 없음. 서버를 다시 켜도 줄이 사라짐
+  | { status: "waiting"; ahead: number; secondsLeft: number } // 앞에 있는 사람 수(재고 있는 사람도 셈)와 결과까지 남은 시간의 어림
+  | { status: "measuring"; ahead: 0; secondsLeft: number }
+  | { status: "done" }                                        // 저장함. GET /me로 새 치수를 받음
+  | { status: "failed"; error: ApiError };                    // done과 failed는 10분 동안 나옴
 
 type Settings = {
   payWay: PayWay;
