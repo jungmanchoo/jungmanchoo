@@ -87,7 +87,7 @@ export function KindBar({ tab, q }: { tab?: Tab; q: string }) {
   const style = "flex h-full items-center whitespace-nowrap border-b-4 border-transparent pt-1 font-medium text-[#5c5650] hover:border-ink/20 aria-[current]:border-ink aria-[current]:font-bold aria-[current]:text-ink lg:text-[17px]";
   const link = (label: string, href: string, on: boolean) => <li key={label}><Link href={href} scroll={false} onClick={() => setIsFinding(false)} aria-current={on ? "page" : undefined} className={style}>{label}</Link></li>;
   return (
-    <div ref={bar} className={`flex items-center border-b border-ink/12 lg:h-18 lg:px-10 ${findsHere ? "h-17 px-4" : "h-14"}`}>
+    <div ref={bar} className={`flex h-14 items-center border-b border-ink/12 lg:h-18 lg:px-10 ${findsHere ? "px-4" : ""}`}>
       <nav aria-label="옷 종류" className={`no-bar h-full min-w-0 overflow-x-auto max-lg:flex-1 max-lg:pl-4 lg:mr-auto lg:shrink-0 ${findsHere ? "max-lg:hidden" : ""}`}>
         <ul className="flex h-full gap-[17px] lg:gap-[30px]">
           {link("추천", "/v2", !tab && !q)}

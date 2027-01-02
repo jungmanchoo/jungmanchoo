@@ -65,7 +65,7 @@ export function SearchBox({ v2 }: { v2?: boolean }) {
     <form role="search" className={`relative w-full ${v2 ? "" : "order-last md:order-none md:max-w-xl md:flex-1"}`}
       onFocus={() => setIsOpen(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
       onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)} onSubmit={(event) => { event.preventDefault(); if (typed !== search) count(typed); go(typed); }}>
-      <div className={`flex items-center ${v2 ? "h-13 flex-row-reverse rounded-[10px] border border-[#8b847c] pl-1 pr-3 focus-within:border-ink lg:h-[46px]" : "h-12 rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun"}`}>
+      <div className={`flex items-center ${v2 ? "h-11 flex-row-reverse rounded-[10px] border border-[#8b847c] pl-1 pr-3 focus-within:border-ink lg:h-[46px]" : "h-12 rounded-full border-2 border-ink pl-5 pr-1 focus-within:ring-4 focus-within:ring-sun"}`}>
         <label htmlFor="site-search" className="sr-only">상품 검색</label>
         <input id="site-search" autoComplete="off" value={text} onChange={(event) => { setText(event.target.value); setIsOpen(true); }} placeholder={v2 ? "상품 검색" : "니트, 데님, 브랜드 이름"} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-500" />
         {shows.photoSearch && <Link href="/photo" aria-label="사진으로 찾기" className="press grid size-10 place-items-center rounded-full hover:bg-stone-100"><Camera size={22} /></Link>}
