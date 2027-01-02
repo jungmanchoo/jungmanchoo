@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ChevronRight, UserRound, X } from "lucide-react";
+import { ArrowLeft, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { ChatWindow } from "./chat-window";
 import { Clerk } from "./clerk";
 import { Icon } from "./icon";
 import { Notice, tellUnready } from "./notice";
+import { useMeSample } from "./sample-me";
 
 const places = [
   { label: "홈", icon: "home", href: "/v2" },
@@ -26,8 +27,8 @@ const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-
 
 const isChat = (path: string) => path === "/v2/chat" || path.startsWith("/v2/chat/");
 const isProduct = (path: string) => path.startsWith("/v2/products/");
-/** 장바구니, 주문, 주문 완료는 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추를 두지 않는다. */
-const isOrdering = (path: string) => ["/v2/cart", "/v2/checkout", "/v2/orders/"].some((start) => path.startsWith(start));
+/** 장바구니, 주문, 주문 완료, 마이페이지는 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추를 두지 않는다. */
+const isOrdering = (path: string) => ["/v2/cart", "/v2/checkout", "/v2/orders/", "/v2/me"].some((start) => path.startsWith(start));
 /** 로그인, 가입과 가입한 뒤의 화면도 위쪽 줄을 그 화면에서 그리고 AI 채팅 단추를 두지 않는다. */
 const isAccount = (path: string) => path === "/v2/login" || path.startsWith("/v2/join");
 /** 내 스타일과 그 안의 리포트. 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추와 창을 띄우지 않는다. 리포트의 넘기는 단추를 가리기 때문이다. */
@@ -44,19 +45,20 @@ function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[n
   return <Link href={place.href} title={folded ? place.label : undefined} aria-current={isHere(path, place.href) ? "page" : undefined} className={`press ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"} ${className}`}>{inside}</Link>;
 }
 
-/** 임시: 새 마이페이지를 만들면 링크로 바꾼다. */
-const tellMe = () => tellUnready("마이페이지는");
-
 const useCartCount = () => useCart().data?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
-/** 로그인을 마치면 보던 화면으로 돌아온다. */
-function LoginLink({ className = "" }: { className?: string }) {
-  const setShop = useShop((state) => state.set);
-  return <Link href="/login" onClick={() => setShop({ returnTo: window.location.pathname + window.location.search })} className={`press flex items-center justify-center rounded-[10px] bg-ink font-bold text-white ${className}`}>로그인 / 회원가입</Link>;
+/** 로그인을 마치면 보던 화면으로 돌아온다. 로그인이나 가입 화면에서 눌렀으면 그 전에 보던 화면을 그대로 둔다. */
+const rememberPage = () => { const { pathname, search } = window.location; if (!isAccount(pathname)) useShop.getState().set({ returnTo: pathname + search }); };
+export function LoginLink({ className = "rounded-[10px] bg-ink text-white" }: { className?: string }) {
+  return <Link href="/v2/login" onClick={rememberPage} className={`press flex items-center justify-center font-bold ${className}`}>로그인 / 회원가입</Link>;
 }
 
-/** 손님의 사진을 받는 곳이 없어서 이름의 첫 글자를 보여 준다. */
-const Face = ({ name }: { name: string | null }) => <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full font-bold ${name ? "bg-sun" : "bg-ink/6"}`}>{name ? name[0] : <UserRound size={20} />}</span>;
+/** 손님의 사진을 받는 곳이 없어서 이름의 첫 글자를 보여 준다. 마이페이지에서 기본 이미지로 바꾸면 껄룩이가 나온다. */
+export function Face({ name, size = "size-10" }: { name: string | null; size?: string }) {
+  const isBasic = useMeSample((state) => state.isBasicFace);
+  if (name && isBasic) return <Clerk className={size} />;
+  return <span aria-hidden className={`grid ${size} shrink-0 place-items-center rounded-full font-bold ${name ? "bg-sun" : "bg-ink/6"}`}>{name ? name[0] : <UserRound size={20} />}</span>;
+}
 
 /** 손님이 메뉴를 접거나 편 것. 화면을 옮기거나 새로고침해도 이어진다. */
 const useMenu = create<{ folded: boolean }>()(persist((): { folded: boolean } => ({ folded: false }), { name: "v2-menu", storage: createJSONStorage(() => localStorage) }));
@@ -90,15 +92,16 @@ function SideMenu() {
         </Link>
       </nav>
       <div className="mt-auto border-t border-ink/12 pt-3.5">
-        {name ? <button type="button" aria-label="마이페이지" onClick={tellMe} className={`flex w-full items-center gap-3 rounded-[10px] text-left ${folded ? "justify-center" : "px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate font-medium">{name}</span><Icon name="more" className="size-5" /></>}</button>
-          : folded ? <Link href="/login" aria-label="로그인 / 회원가입" className="press flex justify-center rounded-[10px]"><Face name={name} /></Link>
-          : <LoginLink className="mx-2 h-12.5" />}
+        {name ? <Link href="/v2/me" aria-label="마이페이지" aria-current={path === "/v2/me" ? "page" : undefined} className={`press py-1.5 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-2"}`}><Face name={name} />{!folded && <span className="min-w-0 flex-1 truncate">{name}</span>}</Link>
+          : folded ? <Link href="/v2/login" onClick={rememberPage} aria-label="로그인 / 회원가입" className="press flex justify-center rounded-[10px]"><Face name={name} /></Link>
+          : <LoginLink className="mx-2 h-12.5 rounded-[10px] bg-ink text-white" />}
       </div>
     </aside>
   );
 }
 
 function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const path = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const name = useMyName();
   useEffect(() => {
@@ -113,8 +116,8 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
         {/* 지금 있는 화면을 눌러도 닫히게, 주소가 아니라 누른 것을 보고 닫는다. */}
         <nav aria-label="메뉴" onClick={onClose}>{places.map((place) => <PlaceItem key={place.label} place={place} className="h-13.5" />)}</nav>
         <div className="mt-auto border-t border-ink/12 pt-3.5">
-          {!name && <LoginLink className="mb-3 h-12.5" />}
-          <button type="button" onClick={() => { onClose(); tellMe(); }} className="flex w-full items-center gap-3 rounded-[10px] px-2"><Face name={name} /><span className="font-medium">마이페이지</span><ChevronRight size={20} className="ml-auto" /></button>
+          {!name && <LoginLink className="mb-3 h-12.5 rounded-[10px] bg-ink text-white" />}
+          <Link href="/v2/me" onClick={onClose} aria-current={path === "/v2/me" ? "page" : undefined} className={`press gap-3 px-2 py-1.5 ${itemStyle}`}><Face name={name} /><span>마이페이지</span></Link>
         </div>
       </div>
     </dialog>
@@ -163,7 +166,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
   const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path) || isAccount(path), inStyle = isStyle(path) || path.startsWith("/v2/looklog/");
   useSkipClosedChat();
   const isChatOpen = useChatWindow((state) => state.isOpen);
-  // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
+  // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있고, 창이 단추를 가리는 화면에서만 숨긴다.
   useEffect(() => { if (inChat || !matchMedia("(min-width: 1024px)").matches) useChatWindow.setState({ isOpen: false }); }, [path, inChat]);
   // 옷장은 화면을 모두 쓰고, 메뉴 대신 나가기 단추가 있다. 껄룩이와의 대화도 옷장 안에 따로 있어서 AI 채팅 창을 띄우지 않는다.
   if (path === "/v2/closet") return <div className="text-ink [--color-ink:#17130f] [--color-sun:#ffd23f]"><main>{children}</main><Notice /></div>;
@@ -173,7 +176,7 @@ export function V2Shell({ children }: { children: ReactNode }) {
       {!inChat && !inProduct && !inOrder && !inStyle && !isLooklog(path) && !isOutfit(path) && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
       {!inChat && !inOrder && !inStyle && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
-      {!inChat && !inStyle && isChatOpen && <ChatWindow />}
+      {!inChat && !inOrder && !inStyle && isChatOpen && <ChatWindow />}
       <Notice />
     </div>
   );
