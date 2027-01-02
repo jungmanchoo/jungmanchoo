@@ -2,11 +2,13 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useProductList } from "@/api/queries";
 import type { Product } from "@/features/catalog/catalog-types";
 import { SearchBox } from "@/features/find/search-box";
 import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
+import { AskBox } from "./ask-box";
+import { newChat } from "./chat-store";
 import { Icon } from "./icon";
 import { type Tab, tabs } from "./list-query";
 import { tellUnready } from "./notice";
@@ -40,7 +42,7 @@ function Person({ figure: { src, shadow, at, shadowAt }, className = "", style }
   );
 }
 
-const questions = [
+export const questions = [
   { text: "소개팅 첫인상 좋게", photo: "chip-date" },
   { text: "커플룩인데 티 안 나게", photo: "chip-couple" },
   { text: "면접 때 단정해 보이고 싶어", photo: "chip-interview" },
@@ -48,29 +50,23 @@ const questions = [
 /** 피그마에서 홈의 큰 그림은 너비 1199, 높이 600이다. */
 const HERO = { w: 1199, h: 600 };
 
-export function HeroPart({ hero }: { hero: Hero }) {
-  const ask = (event?: FormEvent) => { event?.preventDefault(); tellUnready("AI 채팅은"); };
-  const side = "bottom-0 max-xl:hidden";
+/** isChat은 채팅 화면에서 높이를 꽉 채운 모양이다. 물어보면 새 대화가 열린다. */
+export function HeroPart({ hero, isChat, hasQuestions = true }: { hero: Hero; isChat?: boolean; hasQuestions?: boolean }) {
+  const router = useRouter();
+  const ask = (text: string) => router.push(newChat(text));
+  const side = `bottom-0 ${isChat ? "@max-[950px]:hidden" : "max-xl:hidden"}`;
   return (
-    <section className={`relative h-[460px] overflow-hidden bg-cover bg-center px-4 pt-14 lg:h-[600px] lg:px-10 lg:pt-[160px] ${hero.light ? "text-white" : ""}`} style={{ backgroundImage: `url(${hero.backdrop})` }}>
+    <section className={`relative overflow-hidden bg-cover bg-center px-4 lg:px-10 ${isChat ? "@container flex h-dvh flex-col justify-center" : "h-[460px] pt-14 lg:h-[600px] lg:pt-[160px]"} ${hero.light ? "text-white" : ""}`} style={{ backgroundImage: `url(${hero.backdrop})` }}>
       <Person figure={hero.left} className={side} style={{ height: hero.left.at.h, left: hero.left.at.x }} />
       <Person figure={hero.right} className={side} style={{ height: hero.right.at.h, right: HERO.w - hero.right.at.x - hero.right.at.w }} />
       <Person figure={hero.right} className="top-[288px] lg:hidden" style={{ height: hero.phone.height, right: hero.phone.right }} />
-      <div className="relative lg:mx-auto lg:max-w-[650px]">
+      <div className="relative w-full lg:mx-auto lg:max-w-[650px]">
         <h1 className="text-[28px] font-bold leading-[1.28] tracking-[-0.05em] lg:text-center lg:text-[45px] lg:leading-[1.27]">{hero.lines[0]}<br />{hero.lines[1]}</h1>
-        <form onSubmit={ask} className="mt-5 flex h-15 items-center rounded-[14px] bg-white px-[7px] text-ink shadow-[0_18px_44px_#0000002e] lg:mt-7 lg:h-17 lg:rounded-2xl lg:px-[11px]">
-          <button type="button" aria-label="사진 더하기" onClick={() => tellUnready("사진으로 묻기는")} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-ink/6"><Icon name="plus" /></button>
-          {/* 안내 문구가 화면 너비에 따라 달라서 placeholder 대신 글자를 겹친다. */}
-          <label className="relative flex h-full min-w-0 flex-1 items-center lg:text-[17px]">
-            <input aria-label="AI에게 물어보기" placeholder=" " className="peer size-full px-1 outline-none lg:px-2" />
-            <span aria-hidden className="pointer-events-none absolute left-1 hidden whitespace-nowrap text-[#5c5650] peer-placeholder-shown:block lg:left-2">AI에게 <span className="lg:hidden">물어보세요</span><span className="max-lg:hidden">상황, 스타일, 가격대를 말해보세요</span></span>
-          </label>
-          <button type="button" aria-label="말로 하기" onClick={() => tellUnready("말로 묻기는")} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-ink/6 lg:hidden"><Icon name="mic" /></button>
-          <button type="submit" aria-label="보내기" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white lg:size-[46px]"><Icon name="send" /></button>
-        </form>
-        <ul className="mt-3.5 flex flex-wrap gap-2 text-ink lg:mt-4 lg:justify-center lg:gap-2.5">
-          {questions.map(({ text, photo }) => <li key={text}><button type="button" onClick={() => ask()} className="flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[15px] font-medium tracking-[-0.03em] shadow-[0_6px_18px_#0000001f] lg:h-12 lg:rounded-[10px] lg:pl-[7px] lg:pr-4"><img src={`/v2/photos/${photo}.webp`} alt="" className="size-[38px] rounded-md object-cover max-lg:hidden" />{text}</button></li>)}
-        </ul>
+        <AskBox label="AI에게 물어보기" onAsk={ask} canAttach hint={<>AI에게 <span className="lg:hidden">물어보세요</span><span className="max-lg:hidden">상황, 스타일, 가격대를 말해보세요</span></>}
+          className="mt-5 h-15 rounded-[14px] shadow-[0_18px_44px_#0000002e] lg:mt-7 lg:h-17 lg:rounded-2xl lg:px-[11px]" />
+        {hasQuestions && <ul className="mt-3.5 flex flex-wrap gap-2 text-ink lg:mt-4 lg:justify-center lg:gap-2.5">
+          {questions.map(({ text, photo }) => <li key={text}><Link href={newChat(text)} className="press flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[15px] font-medium tracking-[-0.03em] shadow-[0_6px_18px_#0000001f] lg:h-12 lg:rounded-[10px] lg:pl-[7px] lg:pr-4"><img src={`/v2/photos/${photo}.webp`} alt="" className="size-[38px] rounded-md object-cover max-lg:hidden" />{text}</Link></li>)}
+        </ul>}
       </div>
     </section>
   );

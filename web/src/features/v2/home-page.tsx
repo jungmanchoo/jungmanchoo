@@ -22,16 +22,20 @@ function Recommended({ home }: { home: HomeSample }) {
   );
 }
 
+/** 손님에 따라 고른 홈의 예시. 맞춤 추천을 끈 손님에게는 취향으로 고른 것을 보여 주지 않는다. */
+export function useHomeSample() {
+  const name = useMyName();
+  const taste = useLife((state) => state.taste);
+  const personalized = useShop((state) => state.personalized);
+  return !name ? guestHome : taste && personalized ? testedHome(name) : memberHome(name);
+}
+
 /** 큰 그림과 탭은 그대로 두고, 탭이나 검색에 따라 아래만 바꾼다. */
 export function HomePage() {
   const params = useSearchParams();
   const tab = tabOf(params);
   const q = params.get("q")?.trim() ?? "";
-  const name = useMyName();
-  const taste = useLife((state) => state.taste);
-  const personalized = useShop((state) => state.personalized);
-  // 맞춤 추천을 끈 손님에게는 취향으로 고른 것을 보여 주지 않는다.
-  const home = !name ? guestHome : taste && personalized ? testedHome(name) : memberHome(name);
+  const home = useHomeSample();
   return (
     <div className="pb-28 lg:pb-30">
       <HeroPart hero={home.hero} />
