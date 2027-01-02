@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { Product } from "@/features/catalog/catalog-types";
+import type { Product, ProductColor } from "@/features/catalog/catalog-types";
 import { ProductPicture, useWishPress } from "@/features/catalog/product-card";
 import { openProduct } from "@/features/catalog/products";
 import { won } from "@/features/catalog/sample-products";
@@ -28,7 +28,7 @@ const openCard = (product: Product) => {
 
 export const ProductLink = ({ product, className, children }: { product: Product; className: string; children: React.ReactNode }) => <Link href={`/v2/products/${product.id}`} onNavigate={() => openCard(product)} className={`press-card ${className}`}>{children}</Link>;
 
-export const Photo = ({ product, className }: { product: Product; className: string }) => <span className={`block overflow-hidden bg-[#f2f2f2] ${className}`}><ProductPicture product={product} className="size-full object-cover!" /></span>;
+export const Photo = ({ product, color, className }: { product: Product; color?: ProductColor; className: string }) => <span className={`block overflow-hidden bg-[#f2f2f2] ${className}`}><ProductPicture product={product} color={color} className="size-full object-cover!" /></span>;
 
 export const Price = ({ product: { salePercent, salePrice } }: { product: Pick<Product, "salePercent" | "salePrice"> }) => <>{salePercent > 0 && <span className="mr-1.5 text-alert">{salePercent}%</span>}{won(salePrice)}</>;
 

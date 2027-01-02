@@ -6,7 +6,7 @@ import { Button } from "@/features/shell/ui";
 
 export const emptyReceiver: Receiver = { name: "", phone: "", address: "", addressDetail: "", memo: "" };
 /** "기본 배송지 쓰기"가 채우는 예시 주소. 회원의 배송지를 저장하는 기능이 생기면 바꾼다. 받는 사람에는 로그인한 손님의 이름을 넣는다. */
-const sampleReceiver: Omit<Receiver, "name"> = { phone: "010-0000-0000", address: "서울시 떼껄룩구 옷장길 12", addressDetail: "101호", memo: "문 앞에 놓아 주세요" };
+export const sampleReceiver: Omit<Receiver, "name"> = { phone: "010-0000-0000", address: "서울시 떼껄룩구 옷장길 12", addressDetail: "101호", memo: "문 앞에 놓아 주세요" };
 const memos = ["문 앞에 놓아 주세요", "경비실에 맡겨 주세요", "오기 전에 전화해 주세요"];
 
 export type ReceiverErrors = Partial<Record<keyof Receiver, string>>;
@@ -18,7 +18,7 @@ export function checkReceiver({ name, phone, address }: Receiver): ReceiverError
   };
 }
 /** 숫자만 쳐도 010-1234-5678 모양이 되게 한다. */
-const phoneShape = (text: string) => {
+export const phoneShape = (text: string) => {
   const digits = text.replace(/\D/g, "").slice(0, 11);
   const middle = digits.length > 10 ? 7 : 6;
   return [digits.slice(0, 3), digits.slice(3, middle), digits.slice(middle)].filter(Boolean).join("-");
