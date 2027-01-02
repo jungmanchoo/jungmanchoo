@@ -48,6 +48,7 @@ export function StyleReport() {
   const chapter = chapters.find(({ pages }) => pages.includes(page));
   const here = chapter?.short ?? chapter?.name ?? "목차";
   const turn = (next: number) => { setIsOpen(false); show(next); };
+  const turnBy = (by: 1 | -1) => { setIsOpen(false); move(by); };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -64,14 +65,21 @@ export function StyleReport() {
   });
 
   const arrow = "absolute top-[calc(50dvh-25px)] grid size-12.5 place-items-center rounded-full bg-white text-ink shadow-[0_6px_20px_#0000002b] hover:bg-ink hover:text-white max-lg:hidden";
+  const smallArrow = "press grid h-11 w-10 place-items-center disabled:opacity-25";
   const Page = reportPages[page - 1];
   return (
     <>
       <TopBar title="내 스타일" hasCart={false} />
+      {/* 휴대폰의 장은 글이 양옆 끝까지 차 있어서, 넘기는 단추를 글을 가리지 않는 위쪽 줄의 오른쪽에 둔다. */}
+      <div className="fixed right-1 top-0 z-20 flex h-14 items-center lg:hidden">
+        <button type="button" aria-label="이전 장" disabled={page === 1} onClick={() => turnBy(-1)} className={smallArrow}><ChevronLeft size={22} /></button>
+        <span aria-hidden className="min-w-9 text-center text-[13px] tabular-nums text-[#5c5650]">{page}/{last}</span>
+        <button type="button" aria-label="다음 장" disabled={page === last} onClick={() => turnBy(1)} className={smallArrow}><ChevronRight size={22} /></button>
+      </div>
       <h1 className="sr-only max-lg:hidden">스타일 리포트</h1>
       <div className="sticky top-14 z-10 h-0 lg:top-0">
-        {page > 1 && <button type="button" aria-label="이전 장" onClick={() => { setIsOpen(false); move(-1); }} className={`${arrow} left-2.5`}><ChevronLeft size={20} /></button>}
-        {page < last && <button type="button" aria-label="다음 장" onClick={() => { setIsOpen(false); move(1); }} className={`${arrow} right-2.5`}><ChevronRight size={20} /></button>}
+        {page > 1 && <button type="button" aria-label="이전 장" onClick={() => turnBy(-1)} className={`${arrow} left-2.5`}><ChevronLeft size={20} /></button>}
+        {page < last && <button type="button" aria-label="다음 장" onClick={() => turnBy(1)} className={`${arrow} right-2.5`}><ChevronRight size={20} /></button>}
         <div ref={contents} className="absolute right-4 top-3 flex flex-col items-end gap-2 lg:right-14 lg:top-5">
           <button type="button" aria-expanded={isOpen} aria-label={`목차, 지금은 ${here} ${last}장 가운데 ${page}장`} onClick={() => setIsOpen(!isOpen)}
             className={`flex size-11 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-white text-[17px] text-ink shadow-[0_0_0_1px_#17130f1f,0_4px_14px_#0000001f] lg:h-12.5 lg:w-auto lg:pl-4 lg:pr-5 lg:shadow-[0_6px_20px_#0000002b] ${isOpen ? "max-lg:hidden" : ""}`}>
