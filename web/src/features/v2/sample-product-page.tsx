@@ -8,7 +8,7 @@ import { usePlace } from "@/features/shell/place";
 import { useMyName } from "@/features/shell/shop-store";
 import { chipStyle, type Choice, Colors, Facts, Others, Picture, Sizes } from "./chat-product";
 import { openChat } from "./chat-store";
-import { tellUnready } from "./notice";
+import { tell } from "./notice";
 import { columnsStyle, Lookbook, pageStyle, PartTabs, sectionStyle, smallTitle, titleStyle } from "./product-page";
 import { colorsOf, goesWith, productOf, productQuestions, reviewsOf, samplePage, similarTo, sizesOf } from "./sample-chat";
 import { goBack, TopBar } from "./shell";
@@ -26,11 +26,12 @@ export function SampleProductPage({ id }: { id: string }) {
   const open = (next: string) => router.push(samplePage(next));
   const reviews = reviewsOf(product.kind);
   const asked = asksSize && <p role="alert" className="mb-2.5 font-bold">사이즈를 골라주세요</p>;
-  // 예시 옷은 담을 수 없다. 사이즈를 고르게 하는 것까지만 실제 상품과 같다.
+  const cannot = (what: string) => { if (choice.size) tell(`예시 상품이라 ${what} 수 없어요`); else setAsksSize(true); };
+  // 예시 옷은 담거나 살 수 없다. 사이즈를 고르게 하는 것까지만 실제 상품과 같다.
   const actions = (
     <div className="flex gap-2 lg:gap-2.5">
-      <button type="button" onClick={() => { if (choice.size) tellUnready("예시 상품 담기는"); else setAsksSize(true); }} className="h-13.5 flex-1 rounded-[10px] border border-ink bg-white font-bold hover:bg-[#f2f2f2] lg:h-15 lg:text-[17px]">장바구니 담기</button>
-      <button type="button" onClick={() => tellUnready("구매는")} className="h-13.5 flex-1 rounded-[10px] bg-[#c94a18] font-bold text-white hover:bg-[#b34114] lg:h-15 lg:text-[17px]">구매하기</button>
+      <button type="button" onClick={() => cannot("담을")} className="h-13.5 flex-1 rounded-[10px] border border-ink bg-white font-bold hover:bg-[#f2f2f2] lg:h-15 lg:text-[17px]">장바구니 담기</button>
+      <button type="button" onClick={() => cannot("구매할")} className="h-13.5 flex-1 rounded-[10px] bg-[#c94a18] font-bold text-white hover:bg-[#b34114] lg:h-15 lg:text-[17px]">구매하기</button>
     </div>
   );
   return (
