@@ -7,10 +7,10 @@ import { useMyName } from "@/features/shell/shop-store";
 import { AskBox } from "./ask-box";
 import { ChatListPanel } from "./chat-list";
 import { chipStyle, PanelFrame, PickRow, ProductPanel, SampleHeart } from "./chat-product";
-import { addTurn, newChat, startNewChat, useAddedTurns, useChatList, useKeptScroll, useSampleWishes } from "./chat-store";
-import { Clerk } from "./clerk";
+import { addTurn, newChat, startNewChat, useAddedTurns, useFirstTurn, useChatList, useKeptScroll, useSampleWishes } from "./chat-store";
+import { TurnPart } from "./chat-turn";
 import { questions } from "./home-parts";
-import { answerTo, colorsOf, hasProduct, moreQuestions, productOf, productQuestions, sizesOf, titleOf, triedOn, type Turn } from "./sample-chat";
+import { answerTo, chatOf, colorsOf, hasProduct, moreQuestions, productOf, productQuestions, sizesOf, titleOf, triedOn, type Turn } from "./sample-chat";
 import { TopBar } from "./shell";
 
 const wide = "(min-width: 1024px)";
@@ -33,17 +33,6 @@ function AskedProduct({ id, onOpen }: { id: string; onOpen: (id: string) => void
   );
 }
 
-const TurnPart = ({ turn, openId, onOpen }: { turn: Turn; openId?: string; onOpen: (id: string) => void }) => {
-  const answer = answerTo(turn, useMyName() !== null);
-  return (
-    <>
-      <p className="ml-auto w-fit max-w-[78%] rounded-[19px_19px_6px_19px] bg-ink px-[17px] py-[11px] text-white lg:text-[17px]">{turn.text}</p>
-      <div className="my-4.5 flex items-end gap-2.5"><Clerk className="size-10" /><p className="rounded-[19px_19px_19px_6px] bg-[#f2f2f2] px-4 py-3 leading-[1.45] lg:text-[17px]"><span className="sr-only">껄룩이: </span>{answer.text}</p></div>
-      {answer.picks && <PickRow picks={answer.picks} openId={openId} onOpen={onOpen} className="w-[168px] lg:w-[172px]" />}
-    </>
-  );
-};
-
 function Tray({ turns, looked, onOpen, onJump, onClose }: { turns: Turn[]; looked: string[]; onOpen: (id: string) => void; onJump: (index: number) => void; onClose: () => void }) {
   const wishes = useSampleWishes();
   const talks = turns.map((turn, index) => ({ index, text: turn.text, picks: answerTo(turn).picks ?? [] })).filter(({ picks }) => picks.length > 0).reverse();
@@ -56,7 +45,7 @@ function Tray({ turns, looked, onOpen, onJump, onClose }: { turns: Turn[]; looke
     <PanelFrame title="이 대화의 옷" onClose={onClose}>
       <div className="min-h-0 flex-1 space-y-6.5 overflow-y-auto overscroll-contain px-4 pb-7.5 pt-4 lg:px-6 lg:pt-5">
         {group("찜한 옷", shown.filter((id) => wishes.includes(id)))}
-        {tried.length > 0 && <section><h3 className={title}>입어본 옷 {tried.length}</h3><ul className="no-bar -mx-4 flex gap-2.5 overflow-x-auto px-4 lg:-mx-6 lg:gap-4 lg:px-6">
+        {tried.length > 0 && <section><h3 className={title}>입어본 옷 {tried.length}</h3><ul className="no-bar -mx-4 flex gap-2.5 overflow-x-auto overflow-y-hidden px-4 lg:-mx-6 lg:gap-4 lg:px-6">
           {tried.map(({ ids, note, photo, backdrop, style }) => <li key={photo} className="w-[156px] shrink-0"><div className="relative mb-2.5 h-[190px] overflow-hidden" style={{ background: backdrop }}><img src={photo} alt="" className="absolute left-1/2 max-w-none -translate-x-1/2 drop-shadow-[12px_8px_12px_#00000038]" style={style} /></div><p className="font-medium leading-[1.35]">{ids.map((id) => productOf(id).name).join(" + ")}</p><p className="mt-0.5 text-[15px] text-[#5c5650]">{note}</p></li>)}
         </ul></section>}
         {group("살펴본 옷", looked.filter((id) => !wishes.includes(id)))}
@@ -89,8 +78,8 @@ function usePanel() {
 /** 대화 하나. first는 이 대화를 연 말이고, chat은 이어 물은 말을 남길 이름이다. */
 export function Talk({ chat, first }: { chat: string; first: string }) {
   const added = useAddedTurns(chat);
-  const turns: Turn[] = [{ text: first }, ...added];
-  useKeptScroll(chat);
+  const start = useFirstTurn(chat);
+  const turns: Turn[] = [start ?? { text: first }, ...added];
   const shown = usePanel();
   const [looked, setLooked] = useState<string[]>([]);
   const isWide = useIsWide();
@@ -98,6 +87,25 @@ export function Talk({ chat, first }: { chat: string; first: string }) {
   const panel = useRef<HTMLElement>(null);
   const talk = useRef<HTMLOListElement>(null);
   const justAsked = useRef(false);
+
+  /** 옷의 창이 열린 채 들어왔으면 그 옷을 추천한 곳으로 옮긴다. */
+  const findPick = () => {
+    if (!shown.openId) return false;
+    const pick = talk.current?.querySelector(`[data-pick="${CSS.escape(shown.openId)}"]`);
+    pick?.scrollIntoView({ block: "center", inline: "center" });
+    return !!pick;
+  };
+  // 나눈 대화는 마지막 대화부터, 방금 시작한 대화는 위에서부터 보여 준다.
+  useKeptScroll(chat, () => { if (!findPick() && (added.length > 0 || chatOf(chat))) window.scrollTo(0, document.documentElement.scrollHeight); });
+  // 보고 있는 대화의 옷을 목록에서 누르면 화면이 그대로라서 따로 옮긴다. 대화 안에서 연 창은 기록에 panelDepth가 있어서 옮기지 않는다.
+  const lastOpen = useRef(shown.openId);
+  useEffect(() => {
+    if (lastOpen.current === shown.openId) return;
+    lastOpen.current = shown.openId;
+    if ((window.history.state as { panelDepth?: number } | null)?.panelDepth) return;
+    const frame = requestAnimationFrame(findPick);
+    return () => cancelAnimationFrame(frame);
+  }, [shown.openId]);
 
   // 웹에서 채팅 목록을 열면 자리가 좁아서 창을 가린다.
   const isListOpen = isWide && list.isOpen;
@@ -149,7 +157,7 @@ export function Talk({ chat, first }: { chat: string; first: string }) {
         </header>
         <div className="mx-auto w-full max-w-[832px] flex-1 px-4 pb-8 pt-5 lg:px-7 lg:pt-8.5">
           <ol ref={talk} aria-live="polite">
-            {turns.map((turn, index) => <li key={index} className="scroll-mt-19 not-first:mt-7.5 lg:scroll-mt-22">{turn.about && turns[index - 1]?.about !== turn.about && <AskedProduct id={turn.about} onOpen={open} />}<TurnPart turn={turn} openId={openId} onOpen={open} /></li>)}
+            {turns.map((turn, index) => <li key={index} className="scroll-mt-19 not-first:mt-7.5 lg:scroll-mt-22">{turn.about && turns[index - 1]?.about !== turn.about && <AskedProduct id={turn.about} onOpen={open} />}<TurnPart turn={turn} before={turns[index - 1]} openId={openId} onOpen={open} /></li>)}
           </ol>
           {about && left.length > 0
             ? <><h2 className={headingStyle}>{productOf(about).name}에 대해 {left.length < productQuestions.length && "더 "}물어보기</h2><div className="flex flex-wrap gap-2 max-lg:flex-col max-lg:items-start">{left.map((text) => <button key={text} type="button" onClick={() => ask(text, about)} className={chipStyle}>{text}</button>)}</div></>

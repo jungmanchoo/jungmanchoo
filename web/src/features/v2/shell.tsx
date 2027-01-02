@@ -6,18 +6,19 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCart } from "@/api/queries";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Logo } from "@/features/shell/site-shell";
-import { useChatList } from "./chat-store";
+import { openChat, useChatList, useChatWindow, useSkipClosedChat } from "./chat-store";
+import { ChatWindow } from "./chat-window";
 import { Clerk } from "./clerk";
 import { Icon } from "./icon";
 import { Notice, tellUnready } from "./notice";
 
-/** href가 없으면 아직 없는 화면이라 "준비 중"을 알린다. 새 화면을 만들면 지금 사이트의 주소를 /v2 주소로 바꾼다(docs/specs/web-v2.md). */
+/** href가 없으면 아직 없는 화면이라 "준비 중"을 알린다. 새 화면을 만들면 unready를 /v2 주소로 바꾼다(docs/specs/web-v2.md). */
 const places = [
   { label: "홈", icon: "home", href: "/v2" },
   { label: "채팅", icon: "chat", href: "/v2/chat" },
-  { label: "내 옷장", icon: "closet", href: "/closet" },
-  { label: "내 스타일", icon: "style", href: "/report" },
-  { label: "룩로그", icon: "looklog", unready: "룩로그는", badge: "준비 중" },
+  { label: "내 옷장", icon: "closet", unready: "내 옷장은" },
+  { label: "내 스타일", icon: "style", unready: "내 스타일은" },
+  { label: "룩로그", icon: "looklog", unready: "룩로그는" },
 ] as const;
 
 const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-ink/6 aria-[current]:bg-ink aria-[current]:text-white";
@@ -28,12 +29,16 @@ const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(pat
 
 function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
   const path = usePathname();
-  const inside = <><Icon name={place.icon} /><span className={folded ? "sr-only" : "whitespace-nowrap"}>{place.label}</span>{"badge" in place && !folded && <span className="ml-auto rounded-full bg-ink/8 px-2 text-[13px] leading-6">{place.badge}</span>}</>;
+  const inside = <><Icon name={place.icon} /><span className={folded ? "sr-only" : "whitespace-nowrap"}>{place.label}</span>{"unready" in place && !folded && <span className="ml-auto rounded-full bg-ink/8 px-2 text-[13px] leading-6">준비 중</span>}</>;
   const style = `${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"} ${className}`;
   return "href" in place
     ? <Link href={place.href} title={folded ? place.label : undefined} aria-current={isHere(path, place.href) ? "page" : undefined} className={`press ${style}`}>{inside}</Link>
     : <button type="button" title={folded ? place.label : undefined} onClick={() => tellUnready(place.unready)} className={style}>{inside}</button>;
 }
+
+/** 임시: 새 장바구니와 마이페이지를 만들면 링크로 바꾼다. */
+const tellCart = () => tellUnready("장바구니는");
+const tellMe = () => tellUnready("마이페이지는");
 
 const useCartCount = () => useCart().data?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
@@ -71,14 +76,14 @@ function SideMenu() {
         {line}
         {places.slice(2).map((place) => <PlaceItem key={place.label} place={place} folded={folded} className="h-12" />)}
         {line}
-        <Link href="/cart" title={folded ? "장바구니" : undefined} className={`press relative h-12 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"}`}>
+        <button type="button" onClick={tellCart} title={folded ? "장바구니" : undefined} className={`relative h-12 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"}`}>
           <Icon name="bag" /><span className={folded ? "sr-only" : ""}>장바구니</span>
           {cartCount > 0 && <span className={`grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-[15px] leading-none text-white ${folded ? "absolute right-0 top-0 scale-75" : "ml-auto"}`}>{cartCount}</span>}
-        </Link>
+        </button>
       </nav>
       <div className="mt-auto border-t border-ink/12 pt-3.5">
-        {name || folded
-          ? <Link href={name ? "/me" : "/login"} aria-label={name ? "마이페이지" : "로그인 / 회원가입"} className={`press flex items-center gap-3 rounded-[10px] ${folded ? "justify-center" : "px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate font-medium">{name}</span><Icon name="more" className="size-5" /></>}</Link>
+        {name ? <button type="button" aria-label="마이페이지" onClick={tellMe} className={`flex w-full items-center gap-3 rounded-[10px] text-left ${folded ? "justify-center" : "px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate font-medium">{name}</span><Icon name="more" className="size-5" /></>}</button>
+          : folded ? <Link href="/login" aria-label="로그인 / 회원가입" className="press flex justify-center rounded-[10px]"><Face name={name} /></Link>
           : <LoginLink className="mx-2 h-12.5" />}
       </div>
     </aside>
@@ -101,7 +106,7 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
         <nav aria-label="메뉴" onClick={onClose}>{places.map((place) => <PlaceItem key={place.label} place={place} className="h-13.5" />)}</nav>
         <div className="mt-auto border-t border-ink/12 pt-3.5">
           {!name && <LoginLink className="mb-3 h-12.5" />}
-          <Link href="/me" className="press flex items-center gap-3 rounded-[10px] px-2"><Face name={name} /><span className="font-medium">마이페이지</span><ChevronRight size={20} className="ml-auto" /></Link>
+          <button type="button" onClick={() => { onClose(); tellMe(); }} className="flex w-full items-center gap-3 rounded-[10px] px-2"><Face name={name} /><span className="font-medium">마이페이지</span><ChevronRight size={20} className="ml-auto" /></button>
         </div>
       </div>
     </dialog>
@@ -109,7 +114,7 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 /** 앞에 보던 우리 화면이 있으면 그리로 돌아간다. 없으면 링크의 주소로 간다. */
-const goBack = (event: { preventDefault: () => void }) => { if (window.navigation?.canGoBack) { event.preventDefault(); window.history.back(); } };
+export const goBack = (event: { preventDefault: () => void }) => { if (window.navigation?.canGoBack) { event.preventDefault(); window.history.back(); } };
 
 /** 휴대폰의 위쪽 줄. 채팅과 상품 상세는 제목이 있어서 그 화면에서 그린다. toLast면 뒤로를 눌렀을 때 바로 앞 화면으로 간다. */
 export function TopBar({ title, backTo, toLast = false }: { title?: string; backTo?: string; toLast?: boolean }) {
@@ -121,32 +126,37 @@ export function TopBar({ title, backTo, toLast = false }: { title?: string; back
         ? <Link href={backTo} onNavigate={toLast ? goBack : undefined} aria-label="뒤로" className="press grid size-11 shrink-0 place-items-center"><ArrowLeft size={25} /></Link>
         : <button type="button" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setIsOpen(true)} className="grid size-11 shrink-0 place-items-center"><Icon name="menu" className="size-[25px]" /></button>}
       {title ? <h1 className="min-w-0 truncate px-2 text-[17px] font-bold">{title}</h1> : <Logo href="/v2" />}
-      <Link href="/cart" aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="press relative grid size-11 shrink-0 place-items-center">
+      <button type="button" onClick={tellCart} aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="relative grid size-11 shrink-0 place-items-center">
         <Icon name="bag" className="size-[25px]" />
         {cartCount > 0 && <span className="absolute right-0 top-px grid h-[21px] min-w-[21px] place-items-center rounded-full bg-ink px-1 text-[13px] font-medium leading-none text-white">{cartCount}</span>}
-      </Link>
+      </button>
       <PhoneMenu open={isOpen} onClose={() => setIsOpen(false)} />
     </header>
   );
 }
 
-/** isRaised면 휴대폰에서 화면 아래의 단추 줄 위로 올린다. */
-const ChatButton = ({ isRaised }: { isRaised: boolean }) => (
-  <Link href="/v2/chat/new" className={`press fixed right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
+/** isRaised면 휴대폰에서 화면 아래의 단추 줄 위로 올린다. 창이 열린 동안은 숨긴다. */
+const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boolean }) => (
+  <button type="button" aria-haspopup="dialog" onClick={() => openChat()} className={`fixed ${isHidden ? "invisible" : ""} right-4 ${isRaised ? "bottom-[calc(92px+env(safe-area-inset-bottom))]" : "bottom-[calc(16px+env(safe-area-inset-bottom))]"} z-30 flex h-13.5 items-center gap-2.5 rounded-full bg-ink pl-[7px] pr-[18px] font-bold text-white shadow-[0_12px_30px_#00000045] lg:bottom-7 lg:right-7 lg:h-15 lg:pl-2 lg:pr-[22px] lg:text-[17px]`}>
     <Clerk className="size-10 lg:size-11" />AI 채팅
-  </Link>
+  </button>
 );
 
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const inChat = isChat(path), inProduct = isProduct(path);
+  useSkipClosedChat();
+  const isChatOpen = useChatWindow((state) => state.isOpen);
+  // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
+  useEffect(() => { if (inChat || !matchMedia("(min-width: 1024px)").matches) useChatWindow.setState({ isOpen: false }); }, [path, inChat]);
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
       {!inChat && !inProduct && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
-      {!inChat && <ChatButton isRaised={inProduct} />}
+      {!inChat && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
+      {!inChat && isChatOpen && <ChatWindow />}
       <Notice />
     </div>
   );

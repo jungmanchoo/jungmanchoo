@@ -13,7 +13,7 @@ import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { useNear, usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { priceBands, readList, sortedSizes, sortNames, tabs, type V2Sort } from "./list-query";
-import { tellUnready } from "./notice";
+import { openChat } from "./chat-store";
 import { Card, gridStyle } from "./product-card";
 
 const chip = "press flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-[15px] font-medium";
@@ -72,7 +72,7 @@ export function ProductList() {
     <section className="px-4 pt-9 lg:px-10 lg:pt-16">
       <h1 className="text-2xl font-bold tracking-[-0.04em] lg:text-[30px]">{title}</h1>
       <p className="mt-1.5 text-[#5c5650] lg:text-[17px]">맞는 상품이 없어요. AI에게 말하면 비슷한 옷을 찾아드려요</p>
-      <button type="button" onClick={() => tellUnready("AI 채팅은")} className={`mt-5 ${blackButton}`}>AI에게 물어보기</button>
+      <button type="button" onClick={() => openChat(q)} className={`mt-5 ${blackButton}`}>AI에게 물어보기</button>
     </section>
   );
 
