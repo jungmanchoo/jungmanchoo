@@ -3,6 +3,8 @@ import { ArrowLeft, ChevronRight, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { useCart } from "@/api/queries";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Logo } from "@/features/shell/site-shell";
@@ -52,12 +54,13 @@ function LoginLink({ className = "" }: { className?: string }) {
 /** 손님의 사진을 받는 곳이 없어서 이름의 첫 글자를 보여 준다. */
 const Face = ({ name }: { name: string | null }) => <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full font-bold ${name ? "bg-sun" : "bg-ink/6"}`}>{name ? name[0] : <UserRound size={20} />}</span>;
 
+/** 손님이 메뉴를 접거나 편 것. 화면을 옮기거나 새로고침해도 이어진다. */
+const useMenu = create<{ folded: boolean }>()(persist((): { folded: boolean } => ({ folded: false }), { name: "v2-menu", storage: createJSONStorage(() => localStorage) }));
+
 function SideMenu() {
   const path = usePathname();
   const inChat = isChat(path);
-  // 채팅에 들어가면 접히고 나오면 펼쳐진다. 손님이 직접 접거나 편 것은 그 안에서만 이어진다.
-  const [choice, setChoice] = useState({ inChat, folded: inChat });
-  const folded = choice.inChat === inChat ? choice.folded : inChat;
+  const folded = useMenu((state) => state.folded);
   const list = useChatList();
   const name = useMyName();
   const cartCount = useCartCount();
@@ -66,7 +69,7 @@ function SideMenu() {
     <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-ink/12 px-3.5 pb-4 pt-5.5 max-lg:hidden ${folded ? "w-[77px]" : "w-[241px]"}`}>
       <div className={`mb-6 flex h-10 shrink-0 items-center ${folded ? "justify-center" : "justify-between pl-2.5"}`}>
         {!folded && <Logo href="/v2" />}
-        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => setChoice({ inChat, folded: !folded })} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
+        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => useMenu.setState({ folded: !folded })} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
       </div>
       <nav aria-label="메뉴">
         <PlaceItem place={places[0]} folded={folded} className="h-12" />

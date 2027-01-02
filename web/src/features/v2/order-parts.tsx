@@ -4,8 +4,9 @@ import { won } from "@/features/catalog/sample-products";
 /* 장바구니, 주문, 주문 완료가 함께 쓰는 모양 */
 export const sunButton = "rounded-[14px] bg-linear-to-b from-[#ffdc61] to-[#f9c52c] text-[17px] font-bold shadow-[0_8px_18px_#f9c52c4d] hover:brightness-97 disabled:cursor-default disabled:bg-none disabled:bg-[#e6e1dd] disabled:text-[#6f6861] disabled:shadow-none disabled:brightness-100";
 export const lineButton = "press inline-flex items-center justify-center rounded-[14px] border border-ink bg-white font-bold hover:bg-ink/6";
-export const pageStyle = "px-5 pt-5 lg:px-14 lg:pb-16 lg:pt-10.5";
-export const sideStyle = "lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-12";
+export const pageStyle = "lg:@container px-5 pt-5 lg:px-14 lg:pb-16 lg:pt-10.5";
+/** 왼쪽 메뉴를 펴면 자리가 줄어서, 창이 아니라 남은 너비로 금액 칸을 옆에 둘지 아래에 둘지 정한다. */
+export const sideStyle = "lg:grid lg:grid-cols-1 lg:items-start lg:gap-x-8 lg:gap-y-9 @min-[900px]:grid-cols-[minmax(0,1fr)_320px] @min-[1040px]:grid-cols-[minmax(0,1fr)_380px] @min-[1040px]:gap-x-12";
 export const cardStyle = "lg:rounded-2xl lg:border lg:border-ink/12 lg:p-6";
 export const partTitle = "text-lg font-bold tracking-[-0.03em]";
 export const quiet = "text-[#5c5650]";

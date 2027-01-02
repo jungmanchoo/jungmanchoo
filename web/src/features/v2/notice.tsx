@@ -4,8 +4,10 @@ import { create } from "zustand";
 
 const useNotice = create<{ text: string; count: number }>()(() => ({ text: "", count: 0 }));
 
+export const tell = (text: string) => useNotice.setState(({ count }) => ({ text, count: count + 1 }));
+
 /** 임시: 아직 옮기지 않은 기능을 눌렀을 때 알린다. 기능을 옮기면 부르는 곳부터 지운다. */
-export const tellUnready = (what: string) => useNotice.setState(({ count }) => ({ text: `${what} 준비 중이에요`, count: count + 1 }));
+export const tellUnready = (what: string) => tell(`${what} 준비 중이에요`);
 
 export function Notice() {
   const { text, count } = useNotice();

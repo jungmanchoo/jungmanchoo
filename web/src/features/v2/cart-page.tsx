@@ -2,7 +2,7 @@
 import { Check, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CartItem, CartItemChange } from "@/api/contract";
 import { useAddToCart, useCart, useChangeCart } from "@/api/queries";
 import { amountOf, leftIfOver, priceOf } from "@/features/cart/cart-rules";
@@ -42,11 +42,12 @@ function Line({ line, left, onChange, onRemove }: { line: CartItem; /** 남은 �
           {gone && <><p className="font-bold lg:hidden">품절됐어요</p><Link href={`/v2?tab=${product.kind === "outer" || product.kind === "top" ? product.kind : product.kind === "dress" ? "all&kind=dress" : `bottom&kind=${product.kind}`}`} className={`${lineButton} mt-1 h-11 px-4`}>비슷한 옷 찾기</Link></>}
         </div>
         {gone ? <p className="w-44 shrink-0 pl-5 font-bold max-lg:hidden">품절됐어요</p> : (
-          <div className="mt-auto flex items-center justify-between max-lg:pt-2 lg:mt-0 lg:shrink-0">
+          // 좁은 휴대폰에서 자리가 모자라면 금액이 수량 아래로 내려간다.
+          <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1.5 max-lg:pt-2 lg:mt-0 lg:shrink-0 lg:flex-nowrap lg:gap-0">
             <div role="group" aria-label={`${product.name} 수량`} className="flex h-11.5 items-center rounded-[14px] border border-[#8b847c]">
               {step("한 벌 줄이기", -1, <Minus size={16} />, quantity === 1)}<b aria-live="polite" className="w-5 text-center tabular-nums">{quantity}</b>{step("한 벌 늘리기", 1, <Plus size={16} />, line.left !== null && quantity >= line.left)}
             </div>
-            <b className="text-[17px] tracking-[-0.02em] tabular-nums lg:w-28 lg:text-right lg:text-lg">{won(priceOf(line))}</b>
+            <b className="ml-auto whitespace-nowrap text-[17px] tracking-[-0.02em] tabular-nums lg:w-28 lg:text-right lg:text-lg">{won(priceOf(line))}</b>
           </div>
         )}
         <button type="button" aria-label={`${product.name} 빼기`} onClick={onRemove} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-ink/6 max-lg:absolute max-lg:-right-3 max-lg:top-3 lg:ml-3 lg:-mr-1"><X size={18} /></button>
@@ -62,6 +63,27 @@ const Empty = () => (
     <div className="mt-6 flex gap-2.5"><Link href="/v2/chat/new" className={`${sunButton} press flex h-13 items-center px-5.5 text-base!`}>AI에게 물어보기</Link><Link href="/v2?tab=all" className={`${lineButton} h-13 px-5.5`}>상품 보러 가기</Link></div>
   </div>
 );
+
+/** 뺀 옷을 알리고 되돌리게 한다. 목록이 밀리지 않게 화면 아래에 띄운다. 손이 가 있는 동안은 사라지지 않는다. */
+function RemovedNotice({ line, onUndo, onHide }: { line: CartItem | null; onUndo: () => void; onHide: () => void }) {
+  const [isHeld, setIsHeld] = useState(false);
+  const hide = useRef(onHide);
+  hide.current = onHide;
+  useEffect(() => {
+    if (!line || isHeld) return;
+    const timer = window.setTimeout(() => hide.current(), 6000);
+    return () => window.clearTimeout(timer);
+  }, [line, isHeld]);
+  return (
+    <div role="status" className="pointer-events-none fixed inset-x-5 bottom-[calc(100px+env(safe-area-inset-bottom))] z-30 flex justify-center lg:bottom-8">
+      {line && <div key={line.id} onPointerEnter={() => setIsHeld(true)} onPointerLeave={() => setIsHeld(false)} onFocus={() => setIsHeld(true)} onBlur={() => setIsHeld(false)}
+        className="enter pointer-events-auto flex h-13 w-full max-w-105 items-center justify-between rounded-[14px] bg-ink pl-4 pr-2 text-white shadow-[0_12px_30px_#00000045]">
+        <span className="truncate">{withObject(line.product.name)} 뺐어요</span>
+        <button type="button" onClick={() => { setIsHeld(false); onUndo(); }} className="h-11 shrink-0 px-2.5 font-bold underline underline-offset-4">되돌리기</button>
+      </div>}
+    </div>
+  );
+}
 
 /** 새 디자인의 장바구니. 명세는 docs/specs/web-v2.md의 "장바구니" */
 export function CartPage() {
@@ -88,8 +110,7 @@ export function CartPage() {
   const failed = change.error ?? add.error;
   const frame = (children: React.ReactNode) => <><TopBar title="장바구니" backTo="/v2" toLast hasCart={false} /><div className={`${pageStyle} max-lg:pb-36`}><PageTitle>장바구니</PageTitle>
     {failed && <p role="alert" className="mb-5 font-bold text-alert lg:mb-0 lg:mt-7">바꾸지 못했어요. {failed.message}</p>}
-    {removed && <div role="status" className="mb-5 flex h-13 items-center justify-between rounded-[14px] bg-ink pl-4 pr-2 text-white lg:mb-0 lg:mt-7"><span className="truncate">{withObject(removed.product.name)} 뺐어요</span><button type="button" onClick={() => void undo()} className="h-11 shrink-0 px-2.5 font-bold underline underline-offset-4">되돌리기</button></div>}
-    {children}</div></>;
+    {children}</div><RemovedNotice line={removed} onUndo={() => void undo()} onHide={() => setRemoved(null)} /></>;
   if (isPending) return frame(<BoxLoading className="mt-7 h-80" />);
   if (!cart) return frame(<div className="mt-7"><LoadFailed what="장바구니를" error={error} onRetry={() => void refetch()} /></div>);
   if (cart.length === 0) return frame(<Empty />);
