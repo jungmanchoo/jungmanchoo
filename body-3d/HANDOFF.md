@@ -27,7 +27,7 @@
 지금 정해 둔 일은 없습니다. 새 일은 이슈에서 봅니다.
 
 ## 남은 문제
-- 팀 서버에서 한 명에 23초쯤 걸립니다(노트북은 3초쯤). 둘이 겹치면 뒤 사람은 42~50초이고, **셋이 겹치면 세 번째는 `api`가 60초에 끊어 503입니다.** 메모리는 2.3GB쯤 씁니다. [V] ([`2027-01-01-deploy-body-aws-on.md`](../docs/progress/2027-01-01-deploy-body-aws-on.md))
+- 팀 서버에서 한 명에 23초쯤 걸립니다(노트북은 3초쯤). 둘이 겹치면 뒤 사람은 42~50초이고, `api`가 한 명씩 줄을 세워 보냅니다([`body-photo-queue.md`](../docs/specs/body-photo-queue.md)). 메모리는 2.3GB쯤 씁니다. [V] ([`2027-01-01-deploy-body-aws-on.md`](../docs/progress/2027-01-01-deploy-body-aws-on.md))
 - 로그인을 확인하지 않습니다. 그래서 팀 서버 안에서만 부르고 밖으로 내보내지 않습니다. [V] (`main.py`, `deploy/compose.yml`) 노트북에서 켤 때는 `127.0.0.1`에만 열고 Tailscale 사설망에만 내보냅니다.
 - 한 번에 한 사람씩 재므로 여러 명이 보내면 기다립니다. 기다리는 요청의 수는 막지 않습니다. [V] (`main.py`의 `MEASURE_LOCK`)
 

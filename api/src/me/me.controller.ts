@@ -1,11 +1,12 @@
-import { Body, Controller, Get, HttpCode, HttpException, Patch, Post, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpException, Patch, Post, Put, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { z } from "zod";
 import { LoginGuard, UserId } from "../auth/login.guard.js";
 import { changeAlone } from "../cart/cart.js";
 import { Db } from "../db.js";
 import { Env } from "../env.js";
 import { type BodyProfile, type BodyProfileInput, bodySchema, saveBody, toBodyProfile } from "./body.js";
-import { type PhotoInput, photoSchema, savePhotos } from "./body-photos.js";
+import { type PhotoInput, type PhotoQueue, photoSchema, queuePhotos, readQueue, savePhotosInTurn } from "./body-photos.js";
 import { type BodyModel, findBodyModel } from "../products/models.js";
 import { type Me, nameSchema, tasteSchema, toMe, withBody } from "./me.js";
 
@@ -50,7 +51,19 @@ export class MeController {
 
   @Post("body/photos")
   @HttpCode(200)
-  saveBodyPhotos(@UserId() id: string, @Body({ schema: photoSchema }) input: PhotoInput): Promise<BodyProfile> {
-    return savePhotos(this.db, this.env, id, input);
+  saveBodyPhotos(@UserId() id: string, @Body({ schema: photoSchema }) input: PhotoInput, @Res({ passthrough: true }) response: Response): Promise<BodyProfile> {
+    return savePhotosInTurn(this.db, this.env, id, input, response);
+  }
+
+  /** 줄에 넣고 바로 답한다. */
+  @Post("body/photos/queue")
+  @HttpCode(202)
+  queueBodyPhotos(@UserId() id: string, @Body({ schema: photoSchema }) input: PhotoInput): Promise<PhotoQueue> {
+    return queuePhotos(this.db, this.env, id, input);
+  }
+
+  @Get("body/photos/queue")
+  readBodyPhotoQueue(@UserId() id: string): PhotoQueue {
+    return readQueue(id);
   }
 }

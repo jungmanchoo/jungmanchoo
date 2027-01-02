@@ -17,8 +17,8 @@ export async function startApp() {
     db,
     close: () => app.close(),
 
-    async ask(method: string, path: string, { body, cookie = "", headers = {} }: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) {
-      const response = await fetch(url + path, { method, headers: { "Content-Type": "application/json", cookie, ...headers }, body: JSON.stringify(body) });
+    async ask(method: string, path: string, { body, cookie = "", headers = {}, signal }: { body?: unknown; cookie?: string; headers?: Record<string, string>; signal?: AbortSignal } = {}) {
+      const response = await fetch(url + path, { method, headers: { "Content-Type": "application/json", cookie, ...headers }, body: JSON.stringify(body), signal });
       const text = await response.text();
       return {
         status: response.status,

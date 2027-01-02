@@ -332,7 +332,7 @@ Resources:
             # 서버가 멈췄을 때 6초 만에 /waking으로 넘어간다. 기본값이면 30초 걸린다.
             ConnectionAttempts: 2
             ConnectionTimeout: 3
-            # api가 사진 재기를 60초까지 기다린다. 그보다 짧으면 CloudFront가 먼저 끊는다.
+            # api는 사진을 한 명씩 재고 세 번째 사람까지 답을 기다리게 한다. 세 번째는 75초쯤 걸려서 그보다 길게 둔다.
             VpcOriginConfig: {VpcOriginId: !GetAtt ServerOrigin.Id, OriginReadTimeout: 90}
           - Id: original
             DomainName: !GetAtt Photos.RegionalDomainName
