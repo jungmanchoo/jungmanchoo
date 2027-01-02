@@ -573,6 +573,8 @@ test("사진 한 번마다 누가, 결과, 기다린 시간을 한 줄로 남기
     clock.mockReturnValue(start + 150_000);
     await look(wrong.cookie);
     const waiting = postPhotos(held.cookie);
+    // 줄에 선 뒤에 앞사람을 끝내야 앞에 두 명이 있다. 답하지 않는 요청이라 물을 수 없어 잠깐 기다린다.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await next();
     await next({ status: 422, body: { code: "WRONG_POSE", message: "비밀 문구", details: { view: "front" } } });
     await next();
