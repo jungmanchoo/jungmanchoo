@@ -17,13 +17,15 @@ export function LoginPage() {
   const [isWrong, setIsWrong] = useState(false);
   const noEmail = !email.trim(), noPassword = !password;
 
-  /** 임시: 연습 서버에서는 예시 손님으로 들어가고, 쇼핑몰 서버에서는 로그인하지 않고 홈으로만 간다. 이을 때 useLogin으로 바꾼다. */
+  /** 임시: 연습 서버에서는 예시 손님으로 들어가고, 쇼핑몰 서버에서는 로그인하지 않고 화면만 옮긴다. 이을 때 useLogin으로 바꾼다. */
   const login = () => {
     setTriedOnce(true);
     if (noEmail || noPassword) { document.getElementById(noEmail ? "login-email" : "login-password")?.focus(); return; }
     if (email.trim() === takenEmail) { setIsWrong(true); document.getElementById("login-password")?.focus(); return; }
     if (!SERVER) useShop.getState().join(sampleMember);
-    router.push("/v2");
+    const { returnTo, set } = useShop.getState();
+    set({ returnTo: null });
+    router.push(returnTo?.startsWith("/v2") ? returnTo : "/v2");
   };
   const wide = `${lineButton} h-14 w-full`;
   return (

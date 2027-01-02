@@ -17,7 +17,7 @@ export function Field({ id, label, error, good, hint, unit, side, ...input }: { 
       <label htmlFor={id} className="block text-[15px] font-bold leading-5">{label}</label>
       <div className="relative mt-2 flex gap-2">
         <input id={id} autoCapitalize="none" aria-invalid={!!error} aria-describedby={note ? `${id}-note` : undefined} {...input}
-          className={`h-13 w-full min-w-0 flex-1 rounded-[14px] border border-[#8b847c] bg-white pl-4 placeholder:text-[#5c5650] focus:border-ink focus:outline-1 focus:outline-ink aria-invalid:border-[#c4183c] aria-invalid:bg-[#fff5f6] ${unit ? "pr-12" : "pr-4"}`} />
+          className={`h-13 w-full min-w-0 flex-1 rounded-[14px] border border-[#8b847c] bg-white pl-4 placeholder:text-[#5c5650] focus:border-ink focus:outline-1 focus:outline-ink aria-invalid:border-[#c4183c] aria-invalid:bg-[#fff5f6] disabled:border-transparent disabled:bg-[#ebe9e5] disabled:text-[#5c5650] ${unit ? "pr-12" : "pr-4"}`} />
         {unit && <span className={`pointer-events-none absolute right-4 top-3.5 font-medium ${quiet}`}>{unit}</span>}
         {side}
       </div>

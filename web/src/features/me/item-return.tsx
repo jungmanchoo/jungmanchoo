@@ -8,10 +8,11 @@ import { say, topic } from "@/features/fit/fit-words";
 import { useShop } from "@/features/shell/shop-store";
 import { Button, Choices, Sheet } from "@/features/shell/ui";
 
-const reasons: Record<ReturnReason, string> = { misfit: "사이즈가 안 맞아요", changed: "마음이 바뀌었어요", defect: "불량이에요", wrong: "다른 옷이 왔어요" };
+export const reasons: Record<ReturnReason, string> = { misfit: "사이즈가 안 맞아요", changed: "마음이 바뀌었어요", defect: "불량이에요", wrong: "다른 옷이 왔어요" };
 const lineClass = "min-h-11 underline underline-offset-4";
 
-function Request({ request }: { request: ReturnView }) {
+/** products는 다시 주문할 상품 화면의 주소 앞부분 */
+export function Request({ request, products = "/products" }: { request: ReturnView; products?: string }) {
   const [text, setText] = useState("");
   const answer = useAnswerReturn();
   const cancel = useCancelReturn();
@@ -38,14 +39,15 @@ function Request({ request }: { request: ReturnView }) {
       )}
       {failure && <p role="alert" className="mt-2 font-bold text-alert">{failure.message}</p>}
       <div className="flex flex-wrap gap-x-5">
-        {request.reason !== "changed" && request.status !== "refused" && <Link href={`/products/${request.item.productId}`} className={`inline-flex items-center font-bold ${lineClass}`}>다시 주문하기</Link>}
+        {request.reason !== "changed" && request.status !== "refused" && <Link href={`${products}/${request.item.productId}`} className={`inline-flex items-center font-bold ${lineClass}`}>다시 주문하기</Link>}
         {(request.status === "asked" || request.status === "question") && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(request.id)} className={lineClass}>반품 신청 취소</button>}
       </div>
     </div>
   );
 }
 
-function AskSheet({ item, left, onClose }: { item: OrderItem; left: number; onClose: () => void }) {
+/** 반품 신청에 적는 것. 안 맞은 곳을 고르면 입어 봤을 때의 결과도 함께 보낸다. */
+export function useReturnForm(item: OrderItem, onDone: () => void) {
   const member = useShop((state) => state.member);
   const ask = useAskReturn();
   const [reason, setReason] = useState<ReturnReason | null>(null);
@@ -54,7 +56,12 @@ function AskSheet({ item, left, onClose }: { item: OrderItem; left: number; onCl
   const garment = item.product.sizes.find(({ size }) => size === item.size);
   const lines = member && garment ? measureFit(member.body, garment, member.preference).lines : [];
   const tried = reason === "misfit" ? lines.find(({ label, text }) => label === misfit && text !== UNKNOWN_PART) : undefined;
-  const send = () => reason && ask.mutate({ orderItemId: item.id, quantity: Number(quantity), reason, misfit: reason === "misfit" ? misfit : null, triedFit: tried?.text ?? null }, { onSuccess: onClose });
+  const send = () => reason && ask.mutate({ orderItemId: item.id, quantity: Number(quantity), reason, misfit: reason === "misfit" ? misfit : null, triedFit: tried?.text ?? null }, { onSuccess: onDone });
+  return { ask, reason, setReason, misfit, setMisfit, quantity, setQuantity, lines, tried, send };
+}
+
+function AskSheet({ item, left, onClose }: { item: OrderItem; left: number; onClose: () => void }) {
+  const { ask, reason, setReason, misfit, setMisfit, quantity, setQuantity, lines, tried, send } = useReturnForm(item, onClose);
   return (
     <Sheet title={`${item.name} 반품`} open onClose={onClose} action={<Button className="w-full" disabled={!reason || ask.isPending} onClick={send}>반품 신청</Button>}>
       <div className="grid gap-5">

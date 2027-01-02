@@ -1,11 +1,11 @@
 "use client";
 import { Check } from "lucide-react";
+import Link from "next/link";
 import { useOrder } from "@/api/queries";
 import { won } from "@/features/catalog/sample-products";
 import { payWays } from "@/features/checkout/order-rules";
 import { BoxLoading, LoadFailed } from "@/features/shell/loading";
 import { MemberOnly } from "@/features/shell/parts";
-import { tellUnready } from "./notice";
 import { Amounts, lineButton, pageStyle, partTitle, quiet } from "./order-parts";
 import { Photo } from "./product-card";
 import { TopBar } from "./shell";
@@ -42,8 +42,7 @@ function OrderDone({ id }: { id: string }) {
         {receiver && <section aria-labelledby="receiver-title"><h2 id="receiver-title" className={`mb-4 ${partTitle}`}>받는 곳</h2><div className="space-y-1 wrap-anywhere"><p>{receiver.name}, {receiver.phone}</p><p>{receiver.address}{receiver.addressDetail && `, ${receiver.addressDetail}`}</p>{receiver.memo && <p>{receiver.memo}</p>}</div></section>}
         <section aria-labelledby="paid-title"><h2 id="paid-title" className={`mb-4 ${partTitle}`}>결제 금액</h2><Amounts plain {...order} label={`${payWays[order.payWay]}로 결제`} /></section>
       </div>
-      {/* 임시: 새 주문 내역 화면을 만들면 잇는다. */}
-      <div className="mt-9 text-center"><button type="button" onClick={() => tellUnready("주문 내역은")} className={`${lineButton} h-13 px-6 max-lg:w-full`}>주문 내역 보기</button></div>
+      <div className="mt-9 text-center"><Link href="/v2/me" className={`${lineButton} h-13 px-6 max-lg:w-full`}>주문 내역 보기</Link></div>
     </>,
   );
 }
