@@ -18,8 +18,15 @@ export function WishButton({ product, small }: { product: Product; small?: boole
   return <HeartButton name={product.name} wished={wished} onPress={press} className={small ? heartAt.small : heartAt.normal} />;
 }
 
-/** 상품 화면으로 가는 링크. 새 상품 화면을 만들면 주소를 바꾼다. */
-export const ProductLink = ({ product, className, children }: { product: Product; className: string; children: React.ReactNode }) => <Link href={`/products/${product.id}`} onNavigate={() => openProduct(product, "picture")} className={`press-card ${className}`}>{children}</Link>;
+let lastList = "/v2";
+/** 상품을 누르기 전에 보던 홈이나 목록의 주소. 상품 상세의 "홈으로 돌아가기"가 쓴다. */
+export const lastListHref = () => lastList;
+const openCard = (product: Product) => {
+  if (window.location.pathname === "/v2") lastList = window.location.pathname + window.location.search;
+  openProduct(product, "picture");
+};
+
+export const ProductLink = ({ product, className, children }: { product: Product; className: string; children: React.ReactNode }) => <Link href={`/v2/products/${product.id}`} onNavigate={() => openCard(product)} className={`press-card ${className}`}>{children}</Link>;
 
 export const Photo = ({ product, className }: { product: Product; className: string }) => <span className={`block overflow-hidden bg-[#f2f2f2] ${className}`}><ProductPicture product={product} className="size-full object-cover!" /></span>;
 

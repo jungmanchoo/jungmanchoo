@@ -60,29 +60,35 @@ function Picture({ product }: { product: ChatProduct }) {
 type Choice = { color: string; size?: string };
 type ChooserProps = { product: ChatProduct; choice: Choice; onChoose: (choice: Choice) => void };
 
-const Colors = ({ product, choice, onChoose }: ChooserProps) => (
-  <div role="group" aria-label="색상" className="mt-4.5 flex items-center gap-3.5 pl-[3px]">
-    {colorsOf(product).map(([name, code]) => <button key={name} type="button" aria-label={name} aria-pressed={choice.color === name} onClick={() => onChoose({ ...choice, color: name })} className="size-8.5 rounded-full shadow-[inset_0_0_0_1px_#17130f40] outline-offset-3 aria-pressed:outline-2 aria-pressed:outline-ink" style={{ background: code }} />)}
-    <span className="ml-1 text-[#5c5650]">색상 <b className="text-ink">{choice.color}</b></span>
+export const ColorDots = ({ colors, value, onPick }: { colors: [name: string, code: string][]; value: string; onPick: (name: string) => void }) => (
+  <div role="group" aria-label="색상" className="mt-4.5 flex flex-wrap items-center gap-3.5 pl-[3px]">
+    {colors.map(([name, code]) => <button key={name} type="button" aria-label={name} aria-pressed={value === name} onClick={() => onPick(name)} className="size-8.5 rounded-full shadow-[inset_0_0_0_1px_#17130f40] outline-offset-3 aria-pressed:outline-2 aria-pressed:outline-ink" style={{ background: code }} />)}
+    <span className="ml-1 text-[#5c5650]">색상 <b className="text-ink">{value}</b></span>
   </div>
 );
 
+/** notes는 사이즈 옆에 적는 말이다. 예: 추천, 품절 */
+export const SizeButtons = ({ sizes, value, onPick, notes = {}, children }: { sizes: string[]; value?: string; onPick: (size: string) => void; notes?: Record<string, string>; children: ReactNode }) => (
+  <div className="mt-5">
+    <p className="text-[15px] text-[#5c5650]">사이즈</p>
+    <div role="group" aria-label="사이즈" className={`my-2 grid gap-[7px] lg:gap-2 ${sizes.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+      {sizes.map((size) => <button key={size} type="button" aria-pressed={value === size} onClick={() => onPick(size)} className="h-12.5 rounded-[10px] border border-[#8b847c] font-medium leading-tight hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white lg:h-13.5 lg:text-[17px]">{size}{notes[size] && ` ${notes[size]}`}</button>)}
+    </div>
+    <div className="text-[#5c5650]">{children}</div>
+  </div>
+);
+
+const Colors = ({ product, choice, onChoose }: ChooserProps) => <ColorDots colors={colorsOf(product)} value={choice.color} onPick={(color) => onChoose({ ...choice, color })} />;
+
 function Sizes({ product: { kind }, choice, onChoose }: ChooserProps) {
   const isMember = useMyName() !== null;
-  return (
-    <div className="mt-5">
-      <p className="text-[15px] text-[#5c5650]">사이즈</p>
-      <div role="group" aria-label="사이즈" className="my-2 grid grid-cols-4 gap-[7px] lg:gap-2">
-        {sizesOf(kind).map((size, index) => <button key={size} type="button" aria-pressed={choice.size === size} onClick={() => onChoose({ ...choice, size })} className="h-12.5 rounded-[10px] border border-[#8b847c] font-medium hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white lg:h-13.5 lg:text-[17px]">{size}{isMember && index === 1 && " 추천"}</button>)}
-      </div>
-      <p className="text-[#5c5650]">{isMember ? fitNotes[kind] : needsBody}</p>
-    </div>
-  );
+  const sizes = sizesOf(kind);
+  return <SizeButtons sizes={sizes} value={choice.size} onPick={(size) => onChoose({ ...choice, size })} notes={isMember && sizes[1] ? { [sizes[1]]: "추천" } : {}}>{isMember ? fitNotes[kind] : needsBody}</SizeButtons>;
 }
 
 const titleStyle = "mb-2 text-[17px] font-bold tracking-[-0.03em] lg:text-[19px]";
-const rowStyle = "h-12.5 border-b border-ink/12";
-const headStyle = "text-left font-normal text-[#5c5650]";
+export const rowStyle = "h-12.5 border-b border-ink/12";
+export const headStyle = "text-left font-normal text-[#5c5650]";
 
 function Facts({ product }: { product: ChatProduct }) {
   const isMember = useMyName() !== null;
