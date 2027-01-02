@@ -31,7 +31,7 @@ function Results({ word }: { word: string }) {
     <>
       {seen.length > 0 && <>
         <h2 className={headingStyle}>대화에서 본 옷 {seen.length}</h2>
-        <ul className="no-bar flex gap-2.5 overflow-x-auto py-1.5 lg:px-3">{seen.map(({ id, name, photo }) => <li key={id} className="shrink-0"><Link href={`/v2/chat/${found.find((chat) => chat.seen.some((product) => product.id === id))!.id}?pick=${id}`} className="press-card block w-27 text-[15px] font-medium leading-[1.3] lg:w-21"><img src={photo} alt="" className="mb-[7px] aspect-square w-full object-cover object-[50%_30%]" />{name}</Link></li>)}</ul>
+        <ul className="no-bar flex gap-2.5 overflow-x-auto py-1.5 lg:px-3">{seen.map(({ id, name, photo }) => <li key={id} className="shrink-0"><Link href={`/v2/chat/${found.find((chat) => chat.seen.some((product) => product.id === id))!.id}?open=${id}`} className="press-card block w-27 text-[15px] font-medium leading-[1.3] lg:w-21"><img src={photo} alt="" className="mb-[7px] aspect-square w-full object-cover object-[50%_30%]" />{name}</Link></li>)}</ul>
       </>}
       <h2 className={headingStyle}>대화 {found.length}</h2>
       <ul>{found.map(({ id, title, note, seen }) => <ChatRow key={id} id={id} title={title} note={seen[0] ? `${withObject(seen[0].name)} 추천받았어요` : note} />)}</ul>

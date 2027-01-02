@@ -1,13 +1,13 @@
 "use client";
 import { ArrowLeft, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useMyName } from "@/features/shell/shop-store";
 import { won } from "@/features/catalog/sample-products";
 import { AskBox } from "./ask-box";
 import { pressSampleWish, useSampleWishes } from "./chat-store";
 import { tellUnready } from "./notice";
 import { HeartButton, heartAt, Words } from "./product-card";
-import { backdrops, type ChatProduct, colorsOf, fitNotes, goesWith, materialOf, type Pick, productOf, productQuestions, reviewsOf, similarTo, sizesOf, sizeTableOf } from "./sample-chat";
+import { backdrops, type ChatProduct, colorsOf, fitNotes, goesWith, materialOf, needsBody, type Pick, productOf, productQuestions, reviewsOf, similarTo, sizesOf, sizeTableOf } from "./sample-chat";
 import { photo } from "./sample-home";
 
 export function SampleHeart({ product: { id, name }, className = heartAt.normal }: { product: ChatProduct; className?: string }) {
@@ -75,7 +75,7 @@ function Sizes({ product: { kind }, choice, onChoose }: ChooserProps) {
       <div role="group" aria-label="사이즈" className="my-2 grid grid-cols-4 gap-[7px] lg:gap-2">
         {sizesOf(kind).map((size, index) => <button key={size} type="button" aria-pressed={choice.size === size} onClick={() => onChoose({ ...choice, size })} className="h-12.5 rounded-[10px] border border-[#8b847c] font-medium hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white lg:h-13.5 lg:text-[17px]">{size}{isMember && index === 1 && " 추천"}</button>)}
       </div>
-      <p className="text-[#5c5650]">{isMember ? fitNotes[kind] : "키와 몸무게를 입력하면 사이즈를 추천해드려요"}</p>
+      <p className="text-[#5c5650]">{isMember ? fitNotes[kind] : needsBody}</p>
     </div>
   );
 }
@@ -85,8 +85,9 @@ const rowStyle = "h-12.5 border-b border-ink/12";
 const headStyle = "text-left font-normal text-[#5c5650]";
 
 function Facts({ product }: { product: ChatProduct }) {
+  const isMember = useMyName() !== null;
   const sizes = sizesOf(product.kind);
-  const marked = (index: number) => (index === 1 ? "bg-[#f2f2f2] font-bold" : "");
+  const marked = (index: number) => (isMember && index === 1 ? "bg-[#f2f2f2] font-bold" : "");
   return (
     <>
       <table className="w-full text-center tabular-nums">
@@ -126,6 +127,13 @@ export function ProductPanel({ product, onBack, onOpen, onAsk }: { product: Chat
   const sizes = sizesOf(product.kind);
   const [choice, setChoice] = useState<Choice>({ color: colorsOf(product)[0][0], size: isMember ? sizes[1] ?? sizes[0] : sizes.length === 1 ? sizes[0] : undefined });
   const [needsSize, setNeedsSize] = useState(false);
+  // Esc는 맨 위의 사이즈 창만 닫는다.
+  useEffect(() => {
+    if (!needsSize) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); setNeedsSize(false); } };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [needsSize]);
   const [part, setPart] = useState(0);
   const chooser = { product, choice, onChoose: setChoice };
   const addToCart = () => { if (!choice.size) { setNeedsSize(true); return; } setNeedsSize(false); tellUnready("장바구니 담기는"); };

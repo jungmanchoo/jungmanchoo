@@ -25,6 +25,7 @@ export const backdrops = {
 
 const products = new Map<string, ChatProduct>();
 const add = (id: string, brand: string, name: string, salePrice: number, kind: Kind, cloth: Cloth, reason: string, detail: Detail = {}) => { products.set(id, { id, brand, name, salePrice, kind, cloth, reason, photo: photo(id), ...detail }); return id; };
+export const hasProduct = (id: string) => products.has(id);
 export const productOf = (id: string) => products.get(id)!;
 
 const slow = "느린 옷장", four = "오후 네 시", south = "남쪽 창문", edge = "모서리 스튜디오", hill = "산 아래 상점", walk = "걷는 사람";
@@ -81,6 +82,8 @@ export const chats: { when: string; items: Chat[] }[] = [
 ];
 const allChats = chats.flatMap(({ items }) => items);
 export const chatOf = (id: string) => allChats.find((chat) => chat.id === id);
+/** 새 대화에는 번호가 없어서 첫 질문으로 구분한다. */
+export const newChatKey = (text: string) => `new ${text}`;
 export const titleOf = (text: string) => allChats.find((chat) => chat.text === text)?.title ?? text;
 
 const pantsPicks = pick(wideSlacks, [slacks, "니트에도 재킷에도 어울려요"], rawDenim, corduroy, chino);
@@ -111,12 +114,14 @@ const materials: Record<Cloth, { name: string; wash: string; say: string }> = {
   cashmere: { name: "캐시미어 100%", wash: "찬물 손세탁, 드라이클리닝", say: "찬물에 손으로 빨거나 드라이클리닝해주세요." },
 };
 
+export const needsBody = "키와 몸무게를 입력하면 사이즈를 추천해드려요";
 export const productQuestions = ["내 체형에 잘 맞을까?", "세탁은 어떻게 해?", "어울리는 바지 추천해줘", "비슷한데 더 저렴한 옷 있어?"];
 
-/** 정해 둔 질문에만 답한다. 알아들은 척하지 않는다. */
-export function answerTo({ text, about }: Turn): Answer {
+/** 정해 둔 질문에만 답한다. 알아들은 척하지 않는다. knowsBody는 몸을 아는 손님인지이고, 모르면 사이즈를 추천하지 않는다. */
+export function answerTo({ text, about }: Turn, knowsBody = false): Answer {
   if (about) {
     const { kind, cloth } = productOf(about);
+    if (text === "내 체형에 잘 맞을까?" && !knowsBody) return { text: needsBody };
     if (text === "내 체형에 잘 맞을까?") return { text: kind === "outer" || kind === "top" ? "M을 추천해요. 어깨에 여유가 있어요." : `${sizesOf(kind)[1] ?? "FREE"} 사이즈를 추천해요.` };
     if (text === "세탁은 어떻게 해?") return { text: `${materials[cloth].name}예요. ${materials[cloth].say}` };
   }

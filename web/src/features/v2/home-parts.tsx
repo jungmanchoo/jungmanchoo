@@ -8,7 +8,7 @@ import type { Product } from "@/features/catalog/catalog-types";
 import { SearchBox } from "@/features/find/search-box";
 import { LoadFailed, ProductsLoading } from "@/features/shell/loading";
 import { AskBox } from "./ask-box";
-import { newChat } from "./chat-store";
+import { newChat, startNewChat } from "./chat-store";
 import { Icon } from "./icon";
 import { type Tab, tabs } from "./list-query";
 import { tellUnready } from "./notice";
@@ -53,7 +53,7 @@ const HERO = { w: 1199, h: 600 };
 /** isChat은 채팅 화면에서 높이를 꽉 채운 모양이다. 물어보면 새 대화가 열린다. */
 export function HeroPart({ hero, isChat, hasQuestions = true }: { hero: Hero; isChat?: boolean; hasQuestions?: boolean }) {
   const router = useRouter();
-  const ask = (text: string) => router.push(newChat(text));
+  const ask = (text: string) => { startNewChat(text); router.push(newChat(text)); };
   const side = `bottom-0 ${isChat ? "@max-[950px]:hidden" : "max-xl:hidden"}`;
   return (
     <section className={`relative overflow-hidden bg-cover bg-center px-4 lg:px-10 ${isChat ? "@container flex h-dvh flex-col justify-center" : "h-[460px] pt-14 lg:h-[600px] lg:pt-[160px]"} ${hero.light ? "text-white" : ""}`} style={{ backgroundImage: `url(${hero.backdrop})` }}>
@@ -65,7 +65,7 @@ export function HeroPart({ hero, isChat, hasQuestions = true }: { hero: Hero; is
         <AskBox label="AI에게 물어보기" onAsk={ask} canAttach hint={<>AI에게 <span className="lg:hidden">물어보세요</span><span className="max-lg:hidden">상황, 스타일, 가격대를 말해보세요</span></>}
           className="mt-5 h-15 rounded-[14px] shadow-[0_18px_44px_#0000002e] lg:mt-7 lg:h-17 lg:rounded-2xl lg:px-[11px]" />
         {hasQuestions && <ul className="mt-3.5 flex flex-wrap gap-2 text-ink lg:mt-4 lg:justify-center lg:gap-2.5">
-          {questions.map(({ text, photo }) => <li key={text}><Link href={newChat(text)} className="press flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[15px] font-medium tracking-[-0.03em] shadow-[0_6px_18px_#0000001f] lg:h-12 lg:rounded-[10px] lg:pl-[7px] lg:pr-4"><img src={`/v2/photos/${photo}.webp`} alt="" className="size-[38px] rounded-md object-cover max-lg:hidden" />{text}</Link></li>)}
+          {questions.map(({ text, photo }) => <li key={text}><Link href={newChat(text)} onClick={() => startNewChat(text)} className="press flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[15px] font-medium tracking-[-0.03em] shadow-[0_6px_18px_#0000001f] lg:h-12 lg:rounded-[10px] lg:pl-[7px] lg:pr-4"><img src={`/v2/photos/${photo}.webp`} alt="" className="size-[38px] rounded-md object-cover max-lg:hidden" />{text}</Link></li>)}
         </ul>}
       </div>
     </section>

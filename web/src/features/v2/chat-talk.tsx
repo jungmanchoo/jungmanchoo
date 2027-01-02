@@ -1,16 +1,16 @@
 "use client";
 import { ChevronUp } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { won } from "@/features/catalog/sample-products";
 import { useMyName } from "@/features/shell/shop-store";
 import { AskBox } from "./ask-box";
 import { ChatListPanel } from "./chat-list";
 import { chipStyle, PanelFrame, PickRow, ProductPanel, SampleHeart } from "./chat-product";
-import { newChat, useChatList, useSampleWishes } from "./chat-store";
+import { addTurn, newChat, startNewChat, useAddedTurns, useChatList, useSampleWishes } from "./chat-store";
 import { Clerk } from "./clerk";
 import { questions } from "./home-parts";
-import { answerTo, colorsOf, moreQuestions, productOf, productQuestions, sizesOf, titleOf, triedOn, type Turn } from "./sample-chat";
+import { answerTo, colorsOf, hasProduct, moreQuestions, productOf, productQuestions, sizesOf, titleOf, triedOn, type Turn } from "./sample-chat";
 import { TopBar } from "./shell";
 
 const wide = "(min-width: 1024px)";
@@ -34,7 +34,7 @@ function AskedProduct({ id, onOpen }: { id: string; onOpen: (id: string) => void
 }
 
 const TurnPart = ({ turn, openId, onOpen }: { turn: Turn; openId?: string; onOpen: (id: string) => void }) => {
-  const answer = answerTo(turn);
+  const answer = answerTo(turn, useMyName() !== null);
   return (
     <>
       <p className="ml-auto w-fit max-w-[78%] rounded-[19px_19px_6px_19px] bg-ink px-[17px] py-[11px] text-white lg:text-[17px]">{turn.text}</p>
@@ -66,35 +66,63 @@ function Tray({ turns, looked, onOpen, onJump, onClose }: { turns: Turn[]; looke
   );
 }
 
-/** 대화 하나. first는 이 대화를 연 말이고, openFirst는 열자마자 보여 줄 옷이다. */
-export function Talk({ first, openFirst }: { first: string; openFirst?: string }) {
-  const [turns, setTurns] = useState<Turn[]>([{ text: first }]);
-  // 상품 창에서 다른 옷으로 넘어가면 쌓아 두고, 뒤로를 누르면 하나씩 돌아간다.
-  const [opened, setOpened] = useState<string[]>(openFirst ? [openFirst] : []);
-  const [hasTray, setHasTray] = useState(false);
-  const [looked, setLooked] = useState<string[]>(opened);
+/** 열린 창을 주소에 적어, 브라우저의 뒤로 가기로 창이 하나씩 닫힌다. 기록에는 창을 몇 번 열었는지 함께 적어 한꺼번에 닫을 때 쓴다. */
+function usePanel() {
+  const params = useSearchParams();
+  const id = params.get("open");
+  const openId = id !== null && hasProduct(id) ? id : undefined;
+  const hasTray = !openId && params.has("tray");
+  const depth = () => (window.history.state as { panelDepth?: number } | null)?.panelDepth ?? 0;
+  const address = (name?: "open" | "tray", value = "") => { const url = new URL(window.location.href); url.searchParams.delete("open"); url.searchParams.delete("tray"); if (name) url.searchParams.set(name, value); return url; };
+  return {
+    openId, hasTray,
+    /** isNext면 지금 창 위에 쌓고, 아니면 지금 창을 바꾼다. */
+    show: (name: "open" | "tray", value?: string, isNext = false) => {
+      if ((openId || hasTray) && !isNext) window.history.replaceState({ panelDepth: depth() }, "", address(name, value));
+      else window.history.pushState({ panelDepth: depth() + 1 }, "", address(name, value));
+    },
+    back: () => { if (depth() > 0) window.history.back(); else window.history.replaceState(null, "", address()); },
+    close: () => { if (depth() > 0) window.history.go(-depth()); else window.history.replaceState(null, "", address()); },
+  };
+}
+
+/** 대화 하나. first는 이 대화를 연 말이고, chat은 이어 물은 말을 남길 이름이다. */
+export function Talk({ chat, first }: { chat: string; first: string }) {
+  const added = useAddedTurns(chat);
+  const turns: Turn[] = [{ text: first }, ...added];
+  const shown = usePanel();
+  const [looked, setLooked] = useState<string[]>([]);
   const isWide = useIsWide();
   const list = useChatList();
   const panel = useRef<HTMLElement>(null);
   const talk = useRef<HTMLOListElement>(null);
+  const justAsked = useRef(false);
 
   // 웹에서 채팅 목록을 열면 자리가 좁아서 창을 가린다.
   const isListOpen = isWide && list.isOpen;
-  const openId = isListOpen ? undefined : opened.at(-1);
-  const isOpen = !isListOpen && (hasTray || openId !== undefined);
+  const openId = isListOpen ? undefined : shown.openId;
+  const hasTray = !isListOpen && shown.hasTray;
+  const isOpen = hasTray || openId !== undefined;
   const isCovered = isOpen && !isWide;
 
-  const close = () => { setOpened([]); setHasTray(false); };
-  const show = (ids: string[]) => { list.setOpen(false); setHasTray(false); setOpened(ids); setLooked((before) => [...new Set([...before, ids.at(-1)!])]); };
+  const { close } = shown;
+  const open = (id: string, isNext?: boolean) => { list.setOpen(false); shown.show("open", id, isNext); setLooked((before) => [...new Set([...before, id])]); };
+  const openTray = () => { list.setOpen(false); shown.show("tray"); };
   const jump = (index: number, behavior?: ScrollBehavior) => talk.current?.children[index]?.scrollIntoView({ behavior });
-  const ask = (text: string, about?: string) => { setTurns([...turns, { text, about }]); if (!isWide) close(); };
+  const ask = (text: string, about?: string) => { addTurn(chat, { text, about }); justAsked.current = true; if (isCovered) close(); };
 
-  useEffect(() => { if (turns.length > 1) jump(turns.length - 1); }, [turns.length]);
+  // 휴대폰에서는 창이 닫힌 다음에 옮긴다. 브라우저가 뒤로 가며 앞의 자리로 되돌리기 때문이다.
+  useEffect(() => {
+    if (!justAsked.current || isCovered) return;
+    justAsked.current = false;
+    const frame = requestAnimationFrame(() => jump(turns.length - 1));
+    return () => cancelAnimationFrame(frame);
+  }, [turns.length, isCovered]);
   useEffect(() => {
     if (!isOpen) return;
     const opener = document.activeElement;
     panel.current?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.isComposing) close(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) close(); };
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("keydown", onKey); if (opener instanceof HTMLElement) opener.focus({ preventScroll: true }); };
   }, [isOpen]);
@@ -104,8 +132,9 @@ export function Talk({ first, openFirst }: { first: string; openFirst?: string }
     return () => { document.documentElement.style.overflow = ""; };
   }, [isCovered]);
 
-  const about = (isWide ? openId : undefined) ?? turns.at(-1)?.about;
-  const asked = about ? turns.filter((turn) => turn.about === about).map(({ text }) => text) : [];
+  // 웹은 창이 열린 동안만 그 옷에 대해 묻는다. 휴대폰은 물으면 창이 닫혀서, 방금 물은 옷의 질문을 이어서 보여 준다.
+  const about = isWide ? openId : turns.at(-1)?.about;
+  const left = about ? productQuestions.filter((text) => !turns.some((turn) => turn.about === about && turn.text === text)) : [];
   const title = titleOf(first);
   const more = moreQuestions(turns);
   return (
@@ -115,19 +144,19 @@ export function Talk({ first, openFirst }: { first: string; openFirst?: string }
         <TopBar title={title} backTo="/v2/chat" />
         <header className="sticky top-0 z-10 flex h-17 shrink-0 items-center gap-2 border-b border-ink/12 bg-white px-7 max-lg:hidden">
           <h1 className="min-w-0 flex-1 truncate text-lg font-bold tracking-[-0.03em]">{title}</h1>
-          <button type="button" aria-haspopup="dialog" onClick={() => { list.setOpen(false); setOpened([]); setHasTray(true); }} className="press h-11 shrink-0 rounded-full border border-ink px-4.5 font-bold hover:bg-ink/6">이 대화의 옷</button>
+          <button type="button" aria-haspopup="dialog" onClick={openTray} className="press h-11 shrink-0 rounded-full border border-ink px-4.5 font-bold hover:bg-ink/6">이 대화의 옷</button>
         </header>
         <div className="mx-auto w-full max-w-[832px] flex-1 px-4 pb-8 pt-5 lg:px-7 lg:pt-8.5">
           <ol ref={talk} aria-live="polite">
-            {turns.map((turn, index) => <li key={index} className="scroll-mt-19 not-first:mt-7.5 lg:scroll-mt-22">{turn.about && turns[index - 1]?.about !== turn.about && <AskedProduct id={turn.about} onOpen={(id) => show([id])} />}<TurnPart turn={turn} openId={openId} onOpen={(id) => show([id])} /></li>)}
+            {turns.map((turn, index) => <li key={index} className="scroll-mt-19 not-first:mt-7.5 lg:scroll-mt-22">{turn.about && turns[index - 1]?.about !== turn.about && <AskedProduct id={turn.about} onOpen={open} />}<TurnPart turn={turn} openId={openId} onOpen={open} /></li>)}
           </ol>
-          {about
-            ? <><h2 className={headingStyle}>{productOf(about).name}에 대해 {asked.length > 0 && "더 "}물어보기</h2><div className="flex flex-wrap gap-2 max-lg:flex-col max-lg:items-start">{productQuestions.filter((text) => !asked.includes(text)).map((text) => <button key={text} type="button" onClick={() => ask(text, about)} className={chipStyle}>{text}</button>)}</div></>
+          {about && left.length > 0
+            ? <><h2 className={headingStyle}>{productOf(about).name}에 대해 {left.length < productQuestions.length && "더 "}물어보기</h2><div className="flex flex-wrap gap-2 max-lg:flex-col max-lg:items-start">{left.map((text) => <button key={text} type="button" onClick={() => ask(text, about)} className={chipStyle}>{text}</button>)}</div></>
             : more.length > 0 && <><h2 className={headingStyle}>이어서 물어보기</h2><div className="flex flex-wrap gap-2">{more.map(({ text, photo }) => <button key={text} type="button" onClick={() => ask(text)} className={`${chipStyle} gap-2 whitespace-nowrap tracking-[-0.03em] lg:h-12 lg:rounded-[10px] lg:pr-3 lg:text-[15px] ${isOpen ? "lg:pl-3" : "lg:pl-[5px]"}`}><img src={photo} alt="" className={`size-[38px] rounded-md object-cover object-[50%_30%] max-lg:hidden ${isOpen ? "hidden" : ""}`} />{text}</button>)}</div></>}
           <p className="mt-7 text-[15px] text-[#5c5650]">새로 만드는 중인 화면이에요. 대화와 옷은 예시예요.</p>
         </div>
         <div className="pointer-events-none sticky bottom-0 z-10 px-3 pb-[calc(12px+env(safe-area-inset-bottom))] *:pointer-events-auto lg:bg-linear-to-t lg:from-white lg:from-70% lg:px-7 lg:pb-5.5">
-          <button type="button" aria-haspopup="dialog" onClick={() => { setOpened([]); setHasTray(true); }} className="mb-3 flex h-11 items-center gap-2 rounded-full border border-ink bg-white pl-[17px] pr-4 font-bold shadow-[0_8px_22px_#00000024] lg:hidden">이 대화의 옷<ChevronUp size={16} /></button>
+          <button type="button" aria-haspopup="dialog" onClick={openTray} className="mb-3 flex h-11 items-center gap-2 rounded-full border border-ink bg-white pl-[17px] pr-4 font-bold shadow-[0_8px_22px_#00000024] lg:hidden">이 대화의 옷<ChevronUp size={16} /></button>
           <AskBox label="더 물어보기" canAttach={!isWide || !about} onAsk={(text) => ask(text, isWide ? about : undefined)} hint={!isWide ? "무엇이든 물어보세요" : about ? `${productOf(about).name}에 대해 물어보세요` : "더 궁금한 걸 물어보세요"}
             className="mx-auto h-15 max-w-[776px] rounded-full border border-ink shadow-[0_10px_30px_#0000002e] lg:h-17 lg:rounded-2xl lg:px-[11px] lg:shadow-[0_12px_34px_#0000001f]" />
         </div>
@@ -136,8 +165,8 @@ export function Talk({ first, openFirst }: { first: string; openFirst?: string }
         <button type="button" aria-label="닫기" onClick={close} className="fixed inset-0 z-30 bg-ink/55 lg:hidden" />
         <section ref={panel} tabIndex={-1} role="dialog" aria-modal={isCovered} aria-label={hasTray ? "이 대화의 옷" : "상품 상세"} className="fixed inset-x-0 bottom-0 top-14 z-30 flex flex-col overflow-hidden rounded-t-[22px] bg-white outline-none transition-transform duration-[280ms] ease-out motion-reduce:transition-none max-lg:starting:translate-y-20 lg:left-auto lg:top-0 lg:z-10 lg:w-[max(43vw,520px)] lg:rounded-none lg:border-l lg:border-ink/12">
           {openId
-            ? <ProductPanel key={openId} product={productOf(openId)} onBack={() => setOpened(opened.slice(0, -1))} onOpen={(id) => show([...opened, id])} onAsk={(text) => ask(text, openId)} />
-            : <Tray turns={turns} looked={looked} onOpen={(id) => show([id])} onClose={close} onJump={(index) => { if (!isWide) close(); window.setTimeout(() => jump(index, "smooth")); }} />}
+            ? <ProductPanel key={openId} product={productOf(openId)} onBack={shown.back} onOpen={(id) => open(id, true)} onAsk={(text) => ask(text, openId)} />
+            : <Tray turns={turns} looked={looked} onOpen={(id) => open(id, true)} onClose={close} onJump={(index) => { if (!isWide) close(); window.setTimeout(() => jump(index, "smooth"), isWide ? 0 : 100); }} />}
         </section>
       </>}
     </div>
@@ -147,13 +176,14 @@ export function Talk({ first, openFirst }: { first: string; openFirst?: string }
 /** 휴대폰의 새 대화. 웹은 큰 그림에서 시작한다. */
 export function PhoneNewChat() {
   const router = useRouter();
+  const ask = (text: string) => { startNewChat(text); router.replace(newChat(text)); };
   return (
     <div className="lg:hidden">
       <TopBar title="새 채팅" backTo="/v2/chat" />
       <div className="px-4 pb-10 pt-6">
         <h2 className="mb-5 text-[28px] font-bold leading-[1.28] tracking-[-0.045em]">어떤 옷을 찾으세요?<br />편하게 말해주세요</h2>
-        <AskBox label="AI에게 물어보기" hint="무엇이든 물어보세요" canAttach onAsk={(text) => router.replace(newChat(text))} className="h-15 rounded-full border border-ink shadow-[0_10px_30px_#0000002e]" />
-        <div className="mt-4 flex flex-wrap gap-2">{questions.map(({ text }) => <button key={text} type="button" onClick={() => router.replace(newChat(text))} className={chipStyle}>{text}</button>)}</div>
+        <AskBox label="AI에게 물어보기" hint="무엇이든 물어보세요" canAttach onAsk={ask} className="h-15 rounded-full border border-ink shadow-[0_10px_30px_#0000002e]" />
+        <div className="mt-4 flex flex-wrap gap-2">{questions.map(({ text }) => <button key={text} type="button" onClick={() => ask(text)} className={chipStyle}>{text}</button>)}</div>
       </div>
     </div>
   );

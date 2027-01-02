@@ -1,5 +1,7 @@
 import { usePathname } from "next/navigation";
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { newChatKey, type Turn } from "./sample-chat";
 
 const useListChoice = create<{ path: string; isOpen: boolean }>()(() => ({ path: "", isOpen: false }));
 
@@ -19,6 +21,14 @@ export function useChatList() {
 const useSampleWish = create<{ ids: string[] }>()(() => ({ ids: ["cream-knit", "half-coat", "corduroy", "chelsea"] }));
 export const useSampleWishes = () => useSampleWish((state) => state.ids);
 export const pressSampleWish = (id: string) => useSampleWish.setState(({ ids }) => ({ ids: ids.includes(id) ? ids.filter((wished) => wished !== id) : [...ids, id] }));
+
+/** 임시: 이어서 물은 말을 이 탭에만 남겨, 새로고침하거나 나갔다 와도 보이게 한다. 서버가 대화를 저장하면 지운다. */
+const useAdded = create<{ turns: Record<string, Turn[]> }>()(persist(() => ({ turns: {} }), { name: "v2-chat-turns", storage: createJSONStorage(() => sessionStorage) }));
+const none: Turn[] = [];
+export const useAddedTurns = (chat: string) => useAdded((state) => state.turns[chat] ?? none);
+export const addTurn = (chat: string, turn: Turn) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [chat]: [...(turns[chat] ?? none), turn] } }));
+/** 같은 말로 새 대화를 열면 앞서 이어 물은 것 없이 시작한다. */
+export const startNewChat = (text: string) => useAdded.setState(({ turns }) => ({ turns: { ...turns, [newChatKey(text)]: none } }));
 
 /** 물어본 말로 새 대화를 여는 주소 */
 export const newChat = (text: string) => `/v2/chat/new?q=${encodeURIComponent(text)}`;
