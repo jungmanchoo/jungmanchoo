@@ -3,6 +3,8 @@ import { ArrowLeft, ChevronRight, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { useCart } from "@/api/queries";
 import { useMyName, useShop } from "@/features/shell/shop-store";
 import { Logo } from "@/features/shell/site-shell";
@@ -25,6 +27,8 @@ const itemStyle = "flex w-full items-center rounded-[10px] font-medium hover:bg-
 
 const isChat = (path: string) => path === "/v2/chat" || path.startsWith("/v2/chat/");
 const isProduct = (path: string) => path.startsWith("/v2/products/");
+/** 장바구니, 주문, 주문 완료는 위쪽 줄을 그 화면에서 그리고, 피그마대로 AI 채팅 단추를 두지 않는다. */
+const isOrdering = (path: string) => ["/v2/cart", "/v2/checkout", "/v2/orders/"].some((start) => path.startsWith(start));
 const isHere = (path: string, href: string) => (href === "/v2/chat" ? isChat(path) : path === href || (href === "/v2" && isProduct(path)));
 
 function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[number]; folded?: boolean; className?: string }) {
@@ -36,8 +40,7 @@ function PlaceItem({ place, folded, className = "" }: { place: (typeof places)[n
     : <button type="button" title={folded ? place.label : undefined} onClick={() => tellUnready(place.unready)} className={style}>{inside}</button>;
 }
 
-/** 임시: 새 장바구니와 마이페이지를 만들면 링크로 바꾼다. */
-const tellCart = () => tellUnready("장바구니는");
+/** 임시: 새 마이페이지를 만들면 링크로 바꾼다. */
 const tellMe = () => tellUnready("마이페이지는");
 
 const useCartCount = () => useCart().data?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
@@ -51,12 +54,13 @@ function LoginLink({ className = "" }: { className?: string }) {
 /** 손님의 사진을 받는 곳이 없어서 이름의 첫 글자를 보여 준다. */
 const Face = ({ name }: { name: string | null }) => <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full font-bold ${name ? "bg-sun" : "bg-ink/6"}`}>{name ? name[0] : <UserRound size={20} />}</span>;
 
+/** 손님이 메뉴를 접거나 편 것. 화면을 옮기거나 새로고침해도 이어진다. */
+const useMenu = create<{ folded: boolean }>()(persist((): { folded: boolean } => ({ folded: false }), { name: "v2-menu", storage: createJSONStorage(() => localStorage) }));
+
 function SideMenu() {
   const path = usePathname();
   const inChat = isChat(path);
-  // 채팅에 들어가면 접히고 나오면 펼쳐진다. 손님이 직접 접거나 편 것은 그 안에서만 이어진다.
-  const [choice, setChoice] = useState({ inChat, folded: inChat });
-  const folded = choice.inChat === inChat ? choice.folded : inChat;
+  const folded = useMenu((state) => state.folded);
   const list = useChatList();
   const name = useMyName();
   const cartCount = useCartCount();
@@ -65,7 +69,7 @@ function SideMenu() {
     <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-ink/12 px-3.5 pb-4 pt-5.5 max-lg:hidden ${folded ? "w-[77px]" : "w-[241px]"}`}>
       <div className={`mb-6 flex h-10 shrink-0 items-center ${folded ? "justify-center" : "justify-between pl-2.5"}`}>
         {!folded && <Logo href="/v2" />}
-        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => setChoice({ inChat, folded: !folded })} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
+        <button type="button" aria-label={folded ? "메뉴 펼치기" : "메뉴 접기"} aria-expanded={!folded} onClick={() => useMenu.setState({ folded: !folded })} className="grid size-10 shrink-0 place-items-center rounded-[10px] hover:bg-ink/6"><Icon name="fold" className="size-5" /></button>
       </div>
       <nav aria-label="메뉴">
         <PlaceItem place={places[0]} folded={folded} className="h-12" />
@@ -76,10 +80,10 @@ function SideMenu() {
         {line}
         {places.slice(2).map((place) => <PlaceItem key={place.label} place={place} folded={folded} className="h-12" />)}
         {line}
-        <button type="button" onClick={tellCart} title={folded ? "장바구니" : undefined} className={`relative h-12 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"}`}>
+        <Link href="/v2/cart" title={folded ? "장바구니" : undefined} aria-current={path === "/v2/cart" ? "page" : undefined} className={`press relative h-12 ${itemStyle} ${folded ? "justify-center" : "gap-3 px-3"}`}>
           <Icon name="bag" /><span className={folded ? "sr-only" : ""}>장바구니</span>
           {cartCount > 0 && <span className={`grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-[15px] leading-none text-white ${folded ? "absolute right-0 top-0 scale-75" : "ml-auto"}`}>{cartCount}</span>}
-        </button>
+        </Link>
       </nav>
       <div className="mt-auto border-t border-ink/12 pt-3.5">
         {name ? <button type="button" aria-label="마이페이지" onClick={tellMe} className={`flex w-full items-center gap-3 rounded-[10px] text-left ${folded ? "justify-center" : "px-2"}`}><Face name={name} />{!folded && <><span className="min-w-0 flex-1 truncate font-medium">{name}</span><Icon name="more" className="size-5" /></>}</button>
@@ -116,8 +120,15 @@ function PhoneMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 /** 앞에 보던 우리 화면이 있으면 그리로 돌아간다. 없으면 링크의 주소로 간다. */
 export const goBack = (event: { preventDefault: () => void }) => { if (window.navigation?.canGoBack) { event.preventDefault(); window.history.back(); } };
 
-/** 휴대폰의 위쪽 줄. 채팅과 상품 상세는 제목이 있어서 그 화면에서 그린다. toLast면 뒤로를 눌렀을 때 바로 앞 화면으로 간다. */
-export function TopBar({ title, backTo, toLast = false }: { title?: string; backTo?: string; toLast?: boolean }) {
+/** 바로 앞 화면이 그 주소면 뒤로 가서 보던 자리까지 되살린다. 아니면 링크의 주소로 간다. */
+export const backIfLast = (href: string) => (event: { preventDefault: () => void }) => {
+  const { navigation } = window;
+  const before = navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1]?.url;
+  if (before === new URL(href, window.location.origin).href) { event.preventDefault(); window.history.back(); }
+};
+
+/** 휴대폰의 위쪽 줄. 채팅, 상품 상세, 장바구니, 주문은 제목이 있어서 그 화면에서 그린다. toLast면 뒤로를 눌렀을 때 바로 앞 화면으로 간다. */
+export function TopBar({ title, backTo, toLast = false, hasCart = true }: { title?: string; backTo?: string; toLast?: boolean; hasCart?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const cartCount = useCartCount();
   return (
@@ -126,10 +137,10 @@ export function TopBar({ title, backTo, toLast = false }: { title?: string; back
         ? <Link href={backTo} onNavigate={toLast ? goBack : undefined} aria-label="뒤로" className="press grid size-11 shrink-0 place-items-center"><ArrowLeft size={25} /></Link>
         : <button type="button" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setIsOpen(true)} className="grid size-11 shrink-0 place-items-center"><Icon name="menu" className="size-[25px]" /></button>}
       {title ? <h1 className="min-w-0 truncate px-2 text-[17px] font-bold">{title}</h1> : <Logo href="/v2" />}
-      <button type="button" onClick={tellCart} aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="relative grid size-11 shrink-0 place-items-center">
+      {!hasCart ? <span className="size-11" /> : <Link href="/v2/cart" aria-label={cartCount ? `장바구니 ${cartCount}개` : "장바구니"} className="press relative grid size-11 shrink-0 place-items-center">
         <Icon name="bag" className="size-[25px]" />
         {cartCount > 0 && <span className="absolute right-0 top-px grid h-[21px] min-w-[21px] place-items-center rounded-full bg-ink px-1 text-[13px] font-medium leading-none text-white">{cartCount}</span>}
-      </button>
+      </Link>}
       <PhoneMenu open={isOpen} onClose={() => setIsOpen(false)} />
     </header>
   );
@@ -145,7 +156,7 @@ const ChatButton = ({ isRaised, isHidden }: { isRaised: boolean; isHidden: boole
 /** 새 디자인의 틀. 색 두 가지만 피그마 값으로 바꾸고 나머지는 지금 사이트의 모양을 쓴다. 원래 주소로 옮길 때 globals.css로 옮긴다. */
 export function V2Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const inChat = isChat(path), inProduct = isProduct(path);
+  const inChat = isChat(path), inProduct = isProduct(path), inOrder = isOrdering(path);
   useSkipClosedChat();
   const isChatOpen = useChatWindow((state) => state.isOpen);
   // 채팅 화면에 들어가거나 휴대폰에서 다른 화면으로 가면 창을 닫는다. 웹에서는 화면을 옮겨도 떠 있다.
@@ -155,9 +166,9 @@ export function V2Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-white text-ink [--color-ink:#17130f] [--color-sun:#ffd23f] lg:flex">
       <SideMenu />
-      {!inChat && !inProduct && <TopBar />}
+      {!inChat && !inProduct && !inOrder && <TopBar />}
       <main className="min-w-0 flex-1">{children}</main>
-      {!inChat && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
+      {!inChat && !inOrder && <ChatButton isRaised={inProduct} isHidden={isChatOpen} />}
       {!inChat && isChatOpen && <ChatWindow />}
       <Notice />
     </div>

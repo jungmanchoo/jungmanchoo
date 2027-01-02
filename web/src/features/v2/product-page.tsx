@@ -18,12 +18,13 @@ import { usePlace } from "@/features/shell/place";
 import { useShop } from "@/features/shell/shop-store";
 import { Sheet } from "@/features/shell/ui";
 import { chipStyle, ColorDots, headStyle, rowStyle, SizeButtons } from "./chat-product";
+import { useBuyNow } from "./buy-now";
 import { openChat } from "./chat-store";
 import { tellUnready } from "./notice";
 import { HeartButton, lastListHref, Photo, Price, ProductLink } from "./product-card";
 import { backdrops, needsBody } from "./sample-chat";
 import { photo } from "./sample-home";
-import { TopBar } from "./shell";
+import { backIfLast, TopBar } from "./shell";
 
 export const pageStyle = "px-4 pb-45 pt-4 lg:px-10 lg:pb-30 lg:pt-6.5";
 export const columnsStyle = "lg:grid lg:grid-cols-2 lg:gap-x-11";
@@ -175,13 +176,6 @@ export function PartTabs({ reviewCount }: { reviewCount: number }) {
   );
 }
 
-/** 바로 앞 화면이 보던 목록이면 뒤로 가서 보던 자리까지 되살린다. */
-const backToList = (event: { preventDefault: () => void }) => {
-  const { navigation } = window;
-  const before = navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1]?.url;
-  if (before === new URL(lastListHref(), window.location.origin).href) { event.preventDefault(); window.history.back(); }
-};
-
 /** 휴대폰의 사이즈 고르는 창. 열린 것을 주소에 적어, 브라우저의 뒤로 가기로 창만 닫힌다. */
 function useSizeSheet() {
   const isOpen = useSearchParams().has("size");
@@ -206,6 +200,7 @@ function Detail({ product, stock }: ProductDetail) {
   usePlace();
   const { member, personalized } = useShop();
   const add = useAddToCart();
+  const buy = useBuyNow();
   const reserve = useReserveDate(product);
   const reviews = useReviews(product.id).data;
   const similar = useProductList({ similarTo: product.id, limit: 3, fit: member && personalized ? "first" : undefined }).data?.items ?? [];
@@ -226,19 +221,25 @@ function Detail({ product, stock }: ProductDetail) {
   // 재고를 모르면 품절로 보지 않는다.
   const isSoldOut = (of?: string) => stock.find((item) => item.size === of && item.colorName === color)?.left === 0;
   const notes = Object.fromEntries(sizes.map((item) => [item, isSoldOut(item) ? "품절" : best?.wearable && item === best.garment.size ? "추천" : ""]));
-  const choose = (change: () => void) => { change(); add.reset(); };
-  const addToCart = () => {
+  const choose = (change: () => void) => { change(); add.reset(); buy.reset(); };
+  /** 사이즈를 고르고 나서 할 일 */
+  const [wants, setWants] = useState<"cart" | "buy">("cart");
+  const go = (what: "cart" | "buy") => {
+    setWants(what);
     if (!size) {
       if (window.matchMedia("(width >= 64rem)").matches) setAsksSize(true);
       else sheet.open();
       return;
     }
-    add.mutate({ productId: product.id, size, colorName: color, hemCutCm: 0 }, { onSuccess: () => { sheet.close(); navigator.vibrate?.(10); } });
+    const item = { productId: product.id, size, colorName: color, hemCutCm: 0 };
+    if (what === "buy") buy.mutate(item);
+    else add.mutate(item, { onSuccess: () => { sheet.close(); navigator.vibrate?.(10); } });
   };
 
   const addLabel = isSoldOut(size) ? "품절" : add.isSuccess ? "담았어요" : "장바구니 담기";
   const cannotAdd = isSoldOut(size) || add.isSuccess || add.isPending;
-  const failed = add.error && <p role="alert" className="mt-3 font-bold text-alert">담지 못했어요. {add.error.message}</p>;
+  const cannotBuy = isSoldOut(size) || buy.isPending;
+  const failed = buy.error ? <p role="alert" className="mt-3 font-bold text-alert">주문하러 가지 못했어요. {buy.error.message}</p> : add.error && <p role="alert" className="mt-3 font-bold text-alert">담지 못했어요. {add.error.message}</p>;
   const chooser = (
     <>
       <ColorDots colors={product.colors.map(({ name, hex }) => [name, hex])} value={color} onPick={(name) => choose(() => setColor(name))} />
@@ -250,15 +251,14 @@ function Detail({ product, stock }: ProductDetail) {
   // 웹은 사이즈 아래에, 휴대폰은 화면 아래에 같은 단추를 둔다.
   const actions = (
     <>
-      <button type="button" disabled={cannotAdd} onClick={addToCart} className="h-13.5 flex-1 rounded-[10px] border border-ink bg-white font-bold hover:bg-[#f2f2f2] disabled:cursor-default lg:h-15 lg:text-[17px]">{addLabel}</button>
-      {/* 임시: 새 주문 화면을 만들면 잇는다. */}
-      <button type="button" onClick={() => tellUnready("구매는")} className="h-13.5 flex-1 rounded-[10px] bg-[#c94a18] font-bold text-white hover:bg-[#b34114] lg:h-15 lg:text-[17px]">구매하기</button>
+      <button type="button" disabled={cannotAdd} onClick={() => go("cart")} className="h-13.5 flex-1 rounded-[10px] border border-ink bg-white font-bold hover:bg-[#f2f2f2] disabled:cursor-default lg:h-15 lg:text-[17px]">{addLabel}</button>
+      <button type="button" disabled={cannotBuy} onClick={() => go("buy")} className="h-13.5 flex-1 rounded-[10px] bg-[#c94a18] font-bold text-white hover:bg-[#b34114] disabled:cursor-default disabled:opacity-40 lg:h-15 lg:text-[17px]">구매하기</button>
     </>
   );
 
   return (
     <div className={pageStyle}>
-      <Link href={lastListHref()} onNavigate={backToList} className="press -ml-1 mb-3.5 inline-flex h-11 items-center gap-2.5 font-medium max-lg:hidden"><ArrowLeft size={21} />홈으로 돌아가기</Link>
+      <Link href={lastListHref()} onNavigate={backIfLast(lastListHref())} className="press -ml-1 mb-3.5 inline-flex h-11 items-center gap-2.5 font-medium max-lg:hidden"><ArrowLeft size={21} />홈으로 돌아가기</Link>
       <div className={columnsStyle}>
         <Picture product={product} />
         <div className="flex min-w-0 flex-col max-lg:mt-5.5 lg:pt-0.5">
@@ -304,7 +304,7 @@ function Detail({ product, stock }: ProductDetail) {
         <div className="flex gap-2">{actions}</div>
       </div>
       <Sheet title={product.name} open={sheet.isOpen} onClose={sheet.close}
-        action={<button type="button" disabled={!size || cannotAdd} onClick={addToCart} className="h-14 w-full rounded-[10px] bg-ink text-[17px] font-bold text-white disabled:cursor-default disabled:opacity-40">{addLabel}</button>}>
+        action={<button type="button" disabled={!size || (wants === "buy" ? cannotBuy : cannotAdd)} onClick={() => go(wants)} className="h-14 w-full rounded-[10px] bg-ink text-[17px] font-bold text-white disabled:cursor-default disabled:opacity-40">{wants === "buy" && !isSoldOut(size) ? "구매하기" : addLabel}</button>}>
         <p className="-mt-3"><Price product={product} /></p>
         {chooser}
         {failed}
